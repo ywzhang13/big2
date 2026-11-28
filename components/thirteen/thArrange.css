@@ -30,6 +30,16 @@
 .th-row-name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .th-pill { display: inline-block; padding: 3px 10px; border: 1px solid rgba(201, 169, 110, .55); border-radius: 999px; background: rgba(0, 0, 0, .3); color: var(--gold-l); font-weight: 700; white-space: nowrap; }
 .th-type { font-size: .82em; padding: 1px 8px; border-radius: 999px; background: #5a4a1e; color: #ffe9a8; font-weight: 700; white-space: nowrap; }
+/* 牌型標示太長（老闆 2026-11-28「黑桃同花順 +1 的 +1 被遮住」）：欄寬只有 --pill-w，長的名字整個疊到右邊的牌墩底下。
+   放得下照舊一行；放不下就在空白處換行（「+N」換到第二行），牌型名字本身不拆字（keep-all）。
+   老闆 2026-11-28 第二次「黑桃同花順和同花順沒對齊」：原本墩名靠左、短的標示撐滿欄寬、長的往左挪＝三種中心線都不一樣 →
+   墩名和標示都以欄位中線置中（.th-row-name align-items: center），標示固定一樣寬＝剛好放得下最長的名字「黑桃同花順」（5 個字＋左右 6px），
+   所以三墩的標示同寬、同一條中線；「+N」放不下就換到第二行。比欄寬多的那一點左右平均分掉（電腦版各約 1px、手機各約 5px，牌墩前有 10px 間隔），不碰到牌 */
+.th-type { white-space: normal; word-break: keep-all; text-align: center; box-sizing: border-box; width: calc(5em + 12px); padding-left: 6px; padding-right: 6px;
+  line-height: 1.2; display: flex; align-items: center; justify-content: center; min-height: calc(1.5em + 2px); }
+/* 行高收緊成 1.2：兩行時上下兩排的名字欄才不會碰在一起；一行時用 min-height 撐回原本的高度（全站行高 1.5＋上下 1px），字置中，跟原本一樣 */
+/* 換成兩行時名字欄比牌高一點：欄高最多一張牌高，多的平均伸進上下的間隔，那一排不會被撐高、牌墩不會跳（一行時本來就比牌矮，不受影響） */
+.th-row-name { max-height: var(--slot-h); justify-content: center; align-items: center; }
 .th-type.is-foul { background: var(--red); color: #fff; }
 .th-slots { display: flex; gap: var(--slot-gap); border-radius: 8px; outline: 2px solid transparent; outline-offset: 3px; justify-content: center; } /* 用 outline 標示，不佔版面高度 */
 .th-row-front .th-slots { margin-left: calc(var(--slot-w) + var(--slot-gap)); margin-right: calc(var(--slot-w) + var(--slot-gap)); } /* 頭墩 3 格置中在中墩上方 */
@@ -102,6 +112,12 @@
 .th-arr-lucky { position: absolute; left: 84px; top: 66px; width: 46px; display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 2; pointer-events: none; }
 .th-arr-lucky b { height: 16px; padding: 0 8px; border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 16px; color: #3a2606; background: linear-gradient(135deg, #ffe9a0, #e2b34a); white-space: nowrap; }
 .th-arr-lucky img { width: 46px; height: 64px; max-width: none; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255,236,160,.9), 0 0 12px rgba(255,214,110,.75); }
+/* 電腦版（老闆 2026-11-28「理牌的 UI 整體可以往下一點」）：原本上緣 8、下緣 22，內容偏上、下面空一塊；
+   上下都改 15＝整組（三墩、手牌、牌型按鈕、彩金、右欄倒數和按鈕）往下 7（乘上版面倍數），上下空白一樣。手機不變 */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .th-arr-stage { padding-top: 15px; padding-bottom: 15px; }
+  .th-arr-lucky { top: 73px; }
+}
 /* 金卡（點數和彩金牌一樣）：外面一圈光，原本的陰影保留（小宜 v15 §1） */
 .th-card-row.is-gold { box-shadow: 0 0 0 1px rgba(255,236,160,.85), 0 0 8px rgba(255,214,110,.55), 0 1px 4px rgba(0, 0, 0, .4); }
 .th-card-hand.is-gold { box-shadow: 0 0 0 1px rgba(255,236,160,.85), 0 0 8px rgba(255,214,110,.55), -2px 1px 4px rgba(0, 0, 0, .35); }
