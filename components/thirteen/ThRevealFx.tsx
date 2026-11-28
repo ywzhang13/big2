@@ -117,7 +117,7 @@ function PatternFxView({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step
   );
 }
 
-/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍出現、槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
+/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍出現在開槍那一家中墩正中間（老闆 2026-11-28，原本往對方推 78px）、0～0.12 從水平轉向對方、槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
 function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind: "gun" }>; elapsed: number; mySeat: number }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
   const from = POS_BY_OFFSET[(step.from - mySeat + 4) % 4], to = POS_BY_OFFSET[(step.to - mySeat + 4) % 4];
@@ -125,13 +125,14 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
     const s = stageScale(); // v8-A：特效尺寸跟著牌桌倍數放大
     const a = seatCenter(from) ?? tableCenter(), b = seatCenter(to) ?? tableCenter();
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
-    const push = 78 * s, gunW = 130 * s, gunH = gunW * 131 / 256; // 手槍放大（老闆 2026-11-18：可以大把一點）
+    const push = 0, gunW = 130 * s, gunH = gunW * 131 / 256; // 手槍放大（老闆 2026-11-18：可以大把一點）；槍身中心＝中墩中間（老闆 2026-11-28）
     const flip = Math.abs(ang) > Math.PI / 2 ? -1 : 1;
+    const deg = (ang * 180) / Math.PI, turn = ((flip < 0 ? 180 : 0) - deg + 540) % 360 - 180; // 出現時槍口水平（朝左或朝右），轉這麼多度對準對方
     const muzzle = push + 0.492 * gunW;                    // 槍口：槍身中心再往前（素材 fx-info：槍口 0.992、槍身中心 0.5）
     const muzzleY = -0.29 * gunH * flip;
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     const len = Math.max(20, dist - muzzle);
-    return { a, deg: (ang * 180) / Math.PI, flip, push, gunW, gunH, muzzle, muzzleY, len, beamH: Math.max(40 * s, len / 3) };
+    return { a, deg, turn, flip, push, gunW, gunH, muzzle, muzzleY, len, beamH: Math.max(40 * s, len / 3) };
   });
   if (!g) return null;
   const delay = { animationDelay: `${-elapsed}ms` };
@@ -142,7 +143,7 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
       <div className="th-fx-rot" style={rot} data-th-gun={`${step.from}-${step.to}`}>
         <div className="th-fx-gunbox" style={{ left: g.push }}>
           {/* 寬高都寫明（高照素材 256:131）：圖還沒載完時 translate(-50%,-50%) 也照對的大小算（老馬 2026-11-22，同大字偏下的原因） */}
-          <Pic name="gun" className="th-fx th-fx-gun" style={{ ...delay, width: g.gunW, height: g.gunH, ["--flip" as string]: g.flip }} />
+          <Pic name="gun" className="th-fx th-fx-gun" style={{ ...delay, width: g.gunW, height: g.gunH, ["--flip" as string]: g.flip, ["--turn" as string]: `${g.turn}deg` }} />
         </div>
       </div>
       <div className="th-fx-rot is-blend" style={rot}>
