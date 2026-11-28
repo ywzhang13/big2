@@ -47,13 +47,14 @@
   100% { transform: scale(1); opacity: 0; }
 }
 
-/* 打槍 1.0 秒（v4 §4）：手槍淡入放大 → 0.18 後座、槍口上揚 6° → 0.6～0.8 淡出 */
+/* 打槍 1.0 秒（v4 §4）：手槍淡入放大、同時從水平轉向對方（--turn，老闆 2026-11-28）→ 0.19 後座、槍口上揚 6° → 0.6～0.8 淡出 */
 .th-fx-gunbox, .th-fx-muzzle, .th-fx-beam { position: absolute; width: 0; height: 0; }
 .th-fx-gun { left: 0; top: 0; animation-name: th-gun; animation-duration: .8s; }
 @keyframes th-gun {
-  0% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(.6); opacity: 0; }
-  15% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; }
-  18% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; }
+  0% { transform: translate(-50%,-50%) rotate(var(--turn, 0deg)) scaleY(var(--flip)) scale(.6); opacity: 0; }
+  4% { opacity: 1; }
+  15% { transform: translate(-50%,-50%) rotate(0deg) scaleY(var(--flip)) scale(1); opacity: 1; }
+  19% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; } /* 火光 19% 出現那一刻槍還沒後座：火光正好在槍口（v2 手拿槍，老闆 2026-11-28；原本 18% 就開始後座） */
   22% { transform: translate(calc(-50% - 8px),-50%) scaleY(var(--flip)) rotate(-6deg); opacity: 1; }
   30% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; }
   60% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; }

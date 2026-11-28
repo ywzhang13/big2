@@ -105,9 +105,11 @@ export function rowDeltas(result: RoundResult, scoreRule?: ThReveal["scoreRule"]
   return out;
 }
 
-/** 打槍：誰打誰（照兩兩結算的順序） */
+/** 打槍：誰打誰。播放順序（老闆 2026-11-28「一家把該打的打完再換下一家」）：開槍的人照座位 0→1→2→3 輪，
+ *  同一家打的對手從他下家開始順時針（下家、對家、上家）。只看座位，四家視角拿到的順序一樣（兩兩結算的順序 0-1、0-2…會讓開槍的人跳來跳去） */
 export const gunsOf = (result: RoundResult) =>
-  result.pairs.filter((p) => p.gunner !== null).map((p) => ({ from: p.gunner!, to: p.gunner === p.a ? p.b : p.a }));
+  result.pairs.filter((p) => p.gunner !== null).map((p) => ({ from: p.gunner!, to: p.gunner === p.a ? p.b : p.a }))
+    .sort((x, y) => x.from - y.from || (x.to - x.from + 4) % 4 - (y.to - y.from + 4) % 4);
 
 export function buildTimeline(rv: Pick<ThReveal, "order" | "result">): { steps: Step[]; end: number } {
   const steps: Step[] = [{ kind: "start", t0: 0, dur: MS.startWord }];
