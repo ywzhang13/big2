@@ -1,5 +1,5 @@
-// 十三支打槍素材 v2（老闆 2026-11-28：漫畫風、黑手套握左輪；彈孔漫畫風）
-//   A1 手槍用 gun v2、彈孔用 hole v3，舊檔（gun v1、hole v2）原封不動留著（長期快取不能同名換內容）
+// 十三支打槍素材 v2（老闆 2026-11-28：漫畫風、黑手套握左輪）；彈孔照老闆 2026-11-29「彈孔不換」維持 hole v2（跟正式站一樣）
+//   A1 手槍用 gun v2、彈孔用 hole v2，程式不再引用 hole v3（v3 檔和清單那兩行留著，已登記的不動）；舊檔 gun v1 也留著
 //   A2 新檔手機版、電腦版都有，手機版每張 ≤120KB，而且都登記在 scripts/immutable-assets.json
 //   A3 GUN_MUZZLE 對準圖上的槍口：槍口點往後一點是槍管（不透明），往前一點是空的（透明）
 //   A4 GUN_ANCHOR 在槍身上（轉輪那一帶不透明），而且在槍口後面、同一高度附近
@@ -16,11 +16,12 @@ const pub = path.join(import.meta.dirname, "..", "public");
 const table = readFileSync(path.join(import.meta.dirname, "..", "components/thirteen/ThTable.tsx"), "utf8");
 const manifest = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "scripts/immutable-assets.json"), "utf8")) as Record<string, string>;
 
-const HOLE = ["/tiles/thirteen/fx/th-fx-hole.v3.m.webp", "/tiles/thirteen/fx/th-fx-hole.v3.d.webp"];
-ok(fxSrc("gun", "m").endsWith("th-fx-gun.v2.m.webp") && HOLE.every((h) => table.includes(`"${h}"`)), `A1 手槍 ${fxSrc("gun", "m")}、彈孔 hole.v3（ThTable）`);
-const OLD = ["gun.v1.m", "gun.v1.d", "hole.v2.m", "hole.v2.d"].map((n) => `/tiles/thirteen/fx/th-fx-${n}.webp`);
-ok(OLD.every((u) => manifest[u] && statSync(path.join(pub, u)).size > 0), "A1 舊檔 gun v1、hole v2 還在、還在清單裡");
-const NEW = [fxSrc("gun", "m"), fxSrc("gun", "d"), ...HOLE];
+const HOLE = ["/tiles/thirteen/fx/th-fx-hole.v2.m.webp", "/tiles/thirteen/fx/th-fx-hole.v2.d.webp"];
+const fxCode = readFileSync(path.join(import.meta.dirname, "..", "components/thirteen/ThRevealFx.tsx"), "utf8");
+ok(fxSrc("gun", "m").endsWith("th-fx-gun.v2.m.webp") && HOLE.every((h) => table.includes(`"${h}"`)) && ![table, fxCode].some((c) => c.includes("hole.v3")), `A1 手槍 ${fxSrc("gun", "m")}、彈孔 hole.v2（ThTable，跟正式站一樣；不再引用 hole.v3）`);
+const OLD = ["gun.v1.m", "gun.v1.d", "hole.v2.m", "hole.v2.d", "hole.v3.m", "hole.v3.d"].map((n) => `/tiles/thirteen/fx/th-fx-${n}.webp`);
+ok(OLD.every((u) => manifest[u] && statSync(path.join(pub, u)).size > 0), "A1 舊檔 gun v1、hole v2、hole v3 還在、還在清單裡（只是不用）");
+const NEW = [fxSrc("gun", "m"), fxSrc("gun", "d")];
 const sizes = NEW.map((u) => statSync(path.join(pub, u)).size);
 ok(NEW.every((u) => !!manifest[u]) && sizes.every((b, i) => !NEW[i].includes(".m.") || b <= 120 * 1024),
   `A2 新檔都登記、手機版 ≤120KB（${NEW.map((u, i) => `${path.basename(u)} ${Math.round(sizes[i] / 1024)}KB`).join("、")}）`);
@@ -37,7 +38,7 @@ for (const s of ["m", "d"] as const) {
   ok(g.px(ax, ay)[3] > 200 && GUN_ANCHOR[0] < GUN_MUZZLE[0] && Math.abs(GUN_ANCHOR[1] - GUN_MUZZLE[1]) < 0.15, `A4 ${s}：轉輪中心點在槍身上（α ${g.px(ax, ay)[3]}）`);
   ok(Math.abs(g.w / g.h - FX_AR.gun[0] / FX_AR.gun[1]) / (FX_AR.gun[0] / FX_AR.gun[1]) < 0.01, `A4 ${s}：FX_AR 長寬比一致（${g.w}×${g.h}）`);
 }
-for (const u of [fxSrc("gun", "m"), HOLE[0]]) {
+for (const u of [fxSrc("gun", "m")]) {
   const g = await alphaOf(u);
   const pts: [number, number][] = [[0, 0], [g.w - 1, 0], [0, g.h - 1], [g.w - 1, g.h - 1], [g.w / 2, 0], [g.w / 2, g.h - 1], [g.w - 1, g.h / 2]];
   if (!u.includes("gun")) pts.push([0, g.h / 2]); // 手槍左邊中間是手臂（漸淡），不算
