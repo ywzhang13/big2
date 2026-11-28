@@ -218,6 +218,8 @@ function HomeRunFx({ step, elapsed: elapsed0, mySeat, name, trial }: { step: Ext
  *  跪姿肩膀一直微微起伏 → 2.25 被打那一家的名字（灰白）→ 停到 4.5 → 4.5～5.0 淡出。方向照全壘打（mirrorFor）：鏡射版右家、對家觸發時整個畫面左右鏡射（人在右、大字在左），不翻轉版四家都人在左。
  *  位置、大小都是畫面寬高的比例（thReveal.css .th-ihr），四家看到同一個畫面（只差鏡射，跟全壘打一樣） */
 const IHR_HOLES: [number, number, number][] = [[0.3, 0.42, -18], [0.56, 0.58, 24], [0.78, 0.38, 70]]; // 三個彈孔在那組牌上的位置（寬、高的比例）和角度
+/** 雨的地面水花（老闆 2026-11-28「雨有點假」重做）：x%、y%（地面 76～97%）、週期秒、起點秒、大小 px；固定亂數（.tmp/rain/gen.py），不用每一格算 */
+const IHR_SPLASH: [number, number, number, number, number][] = [[33.8, 79.2, 0.88, -0.07, 16],  [37.6, 77.2, 0.8, -0.04, 15],  [10.4, 77.9, 0.76, -0.83, 11],  [24.5, 89.2, 1.02, -0.58, 15],  [93.8, 77.0, 0.98, -0.29, 12],  [14.8, 82.5, 0.96, -0.18, 17],  [62.8, 83.8, 0.82, -0.06, 11],  [22.9, 90.3, 0.76, -0.31, 17],  [45.7, 82.3, 0.95, -0.7, 13],  [56.8, 87.0, 0.99, -0.73, 13],  [94.2, 78.5, 0.76, -0.76, 12],  [49.0, 76.8, 0.88, -0.76, 17],  [84.5, 82.6, 0.9, -0.59, 17],  [46.0, 93.6, 1.02, -0.47, 18],  [9.6, 90.7, 0.87, -0.99, 20],  [30.2, 84.1, 0.88, -0.02, 16],  [19.5, 78.5, 0.58, -0.77, 12],  [26.8, 84.2, 0.99, -0.08, 15]];
 function InsideHrFx({ step, elapsed: elapsed0, mySeat, name, trial }: { step: Extract<Step, { kind: "insidehr" }>; elapsed: number; mySeat: number; name: string; trial: FxTrial }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
   const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
@@ -248,12 +250,17 @@ function InsideHrFx({ step, elapsed: elapsed0, mySeat, name, trial }: { step: Ex
           <Pic name="ihrfield" className="th-ihr-field" />
           <div className="th-ihr-lamp" style={delay} />
         </div>
-        <div className="th-ihr-rain" style={delay} />
+        {/* 雨：遠、中兩層在人物後面，近層在人物前面（大字、名字後面）；水花在地面 */}
+        <div className="th-ihr-rain"><i className="th-ihr-rl is-far" style={delay} /><i className="th-ihr-rl is-mid" style={delay} /></div>
         <div className="th-ihr-dim" style={delay} />
+        <div className="th-ihr-splash" style={delay}>{/* 壓暗層上面：被壓暗就幾乎看不到 */}
+          {IHR_SPLASH.map(([x, y, d, dl, sz], i) => <i key={i} className="th-ihr-sp" style={{ left: `${x}%`, top: `${y}%`, ["--d" as string]: `${d}s`, ["--dl" as string]: `${dl}s`, ["--s" as string]: `${sz}px` }} />)}
+        </div>
         <div className="th-ihr-figs">
           <Pic name="ihrstand" className="th-ihr-stand" style={delay} />
           <Pic name="ihrkneel" className="th-ihr-kneel" style={delay} />
         </div>
+        <div className="th-ihr-rain"><i className="th-ihr-rl is-near" style={delay} /></div>
         <div className="th-ihr-title">
           <Pic name="ihrword" className="th-ihr-word" style={delay} />
           <p className="th-ihr-name" data-th-ihr-name style={delay}>{shown}</p>
