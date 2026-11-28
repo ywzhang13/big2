@@ -21,7 +21,7 @@ for (const s of [".th-hr9 .th-hr9-field", ".th-hr9 .th-hr9-fw"]) {
 ok(/display: flex; align-items: center; justify-content: center/.test(rule(".th-hr9-title")) && /left: 75vw; top: 50vh/.test(rule(".th-hr9-title")), "C5 全壘打大字：外層在 (0.75W, 0.50H)（2026-11-28 打者靠中間，大字讓開 3vw）、flex 置中");
 ok(/\.th-hr9-batter \{ left: 10vw; bottom: -2vh;/.test(css) && /\.th-hr9-star \{ left: 64vw; top: 18vh;/.test(css) && /\.th-hr9-ballpath \{ --hl: 10vw; --hb: min\(92vh, 44vw\);[^}]*left: var\(--bx\); top: var\(--by\);/.test(css), "C6 打者靠中間（10vw，老闆 2026-11-28）、星星 64vw；球的起點跟著打者頭的右上方");
 // 打槍、集氣（老馬 2026-11-22 第二段）：這幾張還是用 translate(-50%) 系列（槍口火光要對準噴口、要保留角度），改成寬高都寫明，圖沒載完也照對的大小算
-ok(/className="th-fx th-fx-gun" style=\{\{ \.\.\.delay, width: g\.gunW, height: g\.gunH,/.test(tsx) && /gunH = gunW \* 131 \/ 256/.test(tsx), "C7 槍：寬高都寫明（高＝寬×131/256，素材比例）");
+ok(/className="th-fx th-fx-gun" style=\{\{ \.\.\.delay, width: g\.gunW, height: g\.gunH,/.test(tsx) && /gunH = gunW \* FX_AR\.gun\[1\] \/ FX_AR\.gun\[0\]/.test(tsx), "C7 槍：寬高都寫明（高＝寬×素材比例 FX_AR.gun；v2 手拿槍 2026-11-28，原本寫死 131/256）");
 ok(/\.th-fx-muzzle-img \{ width: calc\(112px \* var\(--th-s, 1\)\); height: calc\(112px \* var\(--th-s, 1\) \* 232 \/ 336\);/.test(css), "C8 槍口火光：寬高都寫明（336:232）");
 ok(/\.th-fx-charge \{[^}]*height: calc\(420px \* var\(--th-s, 1\) \* 893 \/ 1600\);/.test(css), "C9 集氣光：寬高都寫明（1600:893）");
 ok(/className="th-fx th-fx-ready" style=\{\{ \.\.\.delay, height: h\.readyH, width: \(h\.readyH \* FX_AR\.hrready\[0\]\) \/ FX_AR\.hrready\[1\] \}\}/.test(tsx) && !/\.th-fx-ready \{[^}]*width: auto/.test(css), "C10 集氣人物：寬高都寫明（照 FX_AR 素材比例）");
