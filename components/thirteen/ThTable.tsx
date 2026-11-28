@@ -34,7 +34,7 @@ const HOLE_AT = [[-42, -18], [34, 6], [-6, 38]];
  *  大彈孔 220 見方，三個橫排在畫面中段（左、中、右，彼此只疊一點），轉了角度外框也還在 844×390 裡（見 thReveal.css .th-hole-big） */
 const BIG_HOLE_AT = [[215, 185], [629, 205], [422, 190]];
 /** 彈孔：老闆 2026-11-18 新圖（去洋紅底、四邊羽化，沒有矩形外框）；三個孔各轉一個角度看起來不一樣 */
-const HOLE_SRC = "/tiles/thirteen/fx/th-fx-hole.v2.m.webp", HOLE_BIG_SRC = "/tiles/thirteen/fx/th-fx-hole.v2.d.webp";
+const HOLE_SRC = "/tiles/thirteen/fx/th-fx-hole.v3.m.webp", HOLE_BIG_SRC = "/tiles/thirteen/fx/th-fx-hole.v3.d.webp"; // v3＝老闆 2026-11-28 漫畫風彈孔（v2 留著，長期快取不能同名換內容）
 const HOLE_ROT = [0, 130, 250];
 
 function Seat({ rows, pos, played, holes, lucky }: { rows: RowView[]; pos: Pos; played: boolean[]; holes: number; /** 彩金牌點數：一樣的牌畫金卡 */ lucky: number | null }) {

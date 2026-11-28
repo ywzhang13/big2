@@ -47,14 +47,14 @@
   100% { transform: scale(1); opacity: 0; }
 }
 
-/* 打槍 1.0 秒（v4 §4）：手槍淡入放大、同時從水平轉向對方（--turn，老闆 2026-11-28）→ 0.18 後座、槍口上揚 6° → 0.6～0.8 淡出 */
+/* 打槍 1.0 秒（v4 §4）：手槍淡入放大、同時從水平轉向對方（--turn，老闆 2026-11-28）→ 0.19 後座、槍口上揚 6° → 0.6～0.8 淡出 */
 .th-fx-gunbox, .th-fx-muzzle, .th-fx-beam { position: absolute; width: 0; height: 0; }
 .th-fx-gun { left: 0; top: 0; animation-name: th-gun; animation-duration: .8s; }
 @keyframes th-gun {
   0% { transform: translate(-50%,-50%) rotate(var(--turn, 0deg)) scaleY(var(--flip)) scale(.6); opacity: 0; }
   4% { opacity: 1; }
   15% { transform: translate(-50%,-50%) rotate(0deg) scaleY(var(--flip)) scale(1); opacity: 1; }
-  18% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; }
+  19% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; } /* 火光 19% 出現那一刻槍還沒後座：火光正好在槍口（v2 手拿槍，老闆 2026-11-28；原本 18% 就開始後座） */
   22% { transform: translate(calc(-50% - 8px),-50%) scaleY(var(--flip)) rotate(-6deg); opacity: 1; }
   30% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; }
   60% { transform: translate(-50%,-50%) scaleY(var(--flip)) scale(1); opacity: 1; }
@@ -396,11 +396,13 @@
 /* ---- v8-B §7 彈孔（留到結算）：旁觀直徑 58；被打的人自己畫面上第一人稱大彈孔 240，停 0.6 秒後淡到 35% ---- */
 /* 彈孔：角度 --hr 放在 transform 裡（置中之後才轉，不會被甩出原位）。
    小彈孔放在出牌區 .th-blk 裡，要蓋掉「牌」的 img 規則（寬高、陰影、圓角、疊牌左邊距）——陰影轉了角度就是老闆看到的矩形／菱形邊 */
+/* 彈孔 v3（老闆 2026-11-28 漫畫風）：只有一張圖，三個用不同角度（ThTable HOLE_ROT）＋第二個左右翻面（--hf），看起來是三個不一樣的洞 */
+.th-hole[data-th-hole="1"], .th-hole-big[data-th-hole-big="1"] { --hf: -1; }
 .th-hole, .th-blk img.th-hole { position: absolute; width: 58px; height: 58px; max-width: none; margin: 0; box-shadow: none; border-radius: 0;
-  transform: translate(-50%, -50%) rotate(var(--hr, 0deg)); z-index: 8; pointer-events: none; animation: th-hole-in .2s ease-out both; }
-@keyframes th-hole-in { from { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scale(1.5); opacity: 0; } to { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scale(1); opacity: 1; } }
-.th-hole-big { position: absolute; width: 220px; height: 220px; max-width: none; transform: translate(-50%, -50%) rotate(var(--hr, 0deg)); z-index: 30; pointer-events: none; animation: th-hole-big 1s ease-out both; }
-@keyframes th-hole-big { 0% { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scale(1.5); opacity: 0; } 12% { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scale(1); opacity: 1; } 72% { opacity: 1; } 100% { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scale(1); opacity: .35; } }
+  transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scaleX(var(--hf, 1)); z-index: 8; pointer-events: none; animation: th-hole-in .2s ease-out both; }
+@keyframes th-hole-in { from { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scaleX(var(--hf, 1)) scale(1.5); opacity: 0; } to { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scaleX(var(--hf, 1)) scale(1); opacity: 1; } }
+.th-hole-big { position: absolute; width: 220px; height: 220px; max-width: none; transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scaleX(var(--hf, 1)); z-index: 30; pointer-events: none; animation: th-hole-big 1s ease-out both; }
+@keyframes th-hole-big { 0% { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scaleX(var(--hf, 1)) scale(1.5); opacity: 0; } 12% { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scaleX(var(--hf, 1)) scale(1); opacity: 1; } 72% { opacity: 1; } 100% { transform: translate(-50%, -50%) rotate(var(--hr, 0deg)) scaleX(var(--hf, 1)) scale(1); opacity: .35; } }
 .th-lab-sfx { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; font-size: 11px; color: #f3ead2; }
 .th-lab .th-lab-sfx button { height: 24px; padding: 0 6px; }
 .th-lab-sfx em { font-style: normal; opacity: .6; padding-left: 2px; }

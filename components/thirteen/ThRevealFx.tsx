@@ -17,7 +17,7 @@ const FX = "/tiles/thirteen/fx";
 const DESKTOP = "(min-width: 1100px) and (min-height: 700px)";
 
 /** 素材版本：去黑底實心的是 v2，其他 v1；大牌大字 v3＝老闆 2026-11-20 新圖（去背、四邊羽化，彩金三種是新增的；彩金牌外框 8-jp-frame 試過不加） */
-const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", homerun: "v2", ball: "v2", hrbatter: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；hrfield、hrstar、hrready 是 v1
+const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", homerun: "v2", ball: "v2", hrbatter: "v2", gun: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；gun v2＝老闆 2026-11-28 漫畫風黑手套握左輪（去背）；hrfield、hrstar、hrready 是 v1
 export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${VER[name] ?? "v1"}.${size}.webp`;
 /** 每張特效圖的長寬比（.m 的像素；.d 同比例，差不到 1%）。老馬 2026-11-22 修「大字只出現一半、偏到下半部」：
  *  特效的 CSS 只給寬、高跟著圖，動畫用 translate(-50%,-50%) 置中。圖還沒載完時高度是 0，iPhone Safari 在動畫開始那一刻
@@ -25,7 +25,7 @@ export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${V
  *  先給長寬比，圖還沒載完就有正確的高度。換素材時要一起改這裡（tests/_thirteen-fx-aspect.ts 會比對實際檔案） */
 export const FX_AR: Record<string, [number, number]> = {
   start: [1400, 515], chongsan: [990, 622], tiezhi: [1000, 551], tonghuashun: [1000, 372], wulong: [1000, 516],
-  jpchongsan: [1000, 529], jphulu: [1000, 532], jptiezhi: [1000, 490], gun: [256, 131], muzzle: [336, 232], bullet: [1024, 191],
+  jpchongsan: [1000, 529], jphulu: [1000, 532], jptiezhi: [1000, 490], gun: [440, 200], muzzle: [336, 232], bullet: [1024, 191],
   hole1: [144, 144], hole2: [144, 144], hole3: [144, 144], hole4: [144, 144], hrready: [458, 640], ball: [1200, 450], homerun: [1500, 562],
   burst: [1600, 893], fireworks: [1600, 893], hrfield: [1376, 768], hrbatter: [980, 1080], hrstar: [360, 360],
   ihrfield: [1376, 768], ihrstand: [640, 894], ihrkneel: [900, 1012], ihrword: [1500, 556],
@@ -117,7 +117,10 @@ function PatternFxView({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step
   );
 }
 
-/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍出現在開槍那一家中墩正中間（老闆 2026-11-28，原本往對方推 78px）、0～0.12 從水平轉向對方、槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
+/** 手拿槍 v2 上的兩個點（圖寬、圖高的比例，量自 th-fx-gun.v2）：轉輪中心＝放在中墩中間的點；槍口＝火光、子彈出發的點 */
+export const GUN_ANCHOR = [0.6757, 0.2727] as const;
+export const GUN_MUZZLE = [0.9613, 0.1785] as const;
+/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍（v2 手拿槍）的轉輪出現在開槍那一家中墩正中間（老闆 2026-11-28，原本往對方推 78px）、0～0.12 從水平轉向對方、槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
 function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind: "gun" }>; elapsed: number; mySeat: number }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
   const from = POS_BY_OFFSET[(step.from - mySeat + 4) % 4], to = POS_BY_OFFSET[(step.to - mySeat + 4) % 4];
@@ -125,14 +128,17 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
     const s = stageScale(); // v8-A：特效尺寸跟著牌桌倍數放大
     const a = seatCenter(from) ?? tableCenter(), b = seatCenter(to) ?? tableCenter();
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
-    const push = 0, gunW = 130 * s, gunH = gunW * 131 / 256; // 手槍放大（老闆 2026-11-18：可以大把一點）；槍身中心＝中墩中間（老闆 2026-11-28）
-    const flip = Math.abs(ang) > Math.PI / 2 ? -1 : 1;
+    // v2 手拿槍（老闆 2026-11-28）：整張圖含手和手臂，寬 210（乘牌桌倍數），槍身約佔右邊 55%
+    const gunW = 210 * s, gunH = gunW * FX_AR.gun[1] / FX_AR.gun[0];
+    const flip = Math.abs(ang) > Math.PI / 2 ? -1 : 1;     // 朝左打時上下翻回來，握把才會在下面（不會倒過來）
     const deg = (ang * 180) / Math.PI, turn = ((flip < 0 ? 180 : 0) - deg + 540) % 360 - 180; // 出現時槍口水平（朝左或朝右），轉這麼多度對準對方
-    const muzzle = push + 0.492 * gunW;                    // 槍口：槍身中心再往前（素材 fx-info：槍口 0.992、槍身中心 0.5）
-    const muzzleY = -0.29 * gunH * flip;
+    // 槍身中心（轉輪）對準中墩中間：圖的中心要往後、往下挪；翻面是繞圖中心上下翻，所以上下的挪法跟著 flip
+    const push = (0.5 - GUN_ANCHOR[0]) * gunW, lift = (0.5 - GUN_ANCHOR[1]) * gunH * flip;
+    const muzzle = (GUN_MUZZLE[0] - GUN_ANCHOR[0]) * gunW; // 槍口：從槍身中心往前
+    const muzzleY = (GUN_MUZZLE[1] - GUN_ANCHOR[1]) * gunH * flip;
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     const len = Math.max(20, dist - muzzle);
-    return { a, deg, turn, flip, push, gunW, gunH, muzzle, muzzleY, len, beamH: Math.max(40 * s, len / 3) };
+    return { a, deg, turn, flip, push, lift, gunW, gunH, muzzle, muzzleY, len, beamH: Math.max(40 * s, len / 3) };
   });
   if (!g) return null;
   const delay = { animationDelay: `${-elapsed}ms` };
@@ -141,8 +147,8 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
     <>
       {/* 三層各自一個轉向的容器：黑底的 screen 要掛在最外層（容器有 transform 會自成一組，掛在裡面的圖只會跟透明的容器疊，黑底就露出來） */}
       <div className="th-fx-rot" style={rot} data-th-gun={`${step.from}-${step.to}`}>
-        <div className="th-fx-gunbox" style={{ left: g.push }}>
-          {/* 寬高都寫明（高照素材 256:131）：圖還沒載完時 translate(-50%,-50%) 也照對的大小算（老馬 2026-11-22，同大字偏下的原因） */}
+        <div className="th-fx-gunbox" style={{ left: g.push, top: g.lift }}>
+          {/* 寬高都寫明（高照素材 FX_AR）：圖還沒載完時 translate(-50%,-50%) 也照對的大小算（老馬 2026-11-22，同大字偏下的原因） */}
           <Pic name="gun" className="th-fx th-fx-gun" style={{ ...delay, width: g.gunW, height: g.gunH, ["--flip" as string]: g.flip, ["--turn" as string]: `${g.turn}deg` }} />
         </div>
       </div>
