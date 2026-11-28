@@ -96,7 +96,7 @@ ok(insideHomeRunOf(fake([])) === null, "I1 沒有打槍 → 沒有");
   const files = names.flatMap((n) => (["m", "d"] as const).map((z) => fxSrc(n, z)));
   ok(files.every((f) => /\.v1\.[md]\.webp$/.test(f) && existsSync(`public${f}`) && !!reg[f]), `I5 8 個檔名有版本號、檔案存在、登記長期快取：${files.filter((f) => !reg[f]).join("、") || "全部"}`);
   ok(/s\.kind === "insidehr"\) return <InsideHrFx/.test(tsx) && /data-th-insidehr=/.test(tsx), "I5 特效層會畫場內全壘打");
-  ok(/\.th-ihr\.is-flip \.th-ihr-figs \{ transform: scaleX\(-1\); \}/.test(css) && /flip: fxOpts\(pos, trial\)\.flip/.test(tsx.slice(tsx.indexOf("function InsideHrFx"))), "I5 鏡射跟全壘打用同一個判斷（mirrorFor）");
+  ok(/\.th-ihr\.is-flip \.th-ihr-figs \{ transform: scaleX\(-1\); \}/.test(css) && /return fxOpts\(pos, trial\);/.test(tsx.slice(tsx.indexOf("function InsideHrFx"))), "I5 鏡射跟全壘打用同一個判斷（mirrorFor）");
   ok(/@keyframes th-ihr-out \{.*90% \{ opacity: 1; \} 100% \{ opacity: 0; \} \}/.test(css) && /\.th-ihr \{[^}]*animation: th-ihr-out 5s/.test(css), "I5 整段 5 秒、4.5～5.0 秒淡出");
   ok(/key: "insidehr", name: "場內全壘打"/.test(readFileSync("components/thirteen/ThFxLab.tsx", "utf8")), "I5 特效測試頁有「場內全壘打」按鈕");
 }
@@ -225,6 +225,30 @@ ok(insideHomeRunOf(fake([])) === null, "I1 沒有打槍 → 沒有");
   ok(!/:root\[data-th-/.test(css) && !/documentElement\.dataset/.test(tsx) && !/loadIhrSfx\(\)|loadHrAfter\(\)/.test(sfx.slice(sfx.indexOf("export function preloadSfx"), sfx.indexOf("/** 舊的十三支")))
     && /useRevealSfx\(tl\.steps, t, view\.me\?\.seat \?\? 0, rv\.result\.values\);/.test(reveal) && !/trial=/.test(reveal),
     "I10 試做樣式只用特效層上的 class（沒有掛在 <html> 的全域選擇器）；正式牌局的 ThReveal 不傳 trial、lab，預載也只載定案音檔");
+}
+
+// ---- I11 雨的方向（老闆 2026-11-28「雨的方向跳來跳去」）：四家、鏡射版都同一個風向，三層同方向 ----
+{
+  const css = readFileSync("components/thirteen/thReveal.css", "utf8");
+  const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] })).filter((x) => /\.th-ihr-(rain|rl)\b/.test(x.sel));
+  const tf = rules.filter((x) => /(^|[;\s])transform:/.test(x.body) && !/@keyframes|^\d|from|to/.test(x.sel));
+  ok(rules.length > 0 && !rules.some((x) => /is-flip/.test(x.sel)) && tf.length === 1 && /rotate\(12deg\)/.test(tf[0].body),
+    `I11 雨只有一個斜向（.th-ihr-rain rotate(12deg)），沒有任何鏡射版規則去翻雨：${tf.map((x) => x.sel).join("、")}`);
+  const falls = ["far", "mid", "near"].map((k) => { const i = css.indexOf(`@keyframes th-ihr-fall-${k} {`); return css.slice(i, css.indexOf("}\n", css.indexOf("to {", i)) + 1); });
+  ok(falls.every((f) => /from \{ transform: translateY\(0\); \} to \{ transform: translateY\(\d+px\); \}/.test(f)), "I11 三層都只往正下方移（外框轉 12°＝同一個斜向），只有速度、粗細不同");
+}
+
+// ---- I12 彈孔（老闆 2026-11-28「中三槍的人牌墩上有六個槍孔、最後三個一起跳出來」）：牌上的彈孔＝槍數，場內全壘打不另外加 ----
+{
+  const tsx = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
+  const ihrSrc = tsx.slice(tsx.indexOf("function InsideHrFx"), tsx.indexOf("/** names："));
+  ok(!/hole/i.test(ihrSrc.replace(/\/\/[^\n]*|\{\/\*[\s\S]*?\*\/\}/g, "")) && !/th-ihr-hole/.test(readFileSync("components/thirteen/thReveal.css", "utf8")), "I12 場內全壘打不再自己畫彈孔（程式和樣式都拿掉了）");
+  const rv = must("insidehr"), tl = T.buildTimeline(rv), ihr = tl.steps.find((s) => s.kind === "insidehr")!;
+  const guns = tl.steps.filter((s) => s.kind === "gun" && s.to === ihr.seat);
+  const at = (t: number) => T.frameAt(tl, t).shot[ihr.seat];
+  const hitTimes = guns.map((g) => g.t0 + 260);
+  ok(guns.length === 3 && at(ihr.t0) === 3 && at(ihr.t0 + ihr.dur - 1) === 3 && at(tl.end) === 3, `I12 被三家打槍那一家：牌上的彈孔＝${guns.length} 槍，場內全壘打開始、結束、亮牌結束都是 ${at(tl.end)} 個（不會變六個）`);
+  ok(hitTimes.every((h, i) => at(h - 1) === i && at(h) === i + 1), `I12 三個彈孔各自在中彈那一刻出現（${hitTimes.map((h) => (h / 1000).toFixed(2)).join("、")} 秒），不是一起跳出來`);
 }
 
 for (const r of results) console.log(r);
