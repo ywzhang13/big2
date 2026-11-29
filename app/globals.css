@@ -3,8 +3,11 @@
 
 :root {
   /* 安全區（iPhone 瀏海、底部橫條）：聊天圓鈕、十三支名牌內縮、結算底列都讀這三個（iPhone UI 規格 P1）；自動化瀏覽器沒有安全區，驗收時覆寫這三個變數模擬 */
-  --sa-l: env(safe-area-inset-left, 0px);
-  --sa-r: env(safe-area-inset-right, 0px);
+  /* --sa-l0／--sa-r0＝系統回報的原值；--sa-l／--sa-r 平常就等於原值（自動測試覆寫原值來模擬） */
+  --sa-l0: env(safe-area-inset-left, 0px);
+  --sa-r0: env(safe-area-inset-right, 0px);
+  --sa-l: var(--sa-l0);
+  --sa-r: var(--sa-r0);
   --sa-b: env(safe-area-inset-bottom, 0px);
   /* 偏好設定的顏色（lib/mahjong/prefs.ts 會覆寫）：牌背、桌布、外圈（牌面固定白色，不在這裡） */
   --mj-back-1: #4a8a5a; --mj-back-2: #2a6038; --mj-back-3: #1a4828;
@@ -27,10 +30,16 @@
   .mjm-portrait { display: flex; }
 }
 
+/* 麻將手機橫拿：iOS 左右安全區一樣寬（約 59），但動態島／瀏海只在一邊（老闆 2026-11-29 IMG_2529「右側空空的」）。
+   app/mahjong/page.tsx 依轉向角度在 <html> 標 data-mj-notch＝動態島在哪邊；沒有動態島那一側最多只留 10px，多出的寬度給牌桌。
+   只在麻將手機版橫拿時標；左右安全區 0 的機型（SE、8 Plus）min(0, 10)＝0，不變；桌機、其他遊戲不會有這個屬性 */
+html[data-mj-notch="left"] { --sa-r: min(var(--sa-r0), 10px); }
+html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
+
 .mjm-app {
   --gold: #C9A96E;
   --gold-l: #f0d68a;
-  --tile-hand-w: clamp(30px, calc((100dvw - var(--sa-l) - var(--sa-r) - 96px) / 18), 38px); /* 96（原 64）：右下讓出聊天圓鈕（iPhone UI 規格 P2）。規格寫 76，實量 17 張＋間距 30＋摸牌分隔 21 在 SE 會超出 4px，所以再多留 20 */
+  --tile-hand-w: clamp(30px, calc((100dvw - var(--sa-l0) - var(--sa-r0) - 96px) / 18), 38px); /* 用安全區原值：沒有動態島那一側收窄（html[data-mj-notch]）時牌不跟著變大，牌桌高度不變（老闆 2026-11-29） */ /* 96（原 64）：右下讓出聊天圓鈕（iPhone UI 規格 P2）。規格寫 76，實量 17 張＋間距 30＋摸牌分隔 21 在 SE 會超出 4px，所以再多留 20 */
   --tile-hand-h: calc(var(--tile-hand-w) * 1.36);
   --row-top: 57px; /* 左右家版面 2026-10-17：44→38、動作列 46→40；2026-11-21 換共用名牌（小宜 v1 §2-1）：38→46，對家名牌右上角的旗往上凸 8；2026-11-22 B1 名牌加高 6：46→54，對家名牌在 y 10、旗（top −10）剛好在畫面頂端 0，不被切掉 ；2026-11-22 再 54→57＋對家名牌下面留 3（.mjm-top .gp），名牌下緣離金框外那圈描邊 2px */
   --col-side: 88px; /* 2026-11-21：72→88（共用名牌 88 寬） */
@@ -47,7 +56,7 @@
      min(安全區×100, 安全區＋4)：沒有 home 條（安全區 0）時是 0，SE、桌機維持原樣 */
   /* 老闆 2026-11-29「舊版的改上下置中」：舊版 home 條那 27px（上 0、下 27）拆成上 13、下 14（安全區 21 時），牌桌高度跟 5px 版一樣。
      上＝max(0, 安全區−8)，安全區 0（Safari 有網址列、SE、桌機）時是 0，維持原樣 */
-  padding: min(calc(var(--sa-b) * 100), max(0px, calc(var(--sa-b) - 8px))) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: min(calc(var(--sa-b) * 100), max(0px, calc(var(--sa-b) - 8px))) var(--sa-r) 0 var(--sa-l);
   overflow: hidden;
   color: #fff;
   background: radial-gradient(ellipse at center, var(--mj-amb-1) 0%, var(--mj-amb-2) 60%, var(--mj-amb-3) 100%);
@@ -55,7 +64,7 @@
 
 /* 左上選單鈕 */
 .mjm-menu {
-  position: absolute; left: calc(6px + env(safe-area-inset-left)); top: 4px; z-index: 30;
+  position: absolute; left: calc(6px + var(--sa-l)); top: 4px; z-index: 30;
   width: 36px; height: 36px; border-radius: 50%;
   background: rgba(0,0,0,.45); border: 1px solid rgba(201,169,110,.3);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -63,7 +72,7 @@
 .mjm-menu::after { content: ""; position: absolute; inset: -4px; }
 .mjm-menu i { display: block; width: 14px; height: 1.5px; background: var(--gold-l); border-radius: 1px; }
 .mjm-menu-pop {
-  position: absolute; left: calc(6px + env(safe-area-inset-left)); top: 44px; z-index: 60;
+  position: absolute; left: calc(6px + var(--sa-l)); top: 44px; z-index: 60;
   min-width: 150px; padding: 6px; border-radius: 12px;
   background: linear-gradient(145deg, rgba(42,31,14,.98), rgba(15,14,8,.98));
   border: 1px solid rgba(201,169,110,.45); box-shadow: 0 8px 32px rgba(0,0,0,.6);
@@ -1194,7 +1203,7 @@ body {
 /* ===== 輪到你可以吃碰槓胡：金色橫幅（小宜 2026-10-17 方向 A，老闆修改：不顯示誰打出哪張、倒數只是提醒） =====
    position: fixed 疊層，底邊由 JS 對齊我的資訊列上緣；不動 .mjm-app 的 grid 和 --row-action */
 .mjm-claimbar { position: fixed; left: 0; right: 0; z-index: 70; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none;
-  padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  padding-left: var(--sa-l); padding-right: var(--sa-r); }
 .mjm-claimbar .bar {
   position: relative; display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 10px; pointer-events: auto;
   background: linear-gradient(180deg, rgba(201,169,110,.10) 0%, rgba(201,169,110,.26) 55%, rgba(201,169,110,.34) 100%);

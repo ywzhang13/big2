@@ -29,6 +29,7 @@ import { bigWinPlayed } from "@/lib/mahjong/bigWin";
 import { prefetchMeteorFx } from "@/components/mahjong/MeteorFx";
 import { prefetchZimoFx } from "@/components/mahjong/ZimoFx";
 import { isZimoFxNew } from "@/lib/mahjong/winShow";
+import { notchSideOf, currentAngle } from "@/lib/mahjong/notchSide";
 import { setBgWarmPaused } from "@/components/mahjong/FxBgWarm";
 import { useWinShow, WinShowLayer } from "@/hooks/useWinShow";
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
@@ -624,6 +625,27 @@ function RoomView({
   const spectateActive = !!roomId && state.status === "playing" && state.mySeat >= 0 && !closed;
   const spectateManage = useSpectateManage(roomId, state.myId, state.spectateTick, spectateActive);
   const isMobileLandscape = useMobileLandscape();
+  // 手機橫拿：在 <html> 標動態島在哪一邊，沒有動態島那一側的安全區收到 10px（app/globals.css html[data-mj-notch]）；轉向時馬上換邊，離開手機版就拿掉
+  useEffect(() => {
+    if (!isMobileLandscape) return;
+    const root = document.documentElement;
+    const apply = () => {
+      const side = notchSideOf(currentAngle(window));
+      if (side) root.dataset.mjNotch = side;
+      else delete root.dataset.mjNotch;
+    };
+    apply();
+    const so = window.screen?.orientation;
+    so?.addEventListener?.("change", apply);
+    window.addEventListener("orientationchange", apply);
+    window.addEventListener("resize", apply);
+    return () => {
+      so?.removeEventListener?.("change", apply);
+      window.removeEventListener("orientationchange", apply);
+      window.removeEventListener("resize", apply);
+      delete root.dataset.mjNotch;
+    };
+  }, [isMobileLandscape]);
   // 本場聊天清單：進房、重新整理時用歷史補齊（hook 要在下面任何 return 之前）
   const chatRetry = useMjChatFeed({ account: accountId, roomId: closed ? "" : roomId, roomCode: code, me: state.myId || null });
 

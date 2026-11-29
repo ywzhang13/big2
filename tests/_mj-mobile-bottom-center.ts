@@ -6,7 +6,7 @@ const css = readFileSync("app/globals.css", "utf8");
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 
-ok(css.includes("padding: min(calc(var(--sa-b) * 100), max(0px, calc(var(--sa-b) - 8px))) env(safe-area-inset-right) 0 env(safe-area-inset-left);"), "C1 .mjm-app 上方留白＝min(安全區×100, max(0, 安全區−8))");
+ok(css.includes("padding: min(calc(var(--sa-b) * 100), max(0px, calc(var(--sa-b) - 8px))) var(--sa-r) 0 var(--sa-l);"), "C1 .mjm-app 上方留白＝min(安全區×100, max(0, 安全區−8))（左右改讀 --sa-l／--sa-r，2026-11-29 填滿沒有動態島那側）");
 ok(css.includes(".mjm-hand { display: flex; align-items: flex-end; justify-content: center; padding: 8px 8px max(5px, calc(6px - var(--sa-b)), calc(var(--sa-b) - 7px)); }"), "C2 手牌下內距＝max(5, 6−安全區, 安全區−7)");
 ok(!/\.mjm-hand \{[^}]*padding-bottom/.test(css) && !/\.mjm-hand \{ padding: [^}]*\}/.test(css.replace(/\.mjm-hand \{ display: flex;[^}]*\}/, "")), "C3 沒有別的規則再改手牌下內距");
 
