@@ -42,20 +42,23 @@ ok(art.sizedCardUrl("/tiles/thirteen/card-back-tiger.v1.webp", false) === "/tile
 
 const css = readFileSync("components/thirteen/thRoom.css", "utf8");
 const hashes = JSON.parse(readFileSync("scripts/immutable-assets.json", "utf8")) as Record<string, string>;
-for (const k of ["dragon", "phoenix", "tiger", "tortoise"]) {
-  for (const suf of [".v2.webp", ".v2.m.webp"].map((x) => (k === "tiger" ? x.replace("v2", "v3") : x))) { // 白虎理牌換 v3（老闆 2026-11-26）
-    const url = `/tiles/thirteen/th-felt-${k}${suf}`;
-    const file = `public${url}`;
-    const big = !suf.includes(".m.");
-    ok(existsSync(file) && css.includes(`url("${url}")`) && !!hashes[url] && statSync(file).size < (big ? 160_000 : 40_000),
-      `F5 ${k}${suf}：檔案在、CSS 有引用、登記在長期快取清單、${big ? "桌機版 < 160KB" : "手機版 < 40KB"}`);
-  }
+// 理牌桌布 HD（老柯 2026-12-01，老闆反映糊）：手機桌機共用原圖解析度一張（龍鳳龜 1672×941、虎 1844×853），手機不再放大 2.7 倍
+const FELT_HD = { dragon: [".v3.webp", 1672], phoenix: [".v3.webp", 1672], tortoise: [".v3.webp", 1672], tiger: [".v4.webp", 1844] } as const;
+for (const [k, [suf, w]] of Object.entries(FELT_HD)) {
+  const url = `/tiles/thirteen/th-felt-${k}${suf}`;
+  const file = `public${url}`;
+  const buf = existsSync(file) ? readFileSync(file) : Buffer.alloc(0);
+  ok(buf.length > 30 && buf.toString("ascii", 12, 16) === "VP8 " && buf.readUInt16LE(26) === w
+    && css.includes(`url("${url}")`) && !!hashes[url] && buf.length <= 250_000,
+    `F5 ${k}${suf}：原圖寬 ${w}、CSS 有引用、登記在長期快取清單、≤ 250KB（手機也能接受）`);
+  const old = k === "tiger" ? "tiger.v3" : `${k}.v2`;
+  ok(!css.includes(`th-felt-${old}.webp`) && !css.includes(`th-felt-${old}.m.webp`) && existsSync(`public/tiles/thirteen/th-felt-${old}.m.webp`),
+    `F5b ${k}：理牌不再用舊的 ${old}（960 寬 .m 會糊）；.m 檔留著給選單縮圖`);
 }
 ok(/:root\[data-th-felt-img\]\s*\{\s*--th-felt-bg:\s*var\(--th-felt-img\) var\(--th-felt-pos, center top\) \/ cover no-repeat,\s*radial-gradient/.test(css),
   "F6 圖預設對齊上緣置中（v2 神獸頭在上緣中間偏右），下面墊同色系漸層：圖還沒載好時不會閃白");
-ok(/:root\[data-th-felt="gray"\][^}]*th-felt-tiger\.v3\.m\.webp[^}]*--th-felt-pos: right top;/.test(css), "M0b 白虎 v3（2.16:1）靠右對齊：16:9 畫面裁左邊，虎頭落在倒數左邊");
-ok(/@media \(min-width: 1100px\) and \(min-height: 700px\)\s*\{\s*:root \{ --th-felt-img: url\("\/tiles\/thirteen\/th-felt-dragon\.v2\.webp"\)/.test(css),
-  "F7 桌機（寬 ≥1100 且高 ≥700）用大圖，其他用手機小圖");
+ok(/:root\[data-th-felt="gray"\][^}]*th-felt-tiger\.v4\.webp[^}]*--th-felt-pos: right top;/.test(css), "M0b 白虎 v4（同 v3 圖，2.16:1）靠右對齊：16:9 畫面裁左邊，虎頭落在倒數左邊");
+ok(!/@media[^{]*\{\s*:root \{ --th-felt-img/.test(css), "F7 手機、桌機不再分大小圖（都用原圖解析度那一張）");
 ok(!css.includes("th-felt-suits"), "F8 舊的花色底紋不再疊在神獸圖上");
 // 桌墊（打牌、亮牌畫面）：貼在舞台 .th-table 上、拉滿 100%×100%，舞台外用最外圈暗底；圖在牌面之後才掛
 ok(!css.includes("th-felt-tiger.v2"), "M0 理牌的白虎換成 v3，舊的 v2 不再引用");

@@ -14,19 +14,14 @@
    選的款式記在本機（feltTheme.ts），掛在 <html data-th-felt>；key 沿用舊的，玩家原本選的款式不用重選。
    --th-c1～c3＝從各張圖取的中心／中段／邊緣色：圖載好之前先顯示同色系的放射漸層，不會閃白。
    圖在牌面之後才載入：feltTheme.ts 等畫面上的牌面載完才在 <html> 加 data-th-felt-img，這時才把圖放上去（CSS 背景圖沒套用就不會下載）。
-   手機用 960 寬的 .m 版，桌機（寬 ≥1100 且高 ≥700）用 1672 寬原圖。
+   手機和桌機共用同一張原圖解析度（龍鳳龜 1672×941、虎 1844×853，q85）：老闆 2026-12-01 反映理牌桌布糊，舊的手機 .m 只有 960 寬，852 寬 3 倍密度要放大 2.7 倍。
+   原圖就這麼大（生圖原檔沒有更大的），所以 v3／虎 v4 是同一張圖重壓、不是新圖；舊的 v2／虎 v3 檔留著（ThFeltMenu 縮圖還在用 .m）。
    v2（老闆 2026-11-26 重生，照小宜禁區圖）：神獸頭在上緣中間偏右（x 約 58～76%、y 0～22%），對齊 center top：畫面比圖寬（手機橫拿）時只裁下緣、頭的橫向位置不變 */
-:root { --th-c1: #3BAD5C; --th-c2: #07602F; --th-c3: #034D26; --th-felt-img: url("/tiles/thirteen/th-felt-dragon.v2.m.webp"); }
-:root[data-th-felt="wine"] { --th-c1: #D5262D; --th-c2: #800A17; --th-c3: #640410; --th-felt-img: url("/tiles/thirteen/th-felt-phoenix.v2.m.webp"); }
-:root[data-th-felt="gray"] { --th-c1: #646464; --th-c2: #39383B; --th-c3: #2E2E2F; --th-felt-img: url("/tiles/thirteen/th-felt-tiger.v3.m.webp");
-  --th-felt-pos: right top; } /* 白虎理牌 v3（老闆 2026-11-26 換圖，1844×853＝2.16:1）：16:9 畫面會裁左右，靠右對齊讓虎頭落在倒數左邊（置中時 667、1920 寬倒數會壓到虎臉） */
-:root[data-th-felt="blue"] { --th-c1: #1980A0; --th-c2: #024260; --th-c3: #012F4A; --th-felt-img: url("/tiles/thirteen/th-felt-tortoise.v2.m.webp"); }
-@media (min-width: 1100px) and (min-height: 700px) {
-  :root { --th-felt-img: url("/tiles/thirteen/th-felt-dragon.v2.webp"); }
-  :root[data-th-felt="wine"] { --th-felt-img: url("/tiles/thirteen/th-felt-phoenix.v2.webp"); }
-  :root[data-th-felt="gray"] { --th-felt-img: url("/tiles/thirteen/th-felt-tiger.v3.webp"); }
-  :root[data-th-felt="blue"] { --th-felt-img: url("/tiles/thirteen/th-felt-tortoise.v2.webp"); }
-}
+:root { --th-c1: #3BAD5C; --th-c2: #07602F; --th-c3: #034D26; --th-felt-img: url("/tiles/thirteen/th-felt-dragon.v3.webp"); }
+:root[data-th-felt="wine"] { --th-c1: #D5262D; --th-c2: #800A17; --th-c3: #640410; --th-felt-img: url("/tiles/thirteen/th-felt-phoenix.v3.webp"); }
+:root[data-th-felt="gray"] { --th-c1: #646464; --th-c2: #39383B; --th-c3: #2E2E2F; --th-felt-img: url("/tiles/thirteen/th-felt-tiger.v4.webp");
+  --th-felt-pos: right top; } /* 白虎理牌 v3／v4（老闆 2026-11-26 換圖，1844×853＝2.16:1）：16:9 畫面會裁左右，靠右對齊讓虎頭落在倒數左邊（置中時 667、1920 寬倒數會壓到虎臉） */
+:root[data-th-felt="blue"] { --th-c1: #1980A0; --th-c2: #024260; --th-c3: #012F4A; --th-felt-img: url("/tiles/thirteen/th-felt-tortoise.v3.webp"); }
 :root { --th-felt-bg: radial-gradient(ellipse 80% 90% at 50% 46%, var(--th-c1) 0%, var(--th-c2) 60%, var(--th-c3) 100%); }
 :root[data-th-felt-img] { --th-felt-bg: var(--th-felt-img) var(--th-felt-pos, center top) / cover no-repeat,
   radial-gradient(ellipse 80% 90% at 50% 46%, var(--th-c1) 0%, var(--th-c2) 60%, var(--th-c3) 100%); }
