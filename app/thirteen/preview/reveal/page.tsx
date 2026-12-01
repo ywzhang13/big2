@@ -4,6 +4,7 @@
 //   &final=1  當成整場最後一局（結算按鈕是「看總結算」，再進總結算）
 //   &unused=1 每家多帶 3 張沒用到的牌（照老柯 v4 的 unusedCards：本局結算最右邊那組）
 //   &lucky=9S 這一局的彩金牌（只看畫面：中央看板、金卡、本局結算；牌型照預覽牌局原本算的）
+//   &seat=2   從哪一家看（0～3，預設 0）：讓四個座位都能當畫面上的開槍者（老柯 2026-12-01 量打槍錨點）
 //   &v5=1     （要同時有 lucky）照 v5 房用真的計分引擎重算這一局：本局結算左欄會有「彩金分」一行（老馬 2026-11-20）
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -21,6 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const one = (k: string) => (Array.isArray(q[k]) ? q[k]![0] : (q[k] as string | undefined));
   const rv = buildCase(one("case") ?? "normal");
   if (!rv) notFound();
+  const seat = Math.min(3, Math.max(0, Number(one("seat") ?? 0) || 0));
   const used = new Set(rv.arrangements.flatMap((a) => [...a.front, ...a.middle, ...a.back].map((c) => c.id)));
   const left = buildDeck().filter((c) => !used.has(c.id)); // 52 張發完剩 13 張：每家拿 3 張當沒用到的牌
   const unusedCards = one("unused") === "1" ? [0, 1, 2, 3].map((s) => left.slice(s * 3, s * 3 + 3)) : undefined;
@@ -29,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (one("v5") === "1" && luckyCard) {
     const result = scoreRound(rv.arrangements, "v5", luckyCard.rank);
     return <ThRevealPreview rv={{ ...rv, result, stats: handStats(result, "v5"), order: revealOrder(rv.arrangements, "v5", luckyCard.rank), playerScores: result.totals, scoreRule: "v5",
-      over: one("final") === "1", unusedCards, luckyCard }} />;
+      over: one("final") === "1", unusedCards, luckyCard }} mySeat={seat} />;
   }
-  return <ThRevealPreview rv={{ ...rv, over: one("final") === "1", unusedCards, luckyCard }} />;
+  return <ThRevealPreview rv={{ ...rv, over: one("final") === "1", unusedCards, luckyCard }} mySeat={seat} />;
 }
