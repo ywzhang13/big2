@@ -134,11 +134,22 @@ export function useBgm(scene: BgmScene | null): void {
 }
 /** useBgm 的本體（單元測試直接呼叫）：登記這個元件要播哪一首 */
 export function setBgmClaim(id: symbol, scene: BgmScene | null): void { claims.set(id, scene); apply(); }
-/** 元件卸載：拿掉登記；最後一個也走了就取消預載（審伯建議） */
+/** 最後一個元件卸載後，等多久還沒人登記才停（換頁的空檔） */
+export const DROP_GRACE_MS = 300;
+let dropTimer: ReturnType<typeof setTimeout> | null = null;
+/** 元件卸載：拿掉登記；最後一個也走了就取消預載（審伯建議）
+ *  最後一個卸載多半是換頁（首頁點入口卡進三款大廳）：舊頁先卸載、新頁才登記，中間沒人要播。
+ *  先不停，等 DROP_GRACE_MS 還沒人登記才淡出；新頁要的是同一首（A）就接著播、不從頭（老闆 2026-12-02「大廳沒背景音樂」） */
 export function dropBgmClaim(id: symbol): void {
   claims.delete(id);
-  if (claims.size === 0 && prefetchTimer) { clearTimeout(prefetchTimer); prefetchTimer = null; }
-  apply();
+  if (claims.size > 0) { apply(); return; }
+  if (dropTimer) clearTimeout(dropTimer);
+  dropTimer = setTimeout(() => {
+    dropTimer = null;
+    if (claims.size > 0) return; // 新頁已經登記（setBgmClaim 自己會 apply）
+    if (prefetchTimer) { clearTimeout(prefetchTimer); prefetchTimer = null; }
+    apply();
+  }, DROP_GRACE_MS);
 }
 
 // ---------------- 播放 ----------------

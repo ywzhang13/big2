@@ -106,9 +106,20 @@ ok(starts("D") === 1, "R1 回復預設（開關打開、音量回 35）：不重
 B.setBgmClaim(id, "lobby"); await flush(); B.setBgmClaim(id, "game"); await flush(); B.setBgmClaim(id, "end"); await flush();
 ok(starts("D") === 2, "R1 離開結算、下一場的總結算：照樣播 D（第 2 次）");
 
+// 換頁（首頁→三款大廳，老闆 2026-12-02）：舊頁卸載、新頁再登記同一首 A：接著播，不從頭
+const grace = () => new Promise((r) => setTimeout(r, B.DROP_GRACE_MS + 50));
+B.setBgmClaim(id, "lobby"); await flush();
+const aBefore = starts("A");
+ok(playing() === "A", "前置：大廳播 A");
+const id2 = Symbol("next-page");
+B.dropBgmClaim(id); B.setBgmClaim(id2, "lobby"); await flush(); await grace();
+ok(playing() === "A" && starts("A") === aBefore, "換頁 首頁→遊戲大廳（都要 A）：A 接著播，沒有從頭（開始次數不變）");
+
 // 最後一個元件卸載：取消預載計時器（不會在 8 秒後還下載）
-B.dropBgmClaim(id); await flush();
-ok(playing() === "", "卸載最後一個元件：音樂淡出");
+B.dropBgmClaim(id2); await flush();
+ok(playing() === "A", "卸載最後一個元件：換頁空檔內先不停");
+await grace();
+ok(playing() === "", "卸載最後一個元件：空檔過了還沒人登記，音樂淡出");
 
 console.log(results.join("\n"));
 process.exit(results.some((r) => r.startsWith("❌")) ? 1 : 0);
