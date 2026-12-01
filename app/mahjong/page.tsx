@@ -35,6 +35,7 @@ import { useWinShow, WinShowLayer } from "@/hooks/useWinShow";
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import { useTableSounds, useTableVoice } from "@/hooks/useTableSounds";
+import { mahjongIsLastGame, useBgm } from "@/lib/bgm";
 import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
@@ -357,6 +358,8 @@ export default function MahjongPage() {
 
   // 沒登入：大廳／房號連結都先擋登入閘門（只有 LINE 登入；從 ?guest=1 進來的分頁改成遊客的測試密碼）
   const inRoom = screen === "room" && !!roomCode;
+  // 背景音樂（lib/bgm.ts）：牌桌那層（RoomView）掛著時交給它，其他畫面（登入、大廳、開房、加入）播大廳 A
+  useBgm(screen === "room" && auth.status === "in" && !!auth.user && auth.pairedAs === null ? null : "lobby");
   if (auth.status !== "in" || !auth.user) {
     return (
       <div className="mjl mjl-lobby flex-1 bg-[#0f2a1a]">
@@ -712,6 +715,12 @@ function RoomView({
   });
   // 牌桌配音：打牌唸牌名，吃、碰、槓、胡、自摸唸動作（老闆 2026-11-26；音量、靜音跟互動音效同一個設定）
   useTableVoice({ roomId: closed ? "" : roomId, hand: `${state.roundInfo?.currentRound}-${state.roundInfo?.currentGame}-${state.roundInfo?.dealerConsecutive}`, snap: voiceSnapshotOf(state) });
+
+  // 背景音樂（lib/bgm.ts）：等人、取名、房間已關播大廳 A；牌局 B，最後一圈最後一局（含連莊）C；
+  // 整場打完、末局胡牌演出播完出總結算時 D 一次
+  useBgm(state.gameOver && (state.status === "finished" || !!closed) ? (winShowHoldResult ? "final" : "end")
+    : (closed || !nameReady || state.status === "waiting") ? "lobby"
+    : mahjongIsLastGame(state.roomSettings?.totalRounds, state.roundInfo) ? "final" : "game");
 
   // 房間已關閉：整場打完的最終結算畫面本身就有「回大廳」，其他情況（解散、重新整理、
   // 用房號加入已刪的房）顯示「這場已結束」

@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { DEFAULT_PREFS, setPrefs, usePrefs } from "@/lib/mahjong/prefs";
 import { CloseIcon, SpeakerIcon } from "@/components/mahjong/MjIcons";
 import { canVibrate, setVibrateOn, useVibrateOn } from "./vibrate";
+import { setBgmOn, useBgmOn } from "@/lib/bgm";
 import "./gamePrefsPanel.css";
 
 /** 色塊單選（十三支桌布、麻將牌背／桌布） */
@@ -94,24 +95,30 @@ export function GamePrefsCard({ onClose, tabs, game }: { onClose: () => void; ta
   );
 }
 
-/** 聲音頁「回復預設」：兩條音量、靜音、自動播放回預設，震動改回開 */
+/** 聲音頁「回復預設」：兩條音量、靜音、自動播放回預設，震動、背景音樂改回開 */
 function resetSound() {
   const d = DEFAULT_PREFS;
   setPrefs({ voiceVol: d.voiceVol, voiceMuted: d.voiceMuted, fxVol: d.fxVol, fxMuted: d.fxMuted, autoVoice: d.autoVoice });
   setVibrateOn(true);
+  setBgmOn(true);
 }
 
-/** 聲音頁（三款一樣）：語音、互動音效兩條音量，最下面「收到語音時自動播放」和「震動」並排 */
+/** 聲音頁（三款一樣）：語音、互動音效兩條音量，背景音樂開關，最下面「收到語音時自動播放」和「震動」並排 */
 function SoundTab() {
   const p = usePrefs();
   const vib = useVibrateOn();
   const can = canVibrate();
+  const bgm = useBgmOn();
   return (
     <>
       <VolumeRow id="voice" label="語音" vol={p.voiceVol} muted={p.voiceMuted} onVol={(v) => setPrefs({ voiceVol: v })} onMute={(m) => setPrefs({ voiceMuted: m })} />
       <p className="gpp-cap">玩家傳的語音訊息。</p>
       <VolumeRow id="fx" label="互動音效" mark vol={p.fxVol} muted={p.fxMuted} onVol={(v) => setPrefs({ fxVol: v })} onMute={(m) => setPrefs({ fxMuted: m })} />
       <p className="gpp-cap">出牌聲、提醒聲、牌型配音、特效、互動道具。70% 是原本的大小，再往右會放大。</p>
+      {/* 背景音樂（lib/bgm.ts）：只有開關，只存這台裝置；關掉不影響上面兩條 */}
+      <div className="gpp-pair">
+        <SwitchRow id="bgm" name="背景音樂" on={bgm} onChange={setBgmOn} />
+      </div>
       <div className="gpp-pair">
         <SwitchRow id="autovoice" name="收到語音時自動播放" on={p.autoVoice} onChange={(on) => setPrefs({ autoVoice: on })} />
         <SwitchRow id="vibrate" name="震動" on={vib && can} disabled={!can} note={can ? undefined : "這台裝置不支援震動"} onChange={setVibrateOn} />
