@@ -6,7 +6,6 @@
 // 房卡第二批（小宜〈房卡 v1.2〉2-4、第 3 節）：被暫停時按鈕上面紅條「帳號已暫停」、建立／加入變灰不能按；「歷史紀錄」進總大廳紀錄的十三支頁籤
 import LobbyStage from "@/components/lobby/LobbyStage";
 import { useState } from "react";
-import Link from "next/link";
 import { CreateRoomShell, JoinByCode, parseCustom, type LobbySection } from "@/components/gameLobby/GameLobby";
 import { makeCard } from "@/lib/thirteen";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
@@ -49,7 +48,7 @@ export function ThBrand() {
   );
 }
 
-export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onHome }: {
+export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onHome, onRecords }: {
   user: MjAuthUser;
   onSignOut: () => void;
   busy: boolean;
@@ -61,6 +60,8 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
   onJoin: (code: string, name: string) => void;
   onResume: (code: string) => void;
   onHome: () => void;
+  /** 歷史紀錄：頁內換頁（router.push），背景音樂不從頭 */
+  onRecords?: () => void;
 }) {
   const [screen, setScreen] = useState<"home" | "create" | "join">("home");
   // 自動換新版（lib/autoUpdate.ts，審伯 R1）：建立、加入房間的表單開著時不能重新整理（會清掉填到一半的暱稱、房號、開房設定）
@@ -91,8 +92,9 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
           {sus && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
           <button onClick={() => setScreen("create")} disabled={sus} className={`mjl-btn primary${sus ? " rc-lock" : ""}`}>建立房間</button>
           <button onClick={() => setScreen("join")} disabled={sus} className={`mjl-btn second${sus ? " rc-lock" : ""}`}>加入房間</button>
-          {/* 頁內換頁（Link）：背景音樂 A 接著播、不從頭（整頁重新載入會從頭播） */}
-          <Link href="/records?game=thirteen" className="mjl-btn ghost text-center" data-th-records>歷史紀錄</Link>
+          {/* 頁內換頁（頁面用 router.push）：背景音樂 A 接著播、不從頭（整頁重新載入會從頭播）；沒給 onRecords 就照舊整頁換 */}
+          <a href="/records?game=thirteen" className="mjl-btn ghost text-center" data-th-records
+            onClick={(e) => { if (onRecords && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onRecords(); } }}>歷史紀錄</a>
           <button onClick={onHome} className="mjl-foot">返回首頁</button>
         </div>
         {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}

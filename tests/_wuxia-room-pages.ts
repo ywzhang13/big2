@@ -84,7 +84,7 @@ ok(/className="mjl mjl-rec lb-rec"/.test(hp) && /<LobbyBackdrop bg=\{LOBBY_BG\.c
 ok(/className="mjl mjl-rec lb-rec"/.test(mr) && /<LobbyBackdrop bg=\{LOBBY_BG\.mahjong\} shade="list" \/>/.test(mr), "R2 麻將大廳的歷史紀錄：麻將大廳背景、同一套樣式");
 ok(/useBgm\("lobby"\)/.test(hp), "R3 總大廳歷史紀錄播大廳曲 A（換頁空檔內接著播、不從頭）");
 const th = readFileSync("components/thirteen/ThLobby.tsx", "utf8");
-ok(/<Link href="\/records\?game=thirteen"/.test(th) && !/<a href="\/records/.test(th), "R4 十三支大廳進歷史紀錄是頁內換頁（Link），A 不從頭");
+ok(/onRecords\(\)/.test(th) && /onRecords=\{\(\) => router\.push\("\/records\?game=thirteen"\)\}/.test(readFileSync("app/thirteen/page.tsx", "utf8")), "R4 十三支大廳進歷史紀錄是頁內換頁（router.push），A 不從頭");
 
 // ---------- C ----------
 const css = readFileSync("components/gameLobby/gameLobby.css", "utf8") + readFileSync("components/lobby/lobby.css", "utf8").slice(readFileSync("components/lobby/lobby.css", "utf8").indexOf("---------- 歷史紀錄"));

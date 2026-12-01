@@ -132,7 +132,8 @@ input.gl-opt { cursor: text; }
 @keyframes gl-in { from { opacity: 0; transform: scale(.96); } }
 
 /* 對話框（踢人確認；樣式同開局確認框） */
-.gl-dmask { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+/* 對話框也會蓋在遊戲大廳上（被踢的人的「你已被請出房間」，不在 .gl 裡）：按鈕用到的變數在這裡也定義 */
+.gl-dmask { --h: 48px; --r: 12px; --fs: 16px; --gl-gold: linear-gradient(180deg, #E3C27A, #C9A14A); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .gl-dlg {
   box-sizing: border-box; width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 20px 20px 18px; border-radius: 18px; text-align: center; color: #FFF6E0;
   background: linear-gradient(160deg, #2A180E, #150B06); border: 1px solid rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1);

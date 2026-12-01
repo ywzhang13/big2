@@ -352,7 +352,8 @@ function ThirteenScreens() {
   if (!join || !view) {
     if (join || (busy && hashRoom())) return <div className="th-room th-loading">進入房間中…</div>;
     return <><ThLobby user={auth.user!} onSignOut={auth.signOut} busy={busy} error={error} resume={resume} nameInit={initialName(storedName(), lineName)}
-      onCreate={doCreate} onJoin={(code, name) => void doJoin(code, name, true)} onResume={(code) => void doJoin(code, autoName())} onHome={goHome} />{blockedDialog}{kickedDialog}</>;
+      onCreate={doCreate} onJoin={(code, name) => void doJoin(code, name, true)} onResume={(code) => void doJoin(code, autoName())} onHome={goHome}
+      onRecords={() => router.push("/records?game=thirteen")} />{blockedDialog}{kickedDialog}</>;
   }
 
   if (view.status === "waiting") {
