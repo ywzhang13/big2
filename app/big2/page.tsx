@@ -19,6 +19,7 @@ import { calculateScore } from "@/lib/scoring";
 import GameMenu from "@/components/gamePrefs/GameMenu";
 import { useGamePrefsAccount, useSessionAuth } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
+import { useBgm } from "@/lib/bgm";
 
 // 等人畫面上「某某 取消了對戰」那條提示：共用的 .stc-note 固定在畫面頂端，大老二的等人畫面在手機上標題就在最上面，會被蓋住；
 // 這裡改成排在標題上面、跟著版面走（只改大老二，十三支、麻將照舊）
@@ -146,6 +147,9 @@ export default function Home() {
   function backToLobby() {
     window.location.href = "/";
   }
+
+  // 背景音樂（lib/bgm.ts）：牌桌那層（RoomView）掛著時交給它，大廳、開房、加入播大廳 A
+  useBgm(screen === "room" ? null : "lobby");
 
   // ─── Home / Create / Join screens ───
   if (screen !== "room") {
@@ -345,6 +349,10 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
   // 自動換新版（lib/autoUpdate.ts big2RoomSafe）：確定等人（拿到房間資料、沒有開局確認）、這局結束、房間已關才重新整理；取名中、出牌中不動
   useAutoUpdate(big2RoomSafe({ nameReady, inRoom: stateLoaded && state.players.some((p) => p.id === state.myId), status: state.status,
     confirming: !!confirm.startConfirm, closed: !!closed }));
+
+  // 背景音樂（lib/bgm.ts）：等人、取名、房間已關播大廳 A；出牌中 B；一局打完的結算 D 一次。
+  // 大老二沒有「總局數」（每局打完四家同意就開下一局），所以沒有最後一局 C
+  useBgm(closed || !nameReady || state.status === "waiting" ? "lobby" : state.status === "finished" ? "end" : "game");
 
   if (closed) return <RoomClosed info={closed} onGoHome={onGoHome} />;
 

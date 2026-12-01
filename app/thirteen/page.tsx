@@ -28,6 +28,7 @@ import { apiJson, useThirteenRoom, type ThGameView, type ThJoin } from "@/compon
 import { cardSrc, deckSrcs } from "@/components/thirteen/cardArt";
 import { warmImages } from "@/lib/perf/tableFirst";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
+import { thirteenIsLastHand, useBgm } from "@/lib/bgm";
 import { useAutoUpdate } from "@/lib/autoUpdate";
 import "@/components/thirteen/thRoom.css";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
@@ -227,6 +228,13 @@ function ThirteenScreens() {
   // 自動換新版（lib/autoUpdate.ts）：大廳（邀請取名、送出中不算；建立／加入表單由 ThLobby 回報不安全）、等人（還沒有開局確認）、整場總結算、房間已關才重新整理；理牌、亮牌、本局結算都不動
   useAutoUpdate(!loggedIn || (!join && !busy && !invite) || (!!view && view.status === "waiting" && !view.startConfirm) || screen === "final"
     || (!!room.closed && screen !== "reveal"));
+
+  // 背景音樂（lib/bgm.ts）：大廳、等人 A；理牌、牌桌、亮牌 B，最後一局 C；整場總結算 D 一次
+  const playing = !!view && view.status !== "waiting";
+  useBgm(screen === "final" || (!!room.closed && !!closedRec && !!join && screen !== "reveal") ? "end"
+    : show && screen === "reveal" ? (show.final || thirteenIsLastHand(show.rv.handNo, playing ? view.settings.totalHands : undefined) ? "final" : "game")
+    : join && playing ? (thirteenIsLastHand(view.handNo, view.settings.totalHands) ? "final" : "game")
+    : "lobby");
 
   const goHome = () => router.push("/");
   /** 回十三支大廳：清掉網址的房號、離開這間房（useThirteenRoom 的關閉訊息跟著房間 id，離開後就不再顯示結束畫面） */

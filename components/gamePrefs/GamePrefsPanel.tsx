@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { DEFAULT_PREFS, setPrefs, usePrefs } from "@/lib/mahjong/prefs";
 import { CloseIcon, SpeakerIcon } from "@/components/mahjong/MjIcons";
 import { canVibrate, setVibrateOn, useVibrateOn } from "./vibrate";
+import { BGM_DEFAULT_VOL, setBgmOn, setBgmVol, useBgmOn, useBgmVol } from "@/lib/bgm";
 import "./gamePrefsPanel.css";
 
 /** 色塊單選（十三支桌布、麻將牌背／桌布） */
@@ -94,24 +95,33 @@ export function GamePrefsCard({ onClose, tabs, game }: { onClose: () => void; ta
   );
 }
 
-/** 聲音頁「回復預設」：兩條音量、靜音、自動播放回預設，震動改回開 */
+/** 聲音頁「回復預設」：兩條音量、靜音、自動播放回預設，震動、背景音樂改回開，背景音樂音量回 35 */
 function resetSound() {
   const d = DEFAULT_PREFS;
   setPrefs({ voiceVol: d.voiceVol, voiceMuted: d.voiceMuted, fxVol: d.fxVol, fxMuted: d.fxMuted, autoVoice: d.autoVoice });
   setVibrateOn(true);
+  setBgmOn(true);
+  setBgmVol(BGM_DEFAULT_VOL);
 }
 
-/** 聲音頁（三款一樣）：語音、互動音效兩條音量，最下面「收到語音時自動播放」和「震動」並排 */
+/** 聲音頁（三款一樣）：語音、互動音效兩條音量，背景音樂開關，最下面「收到語音時自動播放」和「震動」並排 */
 function SoundTab() {
   const p = usePrefs();
   const vib = useVibrateOn();
   const can = canVibrate();
+  const bgm = useBgmOn();
+  const bgmVol = useBgmVol();
   return (
     <>
       <VolumeRow id="voice" label="語音" vol={p.voiceVol} muted={p.voiceMuted} onVol={(v) => setPrefs({ voiceVol: v })} onMute={(m) => setPrefs({ voiceMuted: m })} />
       <p className="gpp-cap">玩家傳的語音訊息。</p>
       <VolumeRow id="fx" label="互動音效" mark vol={p.fxVol} muted={p.fxMuted} onVol={(v) => setPrefs({ fxVol: v })} onMute={(m) => setPrefs({ fxMuted: m })} />
       <p className="gpp-cap">出牌聲、提醒聲、牌型配音、特效、互動道具。70% 是原本的大小，再往右會放大。</p>
+      {/* 背景音樂（lib/bgm.ts）：音量拉桿＋開關，只存這台裝置；關掉或拉到 0 不影響上面兩條。開關關著時拉桿變灰 */}
+      <VolumeRow id="bgm" label="背景音樂" vol={bgmVol} muted={!bgm} onVol={setBgmVol} />
+      <div className="gpp-pair">
+        <SwitchRow id="bgm" name="背景音樂" on={bgm} onChange={setBgmOn} />
+      </div>
       <div className="gpp-pair">
         <SwitchRow id="autovoice" name="收到語音時自動播放" on={p.autoVoice} onChange={(on) => setPrefs({ autoVoice: on })} />
         <SwitchRow id="vibrate" name="震動" on={vib && can} disabled={!can} note={can ? undefined : "這台裝置不支援震動"} onChange={setVibrateOn} />
@@ -122,7 +132,9 @@ function SoundTab() {
 
 /** 一條音量排成一行：名稱、拉霸（原生 range，鍵盤可調）、百分比、靜音鈕。靜音時拉霸停用、數值保留。mark＝70% 刻度（原本的大小） */
 function VolumeRow({ id, label, vol, muted, mark, onVol, onMute }: {
-  id: "voice" | "fx"; label: string; vol: number; muted: boolean; mark?: boolean; onVol: (v: number) => void; onMute: (m: boolean) => void;
+  id: "voice" | "fx" | "bgm"; label: string; vol: number; muted: boolean; mark?: boolean; onVol: (v: number) => void;
+  /** 沒給：不畫靜音鈕（背景音樂用下面的開關），留同寬的空位讓三條拉桿對齊 */
+  onMute?: (m: boolean) => void;
 }) {
   return (
     <div className={`gpp-vol${muted ? " muted" : ""}`} data-gpp-vol={id}>
@@ -132,9 +144,11 @@ function VolumeRow({ id, label, vol, muted, mark, onVol, onMute }: {
           data-gpp-range={id} style={{ "--p": `${vol}%` } as React.CSSProperties} onChange={(e) => onVol(Math.round(Number(e.target.value)))} />
       </span>
       <span className="pct" data-gpp-pct={id}>{vol}%</span>
-      <button type="button" className={`gpp-mute${muted ? " on" : ""}`} aria-pressed={muted} data-gpp-mute={id} onClick={() => onMute(!muted)}>
-        <SpeakerIcon muted={muted} />{muted ? "已靜音" : "靜音"}
-      </button>
+      {onMute ? (
+        <button type="button" className={`gpp-mute${muted ? " on" : ""}`} aria-pressed={muted} data-gpp-mute={id} onClick={() => onMute(!muted)}>
+          <SpeakerIcon muted={muted} />{muted ? "已靜音" : "靜音"}
+        </button>
+      ) : <span className="gpp-mute" aria-hidden style={{ visibility: "hidden" }} />}
     </div>
   );
 }
