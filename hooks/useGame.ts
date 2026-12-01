@@ -624,7 +624,7 @@ export function useGame(roomCode: string, playerName: string) {
     const rid = roomIdRef.current;
     if (!rid) return null;
     try {
-      await api("POST", "/api/game/leave", { roomId: rid, playerId: myId });
+      await api("POST", "/api/game/leave", { roomId: rid, playerId: myId, seatKey: loadSeatKey(rid) }); // 2026-12-02 起後端要驗入座憑證（只有本人能退出）
       return null;
     } catch (err) {
       const status = (err as { status?: number }).status;

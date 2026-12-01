@@ -84,6 +84,12 @@ export async function POST(request: Request) {
       return Response.json({ error: "房間已開始遊戲，無法加入", started }, { status: 400 });
     }
 
+    // 房主踢人（2026-12-02）：被請出的帳號不能再坐進這間房（認回原座位在上面，已經沒有座位所以走到這裡）；開局後照上面回 started，前端改走觀戰
+    const kicked = (room.game_state as { kickedUserIds?: unknown } | null)?.kickedUserIds;
+    if (Array.isArray(kicked) && kicked.includes(user.id)) {
+      return Response.json({ error: "kicked", message: "你已被房主請出這間房，不能再加入（可以等開局後申請觀戰）" }, { status: 403 });
+    }
+
     if (existingPlayers.length >= 4) {
       return Response.json({ error: "房間已滿" }, { status: 400 });
     }

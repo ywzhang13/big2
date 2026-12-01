@@ -13,6 +13,7 @@ import { NAME_MESSAGE, normalizeName } from "@/lib/thirteen/playerName";
 const MESSAGES: Record<string, [number, string?]> = {
   room_not_found: [404], started: [400, "牌局已經開始，不能加入"], full: [400, "房間已滿"],
   player_taken: [409], host_reserved: [403, "這是房主的座位"],
+  kicked: [403, "你已被房主請出這間房，不能再加入（可以等開局後申請觀戰）"],
 };
 
 export async function POST(request: Request) {

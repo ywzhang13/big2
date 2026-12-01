@@ -50,6 +50,11 @@ export async function POST(request: Request) {
       return Response.json({ error: "game_in_progress", message: "房間已開始遊戲，無法加入" }, { status: 409 });
     }
 
+    // 房主踢人（2026-12-02）：被請出的玩家 id 不能再坐進這間房（大老二沒登入，換瀏覽器就是新 id，擋不住，老闆接受）
+    if (Array.isArray(room.kicked_ids) && room.kicked_ids.includes(playerId)) {
+      return Response.json({ error: "kicked", message: "你已被房主請出這間房，不能再加入" }, { status: 403 });
+    }
+
     if (existingPlayers.length >= 4) {
       return Response.json({ error: "房間已滿" }, { status: 400 });
     }

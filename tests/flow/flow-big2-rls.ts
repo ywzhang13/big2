@@ -38,7 +38,8 @@ const db = new PGlite();
 const run = (f: string) => db.exec(readFileSync(path.join(SUPA, f), "utf8"));
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql",
-  "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql"]) await run(f);
+  "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql",
+  "migrations/20261202_big2_room_kick.sql"]) await run(f); // 2026-12-02 房主踢人：join 讀 kicked_ids
 
 const BASE = "http://big2-rls.test", ANON = "test-anon-key";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -191,8 +192,8 @@ await l2(async () => {
   const c = await post(create, "/api/game/create", { hostId: "h-lv" });
   const { code, roomId } = c.body as { code: string; roomId: string };
   await post(join, "/api/game/join", { code, playerId: "h-lv", name: "H" });
-  await post(join, "/api/game/join", { code, playerId: "g-lv", name: "G" });
-  const lv = await post(leave, "/api/game/leave", { roomId, playerId: "g-lv" });
+  const g = await post(join, "/api/game/join", { code, playerId: "g-lv", name: "G" });
+  const lv = await post(leave, "/api/game/leave", { roomId, playerId: "g-lv", seatKey: (g.body as { seatKey?: string }).seatKey }); // 2026-12-02 起退出要帶入座憑證
   const n = (await db.query<{ n: number }>(`select count(*)::int as n from big2_players where room_id = $1`, [roomId])).rows[0].n;
   eq([lv.status, n], [200, 1], "L2 等人階段退出：成功，座位剩 1 個");
 });
