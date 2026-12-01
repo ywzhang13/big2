@@ -12,7 +12,8 @@ import ZimoFx, { preloadZimoFx, CANVAS_ART_WAIT, zimoFxArtOk } from "@/component
 import WinCelebration from "@/components/mahjong/WinCelebration";
 import { bigWinKey, bigWinPlayed, markBigWinPlayed, pickBigWin, type BigWinPick } from "@/lib/mahjong/bigWin";
 import { zimoVoiceGate } from "@/lib/mahjong/zimoVoiceGate";
-import { artOkWithin, CELE_MS, isCanvasFx, isChatUiEvent, isZimoFxNew, planWinShow, zfxPlanToCele, type WinShowStage } from "@/lib/mahjong/winShow";
+import { installWinShowTapGuard, WIN_SHOW_TAP_MAX_MS, WIN_SHOW_TAP_TAIL_MS } from "@/lib/mahjong/winShowTapGuard";
+import { artOkWithin, CELE_MS, isCanvasFx, isZimoFxNew, planWinShow, zfxPlanToCele, type WinShowStage } from "@/lib/mahjong/winShow";
 
 const FLOWER_WIN_NAMES = ["八仙過海", "七搶一"];
 
@@ -119,7 +120,7 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
   const zfxToCele = () => setWinShow((w) => (w ? { ...w, plan: zfxPlanToCele(w.plan) } : w));
   const endWinShow = () => { setCelebrationMode(null); setWinShow(null); };
   // 浮層那一段（排在大牌段後面，是最後一段）：照原本長度播完才出結算；底下墊著大牌段留下的暗幕，浮層淡入時牌桌不會先亮一下。
-  // 點畫面、Enter、Space 直接進結算（跳過那一下不會按到結算的按鈕）
+  // 播放中不能跳過（老闆 2026-12-02），點擊由下面的 installWinShowTapGuard 擋
   const celeOffRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (winStage !== "cele" || !winShowLive) return;
@@ -128,19 +129,7 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
     if (mode === "zimo") zimoVoiceGate.cue(handKey); // 金色自摸浮層一出來「自摸」字就在
     const t = setTimeout(nextWinStage, CELE_MS[mode]);
     celeOffRef.current = setTimeout(() => setCelebrationMode((m) => (m === mode ? null : m)), CELE_MS[mode]);
-    const skip = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.key !== "Enter" && e.key !== " ") return;
-      if (isChatUiEvent(e)) return;
-      e.preventDefault();
-      const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
-      document.addEventListener("click", swallow, true);
-      setTimeout(() => document.removeEventListener("click", swallow, true), 500);
-      if (celeOffRef.current) clearTimeout(celeOffRef.current);
-      endWinShow();
-    };
-    document.addEventListener("pointerdown", skip, true);
-    document.addEventListener("keydown", skip, true);
-    return () => { clearTimeout(t); document.removeEventListener("pointerdown", skip, true); document.removeEventListener("keydown", skip, true); };
+    return () => { clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 每一段只排一次
   }, [winStage, winShowLive?.key]);
   // 演出結束、跳過、換局、離開：配音還扣著的照樣唸出來（例如字出現前就跳過）
@@ -150,6 +139,15 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
     return () => zimoVoiceGate.release(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只看這一段演出掛上／收掉
   }, [winShowLive?.key]);
+  // 演出播放中（特效、大牌段、隕石、金色浮層；一般胡牌的浮層也算）：點擊、Enter、Space 都不跳過，也點不到底下的結算和按鈕；
+  // 結束後再擋 WIN_SHOW_TAP_TAIL_MS，連點的最後一下不會按到剛出來的結算（老闆 2026-12-02，lib/mahjong/winShowTapGuard.ts）
+  const winShowPlaying = !!winShowLive || !!celebrationMode;
+  useEffect(() => {
+    if (!winShowPlaying) return;
+    const off = installWinShowTapGuard(window);
+    const cap = setTimeout(off, WIN_SHOW_TAP_MAX_MS);
+    return () => { clearTimeout(cap); setTimeout(off, WIN_SHOW_TAP_TAIL_MS); };
+  }, [winShowPlaying]);
   // 換局、離開房間：浮層的收尾計時器也收掉
   useEffect(() => () => { if (celeOffRef.current) clearTimeout(celeOffRef.current); }, [winShowKey]);
 

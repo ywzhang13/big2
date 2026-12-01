@@ -5,7 +5,7 @@
 // 大牌自摸時接在大牌專屬段後面（大牌先播，2026-10-25；順序見 lib/mahjong/winShow.ts），底下墊著大牌段留下的暗幕。
 // 時間軸 2.85 秒：0–.15 變暗 → .15–.75 隕石從畫面外斜衝進來（最後 0.1 秒加速、火尾＋殘影）→ .75 撞擊（白閃、爆炸、衝擊波、碎石、
 // 整個牌桌震動 0.45 秒、鏡頭往後一震、手機震動）→ 隕石坑 → 1.05 坑中央浮出自摸的那張牌 → 1.25 畫面正中央「自摸」砸出、1.45 名字 →
-// 1.35 一下餘震 → 2.85 秒 onDone(false)。點畫面任一處、Enter、Space＝跳過 onDone(true)；只會呼叫一次。
+// 1.35 一下餘震 → 2.85 秒 onDone(false)。播放中不能跳過（老闆 2026-12-02，點擊由 hooks/useWinShow.tsx 擋）；onDone 只會呼叫一次。
 // 減少動態：不飛、不震、不閃、沒有碎石，隕石坑＋牌＋字直接出現，1.6 秒。
 // 落點照勝者名牌（data-fx-seat，絕對座位）算；入場方向照「勝者在我的哪一邊」（相對座位）。
 // 素材：/mahjong-fx/meteor/*.webp（老闆生成）、音效 s/meteor-*.mp3（阿妍，CC0；授權見 public/mahjong-fx/LICENSE.txt）、
@@ -13,7 +13,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import MjTile from "@/components/mahjong/MjTile";
 import type { Tile } from "@/lib/mahjong/tiles";
-import { isChatUiEvent } from "@/lib/mahjong/winShow";
 import { playMeteorSound, preloadMeteorSound } from "@/lib/mahjong/fx/engine";
 import { holdStage, stepPlay, warmImg, type WarmMode } from "./fxWarmUp";
 import { disposeAnim, isTouchDevice, prefetchArt, runParts, type Part, type Pose } from "./fxParts";
@@ -279,27 +278,6 @@ export default function MeteorFx({ seat, mySeat, mobile, tile, name, onDone, fon
     });
     return () => { anims.forEach(disposeAnim); release?.(); };
   }, [seat, rel, mobile, rm, warm, embedded]);
-
-  // 跳過：點畫面任一處、Enter、Space。手機點一下之後瀏覽器還會補一個 click，0.5 秒內的 click 吃掉，不會按到結算浮層的按鈕
-  useEffect(() => {
-    if (warm || embedded) return;
-    const skip = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.key !== "Enter" && e.key !== " ") return;
-      if (ended.current || isChatUiEvent(e)) return;
-      ended.current = true;
-      e.preventDefault();
-      const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
-      document.addEventListener("click", swallow, true);
-      setTimeout(() => document.removeEventListener("click", swallow, true), 500);
-      stopRef.current();
-      const stage = document.querySelector<HTMLElement>("[data-mt-stage]");
-      stage?.getAnimations().forEach((a) => a.cancel());
-      doneRef.current(true);
-    };
-    document.addEventListener("pointerdown", skip, true);
-    document.addEventListener("keydown", skip, true);
-    return () => { document.removeEventListener("pointerdown", skip, true); document.removeEventListener("keydown", skip, true); };
-  }, [warm, embedded]);
 
   // 播放：聲音對齊動畫真正開始的那一刻（白閃的 CSS 動畫和整條時間軸同一刻開始）；手機震動在撞擊那一刻；時間到 onDone(false)
   useEffect(() => {
