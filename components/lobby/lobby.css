@@ -2,7 +2,8 @@
    尺寸用 --m（設計稿的 1px 換成畫面上多少）：手機橫拿照 852×393、其餘照 1440×900，畫面大一點、小一點都等比例跟著 */
 
 /* ---------- 背景（LobbyBackdrop） ---------- */
-.lb-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--base); pointer-events: none; }
+/* 背景在大廳根節點的圖層最底下（根節點 isolation: isolate），不用改任何子元素的定位 */
+.lb-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--base); pointer-events: none; }
 /* 圖片盒：寬＝max(畫面寬, min(畫面高×寬高比, 畫面寬÷(1−左右裁切上限)))；左右置中；比畫面高時照 --ay 裁上方，比畫面矮時靠上、下方補底色 */
 .lb-box {
   --bw: max(100vw, min(100dvh * var(--ar), 100vw / (1 - var(--cap))));
@@ -27,7 +28,7 @@
 /* ---------- 娛樂城大廳 ---------- */
 .lb-home {
   --m: min(100vw / 1440, 100dvh / 900);
-  position: relative; z-index: 1; min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
+  position: relative; isolation: isolate; min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
   padding: calc(21 * var(--m) + env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   color: #f0e6c8;
 }
@@ -84,8 +85,7 @@
 /* 招牌字：放進招牌內框，最多佔內框寬 86%、高 92%，置中，加一點亮邊像刻在木頭上 */
 .lb-sign { position: absolute; display: flex; align-items: center; justify-content: center; }
 .lb-sign img { max-width: 86%; max-height: 92%; width: auto; height: auto; filter: drop-shadow(0 1px 0 rgba(255,228,170,.4)); opacity: 0; animation: lb-in .3s ease-out .2s forwards; }
-.mjl-lobby.lb-game { --m: min(100vw / 1440, 100dvh / 900); background: transparent; }
-.lb-game > :not(.lb-bg) { position: relative; z-index: 1; }
+.mjl-lobby.lb-game { --m: min(100vw / 1440, 100dvh / 900); background: transparent; isolation: isolate; }
 /* 原本的 Logo（牌圖示＋遊戲名＋英文小字）：招牌已經寫了遊戲名，畫面上不放；h1 留給讀屏軟體 */
 .lb-game > .mjl-brand { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* 按鈕區：畫面下方中間的地板位置 */
