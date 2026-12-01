@@ -19,6 +19,7 @@ import { calculateScore } from "@/lib/scoring";
 import GameMenu from "@/components/gamePrefs/GameMenu";
 import { useGamePrefsAccount, useSessionAuth } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
+import LobbyStage from "@/components/lobby/LobbyStage";
 
 // 等人畫面上「某某 取消了對戰」那條提示：共用的 .stc-note 固定在畫面頂端，大老二的等人畫面在手機上標題就在最上面，會被蓋住；
 // 這裡改成排在標題上面、跟著版面走（只改大老二，十三支、麻將照舊）
@@ -147,7 +148,26 @@ export default function Home() {
     window.location.href = "/";
   }
 
-  // ─── Home / Create / Join screens ───
+  // ─── Home：中式賭坊大廳（2026-12-01，components/lobby；按鈕文字和功能跟原本一樣） ───
+  if (screen === "home") {
+    return (
+      <div className="mjl mjl-lobby lb-game flex-1" data-big2-lobby="home">
+        <LobbyStage game="big2" />
+        <h1 className="lb-sr">大老二</h1>
+        <div className="mjl-col">
+          <div className="mjl-col fade-in">
+            <button onClick={() => { setScreen("create"); setError(""); }} className="mjl-btn primary">建立房間</button>
+            <button onClick={() => { setScreen("join"); setError(""); }} className="mjl-btn second">加入房間</button>
+            {/* 回到總大廳（跟十三支大廳一樣放在最下面） */}
+            <button onClick={goHome} className="mjl-foot" data-big2-home>返回首頁</button>
+          </div>
+          {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Create / Join screens ───
   if (screen !== "room") {
     return (
       <div className="flex flex-col flex-1 items-center justify-center px-6">
@@ -163,24 +183,7 @@ export default function Home() {
             <p className="text-white/50 mt-2 text-sm">Big Two &mdash; 4 Players</p>
           </div>
 
-          {screen === "home" ? (
-            <div className="flex flex-col gap-4 w-full fade-in">
-              <button onClick={() => { setScreen("create"); setError(""); }}
-                className="w-full py-4 rounded-2xl bg-gold text-felt font-bold text-lg
-                           cursor-pointer active:scale-95 transition-all duration-150
-                           hover:brightness-110">
-                建立房間
-              </button>
-              <button onClick={() => { setScreen("join"); setError(""); }}
-                className="w-full py-4 rounded-2xl border-2 border-gold/60 text-gold-light font-bold text-lg
-                           cursor-pointer active:scale-95 transition-all duration-150
-                           hover:border-gold hover:bg-gold/5">
-                加入房間
-              </button>
-              {/* 回到總大廳（跟十三支大廳一樣放在最下面）；以前退出房間回到這裡後沒有出口 */}
-              <button onClick={goHome} className="mjl-foot" data-big2-home>返回首頁</button>
-            </div>
-          ) : screen === "create" ? (
+          {screen === "create" ? (
             <div className="flex flex-col gap-4 w-full fade-in">
               <input type="text" maxLength={8} placeholder="你的暱稱" value={name}
                 onChange={(e) => setName(e.target.value)}

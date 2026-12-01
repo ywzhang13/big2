@@ -35,6 +35,7 @@ import { useWinShow, WinShowLayer } from "@/hooks/useWinShow";
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import { useTableSounds, useTableVoice } from "@/hooks/useTableSounds";
+import LobbyStage from "@/components/lobby/LobbyStage";
 import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
@@ -413,7 +414,9 @@ export default function MahjongPage() {
   // --- Home screen ---
   if (screen !== "room") {
     return (
-      <div className="mjl mjl-lobby flex-1 bg-[#0f2a1a]">
+      // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage，按鈕區位置和樣式在 lobby.css 的 .lb-game
+      <div className="mjl mjl-lobby lb-game flex-1 bg-[#0f2a1a]" data-mj-lobby="home">
+        <LobbyStage game="mahjong" />
         <PortraitHint label="返回首頁" onClick={goHome} />
         <AuthBar user={auth.user} onSignOut={auth.signOut} />
         <MjPrefsPanel />

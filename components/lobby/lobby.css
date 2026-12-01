@@ -79,3 +79,45 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-img, .lb-shade, .lb-title, .lb-card { animation: none; opacity: 1; }
 }
+
+/* ---------- 三款遊戲大廳（LobbyStage＋根節點加 .lb-game） ---------- */
+/* 招牌字：放進招牌內框，最多佔內框寬 86%、高 92%，置中，加一點亮邊像刻在木頭上 */
+.lb-sign { position: absolute; display: flex; align-items: center; justify-content: center; }
+.lb-sign img { max-width: 86%; max-height: 92%; width: auto; height: auto; filter: drop-shadow(0 1px 0 rgba(255,228,170,.4)); opacity: 0; animation: lb-in .3s ease-out .2s forwards; }
+.mjl-lobby.lb-game { --m: min(100vw / 1440, 100dvh / 900); background: transparent; }
+.lb-game > :not(.lb-bg) { position: relative; z-index: 1; }
+/* 原本的 Logo（牌圖示＋遊戲名＋英文小字）：招牌已經寫了遊戲名，畫面上不放；h1 留給讀屏軟體 */
+.lb-game > .mjl-brand { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* 按鈕區：畫面下方中間的地板位置 */
+.lb-game > .mjl-col {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(70 * var(--m) + var(--sab, 0px));
+  width: calc(412 * var(--m)); max-width: calc(100vw - 32px); margin: 0;
+}
+.lb-game.lb-th > .mjl-col { bottom: calc(56 * var(--m) + var(--sab, 0px)); }
+.lb-game > .mjl-col > .mjl-col {
+  max-width: none; gap: calc(12 * var(--m)); padding: calc(14 * var(--m)); border-radius: 16px;
+  background: rgba(20,11,6,.74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  border: 1px solid rgba(217,178,95,.45); box-shadow: 0 14px 30px rgba(0,0,0,.55);
+  animation: lb-up .3s ease-out .3s both;
+}
+.lb-game .mjl-btn { --btn-h: calc(56 * var(--m)); height: var(--btn-h); min-height: 36px; }
+.lb-game .mjl-btn.primary { background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; }
+.lb-game .mjl-btn.second { border: 2px solid rgba(217,178,95,.75); color: #F3D68A; background: rgba(0,0,0,.2); }
+.lb-game .mjl-btn.ghost { height: calc(44 * var(--m)); min-height: 32px; border: 1px solid rgba(217,178,95,.35); color: rgba(240,214,138,.9); background: rgba(255,255,255,.05); }
+.lb-game .mjl-foot { font-size: 13px; color: rgba(255,255,255,.55); padding: 4px 0 0; }
+.lb-game .mjl-authbar .mjl-who, .lb-game .mjl-authbar .mjl-gear, .lb-game .rc-home-bar .mjl-who, .lb-game .rc-home-bar .mjl-gear { background: rgba(18,10,6,.78); border-color: rgba(217,178,95,.5); }
+/* 手機橫拿：照 852×393；建立／加入並排、歷史紀錄／排行榜並排 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mjl-lobby.lb-game { --m: min(100vw / 852, 100dvh / 393); }
+  .lb-game > .mjl-col, .lb-game.lb-th > .mjl-col { bottom: calc(29 * var(--m) + var(--sab, 0px)); width: calc(322 * var(--m)); }
+  .lb-game > .mjl-col > .mjl-col { display: grid; grid-template-columns: 1fr 1fr; gap: calc(9 * var(--m)); padding: calc(11 * var(--m)); }
+  .lb-game > .mjl-col > .mjl-col > * { grid-column: 1 / -1; }
+  .lb-game > .mjl-col > .mjl-col > .mjl-btn.primary, .lb-game > .mjl-col > .mjl-col > .mjl-btn.second,
+  .lb-game > .mjl-col > .mjl-col > button.mjl-btn.ghost, .lb-game > .mjl-col > .mjl-col > .flex:has(> .mjl-btn.ghost) { grid-column: auto; }
+  .lb-game .mjl-btn { --btn-h: calc(44 * var(--m)); }
+  .lb-game .mjl-btn.ghost { height: calc(36 * var(--m)); }
+  .lb-game .mjl-foot { padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-sign img, .lb-game > .mjl-col > .mjl-col { animation: none; opacity: 1; }
+}
