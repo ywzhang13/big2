@@ -18,6 +18,12 @@ const SCENES: { id: string; label: string; scene: () => BgmScene | null }[] = [
   { id: "none", label: "離開（不播）", scene: () => null },
 ];
 
+/** 伺服器畫面和瀏覽器第一次畫面共用的狀態（不讀 localStorage） */
+export const SSR_DEBUG: ReturnType<typeof bgmDebug> = {
+  ctx: "none", sampleRate: 0, scene: null, want: null, pending: null, on: true, vol: BGM_DEFAULT_VOL, gain: null, endDone: false,
+  starts: { lobby: 0, game: 0, final: 0, end: 0 },
+};
+
 export default function BgmLab() {
   const [pick, setPick] = useState("none"); // 一打開先不播：調好網路狀況再選場景
   const scene = SCENES.find((s) => s.id === pick)!.scene();
@@ -39,8 +45,14 @@ export default function BgmLab() {
     };
     return () => { window.fetch = orig; };
   }, []);
-  const [dbg, setDbg] = useState(bgmDebug);
-  useEffect(() => { const t = setInterval(() => setDbg(bgmDebug()), 250); return () => clearInterval(t); }, []);
+  // 第一次畫面用固定的預設值（跟伺服器畫的一樣），掛上之後才讀這台的開關、音量：
+  // 直接 useState(bgmDebug) 會在瀏覽器第一次畫面就讀到 localStorage（例如音量 0），跟伺服器的 35 對不上，React #418（小測 2026-12-01）
+  const [dbg, setDbg] = useState<ReturnType<typeof bgmDebug>>(SSR_DEBUG);
+  useEffect(() => {
+    const first = setTimeout(() => setDbg(bgmDebug()), 0); // 掛上後馬上換成這台的值，之後每 0.25 秒更新
+    const t = setInterval(() => setDbg(bgmDebug()), 250);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, []);
   const btn = (on: boolean) => `px-3 py-2 rounded border text-sm ${on ? "bg-[#C9A96E] text-black border-[#C9A96E]" : "border-[#C9A96E]/60 text-[#f0d68a]"}`;
   return (
     <div className="min-h-dvh bg-[#0f2a1a] text-[#f0e6c8] p-4 flex flex-col gap-4 text-sm" data-bgm-lab>
