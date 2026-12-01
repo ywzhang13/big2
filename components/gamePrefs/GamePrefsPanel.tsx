@@ -117,11 +117,10 @@ function SoundTab() {
       <p className="gpp-cap">玩家傳的語音訊息。</p>
       <VolumeRow id="fx" label="互動音效" mark vol={p.fxVol} muted={p.fxMuted} onVol={(v) => setPrefs({ fxVol: v })} onMute={(m) => setPrefs({ fxMuted: m })} />
       <p className="gpp-cap">出牌聲、提醒聲、牌型配音、特效、互動道具。70% 是原本的大小，再往右會放大。</p>
-      {/* 背景音樂（lib/bgm.ts）：音量拉桿＋開關，只存這台裝置；關掉或拉到 0 不影響上面兩條。開關關著時拉桿變灰 */}
-      <VolumeRow id="bgm" label="背景音樂" vol={bgmVol} muted={!bgm} onVol={setBgmVol} />
-      <div className="gpp-pair">
-        <SwitchRow id="bgm" name="背景音樂" on={bgm} onChange={setBgmOn} />
-      </div>
+      {/* 背景音樂（lib/bgm.ts）：音量拉桿＋開關放同一排（開關在原本靜音鈕的位置），只存這台裝置；關掉或拉到 0 不影響上面兩條。開關關著時拉桿變灰。
+          原本開關自己一排，手機橫拿時聲音頁最後一排會被底部按鈕擋住 22px（老闆 2026-12-02「先修好再上」） */}
+      <VolumeRow id="bgm" label="背景音樂" vol={bgmVol} muted={!bgm} onVol={setBgmVol}
+        tail={<SwitchButton id="bgm" name="背景音樂" on={bgm} onChange={setBgmOn} />} />
       <div className="gpp-pair">
         <SwitchRow id="autovoice" name="收到語音時自動播放" on={p.autoVoice} onChange={(on) => setPrefs({ autoVoice: on })} />
         <SwitchRow id="vibrate" name="震動" on={vib && can} disabled={!can} note={can ? undefined : "這台裝置不支援震動"} onChange={setVibrateOn} />
@@ -131,10 +130,11 @@ function SoundTab() {
 }
 
 /** 一條音量排成一行：名稱、拉霸（原生 range，鍵盤可調）、百分比、靜音鈕。靜音時拉霸停用、數值保留。mark＝70% 刻度（原本的大小） */
-function VolumeRow({ id, label, vol, muted, mark, onVol, onMute }: {
+function VolumeRow({ id, label, vol, muted, mark, onVol, onMute, tail }: {
   id: "voice" | "fx" | "bgm"; label: string; vol: number; muted: boolean; mark?: boolean; onVol: (v: number) => void;
-  /** 沒給：不畫靜音鈕（背景音樂用下面的開關），留同寬的空位讓三條拉桿對齊 */
+  /** 沒給：不畫靜音鈕，改放 tail（背景音樂的開關），寬度跟靜音鈕一樣，三條拉桿才對齊 */
   onMute?: (m: boolean) => void;
+  tail?: ReactNode;
 }) {
   return (
     <div className={`gpp-vol${muted ? " muted" : ""}`} data-gpp-vol={id}>
@@ -148,7 +148,7 @@ function VolumeRow({ id, label, vol, muted, mark, onVol, onMute }: {
         <button type="button" className={`gpp-mute${muted ? " on" : ""}`} aria-pressed={muted} data-gpp-mute={id} onClick={() => onMute(!muted)}>
           <SpeakerIcon muted={muted} />{muted ? "已靜音" : "靜音"}
         </button>
-      ) : <span className="gpp-mute" aria-hidden style={{ visibility: "hidden" }} />}
+      ) : <span className="gpp-vol-tail">{tail}</span>}
     </div>
   );
 }
@@ -157,9 +157,15 @@ function SwitchRow({ id, name, on, onChange, disabled, note }: { id: string; nam
   return (
     <div className={`gpp-row${disabled ? " off" : ""}`} data-gpp-switch-row={id}>
       <span className="lb">{name}{note && <small>{note}</small>}</span>
-      <button type="button" role="switch" aria-checked={on} aria-label={name} disabled={disabled} data-gpp-switch={id}
-        className={`gpp-switch${on ? " on" : ""}`} onClick={() => onChange(!on)}><i /></button>
+      <SwitchButton id={id} name={name} on={on} onChange={onChange} disabled={disabled} />
     </div>
+  );
+}
+
+function SwitchButton({ id, name, on, onChange, disabled }: { id: string; name: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={name} disabled={disabled} data-gpp-switch={id}
+      className={`gpp-switch${on ? " on" : ""}`} onClick={() => onChange(!on)}><i /></button>
   );
 }
 

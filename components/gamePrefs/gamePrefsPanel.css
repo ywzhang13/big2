@@ -67,6 +67,8 @@
 .gpp-vol .pct { flex: 0 0 44px; text-align: right; font-size: 14px; font-weight: 700; color: #f0d68a; font-variant-numeric: tabular-nums; }
 .gpp-vol.muted .pct { color: rgba(255,255,255,.4); }
 .gpp-card .gpp-mute { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 96px; height: 44px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #f0d68a; border: 1px solid rgba(201,169,110,.55); background: rgba(0,0,0,.25); cursor: pointer; }
+/* 拉桿右邊沒有靜音鈕時（背景音樂放開關）：佔跟靜音鈕一樣寬，開關置中 */
+.gpp-vol-tail { flex: 0 0 auto; min-width: 96px; display: flex; align-items: center; justify-content: center; }
 .gpp-card .gpp-mute:hover { border-color: #C9A96E; } .gpp-card .gpp-mute.on { background: rgba(201,169,110,.22); border-color: #C9A96E; } .gpp-card .gpp-mute:active { transform: scale(.97); }
 .gpp-cap { margin: -4px 0 0 76px; font-size: 11px; line-height: 16px; color: rgba(255,255,255,.5); }
 /* 開關列：上方分隔線，兩格等寬、中間隔 24 */

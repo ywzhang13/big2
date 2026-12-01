@@ -34,6 +34,12 @@ const cards = (cols?: number): Tab => ({ id: "fx", name: "自摸特效", section
     "P3 十三支：外觀、聲音兩頁，打開停在外觀，桌布色塊照舊");
   const sound = draw([]);
   ok(/data-gpp-tab="sound"/.test(sound) && /data-gpp-vol="voice"/.test(sound) && /data-gpp-switch="vibrate"/.test(sound), "P3b 沒有自己的分頁（大老二）：只有聲音頁");
+  // 背景音樂的開關放在音量拉桿那一排（老闆 2026-12-02）：不再自己一排，手機橫拿聲音頁才放得下、最後一排不被底部按鈕擋住
+  const bgmRow = /<div class="gpp-vol[^"]*" data-gpp-vol="bgm">(.*?)<\/div>/.exec(sound)?.[1] ?? "";
+  ok(/data-gpp-switch="bgm"/.test(bgmRow) && /class="gpp-vol-tail"/.test(bgmRow) && !/data-gpp-switch-row="bgm"/.test(sound),
+    "P3d 背景音樂開關在音量拉桿那一排（右邊、跟靜音鈕同寬），沒有另外一排");
+  ok((sound.match(/data-gpp-switch="bgm"/g) ?? []).length === 1 && (sound.match(/data-gpp-switch="vibrate"/g) ?? []).length === 1 && /data-gpp-switch="autovoice"/.test(sound),
+    "P3d 背景音樂、自動播放、震動三個開關都還在，各一個");
   const fx = { ...cards(4), afterSound: true };
   const mj = draw([felt, fx], "mahjong");
   const order = ["look", "sound", "fx"].map((id) => mj.indexOf(`data-gpp-tab-btn="${id}"`));
