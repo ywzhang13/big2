@@ -88,9 +88,13 @@
 .mjl-lobby.lb-game { --m: min(100vw / 1440, 100dvh / 900); background: transparent; isolation: isolate; }
 /* 原本的 Logo（牌圖示＋遊戲名＋英文小字）：招牌已經寫了遊戲名，畫面上不放；h1 留給讀屏軟體 */
 .lb-game > .mjl-brand { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* 按鈕區：畫面正中間（老闆 2026-12-01「垂直水平置中，也不太擋畫面」；原本放在下方地板） */
+/* 按鈕區：水平置中，垂直中心在畫面高度 62%（老闆 2026-12-01：先置中，再「往下一點，現在有點擋背景」）。
+   太低時自動往上收：底邊最多到畫面底 −安全區（home 條）−8px，用 translate 的 100%（自己的高度）算，不用量高度。
+   --lb-btny-pv 只有預覽站的 ?btny= 會設（components/lobby/LobbyPreviewTweak.tsx），正式站一律 62 */
 .lb-game > .mjl-col {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  --btny: var(--lb-btny-pv, 62);
+  position: fixed; left: 50%; top: calc(var(--btny) * 1dvh);
+  transform: translate(-50%, min(-50%, calc((100 - var(--btny)) * 1dvh - var(--sab, 0px) - 8px - 100%)));
   width: calc(412 * var(--m)); max-width: calc(100vw - 32px); margin: 0;
 }
 .lb-game > .mjl-col > .mjl-col {
