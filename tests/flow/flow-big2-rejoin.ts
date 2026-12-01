@@ -19,8 +19,12 @@ function eq(a: unknown, e: unknown, msg: string) {
 }
 const post = (fn: (r: Request) => Promise<Response>, url: string, body: unknown) =>
   fn(new Request(`http://x${url}`, { method: "POST", body: JSON.stringify(body) })).then(async (r) => ({ status: r.status, body: await r.json() }));
-const doJoin = (code: string, playerId: string) => post(join, "/api/game/join", { code, playerId, name: "N" + playerId });
-const doLeave = (roomId: string, playerId: string) => post(leave, "/api/game/leave", { roomId, playerId });
+const doJoin = async (code: string, playerId: string) => {
+  const r = await post(join, "/api/game/join", { code, playerId, name: "N" + playerId });
+  if (r.body?.seatKey) seatKeys[playerId] = r.body.seatKey; // 跟前端 saveSeatKey 一樣：有新的入座憑證就存（2026-12-02 起退出要帶）
+  return r;
+};
+const doLeave = (roomId: string, playerId: string) => post(leave, "/api/game/leave", { roomId, playerId, seatKey: seatKeys[playerId] }); // 2026-12-02 起退出要帶本人的入座憑證
 /** 第一次入座拿到的入座憑證（前端存在 localStorage，重新整理、重新加入都還在）；讀狀態拿手牌要帶（2026-11-27） */
 const seatKeys: Record<string, string> = {};
 const getState = async (roomId: string, playerId: string) => {

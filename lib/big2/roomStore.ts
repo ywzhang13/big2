@@ -2,9 +2,9 @@
 // 大老二資料表只給伺服器讀寫（service role，20261127_big2_rls_enforce.sql）。測試時整個檔案換成 tests/support/stub-big2-room-store.ts 的記憶體版本。
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-/** 用房號找房間；找不到（或查詢失敗）回 null，和原本一樣當成「找不到房間」 */
-export async function findRoomByCode(code: string): Promise<{ id: string; code: string; status: string } | null> {
-  const { data, error } = await getSupabaseAdmin().from("big2_rooms").select("id, code, status").eq("code", code).single();
+/** 用房號找房間；找不到（或查詢失敗）回 null，和原本一樣當成「找不到房間」。kicked_ids＝被房主請出的玩家 id（2026-12-02） */
+export async function findRoomByCode(code: string): Promise<{ id: string; code: string; status: string; kicked_ids?: string[] | null } | null> {
+  const { data, error } = await getSupabaseAdmin().from("big2_rooms").select("id, code, status, kicked_ids").eq("code", code).single();
   return error || !data ? null : data;
 }
 

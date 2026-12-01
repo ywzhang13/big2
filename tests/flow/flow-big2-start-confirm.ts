@@ -187,7 +187,7 @@ async function seated(): Promise<{ id: string; code: string; ps: string[] }> {
   const r = await seated();
   await start(r.id, r.ps[0]);
   await agree(r.id, r.ps[1]);
-  const lv = await post(leave, "/api/game/leave", { roomId: r.id, playerId: r.ps[3] });
+  const lv = await post(leave, "/api/game/leave", { roomId: r.id, playerId: r.ps[3], seatKey: seatKeys[r.ps[3]] });
   const st = await getState(r.id, r.ps[1]);
   const late = await agree(r.id, r.ps[2]);
   eq([lv.status, st.body.status, st.body.startConfirm, st.body.lastStartConfirm?.reason, late.status], [200, "waiting", null, "seats_changed", 409],
@@ -237,7 +237,7 @@ for (const where of ["廣播期間", "發牌前", "有人退出"] as const) {
   let done = false;
   const interfere = async () => {
     if (done) return; done = true;
-    if (where === "有人退出") { await post(leave, "/api/game/leave", { roomId: r.id, playerId: r.ps[3] }); return; }
+    if (where === "有人退出") { await post(leave, "/api/game/leave", { roomId: r.id, playerId: r.ps[3], seatKey: seatKeys[r.ps[3]] }); return; }
     await cancel(r.id, r.ps[0]);
     await start(r.id, r.ps[0]); // 新一輪：只有房主同意
   };
@@ -322,7 +322,7 @@ for (const [label, offset, wantStart] of [["deadline 前 1 毫秒", -1, true], [
 // B13：房主退出換人當房主：新房主用自己入座時拿到的憑證就能發起
 {
   const r = await seated();
-  await post(leave, "/api/game/leave", { roomId: r.id, playerId: r.ps[0] });
+  await post(leave, "/api/game/leave", { roomId: r.id, playerId: r.ps[0], seatKey: seatKeys[r.ps[0]] });
   const newHost = extra[r.id].host_id as string;
   seatKeys["x" + r.id] = (await post(join, "/api/game/join", { code: r.code, playerId: "x" + r.id, name: "補位" })).body.seatKey;
   const old = await startWith(r.id, r.ps[0], seatKeys[r.ps[0]]);

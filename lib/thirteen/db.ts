@@ -174,6 +174,16 @@ export async function lobbyLeave(roomId: string, userId: string): Promise<LobbyL
   return data as LobbyLeaveResult;
 }
 
+export type LobbyKickResult =
+  | { ok: true; host_id: string | null; player_id: string; seat: number; player_count: number; state_version: number }
+  | { error: "not_in_room" | "game_in_progress" | "not_host" | "start_confirming" | "cannot_kick_self" | "target_not_in_room" };
+/** 房主踢人（等人階段、還沒進開局確認）：交給資料庫函式 th_lobby_kick（20261202_thirteen_lobby_kick.sql），鎖房間那一列再刪座位、記被踢名單 */
+export async function lobbyKick(roomId: string, hostUserId: string, targetPlayerId: string): Promise<LobbyKickResult> {
+  const { data, error } = await getSupabaseAdmin().rpc("th_lobby_kick", { p_room_id: roomId, p_host_user_id: hostUserId, p_target_player_id: targetPlayerId });
+  if (error) throw new Error(`十三支踢人失敗：${error.message}`);
+  return data as LobbyKickResult;
+}
+
 /** 房裡的座位，依座位排（查詢失敗丟出，不當成空房） */
 export async function loadPlayers(roomId: string): Promise<ThPlayer[]> {
   const { data, error } = await getSupabaseAdmin()
