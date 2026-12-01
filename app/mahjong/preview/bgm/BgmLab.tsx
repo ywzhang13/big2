@@ -46,7 +46,7 @@ export default function BgmLab() {
     <div className="min-h-dvh bg-[#0f2a1a] text-[#f0e6c8] p-4 flex flex-col gap-4 text-sm" data-bgm-lab>
       <GameMenu game="mahjong" tabs={[]} />
       <h1 className="text-lg font-bold text-[#f0d68a] pl-12">背景音樂測試（預覽站）</h1>
-      <p className="opacity-70">先點一下畫面才會出聲（瀏覽器規定）。左上 ≡ →「設定」→「聲音」可以拉音量、開關音樂。</p>
+      <p className="opacity-70">選好場景後，再點一下畫面空白處才會開始出聲（瀏覽器規定要使用者點過）。左上 ≡ →「設定」→「聲音」可以拉音量、開關音樂。</p>
       <section className="flex flex-wrap gap-2" aria-label="場景">
         {SCENES.map((s) => <button key={s.id} type="button" className={btn(pick === s.id)} data-bgm-scene={s.id} onClick={() => setPick(s.id)}>{s.label}</button>)}
       </section>
