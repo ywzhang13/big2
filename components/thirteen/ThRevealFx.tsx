@@ -120,6 +120,8 @@ function PatternFxView({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step
 /** 手拿槍 v2 上的兩個點（圖寬、圖高的比例，量自 th-fx-gun.v2）：轉輪中心＝放在中墩中間的點；槍口＝火光、子彈出發的點 */
 export const GUN_ANCHOR = [0.6757, 0.2727] as const;
 export const GUN_MUZZLE = [0.9613, 0.1785] as const;
+/** 手槍所有動畫（轉向、放大、翻面、後座）都繞轉輪：同一個開槍者打不同家，轉輪位置一樣、只有方向不同 */
+export const GUN_ORIGIN = `${GUN_ANCHOR[0] * 100}% ${GUN_ANCHOR[1] * 100}%`;
 /** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍（v2 手拿槍）的轉輪出現在開槍那一家中墩正中間（老闆 2026-11-28，原本往對方推 78px）、0～0.12 從水平轉向對方、槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
 function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind: "gun" }>; elapsed: number; mySeat: number }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
@@ -132,8 +134,10 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
     const gunW = 210 * s, gunH = gunW * FX_AR.gun[1] / FX_AR.gun[0];
     const flip = Math.abs(ang) > Math.PI / 2 ? -1 : 1;     // 朝左打時上下翻回來，握把才會在下面（不會倒過來）
     const deg = (ang * 180) / Math.PI, turn = ((flip < 0 ? 180 : 0) - deg + 540) % 360 - 180; // 出現時槍口水平（朝左或朝右），轉這麼多度對準對方
-    // 槍身中心（轉輪）對準中墩中間：圖的中心要往後、往下挪；翻面是繞圖中心上下翻，所以上下的挪法跟著 flip
-    const push = (0.5 - GUN_ANCHOR[0]) * gunW, lift = (0.5 - GUN_ANCHOR[1]) * gunH * flip;
+    // 槍身中心（轉輪）對準中墩中間：圖的中心要往後、往下挪。
+    // 轉向、放大、翻面、後座都繞轉輪做（transform-origin＝GUN_ANCHOR，老闆 2026-12-01「同一玩家打出去的槍位置要一樣，頂多方向不一樣」）：
+    // 原本繞圖中心轉，0～0.12 秒出現、轉向的那段，轉輪會隨目標不同偏 50～145px；改繞轉輪後翻面不再移動轉輪，所以 lift 不用再乘 flip
+    const push = (0.5 - GUN_ANCHOR[0]) * gunW, lift = (0.5 - GUN_ANCHOR[1]) * gunH;
     const muzzle = (GUN_MUZZLE[0] - GUN_ANCHOR[0]) * gunW; // 槍口：從槍身中心往前
     const muzzleY = (GUN_MUZZLE[1] - GUN_ANCHOR[1]) * gunH * flip;
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
@@ -149,7 +153,7 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
       <div className="th-fx-rot" style={rot} data-th-gun={`${step.from}-${step.to}`}>
         <div className="th-fx-gunbox" style={{ left: g.push, top: g.lift }}>
           {/* 寬高都寫明（高照素材 FX_AR）：圖還沒載完時 translate(-50%,-50%) 也照對的大小算（老馬 2026-11-22，同大字偏下的原因） */}
-          <Pic name="gun" className="th-fx th-fx-gun" style={{ ...delay, width: g.gunW, height: g.gunH, ["--flip" as string]: g.flip, ["--turn" as string]: `${g.turn}deg` }} />
+          <Pic name="gun" className="th-fx th-fx-gun" style={{ ...delay, width: g.gunW, height: g.gunH, transformOrigin: GUN_ORIGIN, ["--flip" as string]: g.flip, ["--turn" as string]: `${g.turn}deg` }} />
         </div>
       </div>
       <div className="th-fx-rot is-blend" style={rot}>
