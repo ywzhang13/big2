@@ -133,7 +133,11 @@ export function useBgm(scene: BgmScene | null): void {
   useEffect(() => () => { dropBgmClaim(id); }, [id]);
 }
 /** useBgm 的本體（單元測試直接呼叫）：登記這個元件要播哪一首 */
-export function setBgmClaim(id: symbol, scene: BgmScene | null): void { claims.set(id, scene); apply(); }
+export function setBgmClaim(id: symbol, scene: BgmScene | null): void {
+  if (dropTimer) { clearTimeout(dropTimer); dropTimer = null; } // 換頁空檔內有新頁接手：空檔結束，不留計時器
+  claims.set(id, scene);
+  apply();
+}
 /** 最後一個元件卸載後，等多久還沒人登記才停（換頁的空檔） */
 export const DROP_GRACE_MS = 300;
 let dropTimer: ReturnType<typeof setTimeout> | null = null;
@@ -233,7 +237,8 @@ function apply() {
   bind();
   const scene = wantedScene(claims.values());
   // D 播過的記號只在「場景真的離開結算」時清掉；關掉音樂、音量拉到 0 不算離開，重新打開不會從頭再播 D（審伯 R1）
-  if (scene !== "end") endDone = false;
+  // 換頁空檔（dropTimer 還在等）也不算離開：這時沒人登記、場景是空的，但新頁可能就是同一次結算接手（審伯 4cf836c R1）
+  if (scene !== "end" && !dropTimer) endDone = false;
   const want = audible() ? scene : null;
   // 已經在播要的這首：還在下載的別首作廢（例：牌局→最後一局下載中，又回到牌局）
   if (voice?.scene === want) { if (pending) { token++; pending = null; } return; }
@@ -316,6 +321,8 @@ function fadeOut(sec: number) {
   setTimeout(() => v.gain.disconnect(), (sec + 0.3) * 1000); // 解碼後的曲子跟著節點一起放掉
 }
 
+/** 測試用：換頁空檔的計時器還在不在 */
+export const bgmDropWaiting = () => dropTimer !== null;
 /** 預覽站、測試用：現在的狀態 */
 export function bgmDebug() {
   return { ctx: ctx?.state ?? "none", sampleRate: ctx?.sampleRate ?? 0, scene: voice?.scene ?? null, want: wantedScene(claims.values()), pending,

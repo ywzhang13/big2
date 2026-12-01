@@ -106,13 +106,62 @@ ok(starts("D") === 1, "R1 回復預設（開關打開、音量回 35）：不重
 B.setBgmClaim(id, "lobby"); await flush(); B.setBgmClaim(id, "game"); await flush(); B.setBgmClaim(id, "end"); await flush();
 ok(starts("D") === 2, "R1 離開結算、下一場的總結算：照樣播 D（第 2 次）");
 
-// 換頁（首頁→三款大廳，老闆 2026-12-02）：舊頁卸載、新頁再登記同一首 A：接著播，不從頭
 const grace = () => new Promise((r) => setTimeout(r, B.DROP_GRACE_MS + 50));
-B.setBgmClaim(id, "lobby"); await flush();
+const dropWait = () => B.bgmDropWaiting();
+
+// ---------- 審伯 4cf836c R1：換頁空檔（最後一個卸載後 300ms）內改設定，同一次總結算的 D 不能重播 ----------
+// 現在 id 停在 end（D 已播 2 次）
+let pg = id;
+const takeover = async (mid: () => void, after: () => void) => {
+  const next = Symbol("gap");
+  B.dropBgmClaim(pg); mid(); B.setBgmClaim(next, "end"); after(); pg = next;
+  await flush(); await grace();
+};
+await takeover(() => B.setBgmOn(false), () => B.setBgmOn(true));
+ok(starts("D") === 2, "R1 空檔內 關→開、同一次結算接手：D 不重播（仍 2 次）");
+await takeover(() => B.setBgmVol(0), () => B.setBgmVol(35));
+ok(starts("D") === 2, "R1 空檔內 音量 0→35、同一次結算接手：D 不重播");
+await takeover(() => { B.setBgmOn(false); B.setBgmVol(0); }, () => { B.setBgmOn(true); B.setBgmVol(B.BGM_DEFAULT_VOL); });
+ok(starts("D") === 2, "R1 空檔內 關＋音量 0 → 開＋35、同一次結算接手：D 不重播");
+ok(!dropWait(), "接手後不留換頁計時器");
+B.setBgmClaim(pg, "lobby"); await flush(); B.setBgmClaim(pg, "end"); await flush();
+ok(starts("D") === 3, "R1 真正離開結算（回大廳）再進總結算：D 照樣播 1 次（第 3 次）");
+B.dropBgmClaim(pg); await flush(); await grace();
+ok(playing() === "" && !dropWait(), "空檔內沒人接手：空檔結束後淡出、計時器清掉");
+pg = Symbol("after-gap");
+B.setBgmClaim(pg, "end"); await flush();
+ok(starts("D") === 4, "R1 空檔確實結束（沒人接手）後的下一次總結算：D 照樣播 1 次（第 4 次）");
+
+// ---------- 換頁空檔的計時（審伯建議） ----------
+B.setBgmClaim(pg, "lobby"); await flush(); await grace();
+ok(playing() === "A", "前置：大廳 A");
+// 空檔內換成不同曲接手：新曲正常換上，舊計時器不會事後把它停掉
+let nx = Symbol("diff");
+B.dropBgmClaim(pg); B.setBgmClaim(nx, "game"); pg = nx; await flush();
+ok(!dropWait(), "空檔內不同曲接手：計時器馬上取消");
+await grace();
+ok(playing() === "B", "空檔內不同曲接手：A 換成 B，空檔過後 B 照播、只有一首");
+// 接手後又卸載：重新算空檔，過了才停
+nx = Symbol("again");
+B.dropBgmClaim(pg); B.setBgmClaim(nx, "game"); await flush(); B.dropBgmClaim(nx); await flush();
+ok(playing() === "B" && dropWait(), "接手後又卸載：重新進空檔，先不停");
+await grace();
+ok(playing() === "" && !dropWait(), "接手後又卸載：空檔過了停掉、計時器清掉");
+// 空檔內切到背景，再由同一首接手、回前景：不重播、不疊兩首
+pg = Symbol("bg"); B.setBgmClaim(pg, "lobby"); await flush();
+const aNow = starts("A");
+const doc = g.document as { visibilityState: string };
+const vis = (v: string) => { doc.visibilityState = v; (docListeners.get("visibilitychange") ?? []).forEach((f) => f()); };
+nx = Symbol("bg2");
+B.dropBgmClaim(pg); vis("hidden"); B.setBgmClaim(nx, "lobby"); pg = nx; await flush(); vis("visible"); await flush(); await grace();
+ok(playing() === "A" && starts("A") === aNow && !dropWait(), "空檔內切到背景、同一首接手、回前景：A 接著播，沒重播、只有一首、沒留計時器");
+
+// 換頁（首頁→三款大廳，老闆 2026-12-02）：舊頁卸載、新頁再登記同一首 A：接著播，不從頭
+B.setBgmClaim(pg, "lobby"); await flush();
 const aBefore = starts("A");
 ok(playing() === "A", "前置：大廳播 A");
 const id2 = Symbol("next-page");
-B.dropBgmClaim(id); B.setBgmClaim(id2, "lobby"); await flush(); await grace();
+B.dropBgmClaim(pg); B.setBgmClaim(id2, "lobby"); await flush(); await grace();
 ok(playing() === "A" && starts("A") === aBefore, "換頁 首頁→遊戲大廳（都要 A）：A 接著播，沒有從頭（開始次數不變）");
 
 // 最後一個元件卸載：取消預載計時器（不會在 8 秒後還下載）
