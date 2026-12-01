@@ -151,6 +151,7 @@ let voice: Voice | null = null;
 let token = 0;           // 每次換曲 +1：還沒載完的舊請求回來時丟掉
 let pending: BgmScene | null = null; // 正在下載、解碼的那一首（同一首不重複載）
 let endDone = false;      // D 這一次已經播過（回到前景、重新開音樂都不再播）
+const startCount: Record<BgmScene, number> = { lobby: 0, game: 0, final: 0, end: 0 }; // 每首開始播的次數（預覽測試頁顯示）
 let bound = false;
 let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
 const raw = new Map<string, Promise<ArrayBuffer | null>>();
@@ -244,6 +245,7 @@ function apply() {
     fadeOut(want === "end" ? END_FADE_OUT : SCENE_FADE);
     if (want === "end") endDone = true;
     voice = start(want, buf);
+    startCount[want]++;
     if (visible() && ctx.state !== "running") void ctx.resume().catch(() => {});
     if (prefetchTimer) clearTimeout(prefetchTimer);
     prefetchTimer = setTimeout(() => {
@@ -304,5 +306,6 @@ function fadeOut(sec: number) {
 
 /** 預覽站、測試用：現在的狀態 */
 export function bgmDebug() {
-  return { ctx: ctx?.state ?? "none", sampleRate: ctx?.sampleRate ?? 0, scene: voice?.scene ?? null, want: wantedScene(claims.values()), on: bgmOn(), vol: bgmVol(), gain: master?.gain.value ?? null, endDone };
+  return { ctx: ctx?.state ?? "none", sampleRate: ctx?.sampleRate ?? 0, scene: voice?.scene ?? null, want: wantedScene(claims.values()), pending,
+    on: bgmOn(), vol: bgmVol(), gain: master?.gain.value ?? null, endDone, starts: { ...startCount } };
 }
