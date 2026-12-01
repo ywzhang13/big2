@@ -277,7 +277,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
   full?: boolean;
   onStart: Act;
   onLeave: Act;
-  /** 房主踢人（給了才出現「踢出」；只有房主、等人中看得到）。後端還沒接時不給 */
+  /** 房主踢人（給了才出現「踢出」）：各遊戲只在「我是房主、等人中、還沒進開局確認」時給 */
   onKick?: (seat: number) => Promise<{ ok: boolean; message?: string }>;
 }) {
   const [copied, setCopied] = useState(false);
@@ -291,13 +291,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
     setBusy(true); setMsg("");
     try { const r = await fn(); if (!r.ok) setMsg(r.message ?? fail); } catch { setMsg(fail); } finally { setBusy(false); }
   };
-  // 預覽站限定（?kick=1）：後端還沒接時先用假的踢人，給老闆看按鈕和確認框；正式站 NEXT_PUBLIC_MJ_PREVIEW 不是 "1"，這段 build 時就是空的
-  const [kickPv, setKickPv] = useState(false);
-  useEffect(() => {
-    if (process.env.NEXT_PUBLIC_MJ_PREVIEW === "1" && new URLSearchParams(window.location.search).get("kick") === "1") setKickPv(true);
-  }, []);
-  const kick = onKick ?? (kickPv ? (): Promise<{ ok: boolean }> => new Promise((r) => setTimeout(() => r({ ok: true }), 500)) : undefined);
-  const canKick = !!kick && isHost && !full;
+  const canKick = !!onKick && isHost && !full;
   // 等確認的時候對方自己走了：直接關掉確認框
   const kickTarget = kicking && seats.some((s) => s.seat === kicking.seat && s.name === kicking.name) ? kicking : null;
   return (
@@ -333,7 +327,36 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
         </div>
       </div>
       </div>
-      {kickTarget && kick && <KickConfirm name={kickTarget.name} onCancel={() => setKicking(null)} onKick={() => kick(kickTarget.seat)} />}
+      {kickTarget && canKick && <KickConfirm name={kickTarget.name} onCancel={() => setKicking(null)} onKick={() => onKick(kickTarget.seat)} />}
     </div>
   );
+}
+
+/** 被房主請出房間的人（小宜〈賭坊風格四畫面〉8-6）：回到遊戲大廳後蓋這張，要按「知道了」才關（突然被換畫面，一定要看到原因） */
+export function KickedNotice({ code, onClose }: { code: string; onClose: () => void }) {
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { okRef.current?.focus(); }, []);
+  return (
+    <div className="gl-dmask" data-gl-kicked={code}>
+      <div className="gl-dlg" role="alertdialog" aria-modal="true" aria-labelledby="gl-kicked-t">
+        <b id="gl-kicked-t">你已被請出房間</b>
+        <p>房主把你請出了房間 <em>{code}</em></p>
+        <div className="gl-dlg-act one">
+          <button ref={okRef} type="button" className="gl-btn" onClick={onClose} data-gl-kicked-ok>知道了</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 其他人看到的提示（8-5）：畫面上方一條「○○ 已被房主請出房間」，3 秒後收掉；同一個事件只出現一次 */
+export function KickNote({ ev }: { ev: { seq: number; name: string; self: boolean } | null }) {
+  const [gone, setGone] = useState(0);
+  useEffect(() => {
+    if (!ev || ev.self) return;
+    const t = setTimeout(() => setGone(ev.seq), 3000);
+    return () => clearTimeout(t);
+  }, [ev]);
+  if (!ev || ev.self || gone === ev.seq) return null;
+  return <div className="stc-note gl-kick-note" role="status" data-gl-kick-note>{ev.name} 已被房主請出房間</div>;
 }

@@ -21,7 +21,7 @@ import { useGamePrefsAccount, useSessionAuth } from "@/components/gamePrefs/acco
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
 import LobbyStage from "@/components/lobby/LobbyStage";
-import { CreateRoomShell, InviteNamePrompt, JoinByCode, WaitingRoom } from "@/components/gameLobby/GameLobby";
+import { CreateRoomShell, InviteNamePrompt, JoinByCode, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 
 // 建立、加入、取名、等人：2026-12-02 換成三款共用的元件（components/gameLobby，小宜〈賭坊風格四畫面〉第 10 節第 5 點，老闆「都換」）。
 // 開房沒有設定（sections 空），送 API 和存名字（big2_name）跟原本一樣，只換畫面
@@ -57,6 +57,8 @@ export default function Home() {
   const [nameReady, setNameReady] = useState(false);
   const [error, setError] = useState("");
   const [createdRoomId, setCreatedRoomId] = useState("");
+  // 被房主請出房間：回大老二大廳，蓋「你已被請出房間」（按「知道了」才關）
+  const [kickedFrom, setKickedFrom] = useState("");
   // 自動換新版（lib/autoUpdate.ts）：大廳首頁才算安全；建立、加入的表單填到一半不動；進房間後由 RoomView 判斷
   useAutoUpdate(screen === "room" ? null : screen === "home");
 
@@ -175,6 +177,7 @@ export default function Home() {
           </div>
           {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
         </div>
+        {kickedFrom && <KickedNotice code={kickedFrom} onClose={() => setKickedFrom("")} />}
       </div>
     );
   }
@@ -195,18 +198,20 @@ export default function Home() {
     onGoHome={goHome}
     // 等人時退出房間成功：清掉網址的 #room=、忘記剛建的房，回大老二大廳（重新整理也不會再進去）
     onLeft={() => { setCreatedRoomId(""); window.location.hash = ""; }}
+    // 被房主請出房間：同上回大廳，再蓋提示
+    onKicked={(c) => { setKickedFrom(c); setCreatedRoomId(""); window.location.hash = ""; }}
     onJoinBlocked={onJoinBlocked} />;
 }
 
 // ─── Room Component ───
-function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoHome, onLeft, onJoinBlocked }: {
+function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoHome, onLeft, onKicked, onJoinBlocked }: {
   code: string; playerName: string; nameReady: boolean; initialRoomId: string;
-  onSetName: (n: string) => void; onGoHome: () => void; onLeft: () => void; onJoinBlocked: (message: string) => void;
+  onSetName: (n: string) => void; onGoHome: () => void; onLeft: () => void; onKicked: (code: string) => void; onJoinBlocked: (message: string) => void;
 }) {
   const [selectedCards, setSelectedCards] = useState<CardType[]>([]);
   const [playError, setPlayError] = useState("");
 
-  const { state, stateLoaded, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, hasSeatKey, dealAndStart, continueGame, playCards, pass, isMyTurn, canPass, setRoomId, closed, markClosed, leaveWaiting } = useGame(
+  const { kickEvent, kickPlayer, state, stateLoaded, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, hasSeatKey, dealAndStart, continueGame, playCards, pass, isMyTurn, canPass, setRoomId, closed, markClosed, leaveWaiting } = useGame(
     code, nameReady ? playerName : ""
   );
 
@@ -232,6 +237,7 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
           saveSeatKey(data); // 用連結第一次入座也有 seatKey（回來的人不會再給，留著原本的）
           if (res.status === 410) markClosed(closedFromResponse(data));
           else if (res.status === 409 && data.error === "game_in_progress") onJoinBlocked(data.message || "房間已開始遊戲，無法加入");
+          else if (res.status === 403 && data.error === "kicked") onJoinBlocked(data.message || "你已被房主請出這間房，不能再加入");
           else if (data.roomId) setRoomId(data.roomId);
         })
         .catch((err) => console.error("[big2] auto-join failed:", err));
@@ -293,6 +299,9 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
     return state.players.find((p) => p.seat === seat);
   };
 
+  // 被房主請出房間（推播 player_left kicked: true，是我）：回大老二大廳
+  useEffect(() => { if (kickEvent?.self) onKicked(code); }, [kickEvent, code, onKicked]);
+
   // 自動換新版（lib/autoUpdate.ts big2RoomSafe）：確定等人（拿到房間資料、沒有開局確認）、這局結束、房間已關才重新整理；取名中、出牌中不動
   useAutoUpdate(big2RoomSafe({ nameReady, inRoom: stateLoaded && state.players.some((p) => p.id === state.myId), status: state.status,
     confirming: !!confirm.startConfirm, closed: !!closed }));
@@ -327,9 +336,15 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
     return (
       <>
         <WaitingRoom game="big2" code={code} inviteUrl={inviteUrl} summary={[]} isHost={isHost} full={roomFull} onStart={startGame} onLeave={leave}
+          // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
+          onKick={isHost && !state.readyCheck && !confirm.startConfirm ? (seat) => {
+            const t = state.players.find((p) => p.seat === seat);
+            return t ? kickPlayer(t.id) : Promise.resolve({ ok: true });
+          } : undefined}
           seats={state.players.map((p) => ({ seat: p.seat, name: p.name, avatarUrl: null, me: p.id === state.myId, host: p.id === state.hostId }))} />
         {/* 上一次開局沒開成（誰沒按同意、房主取消…）：畫面上方一條提示（同十三支、麻將） */}
         {waitNote && <div className="stc-note" role="status" data-big2-start-note={confirm.lastStartConfirm?.reason}>{waitNote}</div>}
+        <KickNote ev={kickEvent} />
         {/* 開局確認（老闆 2026-11-20）：房主按開始後蓋共用的 StartConfirm（四家小牌子、10 秒倒數、同意／房主取消）；
             四家都同意伺服器就發牌（畫面跟著狀態換成牌桌）；時間到沒到齊就回等人，上面一條提示誰沒按 */}
         <Big2StartConfirm players={state.players} myId={state.myId} canCancel={hasSeatKey} readyIds={state.readyPlayers}

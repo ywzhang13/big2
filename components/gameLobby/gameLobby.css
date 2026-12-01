@@ -142,6 +142,7 @@ input.gl-opt { cursor: text; }
 .gl-dlg > p em { font-style: normal; font-weight: 700; color: #F3D68A; }
 .gl-dlg-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .gl-dlg-act .gl-btn { height: 48px; font-size: 16px; }
+.gl-dlg-act.one { grid-template-columns: 1fr; }
 
 /* ---- 桌機（含手機直拿）：面板裡攤平成一欄（順序靠 order） ---- */
 @media not ((orientation: landscape) and (max-height: 500px)) {

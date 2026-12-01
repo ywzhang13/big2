@@ -13,7 +13,7 @@ import { mjStorage } from "@/lib/mahjong/clientAuth";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import ThArrange from "@/components/thirteen/ThArrange";
 import ThLobby, { ThBrand } from "@/components/thirteen/ThLobby";
-import { InviteNamePrompt } from "@/components/gameLobby/GameLobby";
+import { InviteNamePrompt, KickedNotice } from "@/components/gameLobby/GameLobby";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import ThTable from "@/components/thirteen/ThTable";
 import ThReveal from "@/components/thirteen/ThReveal";
@@ -251,6 +251,17 @@ function ThirteenScreens() {
     if (r.ok) backToLobby();
     return r;
   };
+  // 被房主請出房間（th_player_left kicked: true，是我）：回十三支大廳，蓋「你已被請出房間」（按「知道了」才關；老闆 2026-12-02）
+  const [kickedFrom, setKickedFrom] = useState("");
+  const kickedSelf = room.kickEvent?.self ? room.kickEvent : null;
+  const joinCode = join?.code ?? "";
+  useEffect(() => {
+    if (!kickedSelf || !joinCode) return;
+    setKickedFrom(joinCode);
+    backToLobby();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只看這一次被踢（backToLobby 每次重繪都是新的）
+  }, [kickedSelf]);
+  const kickedDialog = kickedFrom ? <KickedNotice code={kickedFrom} onClose={() => setKickedFrom("")} /> : null;
 
   if (!loggedIn) {
     return (
@@ -341,7 +352,7 @@ function ThirteenScreens() {
   if (!join || !view) {
     if (join || (busy && hashRoom())) return <div className="th-room th-loading">進入房間中…</div>;
     return <><ThLobby user={auth.user!} onSignOut={auth.signOut} busy={busy} error={error} resume={resume} nameInit={initialName(storedName(), lineName)}
-      onCreate={doCreate} onJoin={(code, name) => void doJoin(code, name, true)} onResume={(code) => void doJoin(code, autoName())} onHome={goHome} />{blockedDialog}</>;
+      onCreate={doCreate} onJoin={(code, name) => void doJoin(code, name, true)} onResume={(code) => void doJoin(code, autoName())} onHome={goHome} />{blockedDialog}{kickedDialog}</>;
   }
 
   if (view.status === "waiting") {
@@ -359,7 +370,7 @@ function ThirteenScreens() {
       return r;
     };
     return <><ThWaiting view={view} myPlayerId={join.playerId} clockSkew={room.clockSkew} onStart={start} onLeave={leaveRoom}
-      onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => void room.tick()} />{blockedDialog}</>;
+      onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => void room.tick()} onKick={room.kickPlayer} kickEvent={room.kickEvent} />{blockedDialog}</>;
   }
 
   const me = view.me;

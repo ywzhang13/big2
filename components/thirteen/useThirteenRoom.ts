@@ -12,6 +12,7 @@ import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import type { ThReveal } from "./revealTimeline";
 import type { MatchStat } from "./ThResult";
 import { loadSkew, saveSkew, skewFromDateHeader, skewOnClosed } from "./roomScreen";
+import { kickEventOf, kickOutcome, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
 
 /** baseScore：底分（老闆 2026-11-19，50／100／200／500）；畫面讀最上層的 baseScore（舊房 settings 沒有這個欄位） */
 export interface ThSettings { arrangeSec: number; totalHands: number; baseScore?: number }
@@ -87,6 +88,11 @@ export function closedFor(closed: ThClosed | null, join: Pick<ThJoin, "roomId"> 
 
 export function useThirteenRoom(join: ThJoin | null) {
   const [view, setView] = useState<ThView | null>(null);
+  const viewRef = useRef<ThView | null>(null);
+  useEffect(() => { viewRef.current = view; }, [view]);
+  // 房主踢人的推播（th_player_left kicked: true；老闆 2026-12-02）：被踢的是我 → 頁面回大廳；別人 → 畫面上方一條提示。名字從目前畫面的座位取
+  const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
+  const kickSeqRef = useRef(0);
   // 房間關閉的訊息跟著房間 id：離開這間房（join 換掉或清空）之後就不再算「關閉」，畫面才回得了大廳
   // （老闆 2026-11-18：整場結束按「回十三支大廳」沒反應——原本關閉狀態不會清，頁面一直停在結束畫面）
   const [closedRoom, setClosedRoom] = useState<ThClosed | null>(null);
@@ -158,6 +164,11 @@ export function useThirteenRoom(join: ThJoin | null) {
       const ch = supabase.channel(name, { config: { broadcast: { self: true } } });
       for (const ev of EVENTS) {
         ch.on("broadcast", { event: ev }, (msg) => {
+          if (ev === "th_player_left") {
+            const seats = (viewRef.current as { seats?: { playerId: string; name: string }[] } | null)?.seats ?? [];
+            const ke = kickEventOf(msg.payload, joinRef.current?.playerId ?? "", (id) => seats.find((x) => x.playerId === id)?.name, ++kickSeqRef.current);
+            if (ke) setKickEvent(ke);
+          }
           const sv = (msg.payload as Record<string, unknown> | undefined)?.sv;
           // 比畫面舊的事件：完整狀態已涵蓋就不抓（見 syncPolicy）
           if (typeof sv === "number" && sync.isStale(sv) && !sync.needsRefetchAfterStale(sv, Date.now())) return;
@@ -259,6 +270,15 @@ export function useThirteenRoom(join: ThJoin | null) {
     return r.status === 200 || r.status === 404 ? { ok: true } : { ok: false, message: r.body.message ?? "現在不能離開" };
   }, []);
 
+  /** 房主踢人（POST /api/thirteen/kick，帶登入）：之後重抓狀態；對方已經不在也算成功 */
+  const kickPlayer = useCallback(async (targetPlayerId: string): Promise<KickResult> => {
+    const j = joinRef.current;
+    if (!j) return { ok: false, message: "操作失敗，請重新整理" };
+    const r = await apiJson("/api/thirteen/kick", { method: "POST", body: JSON.stringify({ roomId: j.roomId, targetPlayerId }) }).catch(() => null);
+    kick();
+    return r ? kickOutcome(r.status, r.body) : { ok: false, message: "操作失敗，請再試一次" };
+  }, [kick]);
+
   /** 本局結算按「確認」（或倒數到 0）：請伺服器開下一局（四家都按了就開，沒按的人時間到也會開） */
   // 回傳伺服器有沒有收下（審伯必修 1：只有 200 才算確認；斷線丟例外、其他狀態帶原因，畫面顯示錯誤讓人重按）
   const next = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
@@ -270,5 +290,5 @@ export function useThirteenRoom(join: ThJoin | null) {
     } finally { kick(); }
   }, [kick]);
 
-  return { view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next };
+  return { kickEvent, kickPlayer, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next };
 }
