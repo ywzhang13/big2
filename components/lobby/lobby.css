@@ -88,12 +88,11 @@
 .mjl-lobby.lb-game { --m: min(100vw / 1440, 100dvh / 900); background: transparent; isolation: isolate; }
 /* 原本的 Logo（牌圖示＋遊戲名＋英文小字）：招牌已經寫了遊戲名，畫面上不放；h1 留給讀屏軟體 */
 .lb-game > .mjl-brand { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* 按鈕區：畫面下方中間的地板位置 */
+/* 按鈕區：畫面正中間（老闆 2026-12-01「垂直水平置中，也不太擋畫面」；原本放在下方地板） */
 .lb-game > .mjl-col {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(70 * var(--m) + var(--sab, 0px));
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: calc(412 * var(--m)); max-width: calc(100vw - 32px); margin: 0;
 }
-.lb-game.lb-th > .mjl-col { bottom: calc(56 * var(--m) + var(--sab, 0px)); }
 .lb-game > .mjl-col > .mjl-col {
   max-width: none; gap: calc(12 * var(--m)); padding: calc(14 * var(--m)); border-radius: 16px;
   background: rgba(20,11,6,.74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
@@ -109,7 +108,7 @@
 /* 手機橫拿：照 852×393；建立／加入並排、歷史紀錄／排行榜並排 */
 @media (orientation: landscape) and (max-height: 500px) {
   .mjl-lobby.lb-game { --m: min(100vw / 852, 100dvh / 393); }
-  .lb-game > .mjl-col, .lb-game.lb-th > .mjl-col { bottom: calc(29 * var(--m) + var(--sab, 0px)); width: calc(322 * var(--m)); }
+  .lb-game > .mjl-col { width: calc(322 * var(--m)); }
   .lb-game > .mjl-col > .mjl-col { display: grid; grid-template-columns: 1fr 1fr; gap: calc(9 * var(--m)); padding: calc(11 * var(--m)); }
   .lb-game > .mjl-col > .mjl-col > * { grid-column: 1 / -1; }
   .lb-game > .mjl-col > .mjl-col > .mjl-btn.primary, .lb-game > .mjl-col > .mjl-col > .mjl-btn.second,
