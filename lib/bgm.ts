@@ -129,8 +129,16 @@ export function wantedScene(list: Iterable<BgmScene | null>): BgmScene | null {
 /** 頁面用：這個元件希望現在播哪一首；null＝這個元件不管（交給別的元件） */
 export function useBgm(scene: BgmScene | null): void {
   const [id] = useState(() => Symbol("bgm"));
-  useEffect(() => { claims.set(id, scene); apply(); }, [id, scene]);
-  useEffect(() => () => { claims.delete(id); apply(); }, [id]);
+  useEffect(() => { setBgmClaim(id, scene); }, [id, scene]);
+  useEffect(() => () => { dropBgmClaim(id); }, [id]);
+}
+/** useBgm 的本體（單元測試直接呼叫）：登記這個元件要播哪一首 */
+export function setBgmClaim(id: symbol, scene: BgmScene | null): void { claims.set(id, scene); apply(); }
+/** 元件卸載：拿掉登記；最後一個也走了就取消預載（審伯建議） */
+export function dropBgmClaim(id: symbol): void {
+  claims.delete(id);
+  if (claims.size === 0 && prefetchTimer) { clearTimeout(prefetchTimer); prefetchTimer = null; }
+  apply();
 }
 
 // ---------------- 播放 ----------------
@@ -205,18 +213,25 @@ function setMasterGain() {
   master.gain.setTargetAtTime(bgmVol() / 100, ctx.currentTime, 0.03);
 }
 
+/** 現在該播哪一首（關掉、音量 0 時是 null） */
+const desired = () => (audible() ? wantedScene(claims.values()) : null);
+
 /** 依目前的開關、音量、場景決定換不換曲 */
 function apply() {
   bind();
-  const want = audible() ? wantedScene(claims.values()) : null;
-  if (want !== "end") endDone = false;
-  if (voice?.scene === want || (want && pending === want)) return;
+  const scene = wantedScene(claims.values());
+  // D 播過的記號只在「場景真的離開結算」時清掉；關掉音樂、音量拉到 0 不算離開，重新打開不會從頭再播 D（審伯 R1）
+  if (scene !== "end") endDone = false;
+  const want = audible() ? scene : null;
+  // 已經在播要的這首：還在下載的別首作廢（例：牌局→最後一局下載中，又回到牌局）
+  if (voice?.scene === want) { if (pending) { token++; pending = null; } return; }
+  if (want && pending === want) return;
   if (!want) { fadeOut(SCENE_FADE); token++; pending = null; return; }
   if (!ctx) return; // 還沒點過畫面：點了之後 onGesture 再 apply
   if (want === "end" && endDone) { fadeOut(SCENE_FADE); token++; pending = null; return; }
   const my = ++token;
   pending = want;
-  fadeOut(want === "end" ? END_FADE_OUT : SCENE_FADE);
+  // 舊曲先繼續播：新曲下載、解碼好了才交叉切換；失敗就留著舊曲（審伯 R2）
   const t = TRACKS[want];
   void load(t.url).then(async (bytes) => {
     if (my !== token) return;
@@ -225,12 +240,16 @@ function apply() {
     const buf = await ctx.decodeAudioData(bytes.slice(0)).catch(() => null);
     if (my !== token) return;
     pending = null;
-    if (!buf || !ctx) return;
+    if (!buf || !ctx || desired() !== want) return; // 解碼失敗：舊曲照播；等待中場景或開關變了：不播
+    fadeOut(want === "end" ? END_FADE_OUT : SCENE_FADE);
     if (want === "end") endDone = true;
     voice = start(want, buf);
     if (visible() && ctx.state !== "running") void ctx.resume().catch(() => {});
     if (prefetchTimer) clearTimeout(prefetchTimer);
-    prefetchTimer = setTimeout(() => { if (audible()) NEXT[want].forEach((s) => void load(TRACKS[s].url)); }, PREFETCH_AFTER_MS);
+    prefetchTimer = setTimeout(() => {
+      prefetchTimer = null;
+      if (desired() === want) NEXT[want].forEach((s) => void load(TRACKS[s].url)); // 回呼時再確認還在這個場景
+    }, PREFETCH_AFTER_MS);
   });
 }
 
