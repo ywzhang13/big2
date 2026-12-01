@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import HomeAccount from "@/components/roomCard/HomeAccount";
 import LobbyBackdrop from "./LobbyBackdrop";
+import LobbyPreviewTweak from "./LobbyPreviewTweak";
 import { LOBBY_BG, TITLE } from "./lobbyArt";
 
 const GAMES = [
@@ -16,8 +17,11 @@ export default function WuxiaHome() {
   return (
     <div className="lb-home" data-lb-home>
       <LobbyBackdrop bg={LOBBY_BG.casino} shade="casino" />
+      <LobbyPreviewTweak />
       {/* 右上角：房卡、頭像選單、設定（照舊）；沒登入不放 */}
       <HomeAccount />
+      {/* 標題和三張卡是一組，一起定位（lobby.css .lb-home-group）；名牌、設定照舊固定在右上角 */}
+      <div className="lb-home-group" data-lb-home-group>
       <header className="lb-brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="lb-title" src={TITLE.casino.gold} alt="" width={884} height={272} />
@@ -38,6 +42,7 @@ export default function WuxiaHome() {
           </button>
         ))}
       </nav>
+      </div>
     </div>
   );
 }
