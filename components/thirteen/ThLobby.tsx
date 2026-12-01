@@ -4,6 +4,7 @@
 //   建立：暱稱＋理牌時間（15～120 秒，每次 15）、局數 8／16／32、底分 30／50／100／200＋自訂 10～100000
 //   加入：房號 4 碼＋暱稱
 // 房卡第二批（小宜〈房卡 v1.2〉2-4、第 3 節）：被暫停時按鈕上面紅條「帳號已暫停」、建立／加入變灰不能按；「歷史紀錄」進總大廳紀錄的十三支頁籤
+import LobbyStage from "@/components/lobby/LobbyStage";
 import { useState } from "react";
 import { CreateRoomShell, JoinByCode, parseCustom, type LobbySection } from "@/components/gameLobby/GameLobby";
 import { makeCard } from "@/lib/thirteen";
@@ -73,7 +74,9 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
     return <JoinByCode className="mjl" brand={<ThBrand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
   }
   return (
-    <div className="mjl mjl-lobby flex-1 bg-[#0f2a1a]" data-th-lobby="home">
+    // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage，按鈕區位置和樣式在 lobby.css 的 .lb-game
+    <div className="mjl mjl-lobby lb-game lb-th flex-1 bg-[#0f2a1a]" data-th-lobby="home">
+      <LobbyStage game="thirteen" />
       {top}
       <ThBrand />
       <div className="mjl-col">
