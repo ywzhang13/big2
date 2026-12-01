@@ -65,5 +65,28 @@ const bgmSrc = src("lib/bgm.ts");
 ok(!/fx\/engine|thAudio|lib\/mahjong\/prefs/.test(bgmSrc), "B6 背景音樂獨立：不引用音效引擎和音效設定（關掉音樂不影響音效）");
 ok(/sampleRate: 32000/.test(bgmSrc) && !/new Audio\(/.test(bgmSrc), "B6 用 Web Audio（32kHz）播，不用 <audio>（不會停掉玩家的 Spotify、iPhone 調得了音量）");
 
+// B7 音量：預設 35（增益 0.35，跟原本一樣）；存在這台、重新載入仍是那個數；超出範圍夾住；存成預設就拿掉 key
+ok(B.bgmVol() === 35 && B.BGM_DEFAULT_VOL === 35, "B7 沒存過音量：35（＝原本音效的 35%）");
+B.setBgmVol(50);
+ok(B.bgmVol() === 50 && store.get("gp.bgmVol") === "50", "B7 拉到 50：存成 \"50\"");
+B.setBgmVol(0);
+ok(B.bgmVol() === 0 && store.get("gp.bgmVol") === "0", "B7 拉到 0：存成 \"0\"（跟關掉一樣不下載、不播）");
+B.setBgmVol(140); ok(B.bgmVol() === 100, "B7 超過 100：夾在 100");
+B.setBgmVol(35); ok(!store.has("gp.bgmVol"), "B7 回到預設 35：拿掉 key");
+ok(/audible\(\)/.test(src("lib/bgm.ts")) && /bgmVol\(\) > 0/.test(src("lib/bgm.ts")), "B7 要不要出聲看「開關打開而且音量 > 0」");
+ok(/VolumeRow id="bgm"/.test(panel) && /setBgmVol\(BGM_DEFAULT_VOL\)/.test(panel), "B7 聲音頁有背景音樂音量拉桿，回復預設回到 35");
+
+// B8 麻將（打牌頁、觀戰頁共用 mahjongBgm）：眼牌切 C、下一局回 B；每局結算不換 D，只有總結算 D
+const ri = (g: number) => ({ currentRound: 1, currentGame: g });
+const mj = (o: Partial<Parameters<typeof B.mahjongBgm>[0]>) => B.mahjongBgm({ over: false, holdResult: false, totalRounds: 1, roundInfo: ri(1), ...o });
+ok(mj({}) === "game" && mj({ eyeSeats: [] }) === "game", "B8 一般牌局、沒人眼牌：B");
+ok(mj({ eyeSeats: [2] }) === "final", "B8 有人宣告眼牌：C（跟最後一局一樣）");
+ok(mj({ roundInfo: ri(4) }) === "final", "B8 最後一局：C");
+ok(mj({ eyeSeats: [2], holdResult: true }) === "final" && mj({}) === "game", "B8 每局胡牌演出、每局結算：維持這一局的曲子，不播 D");
+ok(mj({ roundInfo: ri(2), eyeSeats: [] }) === "game", "B8 下一局開始（眼牌清掉）：回 B");
+ok(mj({ over: true, holdResult: true }) === "final" && mj({ over: true }) === "end", "B8 整場打完：末局演出中 C，總結算 D");
+const watch = src("app/mahjong/watch/page.tsx");
+ok(/mahjongBgm\(/.test(watch) && /useBgm\(/.test(watch) && /mahjongBgm\(/.test(src("app/mahjong/page.tsx")), "B8 打牌頁、觀戰頁都用同一個 mahjongBgm 決定曲子");
+
 console.log(results.join("\n"));
 if (results.some((r) => r.startsWith("❌"))) process.exit(1);

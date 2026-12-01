@@ -22,8 +22,8 @@ export const TRACKS: Record<BgmScene, { url: string; loop: readonly [number, num
   final: { url: `${DIR}wuxia-final-c.v1.mp3`, loop: [0.25, 120.75] }, // C 決戰（122.4 秒：121 秒起收尾）
   end: { url: `${DIR}wuxia-end-d.v1.mp3`, loop: null },              // D 收刀入鞘（19.8 秒，播一次）
 };
-/** 音樂音量：音效原本大小（互動音效 70%）的 35% */
-export const BGM_GAIN = 0.35;
+/** 音樂音量預設 35（0～100，設定的拉桿；實際增益＝數值／100，35 就是原本的「音效原本大小的 35%」） */
+export const BGM_DEFAULT_VOL = 35;
 /** 循環接縫的交叉淡化秒數 */
 export const LOOP_XF = 3;
 /** 換場景時舊曲淡出、新曲淡入的秒數（進結算 D 時舊曲收得快一點，D 開頭的大鼓不淡入） */
@@ -47,6 +47,18 @@ export function mahjongIsLastGame(totalRounds: number | undefined, round: { curr
   return (round.currentRound - 1) * 4 + round.currentGame >= totalRounds * 4;
 }
 
+/** 麻將（打牌頁、觀戰頁共用）：牌局中、等人以外現在該播哪一首
+ *  ・整場打完（over）：末局胡牌演出還在播時 C，演出播完、出總結算 D（只播一次）
+ *  ・其他（牌局、每局胡牌演出、每局結算）：最後一局，或有人宣告眼牌，C；不然 B。眼牌每局重來，下一局自然回 B
+ *  （每局結算不換 D：老闆 2026-12-01「總結算再切音樂就可以」） */
+export function mahjongBgm(s: {
+  over: boolean; holdResult: boolean; eyeSeats?: number[];
+  totalRounds?: number; roundInfo?: { currentRound: number; currentGame: number };
+}): BgmScene {
+  if (s.over) return s.holdResult ? "final" : "end";
+  return mahjongIsLastGame(s.totalRounds, s.roundInfo) || (s.eyeSeats?.length ?? 0) > 0 ? "final" : "game";
+}
+
 /** 十三支：第 handNo 局是不是最後一局 */
 export const thirteenIsLastHand = (handNo: number, totalHands: number | undefined) => !!totalHands && handNo >= totalHands;
 
@@ -68,13 +80,40 @@ export function setBgmOn(on: boolean): void {
 }
 function subscribeOn(l: () => void) {
   onListeners.add(l);
-  const onStorage = (e: StorageEvent) => { if (e.key === BGM_KEY) { memOn = null; l(); apply(); } };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === BGM_KEY) memOn = null; else if (e.key === BGM_VOL_KEY) memVol = null; else return;
+    l(); setMasterGain(); apply();
+  };
   if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
   return () => { onListeners.delete(l); if (typeof window !== "undefined") window.removeEventListener("storage", onStorage); };
 }
 export function useBgmOn(): boolean {
   return useSyncExternalStore(subscribeOn, bgmOn, () => true);
 }
+
+/** 背景音樂音量（0～100，只存這台裝置）：沒存過就是預設 35 */
+export const BGM_VOL_KEY = "gp.bgmVol";
+let memVol: number | null = null;
+export function bgmVol(): number {
+  if (memVol !== null) return memVol;
+  try {
+    const v = localStorage.getItem(BGM_VOL_KEY);
+    const n = v === null ? NaN : Number(v);
+    return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : BGM_DEFAULT_VOL;
+  } catch { return BGM_DEFAULT_VOL; }
+}
+export function setBgmVol(v: number): void {
+  memVol = Math.min(100, Math.max(0, Math.round(v)));
+  try { if (memVol === BGM_DEFAULT_VOL) localStorage.removeItem(BGM_VOL_KEY); else localStorage.setItem(BGM_VOL_KEY, String(memVol)); } catch { /* 存不了：這一頁照樣用 memVol */ }
+  onListeners.forEach((l) => l());
+  setMasterGain();
+  apply();
+}
+export function useBgmVol(): number {
+  return useSyncExternalStore(subscribeOn, bgmVol, () => BGM_DEFAULT_VOL);
+}
+/** 要不要出聲：開關打開而且音量不是 0（音量 0 跟關掉一樣：不建 AudioContext、不下載、不播） */
+const audible = () => bgmOn() && bgmVol() > 0;
 
 // ---------------- 誰要播什麼 ----------------
 
@@ -136,7 +175,7 @@ function ensureCtx(): AudioContext | null {
   if (!AC) return null;
   try { ctx = new AC({ sampleRate: 32000 }); } catch { ctx = new AC(); } // 舊版不給指定取樣率：用預設（記憶體多一點）
   master = ctx.createGain();
-  master.gain.value = BGM_GAIN;
+  master.gain.value = bgmVol() / 100;
   master.connect(ctx.destination);
   return ctx;
 }
@@ -146,7 +185,7 @@ function bind() {
   bound = true;
   // iPhone 只有 touchend、click、按鍵算使用者操作（同 lib/gameAudioSession.ts）
   const onGesture = () => {
-    if (!bgmOn() || !wantedScene(claims.values())) return; // 關著、沒有要播：不建 AudioContext
+    if (!audible() || !wantedScene(claims.values())) return; // 關著、音量 0、沒有要播：不建 AudioContext
     const c = ensureCtx();
     if (c && c.state !== "running" && visible()) void c.resume().catch(() => {});
     apply();
@@ -155,15 +194,21 @@ function bind() {
   document.addEventListener("visibilitychange", () => {
     if (!ctx) return;
     if (!visible()) void ctx.suspend().catch(() => {}); // 切到背景、鎖屏：停在原處
-    else if (bgmOn() && voice) void ctx.resume().catch(() => {});
+    else if (audible() && voice) void ctx.resume().catch(() => {});
   });
   window.addEventListener("pagehide", () => { void ctx?.suspend().catch(() => {}); });
 }
 
-/** 依目前的開關、場景決定換不換曲 */
+/** 音量拉桿：正在播的音樂 0.1 秒內跟上 */
+function setMasterGain() {
+  if (!ctx || !master) return;
+  master.gain.setTargetAtTime(bgmVol() / 100, ctx.currentTime, 0.03);
+}
+
+/** 依目前的開關、音量、場景決定換不換曲 */
 function apply() {
   bind();
-  const want = bgmOn() ? wantedScene(claims.values()) : null;
+  const want = audible() ? wantedScene(claims.values()) : null;
   if (want !== "end") endDone = false;
   if (voice?.scene === want || (want && pending === want)) return;
   if (!want) { fadeOut(SCENE_FADE); token++; pending = null; return; }
@@ -185,7 +230,7 @@ function apply() {
     voice = start(want, buf);
     if (visible() && ctx.state !== "running") void ctx.resume().catch(() => {});
     if (prefetchTimer) clearTimeout(prefetchTimer);
-    prefetchTimer = setTimeout(() => { if (bgmOn()) NEXT[want].forEach((s) => void load(TRACKS[s].url)); }, PREFETCH_AFTER_MS);
+    prefetchTimer = setTimeout(() => { if (audible()) NEXT[want].forEach((s) => void load(TRACKS[s].url)); }, PREFETCH_AFTER_MS);
   });
 }
 
@@ -240,5 +285,5 @@ function fadeOut(sec: number) {
 
 /** 預覽站、測試用：現在的狀態 */
 export function bgmDebug() {
-  return { ctx: ctx?.state ?? "none", sampleRate: ctx?.sampleRate ?? 0, scene: voice?.scene ?? null, want: wantedScene(claims.values()), on: bgmOn(), endDone };
+  return { ctx: ctx?.state ?? "none", sampleRate: ctx?.sampleRate ?? 0, scene: voice?.scene ?? null, want: wantedScene(claims.values()), on: bgmOn(), vol: bgmVol(), gain: master?.gain.value ?? null, endDone };
 }
