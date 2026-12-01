@@ -19,7 +19,7 @@ const SCENES: { id: string; label: string; scene: () => BgmScene | null }[] = [
 ];
 
 export default function BgmLab() {
-  const [pick, setPick] = useState("lobby");
+  const [pick, setPick] = useState("none"); // 一打開先不播：調好網路狀況再選場景
   const scene = SCENES.find((s) => s.id === pick)!.scene();
   useBgm(scene);
   const [net, setNet] = useState<Net>({ delayMs: 0, fail: "none", noCache: false });
