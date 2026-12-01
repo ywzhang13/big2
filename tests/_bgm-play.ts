@@ -72,6 +72,11 @@ decodeFail = true;
 B.setBgmClaim(id, "final"); await flush();
 ok(playing() === "B" && starts("C") === 1, "R2 解碼失敗：B 照播，C 沒開始");
 decodeFail = false;
+B.setBgmClaim(id, "game"); await flush();
+B.setBgmClaim(id, "final"); await flush();
+ok(waiting.has("wuxia-final-c"), "R2 解碼失敗後再進最後一局：重新下載（壞掉的檔不留在快取）");
+release("wuxia-final-c"); await flush();
+ok(playing() === "C" && starts("C") === 2, "R2 重新下載成功：C 開始");
 // 過期請求：下載中又換回原本的場景
 B.setBgmClaim(id, "game"); await flush();
 B.setBgmClaim(id, "lobby"); await flush();

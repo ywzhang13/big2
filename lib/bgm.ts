@@ -241,6 +241,7 @@ function apply() {
     const buf = await ctx.decodeAudioData(bytes.slice(0)).catch(() => null);
     if (my !== token) return;
     pending = null;
+    if (!buf) raw.delete(t.url); // 解碼失敗：丟掉這份檔，下次重新下載
     if (!buf || !ctx || desired() !== want) return; // 解碼失敗：舊曲照播；等待中場景或開關變了：不播
     fadeOut(want === "end" ? END_FADE_OUT : SCENE_FADE);
     if (want === "end") endDone = true;
