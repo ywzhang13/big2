@@ -33,10 +33,10 @@
   color: #f0e6c8;
 }
 .lb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-/* 標題＋三張卡一組（老闆 2026-12-01「首頁大廳的整體可以靠下一點」）：水平置中，整組的垂直中心在畫面高度 42%，彼此間距不變。
+/* 標題＋三張卡一組（老闆 2026-12-01「首頁大廳的整體可以靠下一點」）：水平置中，整組的垂直中心在畫面高度 46%（老闆 2026-12-02 定案，原本 42%），彼此間距不變。
    太低時自動往上收（底邊最多到畫面底 −安全區 −8px）；也不會高過畫面頂（安全區）。--lb-homey-pv 只有預覽站 ?homey= 會設 */
 .lb-home-group {
-  --homey: var(--lb-homey-pv, 42);
+  --homey: var(--lb-homey-pv, 46);
   position: absolute; left: 50%; top: calc(var(--homey) * 1dvh);
   transform: translate(-50%, max(calc(env(safe-area-inset-top, 0px) - var(--homey) * 1dvh), min(-50%, calc((100 - var(--homey)) * 1dvh - env(safe-area-inset-bottom, 0px) - 8px - 100%))));
   display: flex; flex-direction: column; align-items: center;
