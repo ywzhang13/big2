@@ -78,7 +78,7 @@ export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, on
   const note = lastConfirmNote(view, myPlayerId);
   return (
     <>
-      <WaitingRoom className="mjl" code={view.code} inviteUrl={typeof window === "undefined" ? `/thirteen#room=${view.code}` : `${window.location.origin}/thirteen#room=${view.code}`}
+      <WaitingRoom game="thirteen" className="mjl" code={view.code} inviteUrl={typeof window === "undefined" ? `/thirteen#room=${view.code}` : `${window.location.origin}/thirteen#room=${view.code}`}
         summary={waitingSummary(view)} isHost={isHost} onStart={onStart} onLeave={onLeave}
         seats={view.seats.map((s) => ({ seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
       {note && <div className="stc-note" role="status" data-th-start-note={view.lastStartConfirm?.reason}>{note}</div>}

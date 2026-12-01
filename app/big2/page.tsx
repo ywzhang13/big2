@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, type CSSProperties } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { saveSeatKey, useGame, type Big2ConfirmInfo } from "@/hooks/useGame";
 import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm";
 import { big2ConfirmNote, big2ConfirmSeats } from "@/hooks/big2StartConfirmView";
@@ -21,10 +21,13 @@ import { useGamePrefsAccount, useSessionAuth } from "@/components/gamePrefs/acco
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
 import LobbyStage from "@/components/lobby/LobbyStage";
+import { CreateRoomShell, InviteNamePrompt, JoinByCode, WaitingRoom } from "@/components/gameLobby/GameLobby";
 
-// 等人畫面上「某某 取消了對戰」那條提示：共用的 .stc-note 固定在畫面頂端，大老二的等人畫面在手機上標題就在最上面，會被蓋住；
-// 這裡改成排在標題上面、跟著版面走（只改大老二，十三支、麻將照舊）
-const WAIT_NOTE_STYLE: CSSProperties = { position: "static", transform: "none", maxWidth: "100%" };
+// 建立、加入、取名、等人：2026-12-02 換成三款共用的元件（components/gameLobby，小宜〈賭坊風格四畫面〉第 10 節第 5 點，老闆「都換」）。
+// 開房沒有設定（sections 空），送 API 和存名字（big2_name）跟原本一樣，只換畫面
+
+/** 品牌區：招牌上已經寫了「大老二」，畫面上不顯示，只留給讀屏軟體 */
+const Big2Brand = () => <h1>大老二</h1>;
 
 // Read room code from URL hash: #room=XXXX
 function getRoomFromHash(): string | null {
@@ -50,7 +53,6 @@ export default function Home() {
   useGamePrefsAccount(useSessionAuth());
   const [screen, setScreen] = useState<"home" | "create" | "join" | "room">("home");
   const [roomCode, setRoomCode] = useState("");
-  const [joinCode, setJoinCode] = useState("");
   const [name, setName] = useState("");
   const [nameReady, setNameReady] = useState(false);
   const [error, setError] = useState("");
@@ -81,9 +83,11 @@ export default function Home() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  async function handleCreate() {
-    if (!name.trim()) { setError("請輸入暱稱"); return; }
-    localStorage.setItem("big2_name", name.trim());
+  const [busy, setBusy] = useState(false);
+  async function handleCreate(nm: string) {
+    if (busy) return;
+    setName(nm); setError(""); setBusy(true);
+    localStorage.setItem("big2_name", nm);
     setNameReady(true);
     try {
       const res = await fetch("/api/game/create", {
@@ -97,7 +101,7 @@ export default function Home() {
       const jr = await fetch("/api/game/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: data.code, playerId: getMyId(), name: name.trim() }),
+        body: JSON.stringify({ code: data.code, playerId: getMyId(), name: nm }),
       });
       saveSeatKey(await jr.json().catch(() => null));
       setRoomCode(data.code);
@@ -106,19 +110,21 @@ export default function Home() {
       window.location.hash = `room=${data.code}`;
     } catch {
       setError("網路錯誤，請重試");
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function handleJoin() {
-    if (!joinCode || joinCode.length !== 4) { setError("請輸入4位數房間碼"); return; }
-    if (!name.trim()) { setError("請輸入暱稱"); return; }
-    localStorage.setItem("big2_name", name.trim());
+  async function handleJoin(joinCode: string, nm: string) {
+    if (busy) return;
+    setName(nm); setError(""); setBusy(true);
+    localStorage.setItem("big2_name", nm);
     setNameReady(true);
     try {
       const res = await fetch("/api/game/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: joinCode, playerId: getMyId(), name: name.trim() }),
+        body: JSON.stringify({ code: joinCode, playerId: getMyId(), name: nm }),
       });
       const data = await res.json();
       saveSeatKey(data); // 第一次入座才有 seatKey
@@ -130,6 +136,8 @@ export default function Home() {
       window.location.hash = `room=${joinCode}`;
     } catch {
       setError("網路錯誤，請重試");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -171,63 +179,14 @@ export default function Home() {
     );
   }
 
-  // ─── Create / Join screens ───
+  // ─── Create / Join screens：三款共用的元件（背景、招牌同大老二大廳） ───
   if (screen !== "room") {
-    return (
-      <div className="flex flex-col flex-1 items-center justify-center px-6">
-        <div className="flex flex-col items-center gap-8 w-full max-w-sm">
-          <div className="text-center">
-            <div className="text-5xl mb-2">
-              <span className="text-red-400">&#9829;</span>
-              <span className="text-white">&#9824;</span>
-              <span className="text-red-400">&#9830;</span>
-              <span className="text-white">&#9827;</span>
-            </div>
-            <h1 className="text-5xl font-bold tracking-wider text-gold-light font-heading">大老二</h1>
-            <p className="text-white/50 mt-2 text-sm">Big Two &mdash; 4 Players</p>
-          </div>
-
-          {screen === "create" ? (
-            <div className="flex flex-col gap-4 w-full fade-in">
-              <input type="text" maxLength={8} placeholder="你的暱稱" value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full py-4 px-5 rounded-2xl bg-white/10 text-white text-center text-lg placeholder:text-white/30 outline-none focus:ring-2 focus:ring-gold/50 transition-all" />
-              <button onClick={handleCreate}
-                className="w-full py-4 rounded-2xl bg-gold text-felt font-bold text-lg
-                           cursor-pointer active:scale-95 transition-all duration-150
-                           hover:brightness-110">
-                建立房間
-              </button>
-              <button onClick={() => { setScreen("home"); setError(""); }}
-                className="text-white/40 text-sm cursor-pointer hover:text-white/60 transition-colors">
-                返回
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4 w-full fade-in">
-              <input type="text" inputMode="numeric" maxLength={4} placeholder="房間碼 (4位數)" value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.replace(/\D/g, ""))}
-                className="w-full py-4 px-5 rounded-2xl bg-white/10 text-white text-center text-2xl tracking-[0.5em] placeholder:text-white/30 placeholder:tracking-normal placeholder:text-base outline-none focus:ring-2 focus:ring-gold/50 transition-all" />
-              <input type="text" maxLength={8} placeholder="你的暱稱" value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full py-4 px-5 rounded-2xl bg-white/10 text-white text-center text-lg placeholder:text-white/30 outline-none focus:ring-2 focus:ring-gold/50 transition-all" />
-              <button onClick={handleJoin}
-                className="w-full py-4 rounded-2xl bg-gold text-felt font-bold text-lg
-                           cursor-pointer active:scale-95 transition-all duration-150
-                           hover:brightness-110">
-                加入遊戲
-              </button>
-              <button onClick={() => { setScreen("home"); setError(""); }}
-                className="text-white/40 text-sm cursor-pointer hover:text-white/60 transition-colors">
-                返回
-              </button>
-            </div>
-          )}
-
-          {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
-        </div>
-      </div>
-    );
+    const back = () => { setScreen("home"); setError(""); };
+    return screen === "create"
+      ? <CreateRoomShell game="big2" brand={<Big2Brand />} sections={[]} initialName={{ name, fromLine: false }} busy={busy} error={error}
+          attrs={{ "data-big2-lobby": "create" }} onCreate={(_v, nm) => void handleCreate(nm)} onBack={back} />
+      : <JoinByCode game="big2" brand={<Big2Brand />} initialName={{ name, fromLine: false }} busy={busy} error={error}
+          onJoin={(code, nm) => void handleJoin(code, nm)} onBack={back} />;
   }
 
   // ─── Room ───
@@ -244,7 +203,6 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
   code: string; playerName: string; nameReady: boolean; initialRoomId: string;
   onSetName: (n: string) => void; onGoHome: () => void; onLeft: () => void; onJoinBlocked: (message: string) => void;
 }) {
-  const [localName, setLocalName] = useState(playerName);
   const [selectedCards, setSelectedCards] = useState<CardType[]>([]);
   const [playError, setPlayError] = useState("");
 
@@ -252,20 +210,6 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
     code, nameReady ? playerName : ""
   );
 
-  // 等人時「退出房間」（老闆 2026-10-24）：伺服器真的把你移出房間、空出座位，才回大廳；失敗留在原畫面並提示
-  const [leaving, setLeaving] = useState(false);
-  // 按開始沒開成的一句提示（例如沒有入座憑證：請他退出再入座），不跳錯誤畫面
-  const [startMsg, setStartMsg] = useState("");
-  const [leaveError, setLeaveError] = useState("");
-  const leaveRoom = async () => {
-    if (leaving) return;
-    setLeaving(true);
-    setLeaveError("");
-    const err = await leaveWaiting();
-    setLeaving(false);
-    if (err) setLeaveError(err);
-    else onLeft();
-  };
 
   // Pass roomId from create/join to the hook
   useEffect(() => {
@@ -359,122 +303,38 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
 
   if (closed) return <RoomClosed info={closed} onGoHome={onGoHome} />;
 
-  // Name input
+  // Name input：點邀請連結進來、還沒有名字（三款共用的取名畫面）
   if (!nameReady) {
-    return (
-      <div className="flex flex-col flex-1 items-center justify-center px-6">
-        <div className="flex flex-col items-center gap-6 w-full max-w-sm">
-          <h2 className="text-2xl font-bold text-gold-light font-heading">加入房間 {code}</h2>
-          <input type="text" maxLength={8} placeholder="你的暱稱" value={localName}
-            onChange={(e) => setLocalName(e.target.value)}
-            className="w-full py-4 px-5 rounded-2xl bg-white/10 text-white text-center text-lg placeholder:text-white/30 outline-none focus:ring-2 focus:ring-gold/50 transition-all" />
-          <button onClick={() => { if (localName.trim()) onSetName(localName.trim()); }}
-            className="w-full py-4 rounded-2xl bg-gold text-felt font-bold text-lg
-                       cursor-pointer active:scale-95 transition-all duration-150">
-            加入
-          </button>
-        </div>
-      </div>
-    );
+    return <InviteNamePrompt game="big2" brand={<Big2Brand />} code={code} initialName={{ name: playerName, fromLine: false }} busy={false} error="" onJoin={(n) => onSetName(n)} />;
   }
 
-  // Lobby
+  // Lobby：三款共用的等人畫面（房號、複製邀請連結、四列座位、開始、退出房間）
   if (state.status === "waiting") {
     const isFull = state.players.length >= 4;
     const isInRoom = state.players.some((p) => p.id === state.myId);
     const roomFull = isFull && !isInRoom;
     const waitNote = big2ConfirmNote(confirm.lastStartConfirm, !!confirm.startConfirm, state.players, state.myId, isHost);
-
+    const inviteUrl = typeof window === "undefined" ? `/big2#room=${code}` : `${window.location.origin}${window.location.pathname}#room=${code}`;
+    // 等人時「退出房間」（老闆 2026-10-24）：伺服器真的把你移出房間、空出座位，才回大廳；失敗留在原畫面並提示。
+    // 房間已滿、自己不在裡面：只有「返回」，直接回大廳
+    const leave = async (): Promise<{ ok: boolean; message?: string }> => {
+      if (roomFull) { onLeft(); return { ok: true }; }
+      const err = await leaveWaiting();
+      if (err) return { ok: false, message: err };
+      onLeft();
+      return { ok: true };
+    };
     return (
-      <div className="flex flex-col flex-1 items-center justify-center px-6">
-        <div className="flex flex-col items-center gap-6 w-full max-w-sm">
-          {waitNote && <div className="stc-note" style={WAIT_NOTE_STYLE} role="status" data-big2-start-note={confirm.lastStartConfirm?.reason}>{waitNote}</div>}
-          <h2 className="text-xl font-bold text-gold-light font-heading">等待玩家加入</h2>
-
-          {roomFull && (
-            <div className="w-full rounded-2xl bg-red-500/20 border border-red-500/30 p-4 text-center fade-in">
-              <p className="text-red-400 font-bold text-lg">房間已滿</p>
-              <p className="text-red-300/70 text-sm mt-1">此房間已有 4 位玩家</p>
-            </div>
-          )}
-
-          <div className="bg-white/10 rounded-2xl px-8 py-4 text-center">
-            <p className="text-white/50 text-xs mb-1">房間碼</p>
-            <p className="text-4xl font-bold text-gold tracking-[0.3em] font-heading">{code}</p>
-            <button onClick={() => {
-              const base = window.location.origin + window.location.pathname;
-              navigator.clipboard?.writeText(`${base}#room=${code}`);
-            }} className="mt-2 text-xs text-white/40 cursor-pointer active:text-gold hover:text-white/60 transition-colors">
-              點擊複製連結
-            </button>
-          </div>
-          {/* 退出房間放在房間碼下面：手機橫向（390 高）不用捲就看得到 */}
-          <div className="flex flex-col items-center gap-1 -mt-3">
-            <button onClick={leaveRoom} disabled={leaving} data-big2-leave
-              className="px-8 py-2 rounded-full border border-gold/40 text-gold-light font-bold text-sm
-                         cursor-pointer active:scale-95 hover:bg-white/5 transition-all duration-150 disabled:opacity-50">
-              {leaving ? "退出中…" : "退出房間"}
-            </button>
-            {leaveError && <p className="text-red-400 text-sm text-center" role="alert">{leaveError}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-3 w-full">
-            {[0, 1, 2, 3].map((seat) => {
-              const player = state.players.find((p) => p.seat === seat);
-              const isReady = player ? state.readyPlayers.has(player.id) : false;
-              return (
-                <div key={seat} className={`rounded-xl p-4 text-center transition-all duration-300 ${
-                  isReady ? "bg-green-500/20 border border-green-500/40" :
-                  player ? "bg-gold/20 border border-gold/30" : "bg-white/5 border border-white/10"
-                }`}>
-                  <p className="text-xs text-white/40 mb-1">座位 {seat + 1}</p>
-                  {player ? (
-                    <div>
-                      <p className="font-bold text-gold-light">
-                        {player.name}
-                        {player.id === state.myId && " (你)"}
-                        {player.id === state.hostId && " 👑"}
-                      </p>
-                      {state.readyCheck && (
-                        <p className={`text-xs mt-1 font-bold ${isReady ? "text-green-400" : "text-white/30"}`}>
-                          {isReady ? "✓ 準備好了" : "等待確認..."}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-white/20">等待中...</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* 開局確認（老闆 2026-11-20）：房主按開始後蓋共用的 StartConfirm（四家小牌子、10 秒倒數、同意／房主取消）；
-              四家都同意伺服器就發牌（畫面跟著狀態換成牌桌）；時間到沒到齊就回等人，上面一條提示誰沒按 */}
-          <Big2StartConfirm players={state.players} myId={state.myId} canCancel={hasSeatKey} readyIds={state.readyPlayers}
-            info={confirm} onAgree={confirmReady} onCancel={cancelReady} onTimeUp={refreshState} />
-
-          {/* Start button (only when NOT in ready check) */}
-          {!state.readyCheck && (
-            isHost ? (
-              <>
-              <button onClick={async () => { setStartMsg(""); const r = await startGame(); if (!r.ok && r.message) setStartMsg(r.message); }} disabled={state.players.length !== 4} data-big2-start
-                className="w-full py-4 rounded-2xl bg-gold text-felt font-bold text-lg
-                           cursor-pointer active:scale-95 transition-all duration-150
-                           disabled:opacity-30 disabled:cursor-not-allowed">
-                {state.players.length === 4 ? "開始遊戲" : `等待玩家 (${state.players.length}/4)`}
-              </button>
-              {startMsg && <p className="text-amber-200/90 text-sm text-center -mt-3" role="status" data-big2-start-msg>{startMsg}</p>}
-              </>
-            ) : (
-              <div className="w-full py-4 rounded-2xl bg-white/10 text-center">
-                <p className="text-white/50 font-medium">
-                  {state.players.length === 4 ? "等待房主開始遊戲" : `等待玩家 (${state.players.length}/4)`}
-                </p>
-              </div>
-            )
-          )}
-        </div>
-      </div>
+      <>
+        <WaitingRoom game="big2" code={code} inviteUrl={inviteUrl} summary={[]} isHost={isHost} full={roomFull} onStart={startGame} onLeave={leave}
+          seats={state.players.map((p) => ({ seat: p.seat, name: p.name, avatarUrl: null, me: p.id === state.myId, host: p.id === state.hostId }))} />
+        {/* 上一次開局沒開成（誰沒按同意、房主取消…）：畫面上方一條提示（同十三支、麻將） */}
+        {waitNote && <div className="stc-note" role="status" data-big2-start-note={confirm.lastStartConfirm?.reason}>{waitNote}</div>}
+        {/* 開局確認（老闆 2026-11-20）：房主按開始後蓋共用的 StartConfirm（四家小牌子、10 秒倒數、同意／房主取消）；
+            四家都同意伺服器就發牌（畫面跟著狀態換成牌桌）；時間到沒到齊就回等人，上面一條提示誰沒按 */}
+        <Big2StartConfirm players={state.players} myId={state.myId} canCancel={hasSeatKey} readyIds={state.readyPlayers}
+          info={confirm} onAgree={confirmReady} onCancel={cancelReady} onTimeUp={refreshState} />
+      </>
     );
   }
 

@@ -104,8 +104,8 @@ function mem(init: Record<string, string> = {}) {
 // ---- U 畫面 ----
 {
   const j = html(createElement(JoinByCode, { brand: null, initialName: { name: "張育瑋 Jay", fromLine: true }, busy: false, error: "找不到房間", onJoin: () => {}, onBack: () => {} }));
-  ok(/placeholder="房號"/.test(j) && /data-gl-line[^>]*><i><\/i>LINE 名稱/.test(j) && /data-gl-go="join"[^>]*>加入</.test(j) && /gl-err" role="alert">找不到房間</.test(j) && />返回</.test(j) && !/房間碼|4位數|你的暱稱|加入遊戲/.test(j),
-    "U1 加入：房號、暱稱（LINE 帶入時標「● LINE 名稱」）、「加入」、錯誤訊息、返回；不再寫「房間碼 (4位數)」「你的暱稱」「加入遊戲」");
+  ok(/placeholder="房號"/.test(j) && /data-gl-line[^>]*><i><\/i>LINE</.test(j) && /data-gl-go="join"[^>]*>加入</.test(j) && /gl-err" role="alert">找不到房間</.test(j) && />返回</.test(j) && !/房間碼|4位數|你的暱稱|加入遊戲/.test(j),
+    "U1 加入：房號、暱稱（LINE 帶入時標「● LINE」，2026-12-02 字級升到 14px 縮短）、「加入」、錯誤訊息、返回；不再寫「房間碼 (4位數)」「你的暱稱」「加入遊戲」");
   const seats = [{ seat: 0, name: "偉鉅國際張育瑋哥", avatarUrl: "https://example.com/a.jpg", me: true, host: true }, { seat: 2, name: "阿明", avatarUrl: null, me: false, host: false }];
   const w = html(createElement(WaitingRoom, { code: "4821", inviteUrl: "x", summary: [], seats, isHost: true, onStart: async () => ({ ok: true }), onLeave: async () => ({ ok: true }) }));
   ok(/class="gl-seat me" data-gl-seat="0"><span class="av">偉<img src="https:\/\/example\.com\/a\.jpg"[^>]*><\/span><span class="nm">偉鉅國際張育瑋哥<\/span><span class="gl-tag host">房主<\/span>/.test(w)

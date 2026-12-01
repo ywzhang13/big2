@@ -9,6 +9,9 @@ import { useEffect, useRef, useState } from "react";
 import { useMjAuth } from "@/hooks/useMjAuth";
 import { Avatar } from "@/components/mahjong/MjLobbyAuth";
 import { getHistory, type HistoryItem, type HistoryPage, type RecordGame } from "./client";
+import LobbyBackdrop from "@/components/lobby/LobbyBackdrop";
+import { LOBBY_BG } from "@/components/lobby/lobbyArt";
+import { useBgm } from "@/lib/bgm";
 import "./roomCard.css";
 
 const TABS: [RecordGame, string][] = [["all", "全部"], ["mahjong", "麻將"], ["thirteen", "十三支"], ["big2", "大老二"]];
@@ -40,8 +43,12 @@ export default function HistoryPageView({ initialTab }: { initialTab: RecordGame
   };
   const back = () => { if (window.history.length > 1) window.history.back(); else window.location.href = "/"; };
   const user = auth.status === "in" ? auth.user : null;
+  // 背景音樂：大廳曲 A（老闆 2026-12-02「歷史紀錄好像沒有」）；從首頁、大廳進出都是 A，換頁空檔內接著播、不從頭（lib/bgm.ts）
+  useBgm("lobby");
   return (
-    <div className="mjl mjl-rec" data-rc-history={user ? "ok" : auth.status}>
+    // 中式賭坊風格（小宜〈賭坊風格四畫面〉第 9 節）：山巔牌局背景＋整片加深的遮罩
+    <div className="mjl mjl-rec lb-rec" data-rc-history={user ? "ok" : auth.status}>
+      <LobbyBackdrop bg={LOBBY_BG.casino} shade="list" />
       <div className="mjl-rec-head">
         <button type="button" className="back" onClick={back} aria-label="返回" data-rc-history-back>‹</button>
         <h2>歷史紀錄</h2>

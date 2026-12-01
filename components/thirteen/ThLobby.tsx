@@ -6,6 +6,7 @@
 // 房卡第二批（小宜〈房卡 v1.2〉2-4、第 3 節）：被暫停時按鈕上面紅條「帳號已暫停」、建立／加入變灰不能按；「歷史紀錄」進總大廳紀錄的十三支頁籤
 import LobbyStage from "@/components/lobby/LobbyStage";
 import { useState } from "react";
+import Link from "next/link";
 import { CreateRoomShell, JoinByCode, parseCustom, type LobbySection } from "@/components/gameLobby/GameLobby";
 import { makeCard } from "@/lib/thirteen";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
@@ -67,11 +68,11 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
   const top = <AuthBar user={user} onSignOut={onSignOut} />;
   const sus = !!useMyCards(user)?.suspended;
   if (screen === "create") {
-    return <CreateRoomShell className="mjl" attrs={{ "data-th-lobby": "create" }} brand={<ThBrand />} top={top} sections={TH_SECTIONS} initialName={nameInit} busy={busy} error={error}
+    return <CreateRoomShell game="thirteen" className="mjl" attrs={{ "data-th-lobby": "create" }} brand={<ThBrand />} top={top} sections={TH_SECTIONS} initialName={nameInit} busy={busy} error={error}
       onCreate={(v, name) => onCreate(v.sec, v.hands, v.base, name)} onBack={() => setScreen("home")} />;
   }
   if (screen === "join") {
-    return <JoinByCode className="mjl" brand={<ThBrand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
+    return <JoinByCode game="thirteen" className="mjl" brand={<ThBrand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
   }
   return (
     // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage，按鈕區位置和樣式在 lobby.css 的 .lb-game
@@ -90,7 +91,8 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
           {sus && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
           <button onClick={() => setScreen("create")} disabled={sus} className={`mjl-btn primary${sus ? " rc-lock" : ""}`}>建立房間</button>
           <button onClick={() => setScreen("join")} disabled={sus} className={`mjl-btn second${sus ? " rc-lock" : ""}`}>加入房間</button>
-          <a href="/records?game=thirteen" className="mjl-btn ghost text-center" data-th-records>歷史紀錄</a>
+          {/* 頁內換頁（Link）：背景音樂 A 接著播、不從頭（整頁重新載入會從頭播） */}
+          <Link href="/records?game=thirteen" className="mjl-btn ghost text-center" data-th-records>歷史紀錄</Link>
           <button onClick={onHome} className="mjl-foot">返回首頁</button>
         </div>
         {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}

@@ -402,10 +402,10 @@ export default function MahjongPage() {
       <>
         <PortraitHint label="返回首頁" onClick={goHome} />
         {screen === "create" ? (
-          <CreateRoomShell className="mjl" attrs={{ "data-mj-lobby": "create" }} brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
+          <CreateRoomShell game="mahjong" className="mjl" attrs={{ "data-mj-lobby": "create" }} brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
             sections={MJ_SECTIONS} initialName={nameInit()} busy={isSubmitting} error={error} onCreate={(v, nm) => void handleCreate(v, nm)} onBack={back} />
         ) : (
-          <JoinByCode className="mjl" brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
+          <JoinByCode game="mahjong" className="mjl" brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
             initialName={nameInit()} busy={isSubmitting} error={error} onJoin={(code, nm) => void handleJoin(code, nm)} onBack={back} />
         )}
         <MjPrefsPanel />
@@ -746,7 +746,7 @@ function RoomView({
     return (
       <>
         <PortraitHint label="返回首頁" onClick={onGoHome} />
-        <InviteNamePrompt className="mjl" brand={<Brand />} code={code} initialName={nameInit} busy={false} error="" onJoin={(n) => onSetName(n)} onBack={onGoHome} />
+        <InviteNamePrompt game="mahjong" className="mjl" brand={<Brand />} code={code} initialName={nameInit} busy={false} error="" onJoin={(n) => onSetName(n)} onBack={onGoHome} />
       </>
     );
   }
@@ -774,7 +774,7 @@ function RoomView({
     return (
       <>
         <PortraitHint label="退出房間" onClick={() => void leaveWaitingRoom(roomFull)} />
-        <WaitingRoom className="mjl" code={code} inviteUrl={inviteUrl} summary={rs ? [`${rs.totalRounds}圈`, `底${rs.basePoints}`, `台${rs.fanPoints}`] : []}
+        <WaitingRoom game="mahjong" className="mjl" code={code} inviteUrl={inviteUrl} summary={rs ? [`${rs.totalRounds}圈`, `底${rs.basePoints}`, `台${rs.fanPoints}`] : []}
           isHost={isHost} full={roomFull} onStart={start} onLeave={() => leaveWaitingRoom(roomFull)}
           seats={state.players.map((p) => ({ seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
         <BlockedDialog blocked={startBlocked} onClose={() => setStartBlocked(null)} />

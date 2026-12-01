@@ -335,7 +335,7 @@ function ThirteenScreens() {
   }
 
   if (!join && invite) {
-    return <><InviteNamePrompt className="mjl" brand={<ThBrand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} />} code={invite}
+    return <><InviteNamePrompt game="thirteen" className="mjl" brand={<ThBrand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} />} code={invite}
       initialName={initialName(storedName(), lineName)} busy={busy} error={error} onJoin={(name) => void doJoin(invite, name, true)} onBack={backToLobby} />{blockedDialog}</>;
   }
   if (!join || !view) {

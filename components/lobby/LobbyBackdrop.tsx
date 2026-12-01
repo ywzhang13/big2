@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { LobbyBg } from "./lobbyArt";
 import "./lobby.css";
 
-export default function LobbyBackdrop({ bg, shade, children }: { bg: LobbyBg; shade: "casino" | "game"; children?: ReactNode }) {
+export default function LobbyBackdrop({ bg, shade, children }: { bg: LobbyBg; shade: "casino" | "game" | "task" | "list"; children?: ReactNode }) {
   const vars = { "--ar": bg.ar, "--cap": bg.cap, "--ay": bg.ay, "--base": bg.base } as CSSProperties;
   return (
     <div className="lb-bg" style={vars} aria-hidden data-lb-bg>

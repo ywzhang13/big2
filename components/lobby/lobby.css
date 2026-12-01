@@ -134,3 +134,73 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-sign img, .lb-game > .mjl-col > .mjl-col { animation: none; opacity: 1; }
 }
+
+/* ---------- 歷史紀錄（總大廳 /records 的 HistoryPage、麻將大廳的 MjRecords；小宜〈賭坊風格四畫面〉第 9 節） ----------
+   根節點加 .lb-rec、最底層放 LobbyBackdrop（shade="list"）。排法不動，只改顏色和字級；只在 .lb-rec 裡生效，其他地方的 .mjl-row 不動 */
+.lb-shade.task { background: linear-gradient(180deg, rgba(10,6,4,.28) 0%, rgba(10,6,4,.58) 24%, rgba(10,6,4,.68) 100%); }
+.lb-shade.list { background: linear-gradient(180deg, rgba(8,6,5,.62), rgba(8,6,5,.74)); }
+.mjl-rec.lb-rec { background: transparent; isolation: isolate; color: #FFF6E0; }
+.lb-rec .mjl-rec-head {
+  height: 64px; padding: 0 40px; gap: 12px; border-bottom: 1px solid rgba(217,178,95,.4);
+  background: linear-gradient(180deg, rgba(26,15,9,.92), rgba(20,11,6,.82)); box-shadow: 0 6px 16px rgba(0,0,0,.35);
+}
+.lb-rec .mjl-rec-head .back { width: 38px; height: 38px; background: rgba(0,0,0,.3); border: 1px solid rgba(217,178,95,.5); color: #F3D68A; font-size: 20px; }
+.lb-rec .mjl-rec-head .back::after { inset: -3px; }
+.lb-rec .mjl-rec-head h2 { font-size: 20px; font-weight: 800; color: #F3D68A; letter-spacing: .06em; }
+.lb-rec .rc-tabs { padding: 3px; background: rgba(0,0,0,.35); border: 1px solid rgba(217,178,95,.45); }
+.lb-rec .rc-tabs button { position: relative; min-width: 64px; height: 38px; padding: 0 14px; font-size: 15px; font-weight: 700; color: rgba(255,244,220,.75); }
+.lb-rec .rc-tabs button::after { content: ""; position: absolute; inset: -3px 0; }
+.lb-rec .rc-tabs button.on { background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; }
+.lb-rec .rc-tabs button:not(.on):hover { color: #F3D68A; }
+.lb-rec .mjl-who { background: rgba(18,10,6,.78); border-color: rgba(217,178,95,.5); }
+.lb-rec .mjl-rec-sum {
+  padding: 14px 20px; border-radius: 14px; background: linear-gradient(180deg, rgba(58,36,18,.9), rgba(32,19,10,.9)); border: 1px solid rgba(217,178,95,.5);
+}
+.lb-rec .mjl-rec-sum .k { font-size: 14px; color: rgba(255,244,220,.6); }
+.lb-rec .mjl-rec-sum .v { font-size: 24px; color: #F3D68A; }
+.lb-rec .mjl-rec-list { gap: 10px; }
+.lb-rec .mjl-row { padding: 14px 16px; gap: 10px; border-radius: 14px; background: rgba(24,14,8,.88); border: 1px solid rgba(217,178,95,.22); }
+.lb-rec .mjl-row.tap:hover { border-color: rgba(217,178,95,.5); }
+.lb-rec .mjl-row.tap:focus-visible { outline: 2px solid #FFE18A; }
+.lb-rec .mjl-row .meta { font-size: 14px; color: rgba(255,244,220,.62); }
+.lb-rec .mjl-row .meta .t { color: rgba(255,244,220,.88); }
+.lb-rec .mjl-row .meta .code { color: #F3D68A; }
+.lb-rec .mjl-row .meta .dot { color: rgba(255,244,220,.4); }
+.lb-rec .mjl-row .meta .mine { font-size: 18px; }
+.lb-rec .mjl-row .meta .go { color: rgba(255,244,220,.45); }
+.lb-rec .rc-g { font-size: 14px; padding: 1px 8px; }
+.lb-rec .rc-g.mahjong { background: rgba(98,214,165,.18); color: #8DF0B4; }
+.lb-rec .rc-g.thirteen { background: rgba(125,170,255,.22); color: #B4CCFF; }
+.lb-rec .rc-g.big2 { background: rgba(255,140,140,.18); color: #FFB0A8; }
+.lb-rec .mjl-badge { font-size: 14px; font-weight: 700; background: rgba(255,122,107,.16); border-color: rgba(255,122,107,.5); color: #FFB0A8; }
+.lb-rec .mjl-seat { height: 38px; box-sizing: border-box; border-radius: 9px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,244,220,.08); }
+.lb-rec .mjl-seat .n { font-size: 15px; color: rgba(255,244,220,.78); }
+.lb-rec .mjl-seat .s { font-size: 15px; }
+.lb-rec .mjl-seat.me { background: rgba(217,178,95,.16); border-color: rgba(217,178,95,.6); }
+.lb-rec .mjl-seat.me .n { color: #F3D68A; }
+/* 輸贏：贏綠、輸紅（色值調亮配深木色）；0 分灰 */
+.lb-rec .pos { color: #5BE38F; } .lb-rec .neg { color: #FF7A6B; } .lb-rec .zero { color: rgba(255,244,220,.55); }
+.lb-rec .mjl-rec-sum .v.zero { color: rgba(255,244,220,.55); }
+.lb-rec .rc-hist-empty, .lb-rec .mjl-hollow .t1 { font-size: 15px; color: rgba(255,244,220,.6); }
+.lb-rec .mjl-more {
+  width: 220px; height: 44px; align-self: center; border-radius: 12px; background: rgba(0,0,0,.2); border: 1px solid rgba(217,178,95,.55); color: #F3D68A; font-size: 15px; font-weight: 700;
+}
+.lb-rec .mjl-end { font-size: 14px; color: rgba(255,244,220,.45); }
+/* 單場明細：遮罩和框同踢人確認框；寬度、排法不動 */
+.lb-rec .mjl-dmask { background: rgba(8,5,3,.72); }
+.lb-rec .mjl-detail { background: linear-gradient(160deg, #2A180E, #150B06); border-color: rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1); }
+.lb-rec .mjl-detail .hd { border-bottom-color: rgba(217,178,95,.16); }
+.lb-rec .mjl-detail .hd b { color: #F3D68A; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .lb-rec .mjl-rec-head { height: 56px; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+  .lb-rec .mjl-rec-head h2 { font-size: 18px; }
+  .lb-rec .rc-tabs button { min-width: 64px; height: 38px; padding: 0 14px; font-size: 15px; }
+  .lb-rec .mjl-rec-sum { padding: 9px 16px; }
+  .lb-rec .mjl-rec-list { gap: 8px; }
+  /* 舊版把每一列寫死成清單高的 1/4（25cqh，剛好 4 列）；字級升到 14px 後放不下，改成照內容高、清單捲動（設計稿一次看到 3 列多） */
+  .lb-rec .mjl-row { padding: 9px 12px; gap: 7px; height: auto; }
+  .lb-rec .mjl-seat { height: 32px; }
+  .lb-rec .mjl-seat .n, .lb-rec .mjl-seat .s { font-size: 14px; }
+}
+/* 空白狀態的「建立房間」、「用 LINE 登入」：可點高度 ≥44 */
+.lb-rec .mjl-hollow .mjl-btn { min-height: 44px; }
