@@ -40,7 +40,7 @@ async function deleteMahjongRoomData(roomId: string): Promise<void> {
   } catch (err) {
     console.error(`[mj-spectate] 刪除房 ${roomId} 的觀戰資料失敗：`, err instanceof Error ? err.message : err);
   }
-  // 順手清 7 天前的觀戰資料（別房關房時漏刪的）；失敗只記 log
+  // 順手清別房關閉後留下、超過 7 天的觀戰資料（還在的房間不動）；失敗只記 log
   try {
     await deleteOldSpectate();
   } catch (err) {

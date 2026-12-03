@@ -63,14 +63,18 @@ let useStubs = true;
 let realBig2Db = false;
 // realMjDb：麻將的 lib/mahjong/db.ts 走真的 supabase-js（tests/flow/flow-mj-lobby-race.ts 接記憶體 PostgreSQL 用）
 let realMjDb = false;
+// realSpectateDb：觀戰和對局紀錄的 store 走真的 supabase-js（tests/flow/flow-spectate-clean.ts 接記憶體 PostgreSQL 用）
+let realSpectateDb = false;
+const SPECTATE_REAL = ["@/lib/mahjong/spectate/store", "@/lib/records/store"];
 export async function initialize(data) {
   if (data?.stubs === false) useStubs = false;
   if (data?.realBig2Db === true) realBig2Db = true;
   if (data?.realMjDb === true) realMjDb = true;
+  if (data?.realSpectateDb === true) realSpectateDb = true;
 }
 
 export async function resolve(spec, ctx, next) {
-  if (useStubs && STUBS[spec] && !(realBig2Db && spec.startsWith("@/lib/big2/")) && !(realMjDb && spec === "@/lib/mahjong/db")) return next(pathToFileURL(path.join(ROOT, STUBS[spec])).href, ctx);
+  if (useStubs && STUBS[spec] && !(realBig2Db && spec.startsWith("@/lib/big2/")) && !(realMjDb && spec === "@/lib/mahjong/db") && !(realSpectateDb && SPECTATE_REAL.includes(spec))) return next(pathToFileURL(path.join(ROOT, STUBS[spec])).href, ctx);
   if (spec.startsWith("@/")) spec = pathToFileURL(path.join(ROOT, spec.slice(2))).href;
   const isRel = spec.startsWith("./") || spec.startsWith("../");
   if ((isRel || spec.startsWith("file:")) && !path.extname(spec)) {

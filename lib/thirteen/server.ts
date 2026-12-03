@@ -135,7 +135,7 @@ export async function finishMatch(room: ThRoom, s: ThirteenGameState, sv: number
 /**
  * 房間剛關掉之後：清這房的聊天紀錄和觀戰申請／同意（和麻將關房一樣只保存在這一場），再廣播房間關了。
  * 例外：整場打完、最後一局還在比牌時，這房的觀戰列先留著（互動道具還要送給已同意的觀戰者；房間不在，觀戰 API 本來就拿不到資料），
- * 之後別房關房時由 deleteOldSpectate 清掉 7 天前的。
+ * 房間關閉後，超過 7 天的會在之後有房間關閉時由 deleteOldSpectate 清掉。
  * 清除失敗只記 log（房間已經關了；聊天孤兒由 mj_chat_append 清，觀戰列由 mj_spectate_request／麻將關房清舊的）
  */
 async function afterClosed(room: Pick<ThRoom, "id" | "code">, endReason: "completed" | "dissolved",
