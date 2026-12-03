@@ -209,7 +209,7 @@ export default function MahjongWatchPage() {
   }, []);
   useGameAudioSession(!!room); // iPhone：觀戰中也用 ambient 模式，跟背景音樂混音、靜音開關打開時沒聲音（同打牌頁，lib/gameAudioSession.ts）
   // 牌桌配音：觀戰者也聽得到打牌的牌名和吃、碰、槓、胡、自摸（老闆 2026-11-26；同打牌頁）
-  useTableVoice({ roomId: room?.roomId ?? "", hand: `${view?.roundInfo?.currentRound}-${view?.roundInfo?.currentGame}-${view?.roundInfo?.dealerConsecutive}`, snap: voiceSnapshotOf(view) });
+  useTableVoice({ roomId: room?.roomId ?? "", hand: ws.handKey, snap: voiceSnapshotOf(view) });
   // 背景音樂（lib/bgm.ts mahjongBgm，同打牌頁）：還沒開始看、等人播大廳 A；牌局 B，最後一局或有人眼牌 C；整場總結算 D 一次
   useBgm(!view || view.status === "waiting" ? "lobby"
     : mahjongBgm({ over: view.status === "finished" && !!view.gameOver, holdResult: ws.winShowHoldResult, eyeSeats: view.eyeSeats,

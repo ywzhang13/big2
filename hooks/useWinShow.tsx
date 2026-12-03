@@ -18,6 +18,8 @@ import { artOkWithin, CELE_MS, isCanvasFx, isZimoFxNew, planWinShow, zfxPlanToCe
 const FLOWER_WIN_NAMES = ["八仙過海", "七搶一"];
 
 type Winner = MjWinner & { allHands?: MjHandReveal[] };
+/** 這一次胡牌第一次看到時的內容；tileId：胡的那張，一開始沒帶就等有帶的時候補 */
+type HeldWin = { hand: string; winner: Winner; tileId: number | undefined; zimo: boolean; pick: BigWinPick | null; plan: WinShowStage[] };
 
 /** status／winner／roundInfo：牌局狀態；roomId：房間 id（播過的記號用）；roomOk：房間還開著（或整場打完的最後一局），false＝不播 */
 export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
@@ -37,13 +39,24 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
 
   // Celebration overlay (shown briefly on all players' screens)
   const [celebrationMode, setCelebrationMode] = useState<"zimo" | "ron" | null>(null);
-  const handKey = `${roundInfo?.currentRound}-${roundInfo?.currentGame}-${roundInfo?.dealerConsecutive}`;
+  const liveHand = `${roundInfo?.currentRound}-${roundInfo?.currentGame}-${roundInfo?.dealerConsecutive}`;
   const showWinner = status === "finished" && winner && winner.seat >= 0 ? winner : null;
-  // 一般胡牌（沒有大牌、沒有專屬特效）要播哪一種浮層；大牌（天胡、字一色、大四喜、大三元…，見 lib/mahjong/bigWin.ts）、帳號專屬的隕石自摸：整串由下面的 winShow 依序播，這裡不播。
-  // 只在這一局結束時播（漏收開局事件時，上一手的 winner 會留到下一局打牌中）；只看「哪一手、誰胡、哪一種」的字串，不看 winner 物件：每次重抓狀態 winner 都是新物件，浮層播到一半重抓會把收掉浮層的計時器清掉、
-  // 浮層模式一直留著，結算的按鈕就被 winShowTapGuard 擋到上限 15 秒（老闆 2026-12-04：結算按鈕全部沒反應）
-  const plainCele = showWinner && planWinShow({ pick: pickBigWin(showWinner), zimo: isZimoWin, winFx: showWinner.winFx }).join() === "cele" ? (isZimoWin ? "zimo" : "ron") : null;
-  const plainKey = plainCele && `${handKey}|${showWinner?.seat}`;
+  // 這一次胡牌：第一次看到時就把局別、贏家、要播什麼固定下來，演出只認這一份。之後重抓狀態、局別晚到或更正（審伯 R1）都不重播、不重新計時。
+  // 換成新的一次：離開結算（開了下一局；漏收開局事件時上一手的 winner 留著也一樣）、換人胡、或胡的牌不同（整局都漏收）。局別不拿來判斷，分不出是更正還是換局
+  const [held, setHeld] = useState<HeldWin | null>(null);
+  let win = showWinner ? held : null;
+  if (showWinner && (!win || win.winner.seat !== showWinner.seat || (win.tileId != null && showWinner.winTile && win.tileId !== showWinner.winTile.id))) {
+    const pick = pickBigWin(showWinner);
+    win = { hand: liveHand, winner: showWinner, tileId: showWinner.winTile?.id, zimo: isZimoWin, pick, plan: planWinShow({ pick, zimo: isZimoWin, winFx: showWinner.winFx }) };
+  } else if (win && win.tileId == null && showWinner?.winTile) win = { ...win, tileId: showWinner.winTile.id };
+  if (win !== held) setHeld(win);
+  /** 這一手的局別：結算中用固定下來的那份（配音 useTableVoice 也用這個，局別更正才不會當成換局、把扣著的「自摸」丟掉） */
+  const handKey = win?.hand ?? liveHand;
+  // 一般胡牌（沒有大牌、沒有專屬特效）播哪一種浮層；大牌（見 lib/mahjong/bigWin.ts）、帳號專屬的特效：整串由下面的 winShow 依序播，這裡不播。
+  // effect 只看字串，不看 winner 物件：每次重抓狀態都是新物件，浮層播到一半重抓會把收浮層的計時器清掉、浮層模式一直留著，
+  // 結算的按鈕就被 winShowTapGuard 擋到上限 15 秒（老闆 2026-12-04：結算按鈕全部沒反應）
+  const plainCele = win?.plan.join() === "cele" ? (win.zimo ? "zimo" : "ron") : null;
+  const plainKey = plainCele && win && `${win.hand}|${win.winner.seat}|${win.winner.winTile?.id}`;
   useEffect(() => {
     if (!plainCele) return;
     setCelebrationMode(plainCele);
@@ -61,12 +74,11 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
   type WinShow = { key: string; plan: WinShowStage[]; i: number; pick: BigWinPick | null; seat: number; zimo: boolean; tile: Tile | undefined; name: string; winFx?: string };
   const [winShow, setWinShow] = useState<WinShow | null>(null);
 
-  const showPick = showWinner ? pickBigWin(showWinner) : null;
-  const showPlan = showWinner ? planWinShow({ pick: showPick, zimo: isZimoWin, winFx: showWinner.winFx }) : null;
   // 整場打完（completed）時伺服器結算後馬上關房：最後一局照樣播，播完才出最終結算；解散等其他原因關房不播（審伯 2026-10-23）
-  const winShowKey = showPlan && showPlan.join() !== "cele" && roomOk ? bigWinKey(roomId, handKey, showWinner) : null;
+  const winShowKey = win && win.plan.join() !== "cele" && roomOk ? bigWinKey(roomId, win.hand, win.winner) : null;
   useEffect(() => {
-    if (!showPlan || !winShowKey || bigWinPlayed(winShowKey) || !showWinner) return;
+    if (!win || !winShowKey || bigWinPlayed(winShowKey)) return;
+    const { winner: showWinner, plan: showPlan, pick: showPick, zimo: isZimoWin, hand: handKey } = win;
     const key = winShowKey;
     const show: WinShow = { key, plan: showPlan, i: 0, pick: showPick, seat: showWinner.seat, zimo: isZimoWin, tile: showWinner.winTile, name: showWinner.name, winFx: showWinner.winFx };
     // 這一手會演出「自摸」字（浮層、自摸特效、隕石）：配音的「自摸」先扣住，字出現那一刻才唸（老闆 2026-11-28，lib/mahjong/zimoVoiceGate.ts）。
@@ -99,6 +111,9 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
   }, [winShowKey]);
   // 換局、離開房間：還沒播完的收掉
   const winShowLive = winShow && winShow.key === winShowKey ? winShow : null;
+  // 局別或胡的牌更正過：更正後的識別也記成播過，重新整理才不會因為識別不同又播一次
+  const fixedKey = winShowKey && bigWinKey(roomId, liveHand, showWinner);
+  useEffect(() => { if (winShowKey && fixedKey && fixedKey !== winShowKey && bigWinPlayed(winShowKey)) markBigWinPlayed(fixedKey); }, [winShowKey, fixedKey, winShowLive]);
   const winStage = winShowLive ? winShowLive.plan[winShowLive.i] : null;
   // 這一手的演出還沒播（剛結束、下一個畫面才掛上）或正在播：先不出結算浮層
   const winShowHoldResult = !!winShowKey && (!!winShowLive || !bigWinPlayed(winShowKey));

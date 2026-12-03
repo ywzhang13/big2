@@ -738,7 +738,7 @@ function RoomView({
     status: state.status,
   });
   // 牌桌配音：打牌唸牌名，吃、碰、槓、胡、自摸唸動作（老闆 2026-11-26；音量、靜音跟互動音效同一個設定）
-  useTableVoice({ roomId: closed ? "" : roomId, hand: `${state.roundInfo?.currentRound}-${state.roundInfo?.currentGame}-${state.roundInfo?.dealerConsecutive}`, snap: voiceSnapshotOf(state) });
+  useTableVoice({ roomId: closed ? "" : roomId, hand: ws.handKey, snap: voiceSnapshotOf(state) });
 
   // 背景音樂（lib/bgm.ts mahjongBgm）：等人、取名、房間已關播大廳 A；牌局 B，最後一局或有人眼牌 C；
   // 整場打完、末局胡牌演出播完出總結算時 D 一次（每局結算不換曲）

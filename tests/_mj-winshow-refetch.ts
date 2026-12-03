@@ -4,8 +4,12 @@
 //   W1 一般胡／自摸：沒有重抓、重抓 1 次、每 0.25 秒一次、快播完才重抓，都在原本長度＋0.6 秒放開，浮層只出現一次、長度不變
 //   W2 大牌、天胡、八仙過海、七搶一、隕石、自摸特效、大牌＋自摸特效、一炮多響：每 0.25 秒重抓也和沒重抓一樣長，結算一定會出來、按得動
 //   W3 流局不擋；連續兩局同一人胡兩局都播；漏收開局（上一手的 winner 留著）打牌中不重播；播到一半換局馬上收；最後一局關房照播完；中途解散不卡
+//   W5 同一次胡牌，局別晚到、播放中更正、播完後更正（審伯 R1，af20251 會重新計時）：每一種演出都只播一次、準時放開，「自摸」配音照原本時間唸一次；
+//      更正後重新整理也不重播；胡的牌、winFx 晚到也一樣
+//   W6 新的一局照常播一次：連莊同一人胡同一張、流局後、漏收開局（上一手 winner 留著）、整局都漏收（一般胡、大牌都驗）
 //   W4 播放中點擊擋得住（演出不能跳過），聊天照用
-import { act, createElement as h } from "react";
+import { readFileSync } from "node:fs";
+import { act, createElement as h, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { useWinShow as UseWinShow, WinShowState } from "../hooks/useWinShow";
 
@@ -90,6 +94,7 @@ function tap(chat = false) {
 
 const mod = await import("../hooks/useWinShow");
 const useWinShow: typeof UseWinShow = mod.useWinShow;
+const { zimoVoiceGate } = await import("../lib/mahjong/zimoVoiceGate");
 const { CELE_MS } = await import("../lib/mahjong/winShow");
 const { WIN_SHOW_TAP_TAIL_MS } = await import("../lib/mahjong/winShowTapGuard");
 type Props = Parameters<typeof UseWinShow>[0];
@@ -106,19 +111,27 @@ async function table() {
   const box = new N(1, "DIV");
   const root = createRoot(box as unknown as HTMLElement);
   let ws!: WinShowState, n = 0;
-  const C = (p: Props) => { ws = useWinShow(p); n++; return h(mod.WinShowLayer, { ws, winner: p.winner, mySeat: 0, mobile: true }); };
+  const voice: number[] = [];
+  const C = (p: Props) => {
+    ws = useWinShow(p); n++; const hand = ws.handKey, zimo = ws.showWinner && ws.isZimoWin;
+    // 和 hooks/useTableSounds.ts 的 useTableVoice 一樣：局別變了就丟掉扣著的，這一手有人自摸就先問閘門要不要扣
+    useEffect(() => () => zimoVoiceGate.drop(), [hand]);
+    useEffect(() => { if (zimo && !zimoVoiceGate.hold(hand, () => voice.push(now))) voice.push(now); }, [zimo]); // eslint-disable-line react-hooks/exhaustive-deps
+    return h(mod.WinShowLayer, { ws, winner: p.winner, mySeat: 0, mobile: true }); };
   const draw = (p: Partial<Props>) => act(async () => { root.render(h(C, { winner: undefined, status: "playing", roundInfo: ri(1), roomId: "r", roomOk: true, ...p })); await flush(); });
-  return { draw, cele: () => box.has("data-win-cele"), get ws() { return ws; }, get renders() { return n; }, done: async () => { await act(async () => root.unmount()); await step(20_000); } };
+  return { draw, voice, cele: () => box.has("data-win-cele"), get ws() { return ws; }, get renders() { return n; }, done: async () => { await act(async () => root.unmount()); await step(20_000); } };
 }
 /** 播一手，照 refetch（毫秒）重抓；量點擊放開、結算出來、浮層出現次數和長度 */
-async function play(hand: Hand, refetch: number[] | "often", opt: { room?: string; game?: number } = {}) {
+async function play(hand: Hand, refetch: number[] | "often", opt: { room?: string; game?: number; at?: (ms: number) => Partial<Props> } = {}) {
   const t = await table(); const base = { status: "finished", roundInfo: ri(opt.game ?? 1), roomId: opt.room ?? `r${++tileId}` };
-  const draw = () => t.draw({ ...base, roundInfo: ri(opt.game ?? 1), winner: win(hand) });
+  const draw = () => t.draw({ ...base, roundInfo: ri(opt.game ?? 1), winner: win(hand), ...opt.at?.(ms) });
+  let ms = 0, fx = 0, fxWas = false;
   await draw(); const t0 = now; let free = -1, result = -1, shows = 0, celeMs = 0, was = false, leaked = 0, chat = true;
-  for (let ms = 0; ms <= 18_000; ms += 50) {
+  for (; ms <= 18_000; ms += 50) {
     if (refetch === "often" ? ms > 0 && ms % 250 === 0 : refetch.includes(ms)) await draw();
     const on = t.cele(); if (on && !was) shows++; if (on) celeMs += 50; was = on;
     const busy = on || !!t.ws.winShowLive;
+    if (busy && !fxWas) fx++; fxWas = busy;
     if (busy && ms > 0 && tap()) leaked++;
     if (!tap(true)) chat = false;
     if (!t.ws.winShowHoldResult && result < 0) result = now - t0;
@@ -126,7 +139,7 @@ async function play(hand: Hand, refetch: number[] | "often", opt: { room?: strin
     await step(50);
   }
   await t.done();
-  return { free, result, shows, celeMs, leaked, chat };
+  return { free, result, shows, celeMs, leaked, chat, fx, voice: t.voice.map((v) => v - t0) };
 }
 const near = (a: number, b: number) => Math.abs(a - b) <= 200;
 
@@ -183,6 +196,49 @@ for (const [name, fans] of [["一般自摸", ["自摸"]], ["大三元自摸", ["
     ok(on && !t.cele() && !t.ws.winShowHoldResult && tap(), `W3 最後一局 ${name}・${closes}：關房後又重抓，浮層準時收、總結算按得動`);
     await t.done();
   }
+}
+
+// ---------- W5 ----------
+const NONE = undefined as unknown as NonNullable<Props["roundInfo"]>;
+for (const [name, hand] of [["一般胡", { fans: ["門清"] }], ["一般自摸", { fans: ["自摸"] }], ...CASES] as [string, Hand][]) {
+  const a = await play(hand, []);
+  for (const [how, from, to, at] of [["局別 1.5 秒才到", NONE, ri(2), 1500], ["播到 1.5 秒更正", ri(1), ri(2), 1500], ["快播完才更正", ri(1), ri(1, 1), a.free - 700], ["播完後更正", ri(1), ri(2), a.free + 1000]] as const) {
+    const b = await play(hand, "often", { at: (ms) => ({ roundInfo: ms >= at ? to : from }) });
+    const want = name === "一般胡" ? CELE_MS.ron + WIN_SHOW_TAP_TAIL_MS : name === "一般自摸" ? CELE_MS.zimo + WIN_SHOW_TAP_TAIL_MS : a.free;
+    const voiceOk = b.voice.length === (hand.fans.includes("自摸") || hand.fans.includes("天胡") ? 1 : 0) && b.voice.every((v, i) => near(v, a.voice[i]));
+    ok(near(b.free, want) && near(b.result, a.result) && b.fx === 1 && b.shows === a.shows && near(b.celeMs, a.celeMs) && b.leaked === 0 && voiceOk,
+      `W5 ${name}・${how}：${(b.free / 1000).toFixed(2)} 秒放開（應為 ${(want / 1000).toFixed(2)}），演出 ${b.fx} 次，配音 ${b.voice.map((v) => v / 1000).join("、") || "無"}`);
+  }
+}
+for (const [name, hand, late] of [["胡的牌晚到", { fans: ["大三元"] }, "winTile"], ["特效代號晚到", { fans: ["自摸"], winFx: "storm" }, "winFx"]] as [string, Hand, "winTile" | "winFx"][]) {
+  const b = await play(hand, "often", { at: (ms) => (ms >= 1500 ? {} : { winner: { ...win(hand), [late]: undefined } }) });
+  ok(b.fx === 1 && b.free > 0 && b.free < 7000, `W5 ${name}：演出 ${b.fx} 次，${(b.free / 1000).toFixed(2)} 秒放開`);
+}
+{
+  const big = { fans: ["大三元"] }, room = "reload";
+  await play(big, "often", { room, at: (ms) => ({ roundInfo: ms >= 1500 ? ri(2) : NONE }) });
+  const b = await play(big, [], { room, game: 2 });
+  ok(b.fx === 0 && b.free === 0, "W5 大牌播放中局別才到，播完重新整理：不再播一次，結算馬上按得動");
+}
+for (const f of ["app/mahjong/page.tsx", "app/mahjong/watch/page.tsx"])
+  ok(/useTableVoice\(\{[^\n]*hand: ws\.handKey/.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")), `W5 ${f}：配音用演出固定下來的局別（更正局別不會丟掉扣著的「自摸」）`);
+
+// ---------- W6 ----------
+for (const [name, fans] of [["一般胡", ["門清"]], ["大三元", ["大三元"]]] as const) {
+  const t = await table(), roomId = `next-${name}`;
+  let plays = 0, was = false;
+  const run = async (ms: number) => { for (let i = 0; i < ms; i += 50) { const on = t.cele() || !!t.ws.winShowLive; if (on && !was) plays++; was = on; await step(50); } };
+  const fin = (r: Props["roundInfo"], tile = 5) => t.draw({ status: "finished", roomId, roundInfo: r, winner: win({ fans: [...fans], tile }) });
+  const expect = async (n: number, m: string) => { await run(8000); ok(plays === n && !t.ws.winShowHoldResult && tap(), `W6 ${name}・${m}：共播 ${plays} 次（應為 ${n}），播完按得動`); };
+  await fin(ri(1)); await expect(1, "第一局");
+  await t.draw({ status: "playing", roomId, roundInfo: ri(1, 1) }); await run(1000); await fin(ri(1, 1)); await expect(2, "連莊、同一人胡同一張");
+  await t.draw({ status: "playing", roomId, roundInfo: ri(1, 2) }); await run(500);
+  await t.draw({ status: "finished", roomId, roundInfo: ri(1, 2), winner: { ...win({ fans: [] }), seat: -1 } }); await expect(2, "流局不播");
+  await fin(ri(1, 3)); await expect(3, "流局後胡（中間的開局也漏收）");
+  await t.draw({ status: "playing", roomId, roundInfo: ri(2), winner: win({ fans: [...fans] }) }); await expect(3, "漏收開局、上一手 winner 留著：打牌中不播");
+  await fin(ri(2)); await expect(4, "漏收開局後胡");
+  await fin(ri(3), 77); await expect(5, "整局都漏收，同一人胡另一張");
+  await t.done();
 }
 
 console.log(results.join("\n"));
