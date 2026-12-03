@@ -79,15 +79,11 @@
 .b8-sealring { position: absolute; left: 50%; top: 50%; width: calc(var(--th) * 1.8); height: calc(var(--th) * 1.8); margin: calc(var(--th) * -.9) 0 0 calc(var(--th) * -.9);
   border-radius: 50%; border: 2px solid rgba(255,220,140,.95); box-shadow: 0 0 20px 6px rgba(255,190,80,.6); opacity: 0; }
 
-/* 重擊閃光、收尾光點、勝者名牌亮框、跳過提示 */
+/* 重擊閃光、收尾光點、勝者名牌亮框 */
 .b8-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(255,252,235,.95) 0%, rgba(255,230,160,.5) 24%, transparent 58%); }
 .b8-orb { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; opacity: 0;
   background: radial-gradient(circle, #fff 0%, #ffe9a8 35%, rgba(255,200,90,0) 70%); box-shadow: 0 0 22px 8px rgba(255,214,120,.7); }
 .b8-anchor { position: fixed; border-radius: 12px; opacity: 0; box-shadow: 0 0 0 2px rgba(240,214,138,.95), 0 0 18px 4px rgba(240,214,138,.55); }
-.b8-skip { position: absolute; right: var(--safe); bottom: 20px; display: flex; gap: 1px; opacity: 0; animation: b8-hint 400ms ease-out both; }
-.b8.d .b8-skip { bottom: 40px; }
-.b8-skip i { width: 8px; height: 8px; border-top: 1.5px solid #f0d68a; border-right: 1.5px solid #f0d68a; transform: rotate(45deg); }
-@keyframes b8-hint { 0% { opacity: 0; } 25%, 75% { opacity: .85; } 100% { opacity: 0; } }
 /* 八仙過海的重擊在天門門口（不是畫面正中央） */
 .b8.baxian { --fy: calc(6px + var(--gate) * .52); }
 .b8.baxian.d { --fy: calc(34px + var(--gate) * .52); }

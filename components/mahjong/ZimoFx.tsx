@@ -15,12 +15,12 @@
 //   零件的方向依視角固定轉一次，之後只做位移、縮放、透明度（碎石、碎片小幅自轉）。
 // 5 種都是完整版（比照隕石）：主擊時牌不在畫面上，主擊後才從落點炸出來、停在那裡；接著畫面中央出現這一種專屬的「自摸」大字＋名字
 //   （components/mahjong/ZimoTitle.tsx），取代金色自摸浮層，播完直接結算。
-// 音效：阿妍的專屬音效（lib/mahjong/fx/engine.ts 的 playZimoFxSound；檔案 0 秒＝特效開始，從頭放就對準）。點畫面任一處、Enter、Space＝跳過 onDone(true)；只會呼叫一次。
+// 音效：阿妍的專屬音效（lib/mahjong/fx/engine.ts 的 playZimoFxSound；檔案 0 秒＝特效開始，從頭放就對準）。播放中不能跳過（老闆 2026-12-02，點擊由 hooks/useWinShow.tsx 擋）；onDone 只會呼叫一次。
 // 減少動態：不動、不震、不閃，1.6 秒（暗幕＋殘留、牌、字淡入）。
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import MjTile from "@/components/mahjong/MjTile";
 import type { Tile } from "@/lib/mahjong/tiles";
-import { artUsable, isCanvasFx, isChatUiEvent, type ZimoFxNew } from "@/lib/mahjong/winShow";
+import { artUsable, isCanvasFx, type ZimoFxNew } from "@/lib/mahjong/winShow";
 import { playZimoFxSound, preloadZimoFxSound } from "@/lib/mahjong/fx/engine";
 import { runSakura, SAKURA_TL, type SakuraGeo } from "@/lib/mahjong/fx/canvasFx";
 import { RULAI_ART, RULAI_FACES, RULAI_TL, rulaiProject, runRulai, type RulaiArt } from "@/lib/mahjong/fx/rulaiFx";
@@ -547,26 +547,6 @@ export default function ZimoFx({ fx, seat, mySeat, mobile, tile, name = "", onDo
     return () => { anims.forEach(disposeAnim); seg.dispose(); if (segRef.current === seg) segRef.current = null; };
   }, [fx, mobile, rm, warm, embedded, seat, rel]);
 
-  // 跳過：點畫面任一處、Enter、Space（同隕石：0.5 秒內補上的 click 吃掉，不會按到結算浮層的按鈕）
-  useEffect(() => {
-    if (warm || embedded) return;
-    const skip = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.key !== "Enter" && e.key !== " ") return;
-      if (ended.current || isChatUiEvent(e)) return;
-      ended.current = true;
-      e.preventDefault();
-      const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
-      document.addEventListener("click", swallow, true);
-      setTimeout(() => document.removeEventListener("click", swallow, true), 500);
-      stopRef.current();
-      document.querySelector<HTMLElement>("[data-mt-stage]")?.getAnimations().forEach((a) => a.cancel());
-      doneRef.current(true);
-    };
-    document.addEventListener("pointerdown", skip, true);
-    document.addEventListener("keydown", skip, true);
-    return () => { document.removeEventListener("pointerdown", skip, true); document.removeEventListener("keydown", skip, true); };
-  }, [warm, embedded]);
-
   // 播放：聲音對齊動畫真正開始那一刻；手機震動在主擊；時間到 onDone(false)（之後還掛著，只留暗幕）
   useEffect(() => {
     let alive = true;
@@ -577,7 +557,7 @@ export default function ZimoFx({ fx, seat, mySeat, mobile, tile, name = "", onDo
     }
     const ts: ReturnType<typeof setTimeout>[] = [];
     const anim = ref.current?.querySelector(".zf-dim")?.getAnimations()[0];
-    // 專屬音效（阿妍）：檔案 0 秒＝特效開始那一格，從動畫真正開始那一刻對齊放；跳過、換局、離開時（下面的清除）停掉
+    // 專屬音效（阿妍）：檔案 0 秒＝特效開始那一格，從動畫真正開始那一刻對齊放；換局、離開時（下面的清除）停掉
     const hit = hitOf(fx);
     const go = (z: number | null) => {
       if (!alive || ended.current) return;
