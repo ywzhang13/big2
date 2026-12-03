@@ -337,11 +337,8 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
       <>
         <WaitingRoom game="big2" code={code} inviteUrl={inviteUrl} summary={[]} isHost={isHost} full={roomFull} onStart={startGame} onLeave={leave}
           // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
-          onKick={isHost && !state.readyCheck && !confirm.startConfirm ? (seat) => {
-            const t = state.players.find((p) => p.seat === seat);
-            return t ? kickPlayer(t.id) : Promise.resolve({ ok: true });
-          } : undefined}
-          seats={state.players.map((p) => ({ seat: p.seat, name: p.name, avatarUrl: null, me: p.id === state.myId, host: p.id === state.hostId }))} />
+          onKick={isHost && !state.readyCheck && !confirm.startConfirm ? kickPlayer : undefined}
+          seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: null, me: p.id === state.myId, host: p.id === state.hostId }))} />
         {/* 上一次開局沒開成（誰沒按同意、房主取消…）：畫面上方一條提示（同十三支、麻將） */}
         {waitNote && <div className="stc-note" role="status" data-big2-start-note={confirm.lastStartConfirm?.reason}>{waitNote}</div>}
         <KickNote ev={kickEvent} />

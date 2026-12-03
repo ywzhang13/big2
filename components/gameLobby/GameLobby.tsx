@@ -212,7 +212,8 @@ export function InviteNamePrompt({ game, brand, top, className = "", code, initi
 }
 
 // ---------------------------------------------------------------------------- 等人
-export type WaitingSeat = { seat: number; name: string; avatarUrl?: string | null; me: boolean; host: boolean };
+/** id＝這個人的 playerId：踢人認人用（名字會重複、座位會換人） */
+export type WaitingSeat = { id: string; seat: number; name: string; avatarUrl?: string | null; me: boolean; host: boolean };
 type Act = () => Promise<{ ok: boolean; message?: string }>;
 
 /** 座位一列；kick：房主看別人那一列時給（右邊「踢出」，跟「房主」標籤同一個位置） */
@@ -278,7 +279,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
   onStart: Act;
   onLeave: Act;
   /** 房主踢人（給了才出現「踢出」）：各遊戲只在「我是房主、等人中、還沒進開局確認」時給 */
-  onKick?: (seat: number) => Promise<{ ok: boolean; message?: string }>;
+  onKick?: (playerId: string) => Promise<{ ok: boolean; message?: string }>;
 }) {
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -292,8 +293,8 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
     try { const r = await fn(); if (!r.ok) setMsg(r.message ?? fail); } catch { setMsg(fail); } finally { setBusy(false); }
   };
   const canKick = !!onKick && isHost && !full;
-  // 等確認的時候對方自己走了：直接關掉確認框
-  const kickTarget = kicking && seats.some((s) => s.seat === kicking.seat && s.name === kicking.name) ? kicking : null;
+  // 等確認的時候對方走了、換人（認 playerId，同名的人坐同一個位子也算換人）或不能踢了：關掉並清掉，之後不會再冒出來
+  if (kicking && !(canKick && seats.some((s) => s.id === kicking.id))) setKicking(null);
   return (
     <div className={`gl wait${game ? " gl-st" : ""} ${className}`} data-gl="wait">
       <Stage game={game} />
@@ -327,7 +328,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
         </div>
       </div>
       </div>
-      {kickTarget && canKick && <KickConfirm name={kickTarget.name} onCancel={() => setKicking(null)} onKick={() => onKick(kickTarget.seat)} />}
+      {kicking && canKick && <KickConfirm name={kicking.name} onCancel={() => setKicking(null)} onKick={() => onKick(kicking.id)} />}
     </div>
   );
 }
