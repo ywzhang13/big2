@@ -14,7 +14,10 @@
 //     "mahjong/replay/store"（牌局回放）換成記憶體 PostgreSQL 版本（跑真的 migration 和 SQL 函式）；
 //     "roomCard/store"（房卡帳）換成記憶體 PostgreSQL 版本（跑真的 migration 和 SQL 函式）；
 //     "next/server" 的 after() 在測試裡不跑
-import { existsSync, readFileSync } from "node:fs";
+//   - 轉好的 JS 存在 node_modules/.cache/big2-test-ts（key＝typescript 版本＋選項＋檔案路徑＋原始碼的 sha256，原始碼一改就換 key，不會拿到舊的）；
+//     先寫暫存檔再 rename，平行跑的行程同時寫也不會讀到寫一半的檔。TEST_TS_CACHE=0 可以關掉
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -43,6 +46,16 @@ const STUBS = {
   "@/lib/roomCard/store": "tests/support/stub-roomcard-store.ts",
   "next/server": "tests/support/stub-next-server.ts",
 };
+
+const TS_OPTIONS = {
+  module: ts.ModuleKind.ESNext,
+  target: ts.ScriptTarget.ES2022,
+  jsx: ts.JsxEmit.ReactJSX,
+  esModuleInterop: true,
+};
+const CACHE_SALT = `${ts.version}\0${JSON.stringify(TS_OPTIONS)}\0`;
+let CACHE = process.env.TEST_TS_CACHE === "0" ? "" : path.join(ROOT, "node_modules/.cache/big2-test-ts");
+if (CACHE) try { mkdirSync(CACHE, { recursive: true }); } catch { CACHE = ""; }
 
 // scripts/ts-register.mjs 用 { stubs: false } 註冊：只轉 TypeScript、解析路徑，連真的資料庫
 let useStubs = true;
@@ -76,15 +89,13 @@ export async function load(url, ctx, next) {
   if (url.startsWith("file:") && url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
   if (url.startsWith("file:") && /\.tsx?$/.test(url) && !url.includes("/node_modules/")) {
     const file = fileURLToPath(url);
-    const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
-      fileName: file,
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-        jsx: ts.JsxEmit.ReactJSX,
-        esModuleInterop: true,
-      },
-    });
+    const src = readFileSync(file, "utf8");
+    const key = CACHE && path.join(CACHE, createHash("sha256").update(CACHE_SALT).update(file).update("\0").update(src).digest("hex") + ".js");
+    if (key && existsSync(key)) return { format: "module", source: readFileSync(key, "utf8"), shortCircuit: true };
+    const { outputText } = ts.transpileModule(src, { fileName: file, compilerOptions: TS_OPTIONS });
+    if (key) {
+      try { const tmp = `${key}.${process.pid}.tmp`; writeFileSync(tmp, outputText); renameSync(tmp, key); } catch { /* 快取寫不進去就算了，下次再轉 */ }
+    }
     return { format: "module", source: outputText, shortCircuit: true };
   }
   return next(url, ctx);
