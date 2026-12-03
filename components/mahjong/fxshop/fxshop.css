@@ -1,5 +1,5 @@
-/* 斗內排行榜、斗內後台（老馬 2026-10-31；小宜〈自摸特效庫與斗內系統〉7：底 #071411、卡 #11221E、主金 #D7B554、文字 #F8F2DF、次文字 #AEBDB7、危險 #FF7667、成功 #62D6A5；
-   手機橫向 ≤899px；觸控 44px；卡片圓角 16、輸入 10）。只有 /mahjong/donations、/mahjong/admin 載入 */
+/* 輸贏排行榜、斗內後台（老馬 2026-10-31；小宜〈自摸特效庫與斗內系統〉7：底 #071411、卡 #11221E、主金 #D7B554、文字 #F8F2DF、次文字 #AEBDB7、危險 #FF7667、成功 #62D6A5；
+   手機橫向 ≤899px；觸控 44px；卡片圓角 16、輸入 10）。只有 /mahjong/ranks、/mahjong/admin、/admin/cards 載入 */
 .fxs { min-height: 100dvh; box-sizing: border-box; padding: 18px 24px 32px; color: #F8F2DF; font-size: 16px;
   background: radial-gradient(ellipse at 50% -10%, rgba(30,110,80,.35), transparent 55%), #071411; }
 .fxs * { box-sizing: border-box; }
@@ -38,10 +38,7 @@
 .fxs-row .nm { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fxs-row .amt { font-weight: 800; color: #D7B554; font-variant-numeric: tabular-nums; }
 .fxs-empty { padding: 40px 0; text-align: center; color: #AEBDB7; }
-/* 排行榜：輸贏／斗內切換、分數、自己那列（小宜〈輸贏排行榜〉第 2～4 節） */
-.fxs-top .fxs-kind { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(0,0,0,.3); }
-.fxs-kind button { min-height: 40px; padding: 0 16px; border-radius: 9px; font-size: 20px; font-weight: 800; color: #AEBDB7; cursor: pointer; }
-.fxs-kind button.on { color: #D7B554; background: rgba(215,181,84,.14); }
+/* 排行榜：分數、自己那列（小宜〈輸贏排行榜〉第 2～4 節） */
 .fxs-row .sc { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 18px; white-space: nowrap; }
 .fxs-row .sc small { margin-left: 3px; font-size: 13px; font-weight: 700; color: #AEBDB7; }
 .fxs-row .sc.pos { color: #4ade80; } .fxs-row .sc.neg { color: #f87171; } .fxs-row .sc.zero { color: #AEBDB7; }
@@ -53,7 +50,6 @@
 @keyframes fxs-pin-in { from { opacity: 0; } to { opacity: 1; } }
 .fxs-board.pinpad { padding-bottom: 84px; }
 @media (max-width: 899px) {
-  .fxs-kind button { min-height: 36px; padding: 0 12px; font-size: 17px; }
   .fxs-row .sc { font-size: 16px; }
   .fxs-me-pin { bottom: 8px; width: calc(100% - 28px); }
   .fxs-board.pinpad { padding-bottom: 68px; }

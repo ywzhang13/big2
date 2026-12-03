@@ -1,6 +1,5 @@
 // 斗內次數顯示得更清楚（老闆 2026-11-08，接續〈斗內次數調查報告-2026-11-08〉的建議①②）
-//   O1 對戰紀錄每位玩家的 settled：已結清 true、未結清 false、11/1 以前或老闆 null；
-//       混合場次（同房一人結清、另一人未結清）不會互相影響——我自己的 myDue.settled 只看我自己的欠款
+//   O1 玩家的對戰紀錄不回斗內的應給金額和結清狀態（老闆 2026-12-03；原本的 settled、myDue 拿掉）
 //   O2 玩家斗內總覽：一般玩家（自摸總數、11/1 後場次數、已結清／未結清場次數、還欠金額）
 //   O3 老闆帳號：規則上不算斗內，settledMatches／unsettledMatches／due 固定 0，afterCutoffMatches 照實際數字回
 //   O4 權限：一般玩家呼叫 403；帳號格式錯 400
@@ -66,17 +65,11 @@ await zimoAt(rid(3), 0, BOSS, "2026-11-04T10:30:00"); await zimoAt(rid(3), 0, BO
 clock.now = T("2026-11-04T13:00:00");
 const settle1 = await call(settlePost, "/", { userId: A, roomIds: [rid(1)] });
 
-// ---- O1 對戰紀錄 settled（含混合場不互相影響）----
-const itemsA = (await get(recordsGet, "/?limit=10", "a")).items;
-const itemsB = (await get(recordsGet, "/?limit=10", "b")).items;
-// players 不帶 userId（伺服器刻意拿掉座位帳號，避免外流身分）：用座位挑人——seat0＝A、seat1＝B
-const pOf = (items: { roomCode: string; players: { seat: number; settled?: boolean | null }[] }[], code: string, seat: number) =>
-  items.find((x) => x.roomCode === code)!.players.find((p) => p.seat === seat)?.settled;
-const myDueOf = (items: { roomCode: string; myDue: { zimo: number; due: number; settled: boolean } | null }[], code: string) => items.find((x) => x.roomCode === code)!.myDue;
-eq([settle1.status, pOf(itemsA, "9001", 0), pOf(itemsA, "9002", 0), pOf(itemsA, "9002", 1), pOf(itemsA, "9003", 0), myDueOf(itemsA, "9002"), myDueOf(itemsA, "9003")],
-  [200, null, true, false, false, { zimo: 2, due: 20, settled: true }, { zimo: 1, due: 10, settled: false }],
-  "O1 混合場 9002（A 結清、B 未結清）：A（座位 0）的 settled true、B（座位 1）的 settled false（不互相影響）；9001 在 11/1 以前 null；9003 A 未結清 false；myDue.settled 只看我自己的欠款，不被同場其他人拖累");
-eq(pOf(itemsB, "9002", 1), false, "O1 B 自己看這場，自己（座位 1）的 settled 一樣是 false（B 這場還沒結清）");
+// ---- O1 對戰紀錄不回斗內（老闆 2026-12-03）：結清過、沒結清、老闆在內的場次都一樣 ----
+const itemsA = (await get(recordsGet, "/?limit=10", "a")).items as { roomCode: string; players: object[] }[];
+eq([settle1.status, itemsA.map((x) => x.roomCode), itemsA.some((x) => "myDue" in x || x.players.some((p) => "settled" in p))],
+  [200, ["9003", "9002", "9001"], false],
+  "O1 玩家的對戰紀錄：已結清的 9002、沒結清的 9003 都照樣列出，但沒有應給金額（myDue）和結清狀態（settled）");
 
 // ---- O2／O4 一般玩家呼叫總覽 403、帳號格式錯 400 ----
 const deny = await call(overviewGet, `/?userId=${A}`, undefined, "a");

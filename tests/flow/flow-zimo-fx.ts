@@ -1,8 +1,7 @@
 // 自摸特效庫＋斗內後台（老闆 2026-10-31 定案），走真的 API、真的 migration（記憶體 PostgreSQL）
 //   Z1 後台 8 支 API：沒登入 401；一般玩家、遊客、遊客身分的老闆帳號都 403，回應沒有任何資料
-//   Z2 記帳、作廢：記帳有效就自動開通（老闆 2026-11-09）；作廢要原因、只能一次；排行榜扣回；操作紀錄都在；資料庫刪不掉、改不了
-//   Z3 排行榜：只算本週有效；顯示 LINE 名稱和頭像（老闆 2026-10-31 不做匿名）；公開 API 沒有任何帳號 id；有登入時自己那列 me
-//   Z10 總斗內（range=all）：累計多週的有效斗內、作廢不算、名稱頭像用最新一筆有效的、沒有帳號 id；本週榜不受影響；range 亂填 400
+//   Z2 記帳、作廢：記帳有效就自動開通（老闆 2026-11-09）；作廢要原因、只能一次；有效合計扣回；操作紀錄都在；資料庫刪不掉、改不了
+//   Z3、Z10 有效合計（後台斗內紀錄）：本週只算本週、全部跨週加總、作廢不算。公開斗內榜已拿掉（老闆 2026-12-03）
 //   Z11 打牌、摸牌、動作、下一局：查自摸特效的請求在登入檢查之前就發出（和登入檢查同時進行，不多串一次往返）
 //   Z12 烈焰（flame）已移除：後台開通、收回、玩家選用都 400；資料庫也寫不進去；老闆帳號的清單沒有烈焰
 //   Z9 老闆記帳＝斗內卡自摸次數歸零（同一個交易）；非老闆呼叫記帳 403、次數不變；作廢不還原
@@ -20,7 +19,6 @@ import { POST as donationVoid } from "../../app/api/mahjong/admin/donations/void
 import { GET as fxGet, POST as fxGrant } from "../../app/api/mahjong/admin/fx/route";
 import { POST as fxRevoke } from "../../app/api/mahjong/admin/fx/revoke/route";
 import { GET as audit } from "../../app/api/mahjong/admin/audit/route";
-import { GET as board } from "../../app/api/mahjong/donations/leaderboard/route";
 import { GET as myFxGet, POST as myFxSet } from "../../app/api/mahjong/zimo-fx/route";
 import { POST as action } from "../../app/api/mahjong/action/route";
 import { POST as discard } from "../../app/api/mahjong/discard/route";
@@ -121,6 +119,17 @@ async function zimo(who: string) {
     "Z1 後台 8 支 API：沒登入 401；一般玩家、遊客、遊客身分的老闆帳號、牌桌座位都 403；回應只有 error；資料庫沒有寫入任何東西");
 }
 
+/** 後台斗內紀錄裡每個帳號有效（沒作廢）的合計，金額多的在前；名字用最新一筆 */
+const totals = async (scope: "week" | "all" = "week") => {
+  const by = new Map<string, { name: string; amount: number; at: number }>();
+  for (const r of (await get(donationsGet, `/?scope=${scope}`, "boss")).body.records as { userId: string; name: string; amount: number; donatedAt: number; voided: boolean }[]) {
+    if (r.voided) continue;
+    const g = by.get(r.userId);
+    by.set(r.userId, { name: !g || r.donatedAt >= g.at ? r.name : g.name, amount: (g?.amount ?? 0) + r.amount, at: Math.max(g?.at ?? 0, r.donatedAt) });
+  }
+  return [...by.values()].sort((a, b) => b.amount - a.amount).map((g) => `${g.name}:${g.amount}`);
+};
+
 // ---- Z2 記帳、作廢 ----
 let idA = "", idB = "";
 {
@@ -140,16 +149,16 @@ let idA = "", idB = "";
   eq([a1.status, b1.status, bad, fxAfterDonate.body.available],
     [200, 200, [400, 400, 400, 400, "unknown_player"], { golden: null, meteor: null, thunder: null, storm: null, frost: null, blackhole: null, sakura: null }],
     "Z2 老闆記兩筆 200；金額 0、小數、超過 999999、未來日期 400；遊客帳號 unknown_player；阿明有效斗內（老闆 2026-11-09）自動開通全部特效");
-  const before = (await get(board, "/")).body.rows.map((r: { name: string; amount: number }) => `${r.name}:${r.amount}`);
+  const before = await totals();
   const v1 = await post(donationVoid, { id: idB, reason: "金額打錯" }, "boss");
   const v2 = await post(donationVoid, { id: idB, reason: "再一次" }, "boss");
   const v3 = await post(donationVoid, { id: idA, reason: "" }, "boss");
-  const after = (await get(board, "/")).body.rows.map((r: { name: string; amount: number }) => `${r.name}:${r.amount}`);
+  const after = await totals();
   const list = (await get(donationsGet, "/?scope=all", "boss")).body;
   const vb = list.records.find((r: { id: string }) => r.id === idB);
   eq([before, v1.status, v2.status, v2.body.error, v3.status, after, list.records.length, [vb.voided, vb.voidReason, vb.voidedAt === clock.now], list.weekTotal],
     [["阿華:800", "阿明:500"], 200, 409, "not_voidable", 400, ["阿明:500"], 3, [true, "金額打錯", true], 500],
-    "Z2 作廢 B 的 800：排行榜扣回只剩阿明 500；再作廢一次 409、沒原因 400；後台照樣列出 3 筆、B 那筆標作廢原因和時間；本週合計 500");
+    "Z2 作廢 B 的 800：本週有效合計只剩阿明 500；再作廢一次 409、沒原因 400；後台照樣列出 3 筆、B 那筆標作廢原因和時間；本週合計 500");
   const d = await db();
   const tries: string[] = [];
   for (const s of [`delete from mj_donations where id = '${idA}'`, `update mj_donations set amount = 1 where id = '${idA}'`, `update mj_donations set voided_at = null, voided_by = null, void_reason = null where id = '${idB}'`, "delete from mj_fx_audit", "update mj_fx_audit set action = 'x'"]) {
@@ -160,21 +169,12 @@ let idA = "", idB = "";
     "Z2 資料庫層：刪斗內、改金額、取消作廢、刪或改操作紀錄全部被擋；操作紀錄有 3 筆記帳＋1 筆作廢，加上阿明、阿華記帳時各自動開通一次（fx_grant）、阿華那筆作廢後自動收回（fx_revoke）");
 }
 
-// ---- Z3 排行榜不外露 ----
+// ---- Z3 本週合計 ----
 {
   const b2 = await post(donationsAdd, { userId: B, amount: 900, donatedAt: "2026-10-29T10:00:00+08:00" }, "boss");
-  const r = await get(board, "/");
-  eq([b2.status, r.status, r.body.rows.map((x: { rank: number; name: string; avatarUrl: string | null; amount: number }) => [x.rank, x.name, x.avatarUrl, x.amount]), Object.keys(r.body.rows[0]).sort(), leaks(r.text), /anonym|熱心玩家/.test(r.text)],
-    [200, 200, [[1, "阿華", "https://pic/b", 900], [2, "阿明", "https://pic/a", 500]], ["amount", "avatarUrl", "me", "name", "rank"], 0, false],
-    "Z3 公開排行榜：顯示 LINE 名稱和頭像（阿華 900、阿明 500），每列只有名次、名稱、頭像、金額、me，沒有任何帳號 id，也沒有匿名欄位");
-  const meOf = async (tok?: string, range = "week") => (await get(board, `/?range=${range}`, tok)).body.rows.filter((x: { me: boolean }) => x.me).map((x: { name: string }) => x.name);
-  const withMe = await get(board, "/", "a");
-  eq([await meOf("a"), await meOf("b"), await meOf("a", "all"), await meOf(), await meOf("guest"), await meOf("boss"), leaks(withMe.text)],
-    [["阿明"], ["阿華"], ["阿明"], [], [], [], 0],
-    "Z3 斗內榜標出自己：阿明登入只有阿明那列 me（本週、總斗內都是）、阿華登入就是阿華；沒登入、遊客、沒上榜的老闆都沒有 me；帶登入也不回帳號 id");
+  const thisWeek = await totals();
   clock.now = T("2026-11-02T00:00:00");
-  const next = await get(board, "/");
-  eq([next.body.rows.length, next.body.weekStart === T("2026-11-02T00:00:00")], [0, true], "Z3 到了週一 00:00 排行榜從 0 開始");
+  eq([b2.status, thisWeek, await totals()], [200, ["阿華:900", "阿明:500"], []], "Z3 後台本週有效合計：阿華 900、阿明 500；到了週一 00:00 從 0 開始");
 }
 
 // ---- Z4 開通到期邊界 ----
@@ -285,7 +285,7 @@ let idA = "", idB = "";
     "Z9 阿明斗內卡 2 次：自己按斗內回 2、次數不變；阿明、阿華呼叫記帳 403、還是 2；老闆記一筆（以場結清後只算打賞，2026-11-02）次數不變；作廢那筆也不變");
 }
 
-// ---- Z10 總斗內 ----
+// ---- Z10 全部有效合計 ----
 {
   // 到這裡為止的有效斗內：阿明 500（10/27）＋300（10/25，上一週）；阿華 900（10/29）；作廢的：阿華 800、阿明 100（Z9）
   clock.now = T("2026-11-10T12:00:00");
@@ -294,16 +294,8 @@ let idA = "", idB = "";
   users[A] = { name: "阿明改名", avatarUrl: "https://pic/a2" };
   const a2 = await post(donationsAdd, { userId: A, amount: 70, donatedAt: "2026-11-10T11:00:00+08:00" }, "boss");
   await post(donationVoid, { id: a2.body.id, reason: "打錯" }, "boss");
-  const all = await get(board, "/?range=all");
-  const week = await get(board, "/?range=week");
-  const dflt = await get(board, "/");
-  const rowsOf = (r: { body: { rows: { rank: number; name: string; avatarUrl: string | null; amount: number }[] } }) => r.body.rows.map((x) => [x.rank, x.name, x.avatarUrl, x.amount]);
-  eq([all.status, all.body.range, rowsOf(all), Object.keys(all.body.rows[0]).sort(), leaks(all.text), "weekStart" in all.body],
-    [200, "all", [[1, "阿華新名", "https://pic/b2", 950], [2, "阿明", "https://pic/a", 800]], ["amount", "avatarUrl", "me", "name", "rank"], 0, false],
-    "Z10 總斗內：阿華跨兩週 900＋50＝950、名稱頭像換成最新一筆的；阿明跨兩週 500＋300＝800，作廢的 100、70 不算，改名那筆作廢所以名稱還是「阿明」；每列只有 4 個欄位、沒有帳號 id");
-  eq([rowsOf(week), week.body.range, rowsOf(dflt), (await get(board, "/?range=month")).status],
-    [[[1, "阿華新名", "https://pic/b2", 50]], "week", [[1, "阿華新名", "https://pic/b2", 50]], 400],
-    "Z10 本週榜（range=week 和不帶參數一樣）只有這週的阿華 50；range 亂填 400");
+  eq([await totals("all"), await totals()], [["阿華新名:950", "阿明:800"], ["阿華新名:50"]],
+    "Z10 後台全部有效合計：阿華跨兩週 900＋50＝950、阿明跨兩週 500＋300＝800，作廢的 100、70 不算；本週只有阿華 50");
 }
 
 // ---- Z11 查特效不多串一次往返 ----

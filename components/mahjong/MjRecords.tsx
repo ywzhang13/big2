@@ -1,13 +1,12 @@
 "use client";
 
 // 歷史紀錄面板（小宜規格 v2 §9）：摘要列固定、一場一列、載入更多
-// 斗內改版（小宜〈斗內改版〉A，老闆 2026-11-02）：點一列開明細（每位玩家這場的胡牌、放槍、自摸次數，我這場的結清狀態）
+// 點一列開明細（老闆 2026-11-02）：每位玩家這場的胡牌、放槍、自摸次數
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
 import { Avatar } from "./MjLobbyAuth";
-import MjDonate from "./MjDonate";
 import MjReplay from "./replay/MjReplay";
 import { fetchReplayList, ERROR_TEXT, type ReplayError } from "./replay/replayApi";
 import { expiryText } from "./replay/replayView";
@@ -24,8 +23,6 @@ interface RecordPlayer {
   wins?: number | null;
   selfDraws?: number | null;
   dealIns?: number | null;
-  /** 他這場 11/1 後的自摸有沒有收過（老闆 2026-11-08）：true＝已結清、false＝未結清、null／undefined＝不適用（沒有 11/1 後自摸、或是老闆帳號） */
-  settled?: boolean | null;
 }
 
 interface RecordItem {
@@ -40,8 +37,6 @@ interface RecordItem {
   players: RecordPlayer[];
   /** 這場總共打了幾把（舊紀錄沒有＝null，不顯示「共 N 把」） */
   handsPlayed?: number | null;
-  /** 我這場 11/1 之後的自摸：zimo 次、due 應給、結清了沒；沒有就是 null */
-  myDue?: { zimo: number; due: number; settled: boolean } | null;
 }
 
 interface RecordsPage {
@@ -156,12 +151,6 @@ function RecordDetail({ r, onClose, onReplay, onUnauthorized }: { r: RecordItem;
           <button ref={xRef} type="button" className="x" aria-label="關閉" onClick={onClose}>×</button>
         </div>
         <div className="bd">
-          {r.myDue && r.myDue.zimo > 0 && (
-            <div className="mydue" data-record-mydue={r.myDue.settled ? "settled" : "unsettled"}>
-              你這場自摸 {r.myDue.zimo} 次・NT${r.myDue.due.toLocaleString("en-US")}
-              <span className={`pill ${r.myDue.settled ? "ok" : "no"}`}>{r.myDue.settled ? "已結清" : "未結清"}</span>
-            </div>
-          )}
           {/* 老闆 2026-11-02：不列第幾把誰自摸，改成每位玩家這場的胡牌、放槍、自摸次數；舊場次沒有每把紀錄＝「—」 */}
           <table className="stats" data-record-stats={noHands ? "none" : "on"}>
             <thead><tr><th scope="col">玩家</th><th scope="col">分數</th><th scope="col">胡牌</th><th scope="col">放槍</th><th scope="col">自摸</th></tr></thead>
@@ -170,13 +159,7 @@ function RecordDetail({ r, onClose, onReplay, onUnauthorized }: { r: RecordItem;
                 <tr key={p.seat} className={p.isMe ? "me" : ""} data-record-stat-seat={p.seat}>
                   <th scope="row">{p.playerName}</th>
                   <td className={scoreClass(p.totalScore)}>{scoreText(p.totalScore)}</td>
-                  <td data-k="win">{n(p.wins)}</td><td data-k="dealIn">{n(p.dealIns)}</td>
-                  <td data-k="selfDraw" data-record-settled={p.settled == null ? undefined : p.settled ? "settled" : "unsettled"}>
-                    <div className="selfdraw-cell">
-                      <span>{n(p.selfDraws)}</span>
-                      {!!p.selfDraws && p.settled != null && <span className={`tag ${p.settled ? "ok" : "no"}`}>{p.settled ? "已結清" : "未結清"}</span>}
-                    </div>
-                  </td>
+                  <td data-k="win">{n(p.wins)}</td><td data-k="dealIn">{n(p.dealIns)}</td><td data-k="selfDraw">{n(p.selfDraws)}</td>
                 </tr>
               ))}
             </tbody>
@@ -219,8 +202,6 @@ export default function MjRecords({
   const [loaded, setLoaded] = useState(false); // 第一頁回來了
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const focusTitle = useCallback(() => titleRef.current?.focus(), []);
   const [open, setOpen] = useState<RecordItem | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const openDetail = useCallback((r: RecordItem, el: HTMLElement) => { openerRef.current = el; setOpen(r); }, []);
@@ -266,7 +247,7 @@ export default function MjRecords({
       <LobbyBackdrop bg={LOBBY_BG.mahjong} shade="list" />
       <div className="mjl-rec-head">
         <button type="button" className="back" onClick={onClose} aria-label="返回">‹</button>
-        <h2 ref={titleRef} tabIndex={-1}>歷史紀錄</h2>
+        <h2>歷史紀錄</h2>
         <span className="sp" />
         <div className="mjl-who">
           <Avatar user={user} />
@@ -284,9 +265,6 @@ export default function MjRecords({
             <span className={`v ${scoreClass(total)}`}>{scoreText(total)}</span>
           </div>
         </div>
-        {/* 斗內卡：摘要列下面、紀錄列表上面（LINE 玩家、累計自摸 > 0 才出現） */}
-        <MjDonate user={user} focusBack={focusTitle} />
-
         {!loaded && loading ? (
           <Skeleton />
         ) : loaded && items.length === 0 ? (

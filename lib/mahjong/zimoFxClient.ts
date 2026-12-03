@@ -38,9 +38,8 @@ export const selectMyFx = (fx: ZimoFxChoice) => call<{ selected: ZimoFxChoice }>
 export const rejectedSelected = (r: Res<unknown>): ZimoFxChoice | null =>
   !r.ok && r.status === 403 && typeof r.body?.selected === "string" ? (r.body.selected as ZimoFxChoice) : null;
 
-// ---- 公開排行榜：第 3 節（不用登入）；week＝本週榜，all＝總斗內（累計所有有效斗內） ----
+// ---- 公開排行榜（不用登入）；week＝本週，all＝全部 ----
 // 有登入就帶 token：伺服器判斷哪一列是自己（me），前端不比對名字（可能同名）。沒登入照樣能看
-export interface BoardRow { rank: number; name: string; avatarUrl: string | null; amount: number; me?: boolean }
 async function board<T>(path: string): Promise<{ ok: true; rows: T[] } | { ok: false }> {
   try {
     const r = await mjFetch(path, { cache: "no-store" });
@@ -51,7 +50,6 @@ async function board<T>(path: string): Promise<{ ok: true; rows: T[] } | { ok: f
     return { ok: false };
   }
 }
-export const getLeaderboard = (scope: "week" | "all" = "week") => board<BoardRow>(`/api/mahjong/donations/leaderboard?range=${scope}`);
 /** 輸贏榜（老柯〈輸贏排行榜-API格式〉）：score＝期間內打完（含中途解散）的場次淨輸贏加總，和歷史紀錄的「累計」同一個算法；rank 同分同名次由後端算 */
 export interface ScoreRow { rank: number; name: string; avatarUrl: string | null; score: number; me?: boolean }
 export const getScoreBoard = (scope: "week" | "all" = "week") => board<ScoreRow>(`/api/mahjong/ranks/score?range=${scope}`);
