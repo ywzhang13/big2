@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ThTable from "./ThTable";
 import ThRevealFx from "./ThRevealFx";
 import { ThRoundResult } from "./ThResult";
-import { buildTimeline, frameAt, allOpen, type ThReveal as Reveal } from "./revealTimeline";
+import { buildTimeline, frameAt, allOpen, type RevealFrame, type ThReveal as Reveal } from "./revealTimeline";
 import type { ThGameView } from "./useThirteenRoom";
 import "./thReveal.css";
 import { shouldAutoConfirm } from "./roomScreen";
@@ -48,6 +48,11 @@ export default function ThReveal({ view, rv, startAt, settleAt = null, confirmBy
   const panelAt = settleAt ?? startAt + tl.end;
   const showPanel = now >= panelAt;
   const frame = showPanel ? allOpen() : frameAt(tl, Math.max(0, t));
+  // 牌桌只在內容變了（翻牌、光暈、看板、彈孔、結算）才重畫，不跟著 0.1 秒的時鐘每次重畫（老馬 2026-12-04）：內容一樣就沿用同一個物件，ThTable 的 memo 才會跳過
+  const look = JSON.stringify([frame.open, frame.glow, frame.board, frame.shot, showPanel]);
+  const [drawn, setDrawn] = useState<{ look: string; reveal: { rv: Reveal; frame: RevealFrame; settled: boolean } } | null>(null);
+  const table = drawn?.look === look && drawn.reveal.rv === rv ? drawn : { look, reveal: { rv, frame, settled: showPanel } };
+  if (table !== drawn) setDrawn(table);
   const autoAt = Math.min(panelAt + CONFIRM_MS, confirmBy ?? Infinity);
   const secondsLeft = Math.max(0, Math.ceil((autoAt - now) / 1000));
   useRevealSfx(tl.steps, t, view.me?.seat ?? (watch ? -1 : 0), rv.result.values); // 音效跟著時間軸（小宜 v8-B §6）；每墩落定唸那一家的牌型
@@ -75,7 +80,7 @@ export default function ThReveal({ view, rv, startAt, settleAt = null, confirmBy
   });
   return (
     <>
-      <ThTable view={view} now={now} clockSkew={0} reveal={{ rv, frame, settled: showPanel }} watchSeat={watch?.seat} spectate={spectate} viewers={viewers} />
+      <ThTable view={view} now={0} clockSkew={0} reveal={table.reveal} watchSeat={watch?.seat} spectate={spectate} viewers={viewers} />
       {/* 起點到了（t ≥ 0）才掛特效：伺服器把起點排在決定亮牌之後 1.2 秒（REVEAL_TIMING.LEAD_MS，老柯 2026-11-19），收到時 t 通常是負的；
           提早掛，「開始比牌」大字會比開頭音效（t＝0 才播）早出現、四家也不同步。t＜0 時牌桌照第 0 秒（牌蓋著、看板隱藏） */}
       {!showPanel && t >= 0 && <ThRevealFx active={frame.active} t={t} mySeat={bottomSeat} names={names} />}
