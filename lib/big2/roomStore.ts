@@ -2,27 +2,25 @@
 // 大老二資料表只給伺服器讀寫（service role，20261127_big2_rls_enforce.sql）。測試時整個檔案換成 tests/support/stub-big2-room-store.ts 的記憶體版本。
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-/** 用房號找房間；找不到（或查詢失敗）回 null，和原本一樣當成「找不到房間」。kicked_ids＝被房主請出的玩家 id（2026-12-02） */
-export async function findRoomByCode(code: string): Promise<{ id: string; code: string; status: string; kicked_ids?: string[] | null } | null> {
-  const { data, error } = await getSupabaseAdmin().from("big2_rooms").select("id, code, status, kicked_ids").eq("code", code).single();
+/** 用房號找房間；找不到（或查詢失敗）回 null，和原本一樣當成「找不到房間」 */
+export async function findRoomByCode(code: string): Promise<{ id: string; code: string; status: string } | null> {
+  const { data, error } = await getSupabaseAdmin().from("big2_rooms").select("id, code, status").eq("code", code).single();
   return error || !data ? null : data;
 }
 
-/** 房裡的座位（座位號小的在前）；查詢失敗丟錯 */
-export async function loadSeats(roomId: string): Promise<{ seat: number; player_id: string }[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("big2_players")
-    .select("seat, player_id")
-    .eq("room_id", roomId)
-    .order("seat", { ascending: true });
-  if (error) throw new Error(`查詢玩家失敗：${error.message}`);
-  return data ?? [];
-}
+export type Big2JoinResult =
+  | { ok: true; rejoined: true; seat: number }
+  | { ok: true; rejoined: false; seat: number; player_count: number }
+  | { error: "room_not_found" | "started" | "kicked" | "full" };
 
-/** 坐下；成功回 null，失敗回錯誤代碼（23505＝座位被搶走） */
-export async function insertSeat(row: { room_id: string; player_id: string; name: string; seat: number }): Promise<{ code?: string } | null> {
-  const { error } = await getSupabaseAdmin().from("big2_players").insert({ ...row, hand: [], card_count: 0 });
-  return error ? { code: error.code } : null;
+/**
+ * 入座：交給資料庫函式 big2_lobby_join（20261202_big2_room_kick.sql），鎖住房間那一列再檢查（開局沒、被踢名單、滿了沒）、存憑證雜湊、坐下，
+ * 和踢人、離開、開局不會交錯。已經坐著的人回原座位，什麼都不改（憑證也不換）。
+ */
+export async function lobbyJoin(roomId: string, playerId: string, name: string, keyHash: string): Promise<Big2JoinResult> {
+  const { data, error } = await getSupabaseAdmin().rpc("big2_lobby_join", { p_room_id: roomId, p_player_id: playerId, p_name: name, p_key_hash: keyHash });
+  if (error) throw new Error(`加入大老二房間失敗：${error.message}`);
+  return data as Big2JoinResult;
 }
 
 export async function loadRoomState(roomId: string) {

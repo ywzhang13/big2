@@ -36,13 +36,7 @@ export async function loadSeatIds(roomId: string): Promise<string[]> {
   return (data ?? []).map((p) => String(p.player_id));
 }
 
-// 入座憑證的雜湊放在 big2_seat_keys：只有伺服器（service_role）讀寫，公開金鑰讀不到也改不了（審伯複審 R4 的資料庫路徑）。
-
-/** 存這個座位的入座憑證雜湊（同一房同一個玩家 id 再入座就換新） */
-export async function saveSeatKeyHash(roomId: string, playerId: string, keyHash: string): Promise<void> {
-  const { error } = await getSupabaseAdmin().from("big2_seat_keys").upsert({ room_id: roomId, player_id: playerId, key_hash: keyHash }, { onConflict: "room_id,player_id" });
-  if (error) throw new Error(`存入座憑證失敗：${error.message}`);
-}
+// 入座憑證的雜湊放在 big2_seat_keys：只有伺服器（service_role）讀寫，公開金鑰讀不到也改不了（審伯複審 R4 的資料庫路徑）。入座時由 big2_lobby_join 一起寫入（roomStore.ts）。
 
 /** 這個座位的入座憑證雜湊（不在這間房、或上線前入座的＝null） */
 export async function loadSeatKeyHash(roomId: string, playerId: string): Promise<string | null> {

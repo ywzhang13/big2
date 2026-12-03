@@ -109,7 +109,7 @@ const left = () => sent.filter((e) => e.event === "mj_player_left").map((e) => e
     const r = mjRoom([["g0", 0], ["g1", 1], ["g2", 2], ["g3", 3]], "g0", "waiting", { roomSettings: { totalRounds: 1, basePoints: 100, fanPoints: 20 } }); // 有設定的大廳（stub 的開局要讀 stateVersion）
     const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
     const [lv, st] = await Promise.all([
-      sleep(i % 3 === 1 ? 30 : 0).then(() => mjLeave(r.id, "g2")), // 三種：退出先送、開局先送、同時送（最容易出事的情況）
+      sleep(i % 3 === 1 ? 200 : 0).then(() => mjLeave(r.id, "g2")), // 三種：退出先送、開局先送（退出晚 200ms，等四家都同意完）、同時送。退出插在開局流程每一步中間的情況在 flow-mj-lobby-race 逐一跑
       sleep(i % 3 === 0 ? 30 : 0).then(() => start(new Request("http://x", { method: "POST", headers: as("g0"), body: JSON.stringify({ roomId: r.id, playerId: "g0" }) })).then(async (x) => ({ status: x.status }))),
     ]);
     const room = rooms[r.id], s = room?.game_state as MahjongGameState | null;

@@ -175,14 +175,14 @@ const cid = async (roomId: string) => (await th.query<{ id: string | null }>(`se
   await post(kickRoute, { roomId: r.roomId, targetPlayerId: r.pids[2] }, "a");
   const mig = (f: string) => readFileSync(`supabase/migrations/${f}`, "utf8");
   const fns = async () => (await th.query<{ proname: string; c: string }>(
-    `select proname, obj_description(oid, 'pg_proc') c from pg_proc where pronamespace = 'public'::regnamespace and proname in ('th_lobby_join', 'th_lobby_kick') order by proname`)).rows.map((x) => `${x.proname}=${x.c}`);
+    `select proname, obj_description(oid, 'pg_proc') c from pg_proc where pronamespace = 'public'::regnamespace and proname in ('th_lobby_join', 'th_lobby_kick', 'th_lobby_leave') order by proname`)).rows.map((x) => `${x.proname}=${x.c}`);
   await th.exec(mig("20261202_thirteen_lobby_kick_rollback.sql"));
   const afterRb = await fns();
   const rejoin = await post(joinRoute, { code: r.code, playerId: "x-c-rb", name: "玩家c" }, "c");
   await th.exec(mig("20261202_thirteen_lobby_kick.sql"));
   const again = await fns();
-  eq([afterRb, rejoin.status, again], [["th_lobby_join=th_lobby:20261119"], 200, ["th_lobby_join=th_lobby:20261202", "th_lobby_kick=th_lobby:20261202"]],
-    "K8 回滾後只剩 20261119 的 th_lobby_join、被踢的人又能加入；再套一次兩個函式都回來");
+  eq([afterRb, rejoin.status, again], [["th_lobby_join=th_lobby:20261119", "th_lobby_leave=th_lobby:20261118"], 200, ["th_lobby_join=th_lobby:20261202", "th_lobby_kick=th_lobby:20261202", "th_lobby_leave=th_lobby:20261202"]],
+    "K8 回滾後 th_lobby_join 回 20261119、th_lobby_leave 回 20261118、th_lobby_kick 刪掉，被踢的人又能加入；再套一次三個函式都回來");
 }
 
 console.log(results.join("\n"));

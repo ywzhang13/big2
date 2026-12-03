@@ -20,7 +20,7 @@ export interface MjLastStartConfirm { reason: MjCancelReason; missingIds: string
 type Lobby = Record<string, unknown> & { stateVersion?: number; startConfirm?: StartConfirm | null; lastStartConfirm?: MjLastStartConfirm | null };
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
-/** 等人階段的條件寫入（版本 +1；房間不是 waiting 或版本不對 → StateConflictError）。和退出用同一個函式 */
+/** 等人階段的條件寫入（版本 +1；房間不是 waiting 或版本不對 → StateConflictError） */
 const saveLobby = (roomId: string, lobby: Lobby) => claimLobbyForLeave(roomId, lobby.stateVersion, lobby);
 export const lobbyOf = (room: Pick<MjRoom, "game_state">): Lobby => ({ ...((room.game_state as unknown as Lobby | null) ?? {}) });
 const seatIdsOf = (players: Pick<MjPlayer, "player_id" | "seat">[]) => [...players].sort((a, b) => a.seat - b.seat).map((p) => p.player_id);

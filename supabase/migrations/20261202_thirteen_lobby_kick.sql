@@ -4,15 +4,16 @@
 --     成功：鎖房間那一列 → 刪目標座位 → 目標帳號記進 game_state.kickedUserIds → 牌局版本 +1
 --           → {ok, host_id, player_id, seat, player_count, state_version}（房主不會被踢，所以不會空房、不用交接房主）
 --   th_lobby_join：同 20261119，只多一項：被記在 kickedUserIds 的帳號回 {error:'kicked'}（排在「認回原座位」和「已開局」之後）
+--   th_lobby_leave：同 20261118，只多一項：開局確認中有人離開，在同一個交易裡作廢確認，回應多 missing_ids（還沒按同意的人；沒有確認＝null）
 -- 被踢名單存在房間 game_state 上：房號重用時是新房間，不會帶過去；房主離開交接後名單照舊有效。
--- 權限：只有 service_role 能執行。回滾：20261202_thirteen_lobby_kick_rollback.sql（刪 th_lobby_kick、th_lobby_join 換回 20261119 原文；不動資料）。
+-- 權限：只有 service_role 能執行。回滾：20261202_thirteen_lobby_kick_rollback.sql（刪 th_lobby_kick、th_lobby_join 換回 20261119、th_lobby_leave 換回 20261118 原文；不動資料）。
 -- 套用順序：先套庫再推程式（舊程式不呼叫 th_lobby_kick；新的 th_lobby_join 只多回一種錯誤，舊程式當 500 處理，所以先套庫安全）。
 begin;
 
 do $$
 begin
-  if to_regprocedure('public.th_lobby_join(uuid, text, text, uuid)') is null then
-    raise exception '拒絕套用：找不到 th_lobby_join，請先套用 20261118_thirteen_lobby.sql、20261119_thirteen_lobby_rename.sql';
+  if to_regprocedure('public.th_lobby_join(uuid, text, text, uuid)') is null or to_regprocedure('public.th_lobby_leave(uuid, uuid)') is null then
+    raise exception '拒絕套用：找不到 th_lobby_join／th_lobby_leave，請先套用 20261118_thirteen_lobby.sql、20261119_thirteen_lobby_rename.sql';
   end if;
 end $$;
 
@@ -68,6 +69,61 @@ begin
   return jsonb_build_object('ok', true, 'rejoined', false, 'seat', v_seat, 'player_id', p_player_id, 'state_version', v_ver);
 end $$;
 
+create or replace function public.th_lobby_leave(p_room_id uuid, p_user_id uuid)
+returns jsonb
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_room th_rooms%rowtype;
+  v_mine th_players%rowtype;
+  v_next th_players%rowtype;
+  v_host text;
+  v_gs jsonb;
+  v_ver int;
+  v_n int;
+  v_sc jsonb;
+  v_missing jsonb;
+begin
+  select * into v_room from th_rooms where id = p_room_id for update;
+  if not found then
+    return jsonb_build_object('error', 'not_in_room');
+  end if;
+  select * into v_mine from th_players where room_id = p_room_id and user_id = p_user_id order by created_at limit 1;
+  if not found then
+    return jsonb_build_object('error', 'not_in_room');
+  end if;
+  if v_room.status <> 'waiting' then
+    return jsonb_build_object('error', 'game_in_progress');
+  end if;
+  delete from th_players where id = v_mine.id;
+  select * into v_next from th_players where room_id = p_room_id order by created_at, id limit 1;
+  if not found then
+    delete from th_rooms where id = p_room_id;
+    return jsonb_build_object('ok', true, 'closed', true, 'host_id', null, 'player_id', v_mine.player_id, 'seat', v_mine.seat);
+  end if;
+  v_gs := coalesce(v_room.game_state, '{}'::jsonb);
+  v_host := v_room.host_id;
+  if v_room.host_id is not distinct from v_mine.player_id then
+    v_host := v_next.player_id;
+    v_gs := jsonb_set(v_gs, '{hostUserId}', coalesce(to_jsonb(v_next.user_id::text), 'null'::jsonb));
+  end if;
+  -- 開局確認中有人離開：在同一個交易裡作廢（2026-12-03；原本由路由之後另外存一次，那次失敗會留下名單對不上的確認）。格式同 lib/thirteen/startConfirm.ts
+  v_sc := coalesce(v_gs->'startConfirm', 'null'::jsonb);
+  if v_sc <> 'null'::jsonb then
+    select coalesce(jsonb_agg(x.id order by x.n), '[]'::jsonb) into v_missing
+      from jsonb_array_elements_text(v_sc->'seatIds') with ordinality as x(id, n)
+     where not (v_sc->'readyIds' ? x.id);
+    v_gs := v_gs || jsonb_build_object('startConfirm', null, 'lastStartConfirm', jsonb_build_object(
+      'reason', 'seats_changed', 'missingIds', v_missing, 'at', floor(extract(epoch from clock_timestamp()) * 1000)::bigint));
+  end if;
+  v_ver := coalesce((v_gs->>'stateVersion')::int, 0) + 1;
+  update th_rooms set host_id = v_host, game_state = jsonb_set(v_gs, '{stateVersion}', to_jsonb(v_ver)) where id = p_room_id;
+  select count(*) into v_n from th_players where room_id = p_room_id;
+  return jsonb_build_object('ok', true, 'closed', false, 'host_id', v_host, 'player_id', v_mine.player_id, 'seat', v_mine.seat,
+    'player_count', v_n, 'state_version', v_ver, 'missing_ids', v_missing);
+end $$;
+
 create or replace function public.th_lobby_kick(p_room_id uuid, p_host_user_id uuid, p_target_player_id text)
 returns jsonb
 language plpgsql
@@ -118,6 +174,7 @@ begin
 end $$;
 
 comment on function public.th_lobby_join(uuid, text, text, uuid) is 'th_lobby:20261202';
+comment on function public.th_lobby_leave(uuid, uuid) is 'th_lobby:20261202';
 comment on function public.th_lobby_kick(uuid, uuid, text) is 'th_lobby:20261202';
 revoke all on function public.th_lobby_kick(uuid, uuid, text) from public;
 do $$

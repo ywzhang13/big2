@@ -20,6 +20,34 @@ function closedPayload(endReason: EndReason, rec: MatchRecordInput | null) {
   };
 }
 
+/** 麻將房關了之後清這房的其他資料（特效冷卻、聊天語音、觀戰）。每一項失敗只記 log，不影響關房 */
+async function deleteMahjongRoomData(roomId: string): Promise<void> {
+  // 房間關了：刪掉這房的特效冷卻紀錄（失敗只記 log，不影響關房；漏刪的列一天後由 mj_effect_take 清掉）
+  try {
+    await deleteRoomEffects(roomId);
+  } catch (err) {
+    console.error(`[mj-effect] 刪除房 ${roomId} 的特效冷卻紀錄失敗：`, err instanceof Error ? err.message : err);
+  }
+  // 語音檔和聊天冷卻紀錄也刪（失敗只記 log；漏刪的由 sweepVoices 定期清掉）
+  try {
+    await deleteRoomChat(roomId);
+  } catch (err) {
+    console.error(`[mj-chat] 刪除房 ${roomId} 的語音失敗：`, err instanceof Error ? err.message : err);
+  }
+  // 觀戰的申請和同意也刪（房間已經不在，觀戰 API 本來就拿不到資料；這裡只是清列。漏刪的由 mj_spectate_request 清掉一天前的）
+  try {
+    await deleteRoomSpectate(roomId);
+  } catch (err) {
+    console.error(`[mj-spectate] 刪除房 ${roomId} 的觀戰資料失敗：`, err instanceof Error ? err.message : err);
+  }
+  // 順手清 7 天前的觀戰資料（別房關房時漏刪的）；失敗只記 log
+  try {
+    await deleteOldSpectate();
+  } catch (err) {
+    console.error("[mj-spectate] 清除 7 天前的觀戰資料失敗：", err instanceof Error ? err.message : err);
+  }
+}
+
 /**
  * 寫紀錄（rec 為 null 表示這場不用記）＋刪房，一次完成。
  * 回傳 true＝這次真的關掉了；false＝沒關（房間有新動作、已經被別人關掉、或資料庫錯誤）。
@@ -29,30 +57,7 @@ async function closeAtomically(game: GameKind, roomId: string, rec: MatchRecordI
     const result = await store.closeRoom(game, roomId, rec, expect);
     if (result !== "closed") console.info(`[records] ${game} 房 ${roomId} 沒有關閉：${result}`);
     if (result === "closed" && game === "mahjong") {
-      // 房間關了：刪掉這房的特效冷卻紀錄（失敗只記 log，不影響關房；漏刪的列一天後由 mj_effect_take 清掉）
-      try {
-        await deleteRoomEffects(roomId);
-      } catch (err) {
-        console.error(`[mj-effect] 刪除房 ${roomId} 的特效冷卻紀錄失敗：`, err instanceof Error ? err.message : err);
-      }
-      // 語音檔和聊天冷卻紀錄也刪（失敗只記 log；漏刪的由 sweepVoices 定期清掉）
-      try {
-        await deleteRoomChat(roomId);
-      } catch (err) {
-        console.error(`[mj-chat] 刪除房 ${roomId} 的語音失敗：`, err instanceof Error ? err.message : err);
-      }
-      // 觀戰的申請和同意也刪（房間已經不在，觀戰 API 本來就拿不到資料；這裡只是清列。漏刪的由 mj_spectate_request 清掉一天前的）
-      try {
-        await deleteRoomSpectate(roomId);
-      } catch (err) {
-        console.error(`[mj-spectate] 刪除房 ${roomId} 的觀戰資料失敗：`, err instanceof Error ? err.message : err);
-      }
-      // 順手清 7 天前的觀戰資料（別房關房時漏刪的）；失敗只記 log
-      try {
-        await deleteOldSpectate();
-      } catch (err) {
-        console.error("[mj-spectate] 清除 7 天前的觀戰資料失敗：", err instanceof Error ? err.message : err);
-      }
+      await deleteMahjongRoomData(roomId);
     }
     return result === "closed";
   } catch (err) {
@@ -83,6 +88,12 @@ export async function closeMahjongRoom(
     }
   }
   return closed;
+}
+
+/** 麻將等人階段最後一個人離開：房間已經由 mj_lobby_remove 在同一個交易刪掉（一局都沒打，不寫紀錄），這裡只清其他資料、通知前端 */
+export async function mahjongLobbyEmptied(roomId: string, roomCode: string): Promise<void> {
+  await deleteMahjongRoomData(roomId);
+  await mjBroadcastBatch(roomCode, [{ event: "mj_room_closed", payload: closedPayload("dissolved", null) }]);
 }
 
 /** 麻將：這局結算後如果整場打完了，就記成 completed 並關房 */

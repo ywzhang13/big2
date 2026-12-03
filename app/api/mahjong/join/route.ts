@@ -1,7 +1,7 @@
 // 名字（共用開房流程，和十三支一樣，2026-11-20）：去掉前後空白後 1～8 個字（Array.from 算，表情符號算 1 個字），不合法回 400 bad_name；
 // 等人時同一個帳號重新加入、名字換了 → 座位名字換新，廣播 mj_player_joined（renamed: true）；開局後重新加入名字不變。
 // 入座廣播帶 avatarUrl（LINE 大頭照，沒有是 null），等人畫面直接顯示。
-import { insertPlayer, loadRoomByCode, loadSeats, renameLobbyPlayer } from "@/lib/mahjong/db";
+import { loadRoomByCode, loadSeats, lobbyJoin, renameLobbyPlayer } from "@/lib/mahjong/db";
 import { NAME_MESSAGE, normalizeName } from "@/lib/thirteen/playerName";
 import { mjBroadcast } from "@/lib/mahjong/broadcast";
 import { endedResponse } from "@/lib/records/close";
@@ -79,58 +79,31 @@ export async function POST(request: Request) {
     const suspended = await suspendedError(user.id);
     if (suspended) return suspended;
 
-    // New player — only allow if still in lobby
-    if (started) {
-      return Response.json({ error: "房間已開始遊戲，無法加入", started }, { status: 400 });
-    }
-
-    // 房主踢人（2026-12-02）：被請出的帳號不能再坐進這間房（認回原座位在上面，已經沒有座位所以走到這裡）；開局後照上面回 started，前端改走觀戰
-    const kicked = (room.game_state as { kickedUserIds?: unknown } | null)?.kickedUserIds;
-    if (Array.isArray(kicked) && kicked.includes(user.id)) {
-      return Response.json({ error: "kicked", message: "你已被房主請出這間房，不能再加入（可以等開局後申請觀戰）" }, { status: 403 });
-    }
-
-    if (existingPlayers.length >= 4) {
+    // 入座的檢查和寫入都在資料庫函式 mj_lobby_join 的同一個交易裡（鎖住房間那一列）：和踢人、離開、開局不會交錯（審伯 2026-12-03）
+    const r = await lobbyJoin(room.id, playerId, name, user.id).catch(() => null);
+    if (!r) return Response.json({ error: "加入房間失敗" }, { status: 500 });
+    if ("error" in r) {
+      if (r.error === "room_not_found") return Response.json({ error: "找不到房間" }, { status: 404 }); // 剛好在這時關房
+      if (r.error === "player_taken") return notYourSeat();
+      // 開局後不收新人（前端改走觀戰；被房主請出的人也一樣）
+      if (r.error === "started") return Response.json({ error: "房間已開始遊戲，無法加入", started: true }, { status: 400 });
+      // 房主踢人（2026-12-02）：被請出的帳號不能再坐進這間房
+      if (r.error === "kicked") return Response.json({ error: "kicked", message: "你已被房主請出這間房，不能再加入（可以等開局後申請觀戰）" }, { status: 403 });
       return Response.json({ error: "房間已滿" }, { status: 400 });
     }
-
-    // Find next available seat
-    const takenSeats = new Set(existingPlayers.map((p) => p.seat));
-    let seat = -1;
-    for (let i = 0; i < 4; i++) {
-      if (!takenSeats.has(i)) {
-        seat = i;
-        break;
-      }
-    }
-
-    // Insert player
-    const inserted = await insertPlayer({
-      room_id: room.id,
-      player_id: playerId,
-      name,
-      seat,
-      user_id: user.id,
-    }).catch(() => null);
-
-    if (inserted === "duplicate") {
-      return Response.json({ error: "座位已被佔用，請重試" }, { status: 409 });
-    }
-    if (!inserted) {
-      return Response.json({ error: "加入房間失敗" }, { status: 500 });
-    }
+    if (r.rejoined) return Response.json({ seat: r.seat, roomId: room.id, rejoined: true, ...seatInfo(r.player_id) }); // 同帳號同時送兩次加入：另一次已經坐下
 
     // Broadcast player joined（帶大頭照，等人畫面直接顯示）
     const [avatarUrl] = await getPictureUrls([user.id]);
     await mjBroadcast(room.code, "mj_player_joined", {
       playerId,
       name,
-      seat,
-      playerCount: existingPlayers.length + 1,
+      seat: r.seat,
+      playerCount: r.player_count,
       avatarUrl,
     });
 
-    return Response.json({ seat, roomId: room.id, ...seatInfo(playerId) });
+    return Response.json({ seat: r.seat, roomId: room.id, ...seatInfo(playerId) });
   } catch {
     return Response.json({ error: "伺服器錯誤" }, { status: 500 });
   }

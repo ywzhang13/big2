@@ -31,7 +31,7 @@ async function cancel(room: Room, reason: CancelReason, extra: Record<string, un
 }
 
 /**
- * 等人階段每次讀狀態、tick、有人離開之後都呼叫：座位變了就作廢（回到等人、要房主重新按開始）。
+ * 等人階段每次讀狀態、tick 都呼叫（有人離開時 th_lobby_leave 已經在同一個交易裡作廢，這裡是保底）：座位變了就作廢（回到等人、要房主重新按開始）。
  * 倒數結束還沒到齊不作廢（v3：繼續等，可以取消對戰）。回傳處理後的確認（作廢＝null）。
  */
 export async function settleStartConfirm(room: Room, seats?: ThPlayer[]): Promise<StartConfirm | null> {
