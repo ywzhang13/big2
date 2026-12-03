@@ -40,7 +40,7 @@ type Revealing = {
   error?: string | null;
   onConfirm: () => void;
   confirmLabel?: string;
-  /** 聊天與互動（ThSocial）要用的階段：亮牌中是牌桌（牌型大字播放中 hold），結算面板出現後是 result。
+  /** 聊天與互動（ThSocial）要用的階段：亮牌中是牌桌（全壘打、場內全壘打播放中 hold），結算面板出現後是 result。
    *  只往上報、不在這裡掛：互動元件掛在頁面固定的位置，換畫面不重裝（阿妍〈十三支丟道具沒反應〉2026-11-27） */
   onSocial?: (s: { phase: "table" | "result"; hold: boolean }) => void;
 };
@@ -82,7 +82,8 @@ export default function ThReveal({ view, rv, now: waitNow = 0, clockSkew = 0, st
   }, [showPanel, confirmed, sending, now, autoAt, onConfirm, watch, over]);
 
   const socialPhase = showPanel ? "result" : "table";
-  const socialHold = !!rv && !showPanel && t >= 0 && frame.active.length > 0;
+  // 只有全壘打、場內全壘打（各 5 秒、蓋滿畫面）要互動先排著；開始比牌、牌型大字、打槍時馬上疊著播（老馬 2026-12-04）
+  const socialHold = !!rv && !showPanel && t >= 0 && frame.active.some((s) => s.kind === "homerun" || s.kind === "insidehr");
   const onSocialRef = useRef(onSocial);
   useEffect(() => { onSocialRef.current = onSocial; }, [onSocial]);
   useEffect(() => { onSocialRef.current?.({ phase: socialPhase, hold: socialHold }); }, [hand, socialPhase, socialHold]); // 只在變了、換局的時候報

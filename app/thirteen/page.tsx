@@ -212,7 +212,7 @@ function ThirteenScreens() {
   const [showState, setShow] = useState<RevealShow<Reveal> | null>(null);
   const [confirmedKey, setConfirmedKey] = useState<string | null>(null); // 末局「看總結算」（本機）
   const [confirmSt, setConfirmSt] = useState<ConfirmState>(null);        // 一般局「確認」：照伺服器回應（審伯必修 1）
-  /** 亮牌畫面回報給互動元件的階段（哪一局的亮牌、牌桌或結算、牌型大字播放中） */
+  /** 亮牌畫面回報給互動元件的階段（哪一局的亮牌、牌桌或結算、全壘打、場內全壘打播放中） */
   const [revealSocial, setRevealSocial] = useState<{ key: string; phase: "table" | "result"; hold: boolean } | null>(null);
   const closedRec = room.closed?.record ?? null;
   const finalHand = closedRec?.endReason === "completed" ? closedRec.finalHand : null;
@@ -329,7 +329,7 @@ function ThirteenScreens() {
     // 起點、結算面板都照伺服器時間（revealedAt、settleAt）＋時差換算；410 才拿到的末局一樣（審伯必修 2）
     const { startAt } = revealClock({ revealedAt: rv.revealedAt ?? null, settleAt: rv.settleAt ?? null }, room.clockSkew, Date.now(), show.startAt);
     const cv = confirmView(confirmSt, show.key, view && view.status !== "waiting" ? view.nextReady : undefined, join.playerId);
-    // 亮牌中是牌桌（牌型大字播放中 hold），結算面板出現後是 result：由 ThReveal 往上報，互動元件掛在這一層（不在 ThReveal 裡面），換畫面不重裝
+    // 亮牌中是牌桌（全壘打、場內全壘打播放中 hold），結算面板出現後是 result：由 ThReveal 往上報，互動元件掛在這一層（不在 ThReveal 裡面），換畫面不重裝
     const rs = revealSocial?.key === show.key ? revealSocial : { phase: "table" as const, hold: false };
     return (<>
       <ThReveal key="th-desk" view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - room.clockSkew : null}

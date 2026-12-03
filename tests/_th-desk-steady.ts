@@ -4,9 +4,11 @@
 //   D3 等其他人 → 開始比牌 → 結算 → 下一局等人 → 再比牌：桌子和四家名牌一直是同一份節點，手指按著的名牌不會被拆掉（iPhone 拆掉就沒有 click）
 //   D4 等了一分鐘才開始比牌：換過去的第一個畫面就是現在這一刻（不會沿用等人時的舊時間）；重新整理接到一半也一樣
 //   D5 每一局都往上報互動用的階段；上一局停在結算、漏收中間直接進下一局亮牌也會重報
+//   D6 互動只在全壘打、場內全壘打的那 5 秒排著等；開始比牌、牌型大字、打槍時不等，丟了馬上播
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { Step } from "../components/thirteen/revealTimeline";
 import type { ThGameView } from "../components/thirteen/useThirteenRoom";
 
 const results: string[] = [];
@@ -157,6 +159,21 @@ async function mount(el: Parameters<ReturnType<typeof createRoot>["render"]>[0])
   ok(told.join() === "3result" && same(), `D5 停在結算時漏收中間、直接進下一局的結算：也重報（${told.join("、")}）`);
   await a.done();
   ok([...timers.values()].filter((t) => t.every).length === 0, "D4 離開後沒有留下時鐘");
+}
+
+for (const c of ["gun", "tonghuashun", "homerun", "insidehr", "ihrhr"]) {
+  const r = { ...buildCase(c)!, playerScores: [0, 0, 0, 0] }, line = T.buildTimeline(r), startAt = now + 1200;
+  const isFull = (s: Step) => s.kind === "homerun" || s.kind === "insidehr", full = line.steps.filter(isFull), others = line.steps.filter((s) => s.kind !== "flip" && !isFull(s));
+  let hold = false, wrong = 0, busyButFree = 0;
+  const a = await mount(h(ThReveal, { view: { ...viewOf(), reveal: r }, rv: r, startAt, settleAt: startAt + line.end, confirmBy: null, confirmed: false, onConfirm: () => {}, onSocial: (s) => { hold = s.hold; } }));
+  while (now < startAt + line.end) {
+    await step(100);
+    const t = now - startAt, inside = (list: Step[]) => list.some((s) => t >= s.t0 && t < s.t0 + s.dur);
+    if (hold !== inside(full)) wrong++;
+    if (inside(others) && !hold) busyButFree++;
+  }
+  ok(wrong === 0 && busyButFree > 10, `D6 ${c}：整個畫面的特效 ${full.length} 段（${full.map((s) => s.dur).join("、") || "沒有"}）才等，其他特效 ${others.length} 段播放中都不等`);
+  await a.done();
 }
 
 console.log(results.join("\n"));
