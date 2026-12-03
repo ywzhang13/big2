@@ -20,6 +20,8 @@ import ThReveal from "@/components/thirteen/ThReveal";
 import { ThFinalResult, type MatchStat } from "@/components/thirteen/ThResult";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
 import ThWaiting from "@/components/thirteen/ThWaiting";
+import ThSpectateHost from "@/components/thirteen/ThSpectateHost";
+import { useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
 import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { clearLastJoin, confirmView, finalSeen, loadLastJoin, markFinalSeen, revealClock, revealScreen, saveLastJoin, sendConfirm, syncShow, type ConfirmState, type RevealShow } from "@/components/thirteen/roomScreen";
@@ -98,6 +100,7 @@ function ThirteenScreens() {
     return () => ctrl.abort();
   }, [auth.status, prefsUserId, prefsGuest]);
 
+  const guest = !!auth.user?.isGuest;
   const lineName = auth.user?.displayName ?? null;
   /** 不經過暱稱欄的入座（回到房間、已經有名字的邀請連結）：這台存的名字 → LINE 名稱前 8 個字 */
   const autoName = useCallback(() => initialName(storedName(), lineName).name || "玩家", [lineName]);
@@ -109,6 +112,13 @@ function ThirteenScreens() {
       const r = await apiJson<{ roomId: string; seat: number; playerId: string; channel: string }>("/api/thirteen/join",
         { method: "POST", body: JSON.stringify({ code, playerId: playerId(), name }) });
       if (r.status !== 200) {
+        // 已經開局、自己不在這桌（含開局前被房主請出的人）：改去申請觀戰（同麻將）；觀戰只限 LINE 帳號。頁內換頁，背景音樂不從頭
+        if (r.body.error === "started") {
+          if (hashRoom() === code) history.replaceState(null, "", window.location.pathname);
+          if (guest) setError("需要 LINE 登入才能觀戰");
+          else router.push(`/thirteen/watch?code=${code}`);
+          return;
+        }
         const block = blockedFrom(r.body);
         if (block) { setBlocked(block); refreshMyCards(); }
         else setError(r.body.message ?? (r.status === 404 ? "找不到這個房號" : "加入失敗"));
@@ -124,7 +134,7 @@ function ThirteenScreens() {
     } catch {
       setError("網路不穩，請再試一次");
     } finally { setBusy(false); }
-  }, []);
+  }, [guest, router]);
 
   async function doCreate(arrangeSec: number, totalHands: number, baseScore: number, name: string) {
     setBusy(true); setError("");
@@ -236,6 +246,14 @@ function ThirteenScreens() {
     : join && playing ? (thirteenIsLastHand(view.handNo, view.settings.totalHands) ? "final" : "game")
     : "lobby");
 
+  // 觀戰（老闆 2026-12-03：同麻將，由被看的那位玩家同意、拒絕、收回）：申請卡、☰ 觀戰管理、名牌旁人數
+  const spectateActive = !!join && playing && !room.closed;
+  const spx = useSpectateManage(join?.roomId ?? "", join?.playerId ?? "", room.spectateTick, spectateActive, "thirteen");
+  const [showSpectate, setShowSpectate] = useState(false);
+  const spectateMenu = spectateActive ? { count: spx.info?.approved.length ?? 0, onOpen: () => setShowSpectate(true) } : undefined;
+  // 自己的人數以管理清單為準（重新整理也有）；別家的靠 th_spectators（狀態 API 沒有帶，重新整理後要等下一次有人同意或收回）
+  const viewers = join && spx.info ? { ...room.spectatorCounts, [join.playerId]: spx.info.approved.length } : room.spectatorCounts;
+
   const goHome = () => router.push("/");
   /** 回十三支大廳：清掉網址的房號、離開這間房（useThirteenRoom 的關閉訊息跟著房間 id，離開後就不再顯示結束畫面） */
   const backToLobby = () => {
@@ -275,6 +293,12 @@ function ThirteenScreens() {
       </div>
     );
   }
+
+  /** 觀戰申請卡、觀戰管理：和 social 一樣用固定的 key，換畫面不重裝（倒數、剛按過的不會重來） */
+  const spectate = (phase: ThSocialPhase) => (spectateActive && join ? (
+    <ThSpectateHost key="th-spectate" phase={phase} info={spx.info} roomId={join.roomId} playerId={join.playerId} onChanged={() => void spx.reload()}
+      manage={showSpectate} onCloseManage={() => setShowSpectate(false)} />
+  ) : null);
 
   /** 聊天與互動（小宜〈十三支共用聊天互動 v1〉）：理牌、牌桌、本局結算三個階段都掛，位置由 ThSocial 照階段量。
    *  key 固定（阿妍〈十三支丟道具沒反應〉2026-11-27）：理牌、牌桌、亮牌、結算各畫面都回傳「<>畫面 + 這一個</>」，React 靠 key 認出是同一個，
@@ -317,8 +341,9 @@ function ThirteenScreens() {
         onConfirm={() => {
           if (show.final) { setConfirmedKey(show.key); markFinalSeen(tabStore(), join.roomId); return; }
           void sendConfirm(room.next, show.key, setConfirmSt);
-        }} />
+        }} spectate={spectateMenu} viewers={viewers} />
       {show.final ? null : social(rs.phase, rs.hold)}
+      {show.final ? null : spectate(rs.phase)}
     </>);
   }
 
@@ -379,11 +404,12 @@ function ThirteenScreens() {
     return (
       <>
         <ThArrange key={`${view.handNo}-${arrangeKey}`} cards={me.hand} deadline={view.arrangeDeadline - room.clockSkew - SUBMIT_EARLY_MS} onSubmit={onSubmit}
-          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null} />
+          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null} spectate={spectateMenu} />
         {notice && <div className="th-toast" role="alert">{notice}</div>}
         {social("arrange")}
+        {spectate("arrange")}
       </>
     );
   }
-  return <><ThTable view={view} now={now} clockSkew={room.clockSkew} />{social("table")}</>;
+  return <><ThTable view={view} now={now} clockSkew={room.clockSkew} spectate={spectateMenu} viewers={viewers} />{social("table")}{spectate("table")}</>;
 }

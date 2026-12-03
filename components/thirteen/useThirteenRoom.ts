@@ -93,6 +93,9 @@ export function useThirteenRoom(join: ThJoin | null) {
   // 房主踢人的推播（th_player_left kicked: true；老闆 2026-12-02）：被踢的是我 → 頁面回大廳；別人 → 畫面上方一條提示。名字從目前畫面的座位取
   const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
   const kickSeqRef = useRef(0);
+  // 觀戰：有人申請、同意、收回就 +1（觀戰管理清單重抓）；四家各有幾個人在看（th_spectators 帶的，狀態 API 沒有）
+  const [spectateTick, setSpectateTick] = useState(0);
+  const [spectatorCounts, setSpectatorCounts] = useState<Record<string, number>>({});
   // 房間關閉的訊息跟著房間 id：離開這間房（join 換掉或清空）之後就不再算「關閉」，畫面才回得了大廳
   // （老闆 2026-11-18：整場結束按「回十三支大廳」沒反應——原本關閉狀態不會清，頁面一直停在結束畫面）
   const [closedRoom, setClosedRoom] = useState<ThClosed | null>(null);
@@ -160,6 +163,7 @@ export function useThirteenRoom(join: ThJoin | null) {
     sync.resetVersion();
     appliedSeqRef.current = 0;
     setView(null);
+    setSpectatorCounts({});
     const subscribe = (name: string, key: string): RealtimeChannel => {
       const ch = supabase.channel(name, { config: { broadcast: { self: true } } });
       for (const ev of EVENTS) {
@@ -168,6 +172,11 @@ export function useThirteenRoom(join: ThJoin | null) {
             const seats = (viewRef.current as { seats?: { playerId: string; name: string }[] } | null)?.seats ?? [];
             const ke = kickEventOf(msg.payload, joinRef.current?.playerId ?? "", (id) => seats.find((x) => x.playerId === id)?.name, ++kickSeqRef.current);
             if (ke) setKickEvent(ke);
+          }
+          if (ev === "th_spectate_request" || ev === "th_spectators") {
+            setSpectateTick((n) => n + 1);
+            const counts = (msg.payload as { counts?: Record<string, number> } | undefined)?.counts;
+            if (counts) setSpectatorCounts(counts);
           }
           const sv = (msg.payload as Record<string, unknown> | undefined)?.sv;
           // 比畫面舊的事件：完整狀態已涵蓋就不抓（見 syncPolicy）
@@ -290,5 +299,5 @@ export function useThirteenRoom(join: ThJoin | null) {
     } finally { kick(); }
   }, [kick]);
 
-  return { kickEvent, kickPlayer, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next };
+  return { kickEvent, kickPlayer, spectateTick, spectatorCounts, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next };
 }

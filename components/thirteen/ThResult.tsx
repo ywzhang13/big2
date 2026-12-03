@@ -50,7 +50,7 @@ function LuckyTag({ card }: { card: Card }) {
   );
 }
 
-export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sending = false, error = null, onConfirm, confirmLabel, ready = null }: {
+export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sending = false, error = null, onConfirm, confirmLabel, ready = null, onWatchLeave }: {
   rv: ThReveal;
   names: string[];
   mySeat: number;
@@ -63,11 +63,13 @@ export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sendi
   confirmLabel?: string;
   /** 四家有沒有按確認（跟麻將一樣顯示誰在等誰）；null＝不顯示（最後一局、預覽頁） */
   ready?: { seat: number; name: string; ok: boolean }[] | null;
+  /** 有給＝觀戰者：沒有哪一列是「自己」；不是最後一局時「確認」換成「離開觀戰」 */
+  onWatchLeave?: () => void;
 }) {
   const [peek, setPeek] = useState(false);
   useStageScale();
   const readyN = ready?.filter((r) => r.ok).length ?? 0;
-  const waiting = ready?.filter((r) => !r.ok).map((r) => (r.seat === mySeat ? "你" : r.name)) ?? [];
+  const waiting = ready?.filter((r) => !r.ok).map((r) => (r.seat === mySeat && !onWatchLeave ? "你" : r.name)) ?? [];
   const lucky = rv.luckyCard ?? null, lr = lucky?.rank ?? null;
   const shotBy = rv.stats.map((st) => st.gunned);
   // 明細用伺服器的 stats（墩數，老闆 2026-11-19：左欄墩數、右欄輸贏）；只列有分數的項目（v15 §4-3：v4 的墩分永遠 0 就不列）
@@ -83,7 +85,7 @@ export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sendi
       rows={[0, 1, 2, 3].map((seat) => {
         const a = rv.arrangements[seat], v = rv.result.values[seat], d = handScore(rv, seat);
         return {
-          key: seat, me: seat === mySeat, name: names[seat], delta: d, sub: <>累計 {signed(rv.playerScores[seat])}</>, attrs: { "data-th-res-seat": seat },
+          key: seat, me: seat === mySeat && !onWatchLeave, name: names[seat], delta: d, sub: <>累計 {signed(rv.playerScores[seat])}</>, attrs: { "data-th-res-seat": seat },
           marks: <>
             {rv.result.homeRun === seat && <span className="gr-mark hr">全壘打</span>}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -95,7 +97,7 @@ export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sendi
       next={readyN > 0 && waiting.length > 0 ? `還在等 ${waiting.join("、")}` : null}
       ready={ready ? { label: `確認 ${readyN}/4`, attrs: { "data-th-ready": readyN }, chips: ready.map((r) => ({ key: r.seat, name: r.name, ok: r.ok, attrs: { "data-th-ready-seat": r.seat, "data-ok": r.ok ? "1" : "0" } })) } : null}
       error={confirmed ? null : error}
-      primary={{ label: btn, disabled: confirmed || sending, onClick: onConfirm, attrs: { "data-th-confirm": "" } }}
+      primary={onWatchLeave && !rv.over ? { label: "離開觀戰", onClick: onWatchLeave, attrs: { "data-th-watch-leave": "ghost" } } : { label: btn, disabled: confirmed || sending, onClick: onConfirm, attrs: { "data-th-confirm": "" } }}
     />
   );
 }
@@ -103,7 +105,7 @@ export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sendi
 /** 整場累計（伺服器的 stats：讀狀態、410 紀錄、th_room_closed 都有），依座位 */
 export interface MatchStat { guns: number; gunned: number; homeRuns: number; homeRunned: number; total: number }
 
-export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScore = null }: {
+export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScore = null, watching = false }: {
   players: { seat: number; playerName: string; totalScore: number }[];
   mySeat: number;
   hands: number;
@@ -112,6 +114,8 @@ export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScor
   onLobby: () => void;
   /** 這房的底分（舊房 1 或沒有就不寫） */
   baseScore?: number | null;
+  /** 觀戰者：沒有「自己」那一列，按鈕是「離開觀戰」 */
+  watching?: boolean;
 }) {
   useStageScale();
   const ranked = [...players].sort((a, b) => b.totalScore - a.totalScore || a.seat - b.seat);
@@ -122,7 +126,7 @@ export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScor
       rows={ranked.map((p, i) => {
         const st = stats?.[p.seat];
         return {
-          key: p.seat, me: p.seat === mySeat, name: p.playerName, rank: i, delta: p.totalScore, attrs: { "data-th-fin-seat": p.seat },
+          key: p.seat, me: p.seat === mySeat && !watching, name: p.playerName, rank: i, delta: p.totalScore, attrs: { "data-th-fin-seat": p.seat },
           stats: st ? [
             { label: "打槍", value: st.guns, attrs: { "data-th-fin-guns": st.guns } },
             { label: "被打槍", value: st.gunned, attrs: { "data-th-fin-gunned": st.gunned } },
@@ -130,7 +134,7 @@ export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScor
           ] : undefined,
         };
       })}
-      primary={{ label: "回大廳", onClick: onLobby, attrs: { "data-th-back-lobby": "" } }}
+      primary={watching ? { label: "離開觀戰", onClick: onLobby, attrs: { "data-th-watch-leave": "" } } : { label: "回大廳", onClick: onLobby, attrs: { "data-th-back-lobby": "" } }}
     />
   );
 }

@@ -1,0 +1,221 @@
+"use client";
+// 十三支觀戰（老闆 2026-12-03：跟麻將一樣；小宜〈觀戰-麻將換風格與十三支觀戰〉B 部分）。
+//   大廳「加入房間」輸入已開局的房號 → 這一頁（?code=）：選玩家、申請 → 那位玩家同意 → 觀戰：理牌 → 亮牌 → 本局結算 → 下一局…… → 總結算 → 離開
+//   選玩家、申請、拒絕、被收回的畫面和麻將共用（SpectatePicker）；牌桌、亮牌、結算用打牌同一組元件，只傳「在看誰那一桌」，沒有任何操作
+//   理牌時看不到任何人的牌（包含同意的那位）：伺服器亮牌前就不給，見 useThirteenWatch
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { buildDeck } from "@/lib/thirteen";
+import { useMjAuth } from "@/hooks/useMjAuth";
+import { bindPrefsAccount } from "@/lib/mahjong/prefs";
+import { clockSkew as skewOf, lookupRoom, requestSpectate, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/mahjong/spectateClient";
+import { useTick } from "@/components/mahjong/spectate/SpectateHost";
+import SpectatePicker from "@/components/mahjong/spectate/SpectatePicker";
+import { EyeIcon } from "@/components/mahjong/MjIcons";
+import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import ThTable from "@/components/thirteen/ThTable";
+import ThReveal from "@/components/thirteen/ThReveal";
+import { ThFinalResult } from "@/components/thirteen/ThResult";
+import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
+import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
+import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
+import { revealClock, revealScreen, syncShow, type RevealShow } from "@/components/thirteen/roomScreen";
+import { useThirteenWatch, type ThWatchTarget } from "@/components/thirteen/useThirteenWatch";
+import type { ThGameView } from "@/components/thirteen/useThirteenRoom";
+import { cardSrc, deckSrcs } from "@/components/thirteen/cardArt";
+import { warmImages } from "@/lib/perf/tableFirst";
+import { useGameAudioSession } from "@/lib/gameAudioSession";
+import { thirteenIsLastHand, useBgm } from "@/lib/bgm";
+import { isDesk } from "@/lib/social/anchors";
+import "@/components/thirteen/thRoom.css";
+import "@/components/thirteen/thWatch.css";
+
+/** 伺服器送到觀戰頻道的 payload.playerId（lib/mahjong/access.ts SPECTATORS；那支只在伺服器） */
+const SPECTATOR_ID = "*spectators";
+
+export default function ThirteenWatchPage() {
+  const router = useRouter();
+  const auth = useMjAuth();
+  const lineIn = auth.status === "in" && !!auth.user && !auth.user.isGuest;
+  const account = lineIn ? auth.user!.id : "";
+  const [code, setCode] = useState("");
+  const [room, setRoom] = useState<SpectateRoom | null>(null);
+  const [error, setError] = useState<SpectateLookupError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<{ text: string } | null>(null);
+  const [target, setTarget] = useState<ThWatchTarget | null>(null);
+  const [revokedBy, setRevokedBy] = useState<{ seat: number; name: string } | null>(null);
+  const [desk, setDesk] = useState(false);
+  useEffect(() => {
+    const f = () => setDesk(isDesk(window.innerWidth, window.innerHeight));
+    f();
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  }, []);
+  useEffect(() => { applyFelt(loadFelt(), false); }, []);
+  useEffect(() => { if (auth.status !== "checking") bindPrefsAccount(account ? { id: account, isGuest: false } : null); }, [auth.status, account]);
+
+  // ---- 選玩家、申請（流程同 app/mahjong/watch/page.tsx） ----
+  const skew = room ? skewOf(room.serverNow) : 0;
+  useTick(!!room && !target);
+  const flash = useCallback((text: string) => {
+    setToast({ text });
+    setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 2500);
+  }, []);
+  const lookup = useCallback(async (c: string) => {
+    setBusy(true);
+    const r = await lookupRoom(c, "thirteen");
+    setBusy(false);
+    if (r.ok) { setRoom(r.data); setError(null); } else { setRoom(null); setError(r.error); }
+  }, []);
+  // 大廳帶 ?code= 進來：確認登入後直接查房（只做一次）
+  const autoDone = useRef(false);
+  const autoOpen = useCallback((line: boolean) => {
+    const c = new URLSearchParams(window.location.search).get("code");
+    if (!c || !/^\d{4}$/.test(c)) return;
+    setCode(c);
+    if (line) void lookup(c); else setError("not_line");
+  }, [lookup]);
+  useEffect(() => {
+    if (autoDone.current || (auth.status !== "in" && auth.status !== "out")) return;
+    const t = setTimeout(() => { autoDone.current = true; autoOpen(lineIn); }, 0);
+    return () => clearTimeout(t);
+  }, [auth.status, lineIn, autoOpen]);
+  // 四位的狀態每 2 秒向伺服器更新；分頁在背景不拿，回前景馬上拿
+  const listCode = target ? null : room?.code ?? null;
+  useEffect(() => {
+    if (!listCode) return;
+    let alive = true;
+    const refresh = async () => {
+      const r = await lookupRoom(listCode, "thirteen");
+      if (!alive) return;
+      if (r.ok) setRoom(r.data);
+      else if (r.error !== "network") { setRoom(null); setError(r.error); } // 申請途中房間結束了：回到入口說明，不留在按不動的名單
+    };
+    const t = setInterval(() => { if (!document.hidden) void refresh(); }, 2000);
+    const onVis = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
+  }, [listCode]);
+  const apply = async (t: SpectateTarget) => {
+    if (!room) return;
+    const r = await requestSpectate(room.roomId, t.playerId, "thirteen");
+    if (r.ok) flash("已送出觀戰申請");
+    else if (r.error === "cooldown") flash("同一位玩家 30 秒內只能申請一次");
+    else if (r.error === "already_pending") flash("已經在等對方回應");
+    else if (r.error === "already_approved") flash("對方已經同意了");
+    else flash("申請失敗，請再試一次");
+    const rr = await lookupRoom(room.code, "thirteen");
+    if (rr.ok) setRoom(rr.data);
+  };
+
+  // ---- 觀戰中 ----
+  const [showState, setShow] = useState<RevealShow<Reveal> | null>(null);
+  const [finalKey, setFinalKey] = useState<string | null>(null); // 末局按了「看總結算」（只換自己的畫面）
+  const [revealSocial, setRevealSocial] = useState<{ key: string; phase: "table" | "result"; hold: boolean } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const stopWatching = () => { setTarget(null); setShow(null); setFinalKey(null); };
+  const watch = useThirteenWatch(target, (why) => {
+    const t = target;
+    stopWatching(); // 先把牌桌拿掉，再顯示提示（同麻將）
+    if (why === "revoked" && t) { setRevokedBy({ seat: t.seat, name: t.name }); void lookup(t.code); }
+    else { setRoom(null); setError("ended"); }
+  });
+  const { view, closed, clockSkew } = watch;
+  const start = (seat: number) => {
+    const p = room?.players.find((x) => x.seat === seat);
+    if (!room || !p) return;
+    setRevokedBy(null); setShow(null); setFinalKey(null);
+    setTarget({ roomId: room.roomId, code: room.code, playerId: p.playerId, seat: p.seat, name: p.name });
+  };
+  /** 離開觀戰：牌局還在打 → 回玩家清單（同麻將，不撤銷對方的同意）；整場結束 → 回十三支大廳 */
+  const leave = () => { const c = target?.code; stopWatching(); if (c) void lookup(c); };
+  const home = () => router.push("/thirteen");
+
+  useEffect(() => { if (target) warmImages(deckSrcs(buildDeck())); }, [target]);
+  const luckyRank = view?.luckyCard?.rank ?? null;
+  useEffect(() => { if (luckyRank !== null) warmImages(buildDeck().filter((c) => c.rank === luckyRank).map((c) => cardSrc(c, luckyRank))); }, [luckyRank]);
+  const arranging = view?.phase === "arranging" && !closed;
+  useEffect(() => {
+    if (!arranging) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [arranging]);
+
+  // 亮牌、結算：和玩家同一條時間軸（伺服器的 revealedAt、settleAt），不會比玩家早看到
+  const finalHand = closed?.endReason === "completed" ? closed.finalHand : null;
+  const show = syncShow(showState, target?.roomId ?? null, finalHand ?? view?.reveal ?? null, !!finalHand, now);
+  if (show !== showState) setShow(show);
+  const newHandStarted = !!show && view?.phase === "arranging" && view.handNo > show.rv.handNo;
+  const screen = revealScreen({ hasShow: !!show, showFinal: !!show?.final, confirmed: !!show && finalKey === show.key, newHandStarted, closed: !!closed });
+
+  useGameAudioSession(!!target);
+  // 背景音樂照十三支玩家的規則（app/thirteen/page.tsx）：選玩家 A；牌局 B，最後一局 C；總結算 D 一次
+  useBgm(!target ? "lobby" : screen === "final" || screen === "closed" ? "end"
+    : show && screen === "reveal" ? (show.final || thirteenIsLastHand(show.rv.handNo, view?.settings.totalHands) ? "final" : "game")
+    : view ? (thirteenIsLastHand(view.handNo, view.settings.totalHands) ? "final" : "game") : "lobby");
+
+  const portrait = <PortraitHint label="返回大廳" onClick={home} />;
+
+  if (target) {
+    const tag = (result = false) => <div className={`th-watch-tag${result ? " is-result" : ""}`} data-th-watching={target.seat}><EyeIcon size={16} />觀戰中</div>;
+    /** 聊天、互動：只看得到，不能說、不能丟（同麻將） */
+    const social = (phase: ThSocialPhase, hold = false) => (view && account ? (
+      <ThSocial key="th-social" phase={phase} hold={hold} join={{ roomId: target.roomId, code: target.code, playerId: SPECTATOR_ID, seat: target.seat, channel: view.channels.spectator }}
+        account={account} guest={false} watching players={view.players} hand={view.handNo} revealed={view.phase === "revealed"} />
+    ) : null);
+    if (show && screen === "reveal") {
+      const rv = show.rv;
+      const tableView: ThGameView = view ?? {
+        status: "finished", code: target.code, sv: 0, phase: "revealed", handNo: rv.handNo, settings: { arrangeSec: 0, totalHands: rv.handNo }, serverNow: 0, arrangeDeadline: null,
+        players: [0, 1, 2, 3].map((seat) => ({ id: `s${seat}`, seat, submitted: true, name: closed?.players.find((p) => p.seat === seat)?.playerName ?? "" })), me: null, reveal: rv,
+      };
+      const { startAt } = revealClock({ revealedAt: rv.revealedAt ?? null, settleAt: rv.settleAt ?? null }, clockSkew, now, show.startAt);
+      const rs = revealSocial?.key === show.key ? revealSocial : { phase: "table" as const, hold: false };
+      return (
+        <>
+          <ThReveal key={show.key} view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - clockSkew : null} confirmBy={null} confirmed={false}
+            confirmLabel="看總結算" onConfirm={() => { if (show.final) setFinalKey(show.key); }} watch={{ seat: target.seat, onLeave: leave }} viewers={view?.spectatorCounts}
+            onSocial={(s) => setRevealSocial((p) => (p?.key === show.key && p.phase === s.phase && p.hold === s.hold ? p : { key: show.key, ...s }))} />
+          {show.final ? null : social(rs.phase, rs.hold)}
+          {tag(rs.phase === "result")}
+          {rs.phase === "table" && <button type="button" className="th-watch-leave" onClick={leave} data-th-watch-leave="">離開觀戰</button>}
+          {portrait}
+        </>
+      );
+    }
+    if (closed) {
+      // 整場總結算（打完，或中途解散有紀錄）
+      const last = closed.finalHand;
+      return (
+        <div className="th-bg">
+          <ThFinalResult watching players={closed.players} mySeat={target.seat} hands={last?.handNo ?? closed.handsPlayed ?? 0} stats={closed.stats ?? null} onLobby={home} baseScore={last?.baseScore ?? null} />
+          {tag(true)}
+          {portrait}
+        </div>
+      );
+    }
+    if (!view) return <div className="th-room th-loading" data-th-watch-loading>進入觀戰中…</div>;
+    return (
+      <>
+        <ThTable view={view} now={now} clockSkew={clockSkew} watchSeat={target.seat} viewers={view.spectatorCounts} />
+        {social("table")}
+        {tag()}
+        <button type="button" className="th-watch-leave" onClick={leave} data-th-watch-leave="">離開觀戰</button>
+        {portrait}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <SpectatePicker
+        game="thirteen" code={code} setCode={setCode} room={room} skew={skew} error={error} setError={setError} busy={busy} lineIn={lineIn} desk={desk}
+        lede="理牌時看不到任何人的牌，開牌後才看得到。" hint="理牌時看不到任何人的牌，開牌後才看得到。觀戰只能看，不能操作、聊天或發語音" watchLabel="進入觀戰"
+        onLookup={lookup} onLogin={() => auth.signIn(null)} onHome={home} onBack={() => { setRoom(null); setRevokedBy(null); }} onApply={apply} onWatch={start} toast={toast}
+        revoked={revokedBy ? { ...revokedBy, note: "已經離開這一桌", cta: "回到玩家清單", onCta: () => setRevokedBy(null) } : null}
+      />
+      {portrait}
+    </>
+  );
+}

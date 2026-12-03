@@ -26,9 +26,11 @@ export interface ThArrangeProps {
   rule?: HandRule;
   /** 這一局的彩金牌（v4 房開始理牌就公開）：三墩左邊亮出來，手牌裡點數一樣的牌變金卡（小宜 v15 §1～2） */
   lucky?: Card | null;
+  /** ☰ 裡的觀戰管理 */
+  spectate?: { count: number; onOpen: () => void };
 }
 
-export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = null }: ThArrangeProps) {
+export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = null, spectate }: ThArrangeProps) {
   const lr = lucky?.rank ?? null;
   const gold = (c: Card) => (isGold(c, lr) ? " is-gold" : "");
   const [state, dispatch] = useReducer(arrangeReducer, { cards, rule }, (x) => initArrange(x.cards, x.rule));
@@ -115,7 +117,7 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = nul
 
   return (
     <div className={`th-arr${submitted ? " is-done" : ""}${drag?.moving ? " is-dragging" : ""}`}>
-      <ThFeltMenu />{/* 左上角 ⚙ 換牌桌（和牌桌畫面同一個；v7 §1：理牌畫面底色跟著同一款） */}
+      <ThFeltMenu spectate={spectate} />{/* 左上角 ⚙ 換牌桌（和牌桌畫面同一個；v7 §1：理牌畫面底色跟著同一款） */}
       <div className="th-arr-stage">{/* 844×390 一塊，整塊等比放大置中（v8-A §1） */}
       {lucky && (
         // 彩金牌（小宜 v15 §2）：三墩左邊、和中墩同高，左上角 (84, 66)；上面「彩金」小標

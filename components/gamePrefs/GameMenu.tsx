@@ -6,7 +6,11 @@ import { GearIcon } from "@/components/mahjong/MjIcons";
 import GamePrefsPanel, { type PrefsTab } from "./GamePrefsPanel";
 import "./gamePrefsPanel.css";
 
-export default function GameMenu({ game, tabs, className = "gpm" }: { game: string; tabs: PrefsTab[]; className?: string }) {
+export default function GameMenu({ game, tabs, className = "gpm", spectate }: {
+  game: string; tabs: PrefsTab[]; className?: string;
+  /** 觀戰管理（十三支；同麻將 MjTableMenu）：count＝正在觀戰我的人數。不給＝沒有這一列 */
+  spectate?: { count: number; onOpen: () => void };
+}) {
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(false);
   return (
@@ -19,6 +23,7 @@ export default function GameMenu({ game, tabs, className = "gpm" }: { game: stri
           <div style={{ position: "fixed", inset: 0, zIndex: 55 }} onClick={() => setMenu(false)} />
           <div className="mjm-menu-pop">
             <button type="button" className="prefs" data-gpm-settings onClick={() => { setMenu(false); setPanel(true); }}><GearIcon />設定</button>
+            {spectate && <button type="button" data-menu-spectate onClick={() => { setMenu(false); spectate.onOpen(); }}>觀戰管理・{spectate.count} 人</button>}
           </div>
         </>
       )}

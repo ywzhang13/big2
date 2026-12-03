@@ -21,7 +21,7 @@ const FELT_IMG: Record<FeltKey, string> = {
 };
 const PREVIEW = [makeCard("S", 14, 1), makeCard("H", 13, 1)];
 
-export default function ThFeltMenu() {
+export default function ThFeltMenu({ spectate }: { /** 觀戰管理（被觀戰的玩家） */ spectate?: { count: number; onOpen: () => void } }) {
   const [felt, setFelt] = useState<FeltKey>(() => (typeof window === "undefined" ? "green" : loadFelt()));
   const pick = (k: string) => { const f = k as FeltKey; setFelt(f); applyFelt(f); };
   const look: PrefsTab = {
@@ -43,5 +43,5 @@ export default function ThFeltMenu() {
     previewCap: FELTS.find((f) => f.key === felt)?.name,
     onReset: () => pick("green"),
   };
-  return <GameMenu game="thirteen" className="th-menu" tabs={[look]} />;
+  return <GameMenu game="thirteen" className="th-menu" tabs={[look]} spectate={spectate} />;
 }

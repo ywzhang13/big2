@@ -14,6 +14,7 @@ import type { ThGameView } from "./useThirteenRoom";
 import { preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
 import GamePlate, { type PlateSeat } from "../GamePlate";
+import SpectateBadge from "../mahjong/spectate/SpectateBadge";
 import { useStageScale } from "./stageScale";
 import { BACK_SLIDE_MS, FAN_FLY_MS, FAN_STAGGER_MS, ROW_SIZES, SEAT_GEO, backGroupX, backY, cardPose, type Pos } from "./fanLayout";
 
@@ -117,14 +118,21 @@ function Board({ rv, frame, mySeat }: { rv: ThReveal; frame: RevealFrame; mySeat
 
 const fmt = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-export default function ThTable({ view, now, clockSkew, reveal, menu = true }: {
+export default function ThTable({ view, now, clockSkew, reveal, menu = true, watchSeat, spectate, viewers }: {
   view: ThGameView; now: number; clockSkew: number;
   /** 左上角設定（換牌桌）；特效測試頁有自己的按鈕就不放 */
   menu?: boolean;
+  /** 觀戰者：被看的那位玩家的座位，畫在下方；沒有「自己」（名牌不是金色、沒有第一人稱彈孔） */
+  watchSeat?: number;
+  /** 被觀戰的玩家：☰ 裡的觀戰管理 */
+  spectate?: { count: number; onOpen: () => void };
+  /** 四家各有幾個人在觀戰（玩家 id → 人數），掛在名牌旁；0 人不顯示 */
+  viewers?: Record<string, number>;
   /** 亮牌中：伺服器的亮牌內容＋時間軸現在這一刻（沒有＝理牌中的牌桌） */
   reveal?: { rv: ThReveal; frame: RevealFrame; /** 本局結算出現了（名牌才換成新的累計） */ settled?: boolean } | null;
 }) {
-  const mySeat = view.me?.seat ?? 0;
+  const mySeat = view.me?.seat ?? watchSeat ?? 0;
+  const watching = watchSeat !== undefined;
   const revealed = !!reveal || view.phase === "revealed" || view.status === "finished";
   const left = view.arrangeDeadline !== null ? view.arrangeDeadline - (now + clockSkew) : 0;
   useEffect(() => { void preloadRevealFx(); }, []); // 等其他人送出的時候先載特效圖
@@ -150,7 +158,7 @@ export default function ThTable({ view, now, clockSkew, reveal, menu = true }: {
       {reveal && <Board rv={reveal.rv} frame={reveal.frame} mySeat={mySeat} />}
       {view.players.map((p) => {
         const pos = POS_BY_OFFSET[(p.seat - mySeat + 4) % 4];
-        const isMe = pos === "bottom";
+        const isMe = pos === "bottom" && !watching;
         const shot = reveal?.frame.shot[p.seat] ?? 0;
         const score = reveal ? plateScore(reveal.rv, p.seat, !!reveal.settled) : view.playerScores?.[p.seat] ?? 0; // 亮牌途中維持上一局的累計
         return (
@@ -159,16 +167,17 @@ export default function ThTable({ view, now, clockSkew, reveal, menu = true }: {
             {/* 共用名牌（小宜〈共用名牌-設計說明〉）：四家同一個 88×38，頭像＋名字＋這一場的累計分數；
                 思考中泡泡貼在朝牌桌中心那一邊、彈孔掛右下角（§5 錨點），都不改變名牌大小 */}
             <GamePlate seat={PLATE_SEAT[pos]} name={p.name} score={score} me={isMe} plateId={p.seat} avatarUrl={p.avatarUrl ?? null} className={`th-gp th-gp-${pos}`}
-              thinking={!p.submitted && !revealed} shot={shot} />
+              thinking={!p.submitted && !revealed} shot={shot}
+              viewers={viewers?.[p.id] ? <SpectateBadge count={viewers[p.id]} /> : undefined} />
           </div>
         );
       })}
       {/* 被打槍的人自己：第一人稱大彈孔（每一槍一個，停一下淡到 35%，留到結算） */}
-      {BIG_HOLE_AT.slice(0, reveal?.frame.shot[mySeat] ?? 0).map(([x, y], i) => (
+      {BIG_HOLE_AT.slice(0, watching ? 0 : reveal?.frame.shot[mySeat] ?? 0).map(([x, y], i) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img key={`bh${i}`} className="th-hole-big" data-th-hole-big={i} src={HOLE_BIG_SRC} alt="" draggable={false} style={{ left: x, top: y, "--hr": `${HOLE_ROT[i]}deg` } as React.CSSProperties} />
       ))}
-      {menu && <ThFeltMenu />}
+      {menu && <ThFeltMenu spectate={spectate} />}
       <div className="th-hands" aria-label={`第 ${view.handNo} 局，共 ${view.settings.totalHands} 局`}>{view.handNo}/{view.settings.totalHands}</div>
       {!revealed && (
         <div className="th-center" role="timer">

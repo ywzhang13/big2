@@ -137,13 +137,15 @@ function useDesk(): boolean {
   return desk;
 }
 
-export default function ThSocial({ phase, join, account, guest, players, hand, revealed = false, hold = false }: {
+export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false }: {
   phase: ThSocialPhase;
   join: ThJoin;
   /** 登入帳號 id */
   account: string;
   /** 訪客：只看得到聊天室、不能發、不能丟 */
   guest: boolean;
+  /** 觀戰者：看得到聊天、泡泡、互動特效，不能發、不能丟（join 的 playerId 是 "*spectators"、channel 是自己的觀戰頻道、seat 是被看那位的座位） */
+  watching?: boolean;
   /** 四家（submitted＝已送出三墩；還在理牌的人不能丟） */
   players: { id: string; name: string; seat: number; submitted: boolean }[];
   /** 換局就收起選單（第幾局） */
@@ -183,11 +185,11 @@ export default function ThSocial({ phase, join, account, guest, players, hand, r
 
   return (
     <>
-      <SocialChatDock canSend={!guest} guest={guest} desk={desk} layout={layout} bubbles={phase !== "result"} oneStack={phase === "arrange"}
+      <SocialChatDock canSend={!guest && !watching} guest={guest} desk={desk} layout={layout} bubbles={phase !== "result"} oneStack={phase === "arrange"}
         initials={initials} mySeat={mySeat} phase={phase} />
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
-        <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
+        <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
           keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} />
       )}
     </>

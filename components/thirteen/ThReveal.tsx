@@ -14,7 +14,7 @@ import { useRevealSfx } from "./sfx";
 /** 本局結算確認鈕的倒數（v5 §5） */
 export const CONFIRM_MS = 30_000; // 老柯 4b25124：結算面板出現後 30 秒（＝nextHandAt）沒人按也開下一局
 
-export default function ThReveal({ view, rv, startAt, settleAt = null, confirmBy, confirmed, sending = false, error = null, onConfirm, confirmLabel, onSocial }: {
+export default function ThReveal({ view, rv, startAt, settleAt = null, confirmBy, confirmed, sending = false, error = null, onConfirm, confirmLabel, onSocial, watch, spectate, viewers }: {
   view: ThGameView;
   rv: Reveal;
   startAt: number;
@@ -32,6 +32,11 @@ export default function ThReveal({ view, rv, startAt, settleAt = null, confirmBy
   /** 聊天與互動（ThSocial）要用的階段：亮牌中是牌桌（牌型大字播放中 hold），結算面板出現後是 result。
    *  只往上報、不在這裡掛：互動元件掛在頁面固定的位置，換畫面不重裝（阿妍〈十三支丟道具沒反應〉2026-11-27） */
   onSocial?: (s: { phase: "table" | "result"; hold: boolean }) => void;
+  /** 觀戰者：看誰那一桌、離開觀戰。本局結算的「確認」換成「離開觀戰」，不替任何人確認；最後一局照舊是「看總結算」（只換自己的畫面） */
+  watch?: { seat: number; onLeave: () => void };
+  /** 觀戰管理、四家觀戰人數：轉給 ThTable */
+  spectate?: { count: number; onOpen: () => void };
+  viewers?: Record<string, number>;
 }) {
   const tl = useMemo(() => buildTimeline(rv), [rv]);
   const [now, setNow] = useState(() => Date.now());
@@ -45,13 +50,14 @@ export default function ThReveal({ view, rv, startAt, settleAt = null, confirmBy
   const frame = showPanel ? allOpen() : frameAt(tl, Math.max(0, t));
   const autoAt = Math.min(panelAt + CONFIRM_MS, confirmBy ?? Infinity);
   const secondsLeft = Math.max(0, Math.ceil((autoAt - now) / 1000));
-  useRevealSfx(tl.steps, t, view.me?.seat ?? 0, rv.result.values); // 音效跟著時間軸（小宜 v8-B §6）；每墩落定唸那一家的牌型
+  useRevealSfx(tl.steps, t, view.me?.seat ?? (watch ? -1 : 0), rv.result.values); // 音效跟著時間軸（小宜 v8-B §6）；每墩落定唸那一家的牌型
 
   // 倒數到了自動確認；失敗（斷線、伺服器拒絕）隔 3 秒再試，不會卡在「已確認」
   const lastAuto = useRef<number | null>(null);
   useEffect(() => {
+    if (watch && !rv.over) return; // 觀戰者不能確認
     if (showPanel && shouldAutoConfirm({ now, autoAt, confirmed, sending, lastAutoAt: lastAuto.current })) { lastAuto.current = now; onConfirm(); }
-  }, [showPanel, confirmed, sending, now, autoAt, onConfirm]);
+  }, [showPanel, confirmed, sending, now, autoAt, onConfirm, watch, rv.over]);
 
   const socialPhase = showPanel ? "result" : "table";
   const socialHold = !showPanel && t >= 0 && frame.active.length > 0;
@@ -62,19 +68,20 @@ export default function ThReveal({ view, rv, startAt, settleAt = null, confirmBy
   const names = [0, 1, 2, 3].map((s) => view.players.find((p) => p.seat === s)?.name ?? "");
   // 誰按了確認（老闆 2026-11-19：跟麻將一樣顯示誰在等誰）：伺服器的 nextReady（按了確認的玩家 id）；自己按了以伺服器收下為準（confirmed）
   const meSeat = view.me?.seat ?? null;
+  const bottomSeat = meSeat ?? watch?.seat ?? 0;
   const ready = rv.over ? null : [0, 1, 2, 3].map((s) => {
     const p = view.players.find((x) => x.seat === s);
     return { seat: s, name: p?.name ?? "", ok: !!p && (!!view.nextReady?.includes(p.id) || (s === meSeat && confirmed)) };
   });
   return (
     <>
-      <ThTable view={view} now={now} clockSkew={0} reveal={{ rv, frame, settled: showPanel }} />
+      <ThTable view={view} now={now} clockSkew={0} reveal={{ rv, frame, settled: showPanel }} watchSeat={watch?.seat} spectate={spectate} viewers={viewers} />
       {/* 起點到了（t ≥ 0）才掛特效：伺服器把起點排在決定亮牌之後 1.2 秒（REVEAL_TIMING.LEAD_MS，老柯 2026-11-19），收到時 t 通常是負的；
           提早掛，「開始比牌」大字會比開頭音效（t＝0 才播）早出現、四家也不同步。t＜0 時牌桌照第 0 秒（牌蓋著、看板隱藏） */}
-      {!showPanel && t >= 0 && <ThRevealFx active={frame.active} t={t} mySeat={view.me?.seat ?? 0} names={names} />}
+      {!showPanel && t >= 0 && <ThRevealFx active={frame.active} t={t} mySeat={bottomSeat} names={names} />}
       {showPanel && (
-        <ThRoundResult rv={rv} names={names} mySeat={view.me?.seat ?? 0} secondsLeft={secondsLeft} confirmed={confirmed} sending={sending} error={error}
-          onConfirm={onConfirm} confirmLabel={confirmLabel} ready={ready} />
+        <ThRoundResult rv={rv} names={names} mySeat={bottomSeat} secondsLeft={secondsLeft} confirmed={confirmed} sending={sending} error={error}
+          onConfirm={onConfirm} confirmLabel={confirmLabel} ready={ready} onWatchLeave={watch?.onLeave} />
       )}
     </>
   );
