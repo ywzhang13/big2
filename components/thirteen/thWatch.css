@@ -36,12 +36,25 @@
 .th-req .acts { flex: none; display: flex; gap: calc(6px * var(--u)); }
 .th-req .spx-btn { min-height: 0; height: calc(36px * var(--u)); min-width: calc(44px * var(--u)); padding: 0 calc(10px * var(--u)); font-size: calc(14px * var(--u)); border-radius: calc(10px * var(--u)); }
 .th-req .spx-btn::after { content: ""; position: absolute; inset: -5px 0; } /* 外觀 36，可點 44 */
-/* 牌桌（送出後、亮牌）：右上角一列，舞台 548～836 × 5～55，左邊是上家的牌（到 x537）、下面是右家的牌（從 y70） */
-.th-req.is-table { left: calc(50% + 120px * var(--th-s, 1)); right: max(calc(50% - 414px * var(--th-s, 1)), calc(var(--sa-r) + 8px)); top: calc(50% - 190px * var(--th-s, 1)); height: calc(50px * var(--u)); }
-@container (max-width: 250px) { .th-req.is-table .spx-av { display: none; } }
+/* 牌桌（送出後、亮牌；結算按了「查看牌桌」也是）：右上角一列，舞台 548～836 × 5～55，左邊是上家的牌（到 x537）、下面是右家的牌（從 y70） */
+body:has(.gr.peek) .th-req.is-result, .th-req.is-table { left: calc(50% + 120px * var(--th-s, 1)); right: max(calc(50% - 414px * var(--th-s, 1)), calc(var(--sa-r) + 8px)); top: calc(50% - 190px * var(--th-s, 1)); height: calc(50px * var(--u)); }
+@container (max-width: 250px) { body:has(.gr.peek) .th-req.is-result .spx-av, .th-req.is-table .spx-av { display: none; } }
 /* 理牌：右欄「送出」下面、聊天圓鈕上面（兩列） */
-.th-req.is-arrange { flex-wrap: wrap; align-content: center; gap: calc(6px * var(--u)) calc(8px * var(--u));
-  right: max(calc(50% - 414px * var(--th-s2, 1)), calc(var(--sa-r) + 8px)); bottom: calc(max(8px, var(--sa-b)) + 8px + 44px + 6px);
-  width: calc(150px * var(--th-s2, 1)); min-width: 118px; height: calc(94px * var(--u)); }
-.th-req.is-arrange .acts { flex: 1 0 100%; }
-.th-req.is-arrange .spx-btn { flex: 1; padding: 0; }
+.th-req.is-arrange, body:not(:has(.gr.peek)) .th-req.is-result { flex-wrap: wrap; align-content: center; gap: calc(6px * var(--u)) calc(8px * var(--u)); height: calc(94px * var(--u)); }
+.th-req.is-arrange { right: max(calc(50% - 414px * var(--th-s2, 1)), calc(var(--sa-r) + 8px)); bottom: calc(max(8px, var(--sa-b)) + 8px + 44px + 6px);
+  width: calc(150px * var(--th-s2, 1)); min-width: 118px; }
+:is(.th-req.is-arrange, body:not(:has(.gr.peek)) .th-req.is-result) .acts { flex: 1 0 100%; }
+:is(.th-req.is-arrange, body:not(:has(.gr.peek)) .th-req.is-result) .spx-btn { flex: 1; padding: 0; }
+@container (max-width: 128px) { .th-req.is-arrange .spx-av { display: none; } } /* 667 寬：名字和秒數優先 */
+/* 本局結算：左欄最上面（兩列，和左欄同寬）。左欄內容平常整塊置中，上面本來就空著；明細很長時才把左欄往下推，讓出這張卡的高度 */
+body:not(:has(.gr.peek)) .th-req.is-result { left: max(calc(50% - 408px * var(--th-s2, 1)), calc(var(--sa-l) + 8px)); right: calc(50% + 218px * var(--th-s2, 1)); top: max(8px, calc(50% - 187px * var(--u))); }
+body:has(.th-req.is-result) .gr-l { align-self: stretch; }
+body:has(.th-req.is-result) .gr-l::before { content: ""; flex: 1 1 0; min-height: 92px; }
+body:has(.th-req.is-result) .gr-l::after { content: ""; flex: 1 1 0; }
+
+/* ---------- 名牌旁人數（同桌每個人都看得到） ----------
+   掛在名牌左下角（右下角是被打槍的彈孔）；牌桌會整塊縮放，所以除回 --th-s，畫面上的字至少 14px。上家的「思考中」在名牌正下方，改靠它左邊 */
+.gp.th-gp .gp-view { --k: max(1, 1 / var(--th-s, 1)); left: -3px; right: auto; bottom: calc(1px - 20px * var(--k)); }
+.gp.th-gp-top .gp-view { left: auto; right: calc(50% + 30px); }
+.gp.th-gp .gp-view .spx-badge { height: calc(20px * var(--k)); margin: 0; padding: 0 calc(6px * var(--k)); gap: calc(3px * var(--k)); border-radius: 999px; font-size: calc(14px * var(--k)); }
+.gp.th-gp .gp-view .spx-badge svg { width: calc(14px * var(--k)); height: calc(14px * var(--k)); }

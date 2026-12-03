@@ -91,6 +91,8 @@ const posOf = (h: string, seat: number) => new RegExp(`data-seat="${seat}" data-
 {
   const page = read("app/thirteen/page.tsx"), social = read("components/thirteen/ThSocial.tsx");
   ok(/r\.body\.error === "started"/.test(page) && /router\.push\(`\/thirteen\/watch\?code=\$\{code\}`\)/.test(page) && /需要 LINE 登入才能觀戰/.test(page), "E1 大廳輸入已開局的房號：改去觀戰頁；遊客只提示");
+  ok(/r\.body\.spectatorCounts\) setSpectatorCounts\(r\.body\.spectatorCounts\)/.test(read("components/thirteen/useThirteenRoom.ts")), "E3 重新整理後四家人數從狀態拿；沒帶就留著原本的");
+  ok(/const skew = useMemo\(\(\) => clockSkew\(info\?\.serverNow\), \[info\]\)/.test(read("components/mahjong/spectate/SpectateHost.tsx")), "E4 申請卡的時差只在拿到新清單時算，倒數會動、過期會消失");
   ok(/canSend=\{!guest && !watching\}/.test(social) && /enabled=\{!guest && !watching && phase === "table"\}/.test(social), "E2 觀戰者沒有聊天輸入、不能丟道具");
 }
 

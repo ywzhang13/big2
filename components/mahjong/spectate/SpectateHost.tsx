@@ -3,7 +3,7 @@
 //   ・申請卡：非阻斷（沒有遮罩，只有卡片吃點擊），手機在左上、桌機在右上；一次只顯示最早一筆，其他寫「另有 n 筆」；30 秒倒數用伺服器時間
 //   ・觀戰管理：牌桌選單「觀戰管理・n 人」打開，可單筆或全部收回，收回前先確認
 // 清單用 useSpectateManage 抓（進牌桌時、收到 mj_spectate_request／mj_spectators 時、分頁回前景時；2026-11-01 起不再每 5 秒輪詢，見 lib/mahjong/spectate/manageSync.ts）
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clockSkew, fetchManage, respondSpectate, revokeSpectate, secondsLeft, type SpectateGame, type SpectateManageInfo } from "@/lib/mahjong/spectateClient";
 import { browserManageSyncEnv, startManageSync } from "@/lib/mahjong/spectate/manageSync";
 import "./spectate.css";
@@ -64,7 +64,8 @@ export function SpectateRequestCard({ info, roomId, playerId, desk, onChanged, g
   info: SpectateManageInfo | null; roomId: string; playerId: string; desk: boolean; onChanged: () => void;
   game?: SpectateGame; compact?: string;
 }) {
-  const skew = clockSkew(info?.serverNow);
+  // 時差只在拿到新清單時算一次：每秒重畫都重算的話，倒數會停在同一個數字、過期的申請也不會消失
+  const skew = useMemo(() => clockSkew(info?.serverNow), [info]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string[]>([]); // 剛回應過的（等伺服器下一份清單前先藏起來）
   const [toast, setToast] = useState<string | null>(null);

@@ -55,6 +55,8 @@ export interface ThGameView {
   scoreRule?: "v1" | "jia" | "v4" | "v5";
   /** 這一局的彩金牌（v4 房開始理牌就公開；舊規則房、等人時 null） */
   luckyCard?: Card | null;
+  /** 四家各有幾個人在觀戰（playerId → 人數；老柯 2026-12-03）。查不到時不帶 */
+  spectatorCounts?: Record<string, number>;
 }
 export type ThView = ThWaitingView | ThGameView;
 export interface ThJoin { roomId: string; code: string; playerId: string; seat: number; channel: string }
@@ -93,7 +95,7 @@ export function useThirteenRoom(join: ThJoin | null) {
   // 房主踢人的推播（th_player_left kicked: true；老闆 2026-12-02）：被踢的是我 → 頁面回大廳；別人 → 畫面上方一條提示。名字從目前畫面的座位取
   const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
   const kickSeqRef = useRef(0);
-  // 觀戰：有人申請、同意、收回就 +1（觀戰管理清單重抓）；四家各有幾個人在看（th_spectators 帶的，狀態 API 沒有）
+  // 觀戰：有人申請、同意、收回就 +1（觀戰管理清單重抓）；四家各有幾個人在看（狀態 API 和 th_spectators 都帶；狀態偶爾沒帶＝查不到，留著原本的）
   const [spectateTick, setSpectateTick] = useState(0);
   const [spectatorCounts, setSpectatorCounts] = useState<Record<string, number>>({});
   // 房間關閉的訊息跟著房間 id：離開這間房（join 換掉或清空）之後就不再算「關閉」，畫面才回得了大廳
@@ -144,6 +146,7 @@ export function useThirteenRoom(join: ThJoin | null) {
         saveSkew(window.sessionStorage, skew);
       }
       setView(r.body as ThView);
+      if (r.body.status !== "waiting" && r.body.spectatorCounts) setSpectatorCounts(r.body.spectatorCounts);
     } catch {
       // 網路錯誤：保險輪詢會再試
     }

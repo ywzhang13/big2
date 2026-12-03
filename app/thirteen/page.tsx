@@ -251,7 +251,7 @@ function ThirteenScreens() {
   const spx = useSpectateManage(join?.roomId ?? "", join?.playerId ?? "", room.spectateTick, spectateActive, "thirteen");
   const [showSpectate, setShowSpectate] = useState(false);
   const spectateMenu = spectateActive ? { count: spx.info?.approved.length ?? 0, onOpen: () => setShowSpectate(true) } : undefined;
-  // 自己的人數以管理清單為準（重新整理也有）；別家的靠 th_spectators（狀態 API 沒有帶，重新整理後要等下一次有人同意或收回）
+  // 自己的人數以管理清單為準（和 ☰ 觀戰管理同一個數字）
   const viewers = join && spx.info ? { ...room.spectatorCounts, [join.playerId]: spx.info.approved.length } : room.spectatorCounts;
 
   const goHome = () => router.push("/");
