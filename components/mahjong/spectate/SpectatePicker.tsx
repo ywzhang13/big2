@@ -20,7 +20,8 @@ const ERRORS: Record<SpectateLookupError, { title: string; body: (code: string) 
 
 /** 卡片上的狀態文字與樣式（規格 5.3、5.4）：冷卻看 cooldownUntil、能不能申請看伺服器的 canRequest */
 function statusOf(t: SpectateTarget, skew: number): { text: string; tone: "" | "ok" | "bad" | "muted"; canApply: boolean } {
-  const cd = secondsLeft(t.cooldownUntil, skew);
+  // 能不能申請等伺服器說；本機先數完、還沒拿到新資料時停在 1 秒，不寫「0 秒後」
+  const cd = Math.max(t.canRequest ? 0 : 1, secondsLeft(t.cooldownUntil, skew));
   const can = t.canRequest && cd === 0;
   switch (t.status) {
     case "pending": {

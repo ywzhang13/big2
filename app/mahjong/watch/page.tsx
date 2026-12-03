@@ -5,7 +5,7 @@
 //   → 觀戰（頂部「觀戰中・○○視角」、右側視角抽屜切換、離開觀戰）→ 被收回：先清掉手牌再顯示提示
 // 觀戰中牌桌用一般牌桌元件畫，但所有操作都不接（不出牌、不吃碰槓胡、不眼牌）。
 // 聊天、語音、互動（2026-11-13）：看得到、聽得到（名牌旁泡泡、互動動畫、聊天室），不能說、不能丟，聊天室寫「觀戰中，僅能觀看」。
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Tile } from "@/lib/mahjong/tiles";
 import type { MjHandReveal } from "@/hooks/useMahjong";
 import type { WinFx } from "@/lib/mahjong/gameState";
@@ -214,7 +214,8 @@ export default function MahjongWatchPage() {
   useBgm(!view || view.status === "waiting" ? "lobby"
     : mahjongBgm({ over: view.status === "finished" && !!view.gameOver, holdResult: ws.winShowHoldResult, eyeSeats: view.eyeSeats,
       totalRounds: view.roomSettings?.totalRounds, roundInfo: view.roundInfo }));
-  const skew = room ? clockSkew(room.serverNow) : 0;
+  // 時差只在拿到新的查房資料時算一次；每次重畫都重算的話會抵消經過的時間，查房失敗時倒數就停住、過期也不失效（審伯 THW-R1）
+  const skew = useMemo(() => clockSkew(room?.serverNow), [room]);
   // 本場聊天、互動：開始觀戰才讀歷史、訂閱觀戰頻道；離開觀戰清空
   const account = auth.status === "in" ? auth.user?.id ?? "" : "";
   const chatRoomId = viewSeat != null && room ? room.roomId : "";

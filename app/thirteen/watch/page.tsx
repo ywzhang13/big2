@@ -3,7 +3,7 @@
 //   大廳「加入房間」輸入已開局的房號 → 這一頁（?code=）：選玩家、申請 → 那位玩家同意 → 觀戰：理牌 → 亮牌 → 本局結算 → 下一局…… → 總結算 → 離開
 //   選玩家、申請、拒絕、被收回的畫面和麻將共用（SpectatePicker）；牌桌、亮牌、結算用打牌同一組元件，只傳「在看誰那一桌」，沒有任何操作
 //   理牌時看不到任何人的牌（包含同意的那位）：伺服器亮牌前就不給，見 useThirteenWatch
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildDeck } from "@/lib/thirteen";
 import { useMjAuth } from "@/hooks/useMjAuth";
@@ -56,7 +56,8 @@ export default function ThirteenWatchPage() {
   useEffect(() => { if (auth.status !== "checking") bindPrefsAccount(account ? { id: account, isGuest: false } : null); }, [auth.status, account]);
 
   // ---- 選玩家、申請（流程同 app/mahjong/watch/page.tsx） ----
-  const skew = room ? skewOf(room.serverNow) : 0;
+  // 時差只在拿到新的查房資料時算一次；每次重畫都重算的話會抵消經過的時間，查房失敗時倒數就停住、過期也不失效（審伯 THW-R1）
+  const skew = useMemo(() => skewOf(room?.serverNow), [room]);
   useTick(!!room && !target);
   const flash = useCallback((text: string) => {
     setToast({ text });
