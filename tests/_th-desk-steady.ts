@@ -1,6 +1,9 @@
 // 十三支亮牌時牌桌不白做工（老馬 2026-12-04；老闆：不影響目前出牌順序和流暢度，但想丟表情就丟）。真的把元件掛起來（React 19＋最小假 DOM、假時鐘）。
 //   D1 一整局亮牌（0.1 秒一次的時鐘照走），牌桌只在畫面內容變了才重畫，不是每 0.1 秒重畫一次
 //   D2 每一刻畫出來的牌桌和「每次都重畫」的一模一樣：翻牌時間一格都沒變、結算前後名牌分數照舊
+//   D3 等其他人 → 開始比牌 → 結算 → 下一局等人 → 再比牌：桌子和四家名牌一直是同一份節點，手指按著的名牌不會被拆掉（iPhone 拆掉就沒有 click）
+//   D4 等了一分鐘才開始比牌：換過去的第一個畫面就是現在這一刻（不會沿用等人時的舊時間）；重新整理接到一半也一樣
+//   D5 每一局都往上報互動用的階段；上一局停在結算、漏收中間直接進下一局亮牌也會重報
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -118,6 +121,42 @@ async function mount(el: Parameters<ReturnType<typeof createRoot>["render"]>[0])
   ok(redraws <= changes && redraws >= changes - 2, `D1 ${ticks} 次時鐘裡牌桌只重畫 ${redraws} 次（內容變了 ${changes} 次）`);
   ok(diff === 0, `D2 每 0.1 秒對照一次，畫出來的牌、光暈、看板、彈孔都和每次重畫的一樣（不同 ${diff} 次）`);
   await a.done();
+}
+
+{
+  const wait = (handNo: number): ThGameView => ({ ...viewOf(), phase: "arranging", reveal: null, handNo, arrangeDeadline: now + 60_000 });
+  const told: string[] = [];
+  const waiting = (n: number) => h(ThReveal, { view: wait(n), rv: null, now, clockSkew: 0 });
+  const reveal = (n: number, startAt: number) => h(ThReveal, { view: { ...viewOf(), handNo: n }, rv: { ...rv, handNo: n }, startAt, settleAt: startAt + tl.end, confirmBy: null, confirmed: false, onConfirm: () => {},
+    onSocial: (s) => told.push(`${n}${s.phase}${s.hold ? "＋" : ""}`) });
+  const a = await mount(waiting(1));
+  const nodes = () => [...a.box.all("data-testid"), ...a.box.all("data-fx-seat"), ...a.box.all("data-seat")];
+  const was = nodes();
+  const same = () => { const n = nodes(); return n.length === was.length && n.every((x, i) => x === was[i]); };
+  ok(was.length >= 9 && a.box.all("data-th-card").length === 0, `D3 等人的牌桌：桌子、四家、四個名牌（${was.length} 個節點）`);
+  now += 60_000; // 等人時沒有 0.1 秒的時鐘
+  const r1 = reveal(1, now + 1200);
+  await a.draw(r1);
+  ok(same() && a.box.all("data-th-board").length === 1, "D3 開始比牌：桌子和名牌是同一份節點");
+  ok(a.box.all("data-th-card").length === 0 && a.box.all("data-th-result").length === 0, "D4 等了一分鐘才比牌：第一個畫面是蓋牌，沒有直接跳到後面");
+  await step(1200 + 3000);
+  const mid = a.box.all("data-th-card").length;
+  const fresh = await mount(reveal(1, now - 3000));
+  ok(mid > 0 && mid === fresh.box.all("data-th-card").length, `D4 比到一半重新整理：接到同一刻（都翻開 ${mid} 張）`);
+  await fresh.done();
+  await step(tl.end);
+  ok(same() && a.box.all("data-th-result").length > 0, "D3 進結算：還是同一份");
+  await a.draw(waiting(2));
+  ok(same() && a.box.all("data-th-card").length === 0 && a.box.all("data-th-result").length === 0, "D3 下一局等人：同一份，上一局的牌和結算都收掉");
+  told.length = 0;
+  await a.draw(reveal(2, now + 1200));
+  ok(same() && told[0] === "2table", `D5 下一局亮牌重新往上報（${told.join("、")}）`);
+  await step(1200 + tl.end + 500);
+  told.length = 0;
+  await a.draw(reveal(3, now - tl.end - 5000));
+  ok(told.join() === "3result" && same(), `D5 停在結算時漏收中間、直接進下一局的結算：也重報（${told.join("、")}）`);
+  await a.done();
+  ok([...timers.values()].filter((t) => t.every).length === 0, "D4 離開後沒有留下時鐘");
 }
 
 console.log(results.join("\n"));

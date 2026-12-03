@@ -238,7 +238,7 @@ export function revealSfxEvents(steps: Step[], mySeat: number, values?: Record<R
  *  lab：只有特效測試頁傳；正式牌局不傳＝定案（場內全壘打悶雷 A、咚 B、小號不播，擊球後無）——審伯 2026-11-28 R2：試聽存在本機的候選不能流進正式牌局 */
 export function useRevealSfx(steps: Step[], t: number, mySeat: number, values?: Record<Row, HandValue>[], lab?: LabSfx): void {
   const last = useRef<number | null>(null);
-  useEffect(() => { void preloadSfx(); }, []);
+  useEffect(() => { if (steps.length) void preloadSfx(); }, [steps]); // 等其他人送出時（還沒有時間軸）由 ThSocial 照順序載，不跟亮牌圖搶
   useEffect(() => {
     if (!values) return;
     for (const src of new Set(values.flatMap((v) => (["front", "middle", "back"] as Row[]).map((row) => voiceSrc(row, v[row]))))) void loadBuffer(src);

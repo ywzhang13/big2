@@ -17,12 +17,12 @@ ok(/\{social\("arrange"\)\}/.test(page) && /\{social\("table"\)\}/.test(page) &&
   "S2 理牌、牌桌、亮牌三個畫面都在頁面這一層掛 ThSocial（亮牌不再掛在 ThReveal 裡面）");
 ok(!/\bsocial=\{/.test(page) && /onSocial=\{show\.final \? undefined : \(s\) => setRevealSocial/.test(page), "S3 頁面不再把 social 交給 ThReveal 畫，改收 ThReveal 報上來的階段");
 // 亮牌那一條也要回傳片段（根節點和牌桌、理牌一樣是 Fragment，React 才會比對子元素的 key）
-ok(/return \(<>\s*<ThReveal key=\{show\.key\}/.test(page), "S4 亮牌畫面回傳片段 <><ThReveal …/>{social}</>，跟牌桌、理牌同一種根節點");
+ok(/return \(<>\s*<ThReveal key="th-desk"/.test(page) && /return <><ThReveal key="th-desk" view=\{view\} rv=\{null\}/.test(page), "S4 等人、亮牌的牌桌是同一個 key 的同一個元件（不拆掉重建，見 _th-desk-steady.ts）；亮牌畫面回傳片段 <><ThReveal …/>{social}</>，跟牌桌、理牌同一種根節點");
 
 // 2. ThReveal：只往上報、不畫互動元件；只在階段或 hold 變了才報
 ok(!/social\?\.\(/.test(reveal) && !/<ThSocial/.test(reveal), "S5 ThReveal 不再畫互動元件");
-ok(/onSocial\?: \(s: \{ phase: "table" \| "result"; hold: boolean \}\) => void/.test(reveal) && /\[socialPhase, socialHold\]\);/.test(reveal),
-  "S6 ThReveal 用 onSocial 往上報（牌桌／結算、牌型大字播放中），只在變了的時候報");
+ok(/onSocial\?: \(s: \{ phase: "table" \| "result"; hold: boolean \}\) => void/.test(reveal) && /\[hand, socialPhase, socialHold\]\);/.test(reveal),
+  "S6 ThReveal 用 onSocial 往上報（牌桌／結算、牌型大字播放中），只在變了、換局的時候報");
 
 // 3. ThSocial：結算也掛著 SocialFxMenu，只是不能丟
 ok(/\(phase === "table" \|\| phase === "result"\) && \(/.test(social) && /enabled=\{!guest && !watching && phase === "table"\}/.test(social),

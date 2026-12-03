@@ -15,7 +15,6 @@ import ThArrange from "@/components/thirteen/ThArrange";
 import ThLobby, { ThBrand } from "@/components/thirteen/ThLobby";
 import { InviteNamePrompt, KickedNotice } from "@/components/gameLobby/GameLobby";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
-import ThTable from "@/components/thirteen/ThTable";
 import ThReveal from "@/components/thirteen/ThReveal";
 import { ThFinalResult, type MatchStat } from "@/components/thirteen/ThResult";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
@@ -333,7 +332,7 @@ function ThirteenScreens() {
     // 亮牌中是牌桌（牌型大字播放中 hold），結算面板出現後是 result：由 ThReveal 往上報，互動元件掛在這一層（不在 ThReveal 裡面），換畫面不重裝
     const rs = revealSocial?.key === show.key ? revealSocial : { phase: "table" as const, hold: false };
     return (<>
-      <ThReveal key={show.key} view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - room.clockSkew : null}
+      <ThReveal key="th-desk" view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - room.clockSkew : null}
         confirmBy={!show.final && nextHandAt !== null ? nextHandAt - room.clockSkew : null}
         confirmed={!show.final && cv.confirmed} sending={!show.final && cv.sending} error={show.final ? null : cv.error}
         confirmLabel={show.final ? "看總結算" : "確認"}
@@ -411,5 +410,6 @@ function ThirteenScreens() {
       </>
     );
   }
-  return <><ThTable view={view} now={now} clockSkew={room.clockSkew} spectate={spectateMenu} viewers={viewers} />{social("table")}{spectate("table")}</>;
+  // 和亮牌同一個元件、同一個 key：開始比牌時牌桌不拆掉重建
+  return <><ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={room.clockSkew} spectate={spectateMenu} viewers={viewers} />{social("table")}{spectate("table")}</>;
 }
