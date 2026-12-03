@@ -223,7 +223,7 @@ ok(insideHomeRunOf(fake([])) === null, "I1 沒有打槍 → 沒有");
   const css = readFileSync("components/thirteen/thReveal.css", "utf8"), tsx = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8"), sfx = readFileSync("components/thirteen/sfx.ts", "utf8");
   const reveal = readFileSync("components/thirteen/ThReveal.tsx", "utf8");
   ok(!/:root\[data-th-/.test(css) && !/documentElement\.dataset/.test(tsx) && !/loadIhrSfx\(\)|loadHrAfter\(\)/.test(sfx.slice(sfx.indexOf("export function preloadSfx"), sfx.indexOf("/** 舊的十三支")))
-    && /useRevealSfx\(tl\.steps, t, view\.me\?\.seat \?\? 0, rv\.result\.values\);/.test(reveal) && !/trial=/.test(reveal),
+    && /useRevealSfx\(tl\.steps, t, view\.me\?\.seat \?\? \(watch \? -1 : 0\), rv\.result\.values\);/.test(reveal) && !/trial=/.test(reveal),
     "I10 試做樣式只用特效層上的 class（沒有掛在 <html> 的全域選擇器）；正式牌局的 ThReveal 不傳 trial、lab，預載也只載定案音檔");
 }
 

@@ -25,7 +25,7 @@ ok(/onSocial\?: \(s: \{ phase: "table" \| "result"; hold: boolean \}\) => void/.
   "S6 ThReveal 用 onSocial 往上報（牌桌／結算、牌型大字播放中），只在變了的時候報");
 
 // 3. ThSocial：結算也掛著 SocialFxMenu，只是不能丟
-ok(/\(phase === "table" \|\| phase === "result"\) && \(/.test(social) && /enabled=\{!guest && phase === "table"\}/.test(social),
+ok(/\(phase === "table" \|\| phase === "result"\) && \(/.test(social) && /enabled=\{!guest && !watching && phase === "table"\}/.test(social),
   "S7 結算時 SocialFxMenu 照樣掛著（正在播的、排隊的特效播完），只是 enabled＝false 不能丟");
 
 // 4. SocialFxMenu 本身的規則沒變：卸載才清特效層；enabled 關掉時收起選單；hold 結束才播排著的
