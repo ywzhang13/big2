@@ -1,26 +1,29 @@
 /* 觀戰、回放共用的四家視角切換（小宜〈觀戰與回放-視角切換設計規格-2026-11-13〉）
-   桌機：按鈕 120×44、間距 8、字 16；手機（compact）：按鈕 72×44、間距 4、字 14。牌桌外、正常文件流，不蓋牌 */
-.mss { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; flex: 0 0 auto; color: #F6F0DA; }
+   桌機：按鈕 120×44、間距 8、字 16；手機（compact）：按鈕 72×44、間距 4、字 14。牌桌外、正常文件流，不蓋牌。
+   2026-12-03 換深木色金框、字最小 14px（小宜〈觀戰-麻將換風格與十三支觀戰〉4-4；回放同一個元件，一起換） */
+.mss { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; flex: 0 0 auto; color: #FFF6E0; }
 .mss.c { gap: 8px; padding: 4px 8px; }
-.mss-mode { font-size: 14px; color: #F6F0DA; white-space: nowrap; }
+.mss-mode { font-size: 14px; color: #FFF6E0; white-space: nowrap; }
 .mss-group { display: flex; gap: 8px; }
 .mss.c .mss-group { gap: 4px; }
 .mss-btn {
   width: 120px; height: 44px; padding: 0 8px; border-radius: 8px; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  background: #173326; border: 1px solid #806B32; color: #F6F0DA; font-size: 16px; font-weight: 600; cursor: pointer;
+  background: #2A180E; border: 1px solid rgba(217,178,95,.4); color: #FFF6E0; font-size: 16px; font-weight: 600; cursor: pointer;
 }
 .mss.c .mss-btn { width: 72px; font-size: 14px; padding: 0 4px; }
 .mss-btn .l1 { display: flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
-.mss-btn .w { flex: 0 0 auto; color: #E8CE84; }
+.mss-btn .l1 { line-height: 18px; }
+.mss-btn .w { flex: 0 0 auto; color: #E3C27A; }
 .mss-btn .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mss-btn .ck { flex: 0 0 auto; }
-.mss-btn .l2 { font-size: 12px; font-weight: 400; color: rgba(246, 240, 218, .8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.mss-btn:hover:not(:disabled):not(.on) { background: #294737; }
-.mss-btn:active:not(:disabled) { background: #3A513A; }
-.mss-btn.on { background: #5A4B21; border: 2px solid #E8CE84; color: #FFF5D6; cursor: default; }
-.mss-btn:disabled { cursor: not-allowed; background: #10241a; border-style: dashed; }
-.mss-btn:focus-visible { outline: 2px solid #FFF5D6; outline-offset: 2px; }
+.mss-btn .l2 { font-size: 14px; line-height: 16px; font-weight: 400; color: rgba(255,244,220,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mss-btn:hover:not(:disabled):not(.on) { background: #3A2416; }
+.mss-btn:active:not(:disabled) { background: #4A2F1C; }
+.mss-btn.on { background: rgba(217,178,95,.24); border: 2px solid #E3C27A; color: #FFF6E0; cursor: default; }
+.mss-btn:disabled { cursor: not-allowed; background: #1A0F09; border-style: dashed; color: rgba(255,244,220,.5); }
+.mss-btn:disabled .l2 { color: inherit; }
+.mss-btn:focus-visible { outline: 2px solid #FFE18A; outline-offset: 2px; }
 /* 手機按鈕只有 72px：選中時不放看得到的 ✓（會把「西 老王」擠成「✓西 老…」），靠金框＋深金底表示；讀屏照樣有 aria-checked（小宜 2026-11-13） */
 .mss.c .mss-btn .ck { display: none; }
 
@@ -29,23 +32,22 @@
    名牌列左邊的名字、分數、眼牌、補花不會被擠走（選單是浮層，不佔版面） */
 .mss-pick { position: relative; display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; }
 .mss-toggle {
-  position: relative; display: flex; align-items: center; min-width: 0; max-width: 132px; height: 22px; padding: 0 8px; box-sizing: border-box;
-  border-radius: 999px; background: rgba(8,27,47,.7); border: 1px solid rgba(201,169,110,.55); color: #f0d68a; font-size: 11px; font-weight: 700; cursor: pointer;
+  position: relative; display: flex; align-items: center; min-width: 0; max-width: 132px; height: 26px; margin: -2px 0; padding: 0 8px; box-sizing: border-box;
+  border-radius: 999px; background: rgba(217,178,95,.24); border: 1px solid #E3C27A; color: #F3D68A; font-size: 14px; line-height: 1; font-weight: 700; cursor: pointer;
 }
-.mss-toggle::before { content: ""; position: absolute; inset: -9px -2px; } /* 看起來 22 高（和聊天鈕一樣），點擊範圍補到 40 */
+.mss-toggle::before { content: ""; position: absolute; inset: -10px -2px; } /* 看起來 26 高，點擊範圍補到 44；margin -2px：在名牌列裡照舊只佔 22，牌桌高度不變 */
 .mss-toggle .lb, .mss-toggle .dot { flex: 0 0 auto; }
-.mss-toggle .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #F6F0DA; }
-.mss-toggle .car { flex: 0 0 auto; margin-left: 4px; font-size: 9px; }
-.mss-toggle:focus-visible { outline: 2px solid #FFF5D6; outline-offset: 2px; }
-.mss-pick.open .mss-toggle { background: #5A4B21; border-color: #E8CE84; }
+.mss-toggle .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #FFF6E0; line-height: 18px; }
+.mss-toggle .car { flex: 0 0 auto; margin-left: 2px; font-size: 14px; }
+.mss-toggle:focus-visible { outline: 2px solid #FFE18A; outline-offset: 2px; }
+.mss-pick.open .mss-toggle { background: rgba(217,178,95,.4); }
 .mss-pick .mss-group {
-  position: absolute; z-index: 61; right: calc(100% + 6px); bottom: 0; display: flex; gap: 6px; padding: 3px; box-sizing: border-box;
-  border-radius: 10px; background: rgba(14, 36, 26, .97); border: 1px solid #806B32; box-shadow: 0 -4px 14px rgba(0, 0, 0, .45);
+  position: absolute; z-index: 61; right: calc(100% + 6px); bottom: 0; display: flex; gap: 6px; padding: 4px; box-sizing: border-box;
+  border-radius: 12px; background: rgba(26,15,9,.97); border: 1px solid rgba(217,178,95,.5); box-shadow: 0 -4px 14px rgba(0, 0, 0, .45);
 }
-/* 四家按鈕：32 高、字 13（小宜 2026-11-14：拇指好點）；停用原因（未同意、等待回應）放第二行小字，不橫向撐寬。
+/* 四家按鈕：最小寬 72、高 44、字 14；停用原因（未同意、等待回應）放第二行，不橫向撐寬。
    名字最多 5 字寬（至少看得到 4 個中文字），選單被限寬時名字先截短 */
-.mss-pick .mss-btn { flex: 0 1 auto; width: auto; min-width: 0; height: 32px; padding: 0 8px; gap: 0; font-size: 13px; border-radius: 7px; }
-.mss-pick .mss-btn .l1 { gap: 3px; line-height: 15px; }
+.mss-pick .mss-btn { flex: 0 1 auto; width: auto; min-width: 72px; height: 44px; padding: 0 7px; gap: 0; font-size: 14px; border-radius: 8px; }
+.mss-pick .mss-btn .l1 { gap: 3px; }
 .mss-pick .mss-btn .n { max-width: 5em; }
-.mss-pick .mss-btn .l2 { font-size: 10px; line-height: 11px; }
 .mss-pick .mss-btn .ck { display: none; } /* 目前那家靠金框＋深金底（.on），不放 ✓ 擠名字 */

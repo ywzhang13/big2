@@ -1,8 +1,10 @@
-/* 麻將觀戰模式（小宜〈麻將觀戰模式-UIUX完整規格-2026-10-30〉）：沿用牌桌深綠＋金色，色票照規格 3.1。
-   手機＝橫向 max-height:500px（844×390）；其他當桌機（1440×900）。所有主要按鈕至少 44×44 */
+/* 麻將觀戰模式（小宜〈麻將觀戰模式-UIUX完整規格-2026-10-30〉；2026-12-03 換成中式賭坊風格：小宜〈觀戰-麻將換風格與十三支觀戰-2026-12-02〉A 部分，
+   只換樣式，申請、同意、收回的流程不變）。入口、選玩家的背景、面板、金色按鈕、房號欄沿用四畫面（components/gameLobby/gameLobby.css 的 .gl-*）；
+   牌桌上的申請卡、觀戰管理、提示不在 .gl 裡，深木色金框寫在這裡。
+   手機＝橫向 max-height:500px（852×393）；其他當桌機（1440×900）。字最小 14px，可點高度最小 44（外觀較矮的用 ::after 補） */
 .spx {
-  --sp-bg: #071a12; --sp-panel: #0e2b1e; --sp-felt: #103e28; --sp-gold: #c9a96e; --sp-gold-l: #f0d68a;
-  --sp-ok: #6ee7b7; --sp-bad: #ff8e8e; --sp-muted: rgba(255,255,255,.62);
+  --sp-wood: linear-gradient(160deg, #2A180E, #150B06); --sp-gold: linear-gradient(180deg, #E3C27A, #C9A14A); --sp-gold-l: #F3D68A;
+  --sp-line: rgba(217,178,95,.6); --sp-text: #FFF6E0; --sp-muted: rgba(255,244,220,.62); --sp-bad: #FF8A7A;
 }
 
 /* ---------- 名牌旁的被觀戰人數 ---------- */
@@ -10,95 +12,110 @@
   font-size: 11px; font-weight: 700; line-height: 1; color: #c9a96e; background: rgba(201,169,110,.12); border: 1px solid rgba(201,169,110,.35); }
 .spx-badge.d { height: 22px; padding: 0 8px; margin-left: 6px; border-radius: 11px; font-size: 13px; gap: 4px; }
 
-/* ---------- 共用按鈕 ---------- */
-.spx-btn { min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 12px; font-weight: 700; font-size: 15px; cursor: pointer;
-  border: 1px solid rgba(201,169,110,.45); background: rgba(255,255,255,.06); color: #fff; transition: border-color .15s, transform .08s; }
-.spx-btn:hover { border-color: #f0d68a; }
-.spx-btn:active { transform: scale(.98); }
-.spx-btn:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; }
-.spx-btn.primary { background: linear-gradient(180deg, #e8cf94, #c9a96e); color: #1d1405; border-color: #f0d68a; }
-.spx-btn.danger { color: #ff8e8e; border-color: rgba(255,142,142,.5); }
-.spx-btn:disabled { opacity: .45; cursor: default; transform: none; }
+/* ---------- 牌桌上的卡片、對話框用的按鈕（樣式同 .gl-btn） ---------- */
+.spx-btn { position: relative; min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 12px; font-weight: 700; font-size: 15px; cursor: pointer;
+  border: 1px solid rgba(217,178,95,.55); background: rgba(0,0,0,.2); color: #F3D68A; transition: background .15s, filter .15s, transform .08s; }
+.spx-btn:hover:not(:disabled) { background: rgba(255,244,220,.06); }
+.spx-btn:active:not(:disabled) { transform: scale(.97); }
+.spx-btn:focus-visible { outline: 2px solid #FFE18A; outline-offset: 2px; }
+.spx-btn.primary { background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; border: 0; box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.35); }
+.spx-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #E3C27A, #C9A14A); filter: brightness(1.08); }
+.spx-btn.danger { color: #FFB4A8; background: rgba(198,40,31,.16); border-color: rgba(255,138,122,.55); }
+.spx-btn.danger:hover:not(:disabled) { background: rgba(198,40,31,.28); }
+.spx-btn:disabled { opacity: .35; cursor: default; }
 
 /* ---------- 牌桌上的申請卡（非阻斷：不加遮罩，只有卡片本身吃點擊） ---------- */
-.spx-req { position: fixed; z-index: 58; left: 18px; top: 52px; width: min(390px, calc(100vw - 36px)); max-height: 150px; box-sizing: border-box;
-  padding: 10px 12px; border-radius: 16px; background: rgba(14,43,30,.96); border: 1px solid rgba(201,169,110,.6); color: #fff;
-  box-shadow: 0 6px 18px rgba(0,0,0,.35); animation: spx-in .18s ease-out; }
-.spx-req.d { left: auto; right: 24px; top: 72px; width: 520px; max-height: none; padding: 16px 18px; }
+.spx-req { position: fixed; z-index: 58; left: 18px; top: 52px; width: min(390px, calc(100vw - 36px)); box-sizing: border-box;
+  padding: 10px 12px; border-radius: 16px; background: linear-gradient(160deg, rgba(42,24,14,.97), rgba(21,11,6,.97)); border: 1px solid var(--sp-line); color: var(--sp-text);
+  box-shadow: 0 10px 24px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,228,170,.1); animation: spx-in .18s ease-out; }
+.spx-req.d { left: auto; right: 24px; top: 72px; width: 520px; padding: 16px 18px; }
 .spx-req .hd { display: flex; align-items: center; gap: 10px; }
 .spx-req .who { min-width: 0; flex: 1; }
-.spx-req .t { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spx-req.d .t { font-size: 18px; }
-.spx-req .s { font-size: 11px; color: #f0d68a; margin-top: 2px; }
-.spx-req.d .s { font-size: 13px; }
-.spx-req .more { font-size: 11px; color: var(--sp-muted, rgba(255,255,255,.62)); margin-left: 6px; font-weight: 400; }
-.spx-req .warn { font-size: 12px; color: #f0d68a; font-weight: 700; margin-top: 6px; }
-.spx-req .sub { font-size: 11px; color: rgba(255,255,255,.62); margin-top: 1px; }
-.spx-req.d .warn { font-size: 14px; margin-top: 10px; }
-.spx-req.d .sub { font-size: 13px; }
-.spx-req .acts { display: flex; gap: 8px; margin-top: 6px; }
+/* 名字太長先縮名字，「想觀戰你的視角」「另有 n 筆」留著 */
+.spx-req .t { display: flex; align-items: baseline; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; }
+.spx-req .t em { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; color: var(--sp-gold-l); margin-right: 4px; }
+.spx-req.d .t { font-size: 18px; line-height: 24px; }
+.spx-req .s { font-size: 14px; line-height: 18px; color: var(--sp-gold-l); }
+.spx-req .more { font-size: 14px; color: var(--sp-muted); margin-left: 8px; font-weight: 400; }
+.spx-req .warn { font-size: 14px; line-height: 18px; margin-top: 6px; color: rgba(255,244,220,.9); }
+.spx-req.d .warn { margin-top: 12px; }
+.spx-req .acts { display: flex; gap: 8px; margin-top: 8px; }
 .spx-req.d .acts { gap: 12px; margin-top: 12px; }
-.spx-req .acts .spx-btn { flex: 1; min-height: 34px; font-size: 14px; }
-.spx-req.d .acts .spx-btn { min-height: 44px; font-size: 16px; }
-@media (pointer: coarse) { .spx-req .acts .spx-btn { min-height: 44px; } .spx-req { max-height: none; } }
+.spx-req .acts .spx-btn { flex: 1; }
+.spx-req.d .acts .spx-btn { font-size: 16px; }
 
 /* 頭像（沒有頭像就顯示名字第一個字） */
 .spx-av { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center;
-  background: #4a3a6a; color: #fff; font-weight: 700; font-size: 15px; border: 1px solid rgba(201,169,110,.5); }
+  box-sizing: border-box; background: rgba(255,244,220,.1); color: rgba(255,244,220,.85); font-weight: 700; font-size: 15px; border: 1.5px solid rgba(217,178,95,.5); }
 .spx-av.l { width: 44px; height: 44px; font-size: 18px; }
 .spx-av img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ---------- 觀戰管理（被觀戰的玩家收回） ---------- */
 /* 疊在吃碰槓橫幅（.mjm-claimbar z-index 70）上面：玩家自己打開的，確認鈕不能被橫幅蓋住 */
-.spx-manage-mask { position: fixed; inset: 0; z-index: 71; background: rgba(0,0,0,.35); }
-.spx-manage { position: fixed; z-index: 72; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 36px)); max-height: calc(100dvh - 40px);
-  overflow: auto; box-sizing: border-box; padding: 14px 16px; border-radius: 16px; background: #0e2b1e; border: 1px solid rgba(201,169,110,.6); color: #fff; }
-.spx-manage h3 { margin: 0 0 4px; font-size: 16px; color: #f0d68a; }
-.spx-manage .note { font-size: 12px; color: rgba(255,255,255,.62); margin-bottom: 8px; }
-.spx-manage .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(201,169,110,.18); }
-.spx-manage .row .nm { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spx-manage .foot { display: flex; gap: 8px; margin-top: 10px; }
+/* 遮罩比一般對話框淡、不模糊：玩家還在打牌，要看得到輪到誰 */
+.spx-manage-mask { position: fixed; inset: 0; z-index: 71; background: rgba(8,5,3,.55); }
+.spx-manage, .spx-revoked { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100% - 32px)); max-height: calc(100dvh - 24px);
+  overflow: auto; box-sizing: border-box; padding: 18px; border-radius: 18px; background: var(--sp-wood); border: 1px solid var(--sp-line); color: var(--sp-text);
+  box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1); }
+.spx-manage { z-index: 72; display: flex; flex-direction: column; overflow: hidden; }
+.spx-manage > * { flex: none; }
+.spx-manage .list { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+@media (orientation: landscape) and (max-height: 500px) { .spx-manage { max-height: 250px; } } /* 置中後底邊在手牌上面：人多、確認收回時都不蓋手牌 */
+.spx-manage h3 { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: var(--sp-gold-l); }
+.spx-manage .note { font-size: 14px; color: rgba(255,244,220,.75); margin-bottom: 8px; }
+.spx-manage .row { display: flex; align-items: center; gap: 10px; height: 46px; border-top: 1px solid rgba(217,178,95,.16); }
+.spx-manage .row .nm { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spx-manage .row .spx-btn { flex: none; min-height: 36px; height: 36px; padding: 0 12px; font-size: 14px; }
+.spx-manage .row .spx-btn::after { content: ""; position: absolute; inset: -5px 0; } /* 外觀 36，可點 44（邊框內算起） */
+.spx-manage .foot { display: flex; gap: 10px; margin-top: 10px; }
 .spx-manage .foot .spx-btn { flex: 1; }
-@media (max-height: 500px) {
-  .spx-manage { max-height: calc(100dvh - 24px); padding: 10px 14px; }
-  .spx-manage .row { padding: 4px 0; }
-}
-.spx-manage .confirm { margin-top: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(255,142,142,.45); background: rgba(255,142,142,.08); font-size: 13px; }
+.spx-manage .confirm { margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,138,122,.5); background: rgba(198,40,31,.14); font-size: 14px; }
 
-/* ---------- 提示（Toast） ---------- */
-.spx-toast { position: fixed; z-index: 73; left: 50%; top: 14px; transform: translateX(-50%); max-width: calc(100vw - 36px); padding: 8px 14px; border-radius: 12px;
-  background: rgba(14,43,30,.96); border: 1px solid rgba(201,169,110,.6); color: #fff; font-size: 13px; font-weight: 700; pointer-events: none; animation: spx-fade .18s ease-out; }
+/* ---------- 提示（同四畫面 .stc-note） ---------- */
+.spx-toast { position: fixed; z-index: 73; left: 50%; top: 14px; transform: translateX(-50%); box-sizing: border-box; min-height: 36px; width: max-content; max-width: calc(100vw - 36px);
+  display: flex; align-items: center; padding: 6px 16px; border-radius: 999px; background: rgba(42,24,14,.95); border: 1px solid rgba(217,178,95,.6); color: #FFE9B8;
+  font-size: 14px; font-weight: 700; box-shadow: 0 6px 16px rgba(0,0,0,.5); pointer-events: none; animation: spx-fade .18s ease-out; }
 
-/* ---------- 觀戰頁（入口、選玩家） ---------- */
-.spx-page { min-height: 100dvh; box-sizing: border-box; padding: 24px; background: radial-gradient(ellipse at 50% 0%, #103e28 0%, #071a12 70%); color: #fff;
-  display: flex; flex-direction: column; align-items: center; }
-.spx-entry { width: 560px; max-width: 100%; box-sizing: border-box; margin-top: 8vh; padding: 28px; border-radius: 22px; background: #0e2b1e; border: 1px solid rgba(201,169,110,.55); }
-.spx-entry h1, .spx-list h1 { margin: 0; font-size: 28px; color: #f0d68a; }
-.spx-entry .lede { margin: 8px 0 18px; font-size: 14px; color: rgba(255,255,255,.75); }
-.spx-entry label { display: block; font-size: 13px; color: rgba(255,255,255,.75); margin-bottom: 6px; }
+/* ---------- 觀戰頁（入口、選玩家）：麻將大廳背景＋一塊面板（.gl .gl-st .gl-pn），這裡只寫寬度和面板裡的排法 ---------- */
+.gl-pn.spx-entry { width: 480px; gap: 12px; }
+.gl-pn.spx-list { width: 520px; gap: 12px; }
+.spx-entry h1, .spx-list h1 { margin: 0; font-size: 22px; font-weight: 800; color: #F3D68A; white-space: nowrap; }
+.spx-entry p { margin: 0; }
+.spx-entry .lede { font-size: 14px; color: rgba(255,244,220,.75); }
 .spx-entry .row { display: flex; gap: 10px; }
-.spx-entry input { flex: 1; min-width: 0; height: 52px; box-sizing: border-box; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(201,169,110,.55);
-  background: rgba(0,0,0,.25); color: #fff; font-size: 24px; letter-spacing: .3em; font-weight: 700; }
-.spx-entry input:focus-visible { outline: 2px solid #f0d68a; outline-offset: 1px; }
-.spx-entry .row .spx-btn { height: 52px; }
-.spx-entry .foot { margin-top: 16px; font-size: 12px; color: rgba(255,255,255,.55); }
-.spx-err { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,142,142,.5); background: rgba(255,142,142,.08); }
-.spx-err b { display: block; color: #ff8e8e; font-size: 15px; }
-.spx-err p { margin: 4px 0 10px; font-size: 13px; color: rgba(255,255,255,.8); }
-.spx-back { align-self: flex-start; }
-
-.spx-list { width: 1140px; max-width: 100%; }
-.spx-list .meta { font-size: 13px; color: #f0d68a; }
-.spx-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-.spx-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: #0e2b1e; border: 1px solid rgba(201,169,110,.3); }
-.spx-card.approved { border-color: rgba(110,231,183,.6); }
-.spx-card .nm { font-size: 15px; font-weight: 700; }
-.spx-card .st { font-size: 12px; margin-top: 2px; color: #f0d68a; }
-.spx-card .st.ok { color: #6ee7b7; }
-.spx-card .st.bad { color: #ff8e8e; }
-.spx-card .st.muted { color: rgba(255,255,255,.62); }
+.spx-entry .row .gl-in { flex: 1; min-width: 0; width: auto; }
+.spx-entry .row .gl-btn { flex: none; width: auto; padding: 0 18px; font-size: 16px; }
+.spx-entry .foot, .spx-list .hint { font-size: 14px; color: rgba(255,244,220,.6); }
+.spx-entry .gl-back { margin: -4px 0 -10px; }
+/* 錯誤：取代說明和底部小字；左兩行字、右一顆按鈕 */
+.spx-err { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,138,122,.5); background: rgba(198,40,31,.14); }
+.spx-err > div { flex: 1; min-width: 0; }
+.spx-err b { display: block; color: #FF8A7A; font-size: 15px; font-weight: 700; }
+.spx-err p { font-size: 14px; color: rgba(255,244,220,.8); }
+.spx-err .gl-btn { flex: none; width: auto; padding: 0 16px; }
+.spx-list .head { display: flex; align-items: center; gap: 10px; }
+.spx-list .head .sp { flex: 1; }
+.spx-list .head .gl-btn { position: relative; flex: none; width: auto; height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+.spx-list .head .gl-btn::after { content: ""; position: absolute; inset: -5px -2px; }
+.spx-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.spx-card { box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 0 10px; border-radius: 12px; background: rgba(0,0,0,.32); border: 1px solid rgba(217,178,95,.2); }
+.spx-card.approved { border-color: rgba(91,227,143,.6); background: rgba(91,227,143,.08); }
+.spx-card .nm { font-size: 16px; line-height: 20px; font-weight: 700; color: rgba(255,244,220,.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spx-card .st { font-size: 14px; line-height: 17px; color: rgba(255,244,220,.6); }
+.spx-card.pending .st { color: #F3D68A; }
+.spx-card .st.ok { color: #8DF0B4; }
+.spx-card .st.bad { color: #FF8A7A; }
+.spx-card .st.muted { color: rgba(255,244,220,.6); }
 .spx-card .grow { flex: 1; min-width: 0; }
-.spx-list .hint { text-align: center; font-size: 12px; color: rgba(255,255,255,.55); margin-top: 14px; }
+.spx-card .gl-btn { flex: none; width: auto; height: 44px; padding: 0 14px; font-size: 15px; border-radius: 12px; }
+.spx-list .hint { text-align: center; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .gl-pn.spx-entry { width: 460px; gap: 10px; }
+  .gl-pn.spx-list { width: min(716px, 100%); gap: 10px; }
+  .spx-entry h1, .spx-list h1 { font-size: 19px; }
+  .spx-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* 高度只有 393，四張直排會超出 */
+  .spx-card { min-height: 60px; }
+}
 
 /* ---------- 觀戰中：牌桌區（下方是四家視角切換 MjSeatSwitch，老闆 2026-11-13 拿掉頂部大提示條和右上視角抽屜） ---------- */
 /* transform 讓手機牌桌（.mjm-app 是 fixed; inset: 0）只填滿牌桌區，不蓋到下方的切換列 */
@@ -114,17 +131,17 @@
   margin: calc(-1 * var(--spx-sat)) calc(-1 * var(--spx-sar)) calc(-1 * var(--spx-sab)) calc(-1 * var(--spx-sal));
   width: auto;
 }
-.spx-watch .mss { border-top: 1px solid rgba(201,169,110,.35); padding-bottom: max(8px, var(--spx-sab));
+.spx-watch .mss { border-top: 1px solid rgba(217,178,95,.35); padding-bottom: max(8px, var(--spx-sab));
   padding-left: calc(12px + var(--spx-sal)); padding-right: calc(12px + var(--spx-sar)); }
 
-.spx-skel { position: fixed; z-index: 56; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; background: rgba(14,43,30,.9);
-  border: 1px solid rgba(201,169,110,.4); color: rgba(255,255,255,.75); font-size: 13px; }
+.spx-skel { position: fixed; z-index: 56; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; background: rgba(42,24,14,.95);
+  border: 1px solid rgba(217,178,95,.5); color: rgba(255,244,220,.85); font-size: 14px; }
 
-/* 收回後提示（觀戰者） */
-.spx-revoked { position: fixed; z-index: 62; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 36px)); box-sizing: border-box;
-  padding: 18px; border-radius: 16px; background: #0e2b1e; border: 1px solid rgba(255,142,142,.6); color: #fff; text-align: center; }
-.spx-revoked b { display: block; font-size: 17px; color: #ff8e8e; }
-.spx-revoked p { margin: 6px 0 14px; font-size: 13px; color: rgba(255,255,255,.8); }
+/* 收回後提示（觀戰者）：框同觀戰管理。後面壓暗只是視覺，不擋點擊（跟原本一樣可以直接點清單、返回，不會只剩「切換到○○」一條路） */
+.spx-revoked { z-index: 62; text-align: center; }
+.spx-revoked-mask { position: fixed; inset: 0; z-index: 61; background: rgba(8,5,3,.55); pointer-events: none; }
+.spx-revoked b { display: block; font-size: 18px; font-weight: 800; color: var(--sp-bad); }
+.spx-revoked p { margin: 6px 0 14px; font-size: 14px; color: rgba(255,244,220,.8); }
 .spx-revoked .spx-btn { width: 100%; }
 
 /* 觀戰中：牌桌上不渲染任何操作（保險：就算元件畫了也點不到） */
