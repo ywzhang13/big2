@@ -2,7 +2,7 @@
 // 胡牌演出（大牌段 → 自摸／胡浮層或隕石 → 結算）的排程，打牌頁（app/mahjong/page.tsx）和觀戰頁（app/mahjong/watch/page.tsx）共用同一份：
 // 老馬 2026-10-30 從打牌頁原封搬出來（邏輯、時間、跳過都沒改），觀戰者才會看到和玩家本人一樣的播法和順序。
 //   useWinShow：這一手要不要播、播到哪一段、結算要不要先等（holdResult）；WinShowLayer：把浮層、隕石、大牌段畫出來
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MjWinner, MjHandReveal } from "@/hooks/useMahjong";
 import type { RoundInfo } from "@/lib/mahjong/gameState";
 import type { Tile } from "@/lib/mahjong/tiles";
@@ -37,31 +37,20 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
 
   // Celebration overlay (shown briefly on all players' screens)
   const [celebrationMode, setCelebrationMode] = useState<"zimo" | "ron" | null>(null);
-  const lastWinnerSeatRef = useRef<number | null>(null);
+  const handKey = `${roundInfo?.currentRound}-${roundInfo?.currentGame}-${roundInfo?.dealerConsecutive}`;
+  const showWinner = status === "finished" && winner && winner.seat >= 0 ? winner : null;
+  // 一般胡牌（沒有大牌、沒有專屬特效）要播哪一種浮層；大牌（天胡、字一色、大四喜、大三元…，見 lib/mahjong/bigWin.ts）、帳號專屬的隕石自摸：整串由下面的 winShow 依序播，這裡不播。
+  // 只在這一局結束時播（漏收開局事件時，上一手的 winner 會留到下一局打牌中）；只看「哪一手、誰胡、哪一種」的字串，不看 winner 物件：每次重抓狀態 winner 都是新物件，浮層播到一半重抓會把收掉浮層的計時器清掉、
+  // 浮層模式一直留著，結算的按鈕就被 winShowTapGuard 擋到上限 15 秒（老闆 2026-12-04：結算按鈕全部沒反應）
+  const plainCele = showWinner && planWinShow({ pick: pickBigWin(showWinner), zimo: isZimoWin, winFx: showWinner.winFx }).join() === "cele" ? (isZimoWin ? "zimo" : "ron") : null;
+  const plainKey = plainCele && `${handKey}|${showWinner?.seat}`;
   useEffect(() => {
-    const w = winner;
-    if (!w || w.seat < 0) {
-      lastWinnerSeatRef.current = null;
-      // 新的一局（贏家清掉）：浮層 3.5 秒還沒播完就按下一局時，收掉的計時器跟著被清掉，浮層模式會一直留著，
-      // 下一手胡牌那一刻先閃出上一手的「自摸」。這裡一起收掉
-      setCelebrationMode(null);
-      return;
-    }
-    if (lastWinnerSeatRef.current === w.seat) return;
-    lastWinnerSeatRef.current = w.seat;
-    // 大牌（天胡、字一色、大四喜、大三元…，見 lib/mahjong/bigWin.ts）、帳號專屬的隕石自摸：整串由下面的 winShow 依序播，這裡不播
-    if (planWinShow({ pick: pickBigWin(w), zimo: isZimoWin, winFx: w.winFx }).join() !== "cele") return;
-    if (isZimoWin) {
-      setCelebrationMode("zimo");
-      const t = setTimeout(() => setCelebrationMode(null), CELE_MS.zimo);
-      return () => clearTimeout(t);
-    }
-    if (isRonWin) {
-      setCelebrationMode("ron");
-      const t = setTimeout(() => setCelebrationMode(null), CELE_MS.ron);
-      return () => clearTimeout(t);
-    }
-  }, [winner, isZimoWin, isRonWin]);
+    if (!plainCele) return;
+    setCelebrationMode(plainCele);
+    const t = setTimeout(() => setCelebrationMode(null), CELE_MS[plainCele]);
+    // 換局、離開時還沒播完：計時器和浮層一起收，下一手胡牌那一刻才不會先閃出上一手的「自摸」
+    return () => { clearTimeout(t); setCelebrationMode(null); };
+  }, [plainKey, plainCele]);
 
   // 胡牌演出（大牌胡牌特效 2026-10-23、帳號專屬隕石自摸 2026-10-25、八台大牌新版＋大牌先播 2026-10-25，順序見 lib/mahjong/winShow.ts）：
   //   一般人大牌：大牌專屬段 → 自摸／胡浮層 → 結算；帳號專屬隕石（伺服器給 winner.winFx="meteor"）自摸：（大牌專屬段 →）隕石自摸 → 結算；
@@ -69,10 +58,8 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
   //   大牌段排第一：播完不卸下，只留暗幕墊在後面那一段底下，整串結束才收（交接時牌桌不會先亮一下）。
   //   10 種大牌都用新版 BigWin8Fx（八台 7 種、16 台以上的天胡、字一色、大四喜；天胡播完直接結算，隕石帳號也一樣）。
   // 這一局結束、順位第一的贏家才看（四家各自看到同一份結果）。播過就記在這個分頁（重新整理、斷線重連不重播）。播的時候先不出結算浮層，播完（或跳過）才出
-  const handKey = `${roundInfo?.currentRound}-${roundInfo?.currentGame}-${roundInfo?.dealerConsecutive}`;
   type WinShow = { key: string; plan: WinShowStage[]; i: number; pick: BigWinPick | null; seat: number; zimo: boolean; tile: Tile | undefined; name: string; winFx?: string };
   const [winShow, setWinShow] = useState<WinShow | null>(null);
-  const showWinner = status === "finished" && winner && winner.seat >= 0 ? winner : null;
 
   const showPick = showWinner ? pickBigWin(showWinner) : null;
   const showPlan = showWinner ? planWinShow({ pick: showPick, zimo: isZimoWin, winFx: showWinner.winFx }) : null;
@@ -121,15 +108,13 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
   const endWinShow = () => { setCelebrationMode(null); setWinShow(null); };
   // 浮層那一段（排在大牌段後面，是最後一段）：照原本長度播完才出結算；底下墊著大牌段留下的暗幕，浮層淡入時牌桌不會先亮一下。
   // 播放中不能跳過（老闆 2026-12-02），點擊由下面的 installWinShowTapGuard 擋
-  const celeOffRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (winStage !== "cele" || !winShowLive) return;
     const mode = winShowLive.zimo ? "zimo" : "ron";
     setCelebrationMode(mode);
     if (mode === "zimo") zimoVoiceGate.cue(handKey); // 金色自摸浮層一出來「自摸」字就在
-    const t = setTimeout(nextWinStage, CELE_MS[mode]);
-    celeOffRef.current = setTimeout(() => setCelebrationMode((m) => (m === mode ? null : m)), CELE_MS[mode]);
-    return () => { clearTimeout(t); };
+    const t = setTimeout(endWinShow, CELE_MS[mode]); // 最後一段：浮層和整串同一刻收
+    return () => { clearTimeout(t); setCelebrationMode(null); }; // 換局、關房時還沒播完：計時器和浮層一起收，不會只清掉其中一個
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 每一段只排一次
   }, [winStage, winShowLive?.key]);
   // 演出結束、跳過、換局、離開：配音還扣著的照樣唸出來（例如字出現前就跳過）
@@ -148,8 +133,6 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk }: {
     const cap = setTimeout(off, WIN_SHOW_TAP_MAX_MS);
     return () => { clearTimeout(cap); setTimeout(off, WIN_SHOW_TAP_TAIL_MS); };
   }, [winShowPlaying]);
-  // 換局、離開房間：浮層的收尾計時器也收掉
-  useEffect(() => () => { if (celeOffRef.current) clearTimeout(celeOffRef.current); }, [winShowKey]);
 
   return { handKey, isZimoWin, isRonWin, flowerWinName, celebrationMode, showWinner, winShowKey, winShowLive, winStage, winShowHoldResult, endWinShow, nextWinStage, zfxToCele };
 }

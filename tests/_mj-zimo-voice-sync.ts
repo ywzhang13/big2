@@ -70,7 +70,7 @@ await section("Z5", () => {
   const sched = ws.slice(ws.indexOf("const show: WinShow ="), ws.indexOf("setWinShow(show)"));
   ok(/zimoVoiceGate\.arm\(handKey\)/.test(sched) && /isZimoWin && showPlan\.some\(/.test(sched), "Z5 useWinShow 排演出的同一個 effect、setWinShow 之前就 arm（自摸，而且演出有浮層／自摸特效／隕石）");
   ok(/"cele"[\s\S]{0,40}"zfx"[\s\S]{0,40}"meteor"/.test(sched), "Z5 會演出「自摸」字的三種：浮層 cele、自摸特效 zfx、隕石 meteor（只有大牌段的天胡、八仙過海不扣）");
-  const cele = ws.slice(ws.indexOf('if (winStage !== "cele"'), ws.indexOf("celeOffRef.current = setTimeout"));
+  const cele = ws.slice(ws.indexOf('if (winStage !== "cele"'), ws.indexOf("setTimeout(endWinShow"));
   ok(/if \(mode === "zimo"\) zimoVoiceGate\.cue\(handKey\)/.test(cele), "Z5 金色自摸浮層掛上那一刻 cue（浮層的「自摸」字從 0 毫秒開始出現）");
   ok(/return \(\) => zimoVoiceGate\.release\(h\)/.test(ws), "Z5 演出收掉（播完、跳過、換局、離開）release：扣著的照樣唸");
   for (const [n, f] of [["玩家頁", "app/mahjong/page.tsx"], ["觀戰頁", "app/mahjong/watch/page.tsx"]]) {
