@@ -8,7 +8,7 @@ const byCode = (code: string) => Object.values(big2Rooms).find((b) => b.room.cod
 export async function findRoomByCode(code: string) {
   await wait();
   const b = byCode(code);
-  return b ? { id: b.room.id, code: b.room.code, status: b.room.status } : null;
+  return b ? { id: b.room.id, code: b.room.code, status: b.room.status, kicked_ids: extra[b.room.id]?.kicked_ids ?? [] } : null;
 }
 export async function loadSeats(roomId: string) {
   await wait();

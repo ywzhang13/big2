@@ -11,6 +11,8 @@ import MjDonate from "./MjDonate";
 import MjReplay from "./replay/MjReplay";
 import { fetchReplayList, ERROR_TEXT, type ReplayError } from "./replay/replayApi";
 import { expiryText } from "./replay/replayView";
+import LobbyBackdrop from "@/components/lobby/LobbyBackdrop";
+import { LOBBY_BG } from "@/components/lobby/lobbyArt";
 
 interface RecordPlayer {
   seat: number;
@@ -259,7 +261,9 @@ export default function MjRecords({
   const total = summary?.totalScore ?? 0;
 
   return (
-    <div className="mjl mjl-rec">
+    // 中式賭坊風格（小宜〈賭坊風格四畫面〉第 9 節）：麻將大廳背景＋整片加深的遮罩
+    <div className="mjl mjl-rec lb-rec">
+      <LobbyBackdrop bg={LOBBY_BG.mahjong} shade="list" />
       <div className="mjl-rec-head">
         <button type="button" className="back" onClick={onClose} aria-label="返回">‹</button>
         <h2 ref={titleRef} tabIndex={-1}>歷史紀錄</h2>

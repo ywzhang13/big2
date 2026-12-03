@@ -20,6 +20,8 @@ import { sent } from "../support/stub-broadcast";
 import * as rs from "../support/stub-records-store";
 import { extra as big2Extra } from "../support/stub-big2-leave-store";
 import { dealHooks } from "../support/stub-big2-deal-store";
+import { seatKeyHashes } from "../support/stub-big2-start-confirm-store";
+import { hashSeatKey } from "../../lib/big2/startConfirm";
 import { dealAndStart } from "../../lib/deal-and-start";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
 
@@ -148,10 +150,11 @@ function b2Room(order: [string, number][], host = order[0]?.[0], status = "waiti
   const id = "B2LV" + ++m, code = String(8000 + m);
   rs.big2Rooms[id] = { room: { id, code, status, created_at: "2026-10-24T10:00:00Z", records_enabled: true, scores, updated_at: "2026-10-24T10:00:00Z", row_version: 5 }, players: order.map(([pid, seat]) => ({ player_id: pid, name: "N" + pid, seat, hand: [] })) };
   big2Extra[id] = { host_id: host ?? null, ready_players: status === "ready_check" ? order.slice(0, 2).map((o) => o[0]) : [] };
+  for (const [pid] of order) seatKeyHashes[`${id}:${pid}`] = hashSeatKey(`k-${pid}`); // 入座憑證（2026-12-02 起退出要帶本人的）
   return { id, code };
 }
 const b2 = async (roomId: string, playerId?: string) => {
-  const r = await big2Leave(new Request("http://x/api/game/leave", { method: "POST", body: JSON.stringify({ roomId, playerId }) }));
+  const r = await big2Leave(new Request("http://x/api/game/leave", { method: "POST", body: JSON.stringify({ roomId, playerId, seatKey: playerId ? `k-${playerId}` : undefined }) }));
   return { status: r.status, body: await r.json() };
 };
 const b2left = () => sent.filter((e) => e.event === "player_left").map((e) => e.payload);

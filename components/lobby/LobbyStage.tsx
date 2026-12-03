@@ -4,11 +4,12 @@ import LobbyBackdrop from "./LobbyBackdrop";
 import LobbyPreviewTweak from "./LobbyPreviewTweak";
 import { LOBBY_BG, TITLE } from "./lobbyArt";
 
-export default function LobbyStage({ game }: { game: "big2" | "mahjong" | "thirteen" }) {
+/** shade：大廳首頁 game（淡）；建立、加入、等人 task（上淡下深，小宜〈賭坊風格四畫面〉第 4 節） */
+export default function LobbyStage({ game, shade = "game" }: { game: "big2" | "mahjong" | "thirteen"; shade?: "game" | "task" }) {
   const bg = LOBBY_BG[game];
   const [l, t, r, b] = bg.sign;
   return (
-    <LobbyBackdrop bg={bg} shade="game">
+    <LobbyBackdrop bg={bg} shade={shade}>
       <LobbyPreviewTweak />
       <span className="lb-sign" style={{ left: `${l * 100}%`, top: `${t * 100}%`, width: `${(r - l) * 100}%`, height: `${(b - t) * 100}%` }} data-lb-sign={game}>
         {/* eslint-disable-next-line @next/next/no-img-element */}

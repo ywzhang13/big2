@@ -34,6 +34,8 @@ import {
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import MjFx from "@/components/mahjong/MjFx";
+import LobbyStage from "@/components/lobby/LobbyStage";
+import "@/components/gameLobby/gameLobby.css";
 import "@/components/mahjong/spectate/spectate.css";
 
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
@@ -640,13 +642,14 @@ export default function MahjongWatchPage() {
   };
   const replacement = revokedBy != null ? approved.find((t) => t.seat !== revokedBy) : undefined;
   return (
-    <div className="spx spx-page">
+    // 中式賭坊風格（小宜〈觀戰-麻將換風格與十三支觀戰〉4-1）：麻將大廳背景＋一塊深木金框面板，位置同建立房間（.gl .gl-st .gl-pn）
+    <div className="spx gl gl-st" data-spectate-page>
+      <LobbyStage game="mahjong" shade="task" />
       <MjPrefsPanel />
       {!room ? (
-        <div className="spx-entry" data-spectate-entry>
-          <button type="button" className="spx-btn spx-back" style={{ marginBottom: 14 }} onClick={() => { window.location.href = "/mahjong"; }} data-spectate-exit>返回</button>
-          <h1>輸入房號，進入觀戰</h1>
-          <p className="lede">對方同意後，你會即時看到他的手牌。</p>
+        <div className="gl-pn spx-entry" data-spectate-entry>
+          <h1>輸入房號觀戰</h1>
+          {!err && <p className="lede">對方同意後，你會即時看到他的手牌</p>}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -654,27 +657,28 @@ export default function MahjongWatchPage() {
               if (code.length === 4) void lookup(code);
             }}
           >
-            <label htmlFor="spx-code">房號</label>
             <div className="row">
-              <input id="spx-code" inputMode="numeric" maxLength={4} autoComplete="off" value={code}
+              <input id="spx-code" className="gl-in code" aria-label="房號" placeholder="房號" inputMode="numeric" maxLength={4} autoComplete="off" value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} aria-invalid={!!err} aria-describedby={err ? "spx-err" : undefined} />
-              <button type="submit" className="spx-btn primary" disabled={code.length !== 4 || busy} data-spectate-lookup>查看可觀戰玩家</button>
+              <button type="submit" className="gl-btn" disabled={code.length !== 4 || busy} data-spectate-lookup>查看可觀戰玩家</button>
             </div>
           </form>
-          {err && (
+          {err ? (
             <div className="spx-err" id="spx-err" role="alert" data-spectate-error={error}>
-              <b>{err.title}</b>
-              <p>{err.body(code)}</p>
-              <button type="button" className="spx-btn" onClick={errAction}>{err.cta}</button>
+              <div><b>{err.title}</b><p>{err.body(code)}</p></div>
+              <button type="button" className="gl-btn line" onClick={errAction}>{err.cta}</button>
             </div>
-          )}
-          <div className="foot">觀戰者只能觀看，不能操作、聊天或發語音。</div>
+          ) : <p className="foot">觀戰只能看，不能操作、聊天或發語音</p>}
+          <button type="button" className="gl-back" onClick={() => { window.location.href = "/mahjong"; }} data-spectate-exit>返回</button>
         </div>
       ) : (
-        <div className="spx-list" data-spectate-list>
-          <button type="button" className="spx-btn spx-back" onClick={() => { setRoom(null); setRevokedBy(null); }}>返回</button>
-          <div className="meta" style={{ marginTop: 10 }}>房間 {room.code}</div>
-          <h1>選擇想看的玩家</h1>
+        <div className="gl-pn spx-list" data-spectate-list>
+          <div className="head">
+            <h1>選擇想看的玩家</h1>
+            <span className="gl-chips"><span>房間 {room.code}</span></span>
+            <span className="sp" />
+            <button type="button" className="gl-btn line" onClick={() => { setRoom(null); setRevokedBy(null); }}>返回</button>
+          </div>
           <div className="spx-cards">
             {targets.map((t) => {
               const st = statusOf(t, skew);
@@ -686,9 +690,9 @@ export default function MahjongWatchPage() {
                     <div className={`st ${st.tone}`}>{st.text}</div>
                   </div>
                   {t.status === "approved" ? (
-                    <button type="button" className="spx-btn primary" onClick={() => watch(t.seat)} data-spectate-watch={t.seat}>觀看視角</button>
+                    <button type="button" className="gl-btn" onClick={() => watch(t.seat)} data-spectate-watch={t.seat}>觀看視角</button>
                   ) : (
-                    <button type="button" className="spx-btn primary" disabled={!st.canApply} onClick={() => apply(t)} data-spectate-apply={t.seat}>申請觀戰</button>
+                    <button type="button" className="gl-btn" disabled={!st.canApply} onClick={() => apply(t)} data-spectate-apply={t.seat}>申請觀戰</button>
                   )}
                 </div>
               );
@@ -697,10 +701,11 @@ export default function MahjongWatchPage() {
           <div className="hint">同一位玩家 30 秒內只能申請一次</div>
         </div>
       )}
+      {revokedBy != null && <div className="spx-revoked-mask" aria-hidden />}
       {revokedBy != null && (
         <div className="spx-revoked" role="alertdialog" aria-live="assertive" data-spectate-revoked={revokedBy}>
           <b>{nameOf(revokedBy)}已收回觀戰同意</b>
-          <p>已立即停止顯示他的手牌。</p>
+          <p>已經停止顯示他的手牌</p>
           {replacement ? (
             <button type="button" className="spx-btn primary" onClick={() => watch(replacement.seat)}>切換到{replacement.name}視角</button>
           ) : (

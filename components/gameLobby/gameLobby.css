@@ -1,130 +1,195 @@
-/* 三款共用的開房、加入、取名、等人（小宜〈共用開房流程 v1.1〉2026-11-19；數值照設計稿 .gl-*，外觀沿用麻將大廳）。
+/* 三款共用的開房、加入、取名、等人（小宜〈共用開房流程 v1.1〉2026-11-19；2026-12-02 換成中式賭坊風格：小宜〈賭坊風格四畫面〉）。
    「手機橫向」＝橫拿而且視窗高 ≤ 500（同麻將）。桌機、手機用同一份 DOM，靠 CSS 換排法（不重複畫輸入欄）：
-     開房：DOM＝品牌｜設定｜右欄（暱稱、建立、返回）。桌機一欄：品牌 → 暱稱 → 設定 → 建立 → 返回；手機：左設定 420、右欄 260，不顯示品牌
-     等人：DOM＝左欄（房號、摘要、退出）｜右欄（座位、開始）。桌機一欄：房號 → 摘要 → 座位 → 開始 → 退出；手機左 210、右 300 */
+     背景：.gl-st（有傳 game）＝那款大廳的背景＋招牌（LobbyStage，遮罩 task），內容是招牌下面的一塊深木色金框面板 .gl-pn
+     開房：面板裡 DOM＝設定｜直線｜右欄（暱稱、建立、返回）。桌機一欄：暱稱 → 設定 → 建立 → 返回；手機：左設定（一列一項，標題在左）、右欄 236
+     等人：面板裡 DOM＝左欄（房號、複製連結、摘要、退出）｜直線｜右欄（座位、開始）。桌機一欄：房號 → 複製 → 摘要 → 座位 → 開始 → 退出；手機左 244、右欄 */
 .gl {
-  --h: 56px; --r: 16px; --fs: 18px; --gap: 16px;
+  --h: 56px; --r: 14px; --fs: 18px; --gap: 16px;
+  --lab: 72px; --oh: 48px; /* 設定列：標題欄寬、選項高 */
+  --gl-gold: linear-gradient(180deg, #E3C27A, #C9A14A);
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+  --m: min(100vw / 1440, 100dvh / 900);
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap);
-  min-height: 100dvh; padding: 16px calc(24px + var(--sar)) 16px calc(24px + var(--sal)); background: #0f2a1a; color: #fff;
+  min-height: 100dvh; padding: 16px calc(24px + var(--sar)) 16px calc(24px + var(--sal)); background: #1c1713; color: #FFF6E0;
   /* 蓋過 body 為安全區留的 padding（同麻將 .mjl-lobby），iPhone 四邊不露出桌布 */
   margin: calc(-1 * var(--sat)) calc(-1 * var(--sar)) calc(-1 * var(--sab)) calc(-1 * var(--sal)); width: auto; flex: 1 1 auto;
 }
-.gl-brand { flex: none; margin-bottom: 12px; } /* 品牌和內容欄間隔 28＝欄內 16＋12 */
-.gl-col { display: flex; flex-direction: column; gap: var(--gap); width: 384px; max-width: 100%; flex: none; }
-.gl-ttl { font-size: 24px; font-weight: 800; color: #f0d68a; text-align: center; letter-spacing: .04em; }
+/* 有背景：底透明（背景在 .lb-bg，z-index -1），面板放在招牌下緣到畫面底的正中間 */
+.gl.gl-st { background: transparent; isolation: isolate; padding-top: calc(120 * var(--m) + var(--sat)); }
+/* 招牌上已經寫了遊戲名：品牌區只留給讀屏軟體（同 .lb-game > .mjl-brand） */
+.gl.gl-st > .gl-brand { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gl-brand { flex: none; margin-bottom: 12px; }
+
+/* 面板 */
+.gl-pn {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--gap); width: 420px; max-width: 100%; padding: 20px; border-radius: 16px;
+  background: rgba(20,11,6,.86); border: 1px solid rgba(217,178,95,.45);
+  box-shadow: 0 14px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,228,170,.08);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: lb-up .3s ease-out both;
+}
+.gl.has-set .gl-pn { width: 460px; }
+.gl.wait .gl-pn { width: 440px; }
+.gl-col { display: flex; flex-direction: column; gap: var(--gap); width: 100%; min-width: 0; }
+.gl-vr { display: none; }
+.gl-ttl { font-size: 22px; font-weight: 800; color: #F3D68A; text-align: center; letter-spacing: .04em; margin: 0; }
 .gl-ttl b { font-variant-numeric: tabular-nums; letter-spacing: .14em; margin-left: 6px; }
 
 /* 輸入欄 */
 .gl-field { position: relative; }
-.gl-in { width: 100%; height: var(--h); border-radius: var(--r); background: rgba(255,255,255,.1); color: #fff; text-align: center; font-size: var(--fs); outline: none; border: 0; transition: box-shadow .15s; }
-.gl-in::placeholder { color: rgba(255,255,255,.3); }
-.gl-in:focus { box-shadow: 0 0 0 2px rgba(201,169,110,.5); }
-.gl-in.code { font-size: 24px; letter-spacing: .5em; text-indent: .5em; font-variant-numeric: tabular-nums; }
-.gl-in.code::placeholder { font-size: 16px; letter-spacing: 0; }
-.gl-line { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; font-size: 11px; color: rgba(255,255,255,.4); background: rgba(0,0,0,.3); padding: 3px 8px; border-radius: 999px; pointer-events: none; }
+.gl-in {
+  box-sizing: border-box; width: 100%; height: var(--h); border-radius: 12px; background: rgba(0,0,0,.38); border: 1px solid rgba(217,178,95,.38);
+  color: #FFF6E0; font-weight: 600; text-align: center; font-size: var(--fs); outline: none; transition: box-shadow .15s, border-color .15s;
+}
+.gl-in::placeholder { color: rgba(255,244,220,.38); font-weight: 400; }
+.gl-in:focus { border-color: #E3C27A; box-shadow: 0 0 0 3px rgba(227,194,122,.25); }
+.gl-in.code { font-size: 26px; font-weight: 800; color: #F3D68A; letter-spacing: .5em; text-indent: .5em; font-variant-numeric: tabular-nums; }
+.gl-in.code::placeholder { font-size: 16px; letter-spacing: 0; text-indent: 0; }
+.gl-in.bad { box-shadow: 0 0 0 2px rgba(255,122,107,.75); }
+.gl-line { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; font-size: 14px; color: rgba(255,244,220,.6); background: rgba(0,0,0,.4); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
 .gl-line i { width: 8px; height: 8px; border-radius: 50%; background: #06C755; }
 
 /* 按鈕 */
-.gl-btn { width: 100%; height: var(--h); border-radius: var(--r); background: #C9A96E; color: #0f2a1a; font-size: var(--fs); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; transition: all .15s; }
-.gl-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.gl-btn {
+  box-sizing: border-box; width: 100%; height: var(--h); border-radius: var(--r); background: var(--gl-gold); color: #2A1408; font-size: var(--fs); font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; transition: filter .15s, transform .15s, background .15s;
+  box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.35);
+}
+.gl-btn:hover:not(:disabled) { filter: brightness(1.08); }
 .gl-btn:active:not(:disabled) { transform: scale(.97); }
 .gl-btn:disabled { opacity: .35; cursor: not-allowed; }
-.gl-btn.mute { background: rgba(255,255,255,.1); color: rgba(255,255,255,.55); font-weight: 600; cursor: default; }
-.gl-btn.line { height: 44px; background: transparent; border: 1px solid rgba(201,169,110,.4); color: #f0d68a; font-size: 14px; }
-.gl-btn.line:hover:not(:disabled) { background: rgba(255,255,255,.05); filter: none; }
-.gl-back { align-self: center; min-height: 36px; padding: 0 16px; font-size: 14px; color: rgba(255,255,255,.4); background: none; border: 0; cursor: pointer; }
-.gl-back:hover { color: rgba(255,255,255,.65); }
-.gl-err { font-size: 14px; color: #f87171; text-align: center; }
+.gl-btn.mute { background: rgba(255,244,220,.08); border: 1px solid rgba(217,178,95,.18); color: rgba(255,244,220,.6); font-weight: 600; cursor: default; box-shadow: none; }
+.gl-btn.line { height: 44px; background: rgba(0,0,0,.2); border: 1px solid rgba(217,178,95,.55); color: #F3D68A; font-size: 15px; box-shadow: none; }
+.gl-btn.line:hover:not(:disabled) { background: rgba(255,244,220,.06); filter: none; }
+/* 退出房間：最不常按、按錯代價最高，再淡一級 */
+.gl-btn.line.quiet { border-color: rgba(217,178,95,.3); color: rgba(255,244,220,.75); font-weight: 600; }
+.gl-btn.line.ok { border-color: rgba(91,227,143,.55); color: #8DF0B4; }
+.gl-btn.danger { background: linear-gradient(180deg, #D8392E, #B3231A); color: #fff; box-shadow: inset 0 1px 0 rgba(255,200,190,.35), 0 4px 10px rgba(0,0,0,.35); }
+.gl-back { position: relative; align-self: center; min-height: 44px; padding: 0 16px; font-size: 14px; color: rgba(255,244,220,.6); background: none; border: 0; cursor: pointer; }
+.gl-back:hover { color: #F3D68A; }
+.gl-err { font-size: 14px; color: #FF8A7A; text-align: center; margin: 0; }
 .gl-err.full { font-size: 16px; font-weight: 700; }
-.gl button:focus-visible, .gl input:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; }
+.gl button:focus-visible, .gl input:focus-visible, .gl-dlg button:focus-visible { outline: 2px solid #FFE18A; outline-offset: 2px; }
 
-/* 開房設定卡（各遊戲交資料，外框畫） */
-.gl-set { display: flex; flex-direction: column; gap: 12px; width: 384px; max-width: 100%; flex: none; }
-.gl-card { border-radius: 16px; padding: 14px 16px 16px; background: linear-gradient(145deg, rgba(201,169,110,.08), rgba(255,255,255,.03)); border: 1px solid rgba(201,169,110,.15); }
-.gl-card h4 { font-size: 14px; font-weight: 700; color: #f0d68a; margin: 0 0 10px; }
+/* 開房設定：一列一項，標題在左、選項在右，列跟列之間一條分隔線（各遊戲交資料，外框畫） */
+.gl-set { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.gl-card { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 8px; padding: 8px 0; background: none; border: 0; border-radius: 0; border-top: 1px solid rgba(217,178,95,.16); }
+.gl-card:first-child { border-top: 0; padding-top: 0; }
+.gl-card:last-child { padding-bottom: 0; }
+.gl-card h4 { margin: 0; font-size: 15px; font-weight: 700; color: #F3D68A; line-height: var(--oh); white-space: nowrap; }
 .gl-opts { display: grid; gap: 8px; }
-.gl-opt { height: 44px; border-radius: 12px; font-size: 16px; font-weight: 700; background: rgba(255,255,255,.05); color: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.05); transition: all .15s; font-variant-numeric: tabular-nums; min-width: 0; width: 100%; text-align: center; cursor: pointer; outline: none; }
-.gl-opt:hover:not(.on):not(:disabled) { background: rgba(255,255,255,.1); }
+.gl-opt {
+  box-sizing: border-box; height: var(--oh); border-radius: 10px; font-size: 17px; font-weight: 700; background: rgba(255,244,220,.06); color: rgba(255,244,220,.78);
+  border: 1px solid rgba(217,178,95,.22); transition: background .15s, transform .15s; font-variant-numeric: tabular-nums; min-width: 0; width: 100%; text-align: center; cursor: pointer; outline: none;
+}
+.gl-opt:hover:not(.on):not(:disabled) { background: rgba(255,244,220,.12); }
 .gl-opt:active:not(:disabled) { transform: scale(.95); }
-.gl-opt.on { background: #C9A96E; color: #0f2a1a; border-color: transparent; box-shadow: 0 6px 14px rgba(201,169,110,.2); }
+.gl-opt.on { background: var(--gl-gold); color: #2A1408; border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.3); }
 .gl-opt:disabled { opacity: .3; cursor: not-allowed; }
-.gl-opt.bad { box-shadow: 0 0 0 2px rgba(248,113,113,.75); }
+.gl-opt.bad { box-shadow: 0 0 0 2px rgba(255,122,107,.75); }
 input.gl-opt { cursor: text; }
 .gl-step { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
-.gl-step label { display: flex; align-items: center; justify-content: center; gap: 4px; cursor: text; }
-.gl-step label input { width: 3em; text-align: center; font-weight: 700; background: none; border: 0; outline: none; color: inherit; font-size: inherit; }
-.gl-step label span { font-size: 14px; }
+.gl-step > button.gl-opt { font-size: 22px; color: #F3D68A; }
+/* 理牌時間的值：輸入框樣式（金色實心在這頁代表「選中的選項」） */
+.gl-step label.gl-val { display: flex; align-items: center; justify-content: center; gap: 4px; cursor: text; background: rgba(0,0,0,.38); border-color: rgba(217,178,95,.38); }
+.gl-step label.gl-val:focus-within { border-color: #E3C27A; box-shadow: 0 0 0 3px rgba(227,194,122,.25); }
+.gl-step label input { width: 3em; text-align: center; font-weight: 800; background: none; border: 0; outline: none; color: #F3D68A; font-size: inherit; font-variant-numeric: tabular-nums; }
+.gl-step label span { font-size: 14px; font-weight: 600; color: rgba(255,244,220,.7); }
 
 /* 等人 */
-.gl-code { border-radius: 16px; background: rgba(255,255,255,.1); padding: 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.gl-code small { font-size: 12px; color: rgba(255,255,255,.5); }
-.gl-code b { font-size: 40px; line-height: 1.1; color: #C9A96E; letter-spacing: .3em; text-indent: .3em; font-variant-numeric: tabular-nums; }
-.gl-copy { height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(201,169,110,.4); color: #f0d68a; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; background: none; cursor: pointer; transition: all .15s; }
-.gl-copy:hover { background: rgba(255,255,255,.06); }
-.gl-copy:active { transform: scale(.96); }
-.gl-copy.ok { border-color: rgba(74,222,128,.55); color: #86efac; }
+.gl-code { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gl-code small { font-size: 14px; color: rgba(255,244,220,.6); }
+.gl-code b {
+  font-size: 44px; font-weight: 800; line-height: 1.15; letter-spacing: .24em; text-indent: .24em; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #FFF1BF 10%, #E7C56A 55%, #B8862E); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.6));
+}
 .gl-chips { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.gl-chips span { height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.06); font-size: 13px; color: rgba(255,255,255,.6); display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.gl-chips span { height: 28px; padding: 0 10px; border-radius: 999px; background: rgba(255,244,220,.07); border: 1px solid rgba(217,178,95,.2); font-size: 14px; color: rgba(255,244,220,.75); display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
 .gl-seats { display: flex; flex-direction: column; gap: 8px; }
-/* 座位＝共用名牌的座位版：頭像（照片蓋在名字第一個字上，載不到就藏起來）＋名字＋「房主」 */
-.gl-seat { --av: 40px; height: 56px; border-radius: 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); display: flex; align-items: center; gap: 10px; padding: 0 12px 0 8px; animation: gl-in .25s ease-out both; }
-.gl-seat.empty { background: transparent; border: 1px dashed rgba(255,255,255,.14); animation: none; }
-.gl-seat .av { position: relative; flex: none; width: var(--av); height: var(--av); border-radius: 50%; background: rgba(255,255,255,.1); border: 1.5px solid transparent; display: grid; place-items: center; font-size: calc(var(--av) * .45); font-weight: 700; color: rgba(255,255,255,.6); overflow: hidden; }
+/* 座位＝共用名牌的座位版：頭像（照片蓋在名字第一個字上，載不到就藏起來）＋名字＋「房主」或「踢出」 */
+.gl-seat {
+  --av: 40px; box-sizing: border-box; height: 56px; border-radius: 12px; background: rgba(0,0,0,.32); border: 1px solid rgba(217,178,95,.2);
+  display: flex; align-items: center; gap: 10px; padding: 0 8px; animation: gl-in .25s ease-out both;
+}
+.gl-seat.empty { background: transparent; border: 1px dashed rgba(217,178,95,.28); animation: none; }
+.gl-seat .av { position: relative; flex: none; width: var(--av); height: var(--av); border-radius: 50%; background: rgba(255,244,220,.08); border: 1.5px solid rgba(217,178,95,.35); display: grid; place-items: center; font-size: calc(var(--av) * .45); font-weight: 700; color: rgba(255,244,220,.7); overflow: hidden; }
 .gl-seat .av img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.gl-seat .nm { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gl-seat.me .av { border-color: #C9A96E; }
-.gl-seat.me .nm { color: #f0d68a; }
-.gl-tag { flex: none; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap; }
-.gl-tag.host { background: linear-gradient(135deg, #dc2626, #C9A96E); color: #fff8dc; }
+.gl-seat .nm { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; color: rgba(255,244,220,.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-seat.me { border-color: rgba(217,178,95,.75); background: rgba(217,178,95,.12); }
+.gl-seat.me .av { border-color: #E3C27A; }
+.gl-seat.me .nm { color: #F3D68A; }
+.gl-tag { flex: none; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap; box-sizing: border-box; }
+.gl-tag.host { background: #C6281F; border: 1.5px solid #FFD9B0; color: #fff; }
+/* 踢出（只有房主、等人中）：紅色線框，不搶「開始遊戲」；外觀 32 高，可點範圍補到 44 */
+.gl-kick {
+  position: relative; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 700; cursor: pointer;
+  color: #FFB4A8; background: rgba(198,40,31,.16); border: 1px solid rgba(255,138,122,.55); transition: background .15s, transform .15s;
+}
+.gl-kick::after { content: ""; position: absolute; inset: -6px -4px; }
+.gl-kick:hover { background: rgba(198,40,31,.28); }
+.gl-kick:active { transform: scale(.95); }
 @keyframes gl-in { from { opacity: 0; transform: scale(.96); } }
 
-/* ---- 桌機：開房、等人把欄位攤平成一欄（順序靠 order） ---- */
+/* 對話框（踢人確認；樣式同開局確認框） */
+/* 對話框也會蓋在遊戲大廳上（被踢的人的「你已被請出房間」，不在 .gl 裡）：按鈕用到的變數在這裡也定義 */
+.gl-dmask { --h: 48px; --r: 12px; --fs: 16px; --gl-gold: linear-gradient(180deg, #E3C27A, #C9A14A); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.gl-dlg {
+  box-sizing: border-box; width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 20px 20px 18px; border-radius: 18px; text-align: center; color: #FFF6E0;
+  background: linear-gradient(160deg, #2A180E, #150B06); border: 1px solid rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1);
+}
+.gl-dlg > b { font-size: 19px; font-weight: 800; color: #F3D68A; }
+.gl-dlg > p { margin: 0; font-size: 16px; }
+.gl-dlg > p em { font-style: normal; font-weight: 700; color: #F3D68A; }
+.gl-dlg-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.gl-dlg-act .gl-btn { height: 48px; font-size: 16px; }
+.gl-dlg-act.one { grid-template-columns: 1fr; }
+
+/* ---- 桌機（含手機直拿）：面板裡攤平成一欄（順序靠 order） ---- */
 @media not ((orientation: landscape) and (max-height: 500px)) {
-  .gl.has-set > .gl-col, .gl.wait > .gl-col { display: contents; }
-  .gl.has-set > .gl-col > *, .gl.wait > .gl-col > * { width: 384px; max-width: 100%; }
-  .gl.has-set .gl-name { order: 1; } .gl.has-set > .gl-set { order: 2; } .gl.has-set .gl-go { order: 3; } .gl.has-set .gl-col > .gl-back, .gl.has-set .gl-col > .gl-err { order: 4; }
-  .gl.has-set .gl-col > .gl-back { width: auto; }
-  .gl.wait .gl-code { order: 1; } .gl.wait .gl-chips { order: 2; } .gl.wait .gl-seats { order: 3; } .gl.wait .gl-act { order: 4; } .gl.wait .gl-leave { order: 5; }
+  .gl.has-set .gl-pn > .gl-col, .gl.wait .gl-pn > .gl-col { display: contents; }
+  .gl.has-set .gl-name { order: 1; } .gl.has-set .gl-set { order: 2; } .gl.has-set .gl-go { order: 3; } .gl.has-set .gl-col > .gl-err { order: 4; } .gl.has-set .gl-col > .gl-back { order: 5; }
+  .gl.wait .gl-code { order: 1; } .gl.wait .gl-copy { order: 2; } .gl.wait .gl-chips { order: 3; } .gl.wait .gl-seats { order: 4; } .gl.wait .gl-act { order: 5; } .gl.wait .gl-leave { order: 6; }
+}
+/* 手機直拿：面板寬 min(460, 畫面 −32)，內容超過畫面時整頁可以捲動 */
+@media (orientation: portrait) and (max-width: 700px) {
+  .gl.gl-st { padding-top: calc(64px + var(--sat)); justify-content: flex-start; }
+  .gl-pn, .gl.has-set .gl-pn, .gl.wait .gl-pn { width: min(460px, calc(100vw - 32px)); }
 }
 
-/* ---- 手機橫向 ---- */
+/* ---- 手機橫向：照 852×393 ---- */
 @media (orientation: landscape) and (max-height: 500px) {
   .gl {
-    --h: 44px; --r: 13px; --fs: 16px; --gap: 10px;
-    flex-direction: row; gap: 36px; height: 100dvh; min-height: 0; overflow-y: auto; overflow-x: hidden;
-    padding-top: max(12px, var(--sat), var(--sab)); padding-bottom: max(12px, var(--sat), var(--sab));
+    --h: 48px; --r: 12px; --fs: 16px; --gap: 10px; --lab: 62px; --oh: 44px;
+    --m: min(100vw / 852, 100dvh / 393);
+    height: 100dvh; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    padding-top: max(12px, var(--sat), var(--sab)); padding-bottom: max(8px, var(--sab));
   }
+  /* 招牌下緣（852×393 實測 46～57px）＋8：面板放在這裡到畫面底 −安全區 −8 的正中間 */
+  .gl.gl-st { padding-top: calc(66 * var(--m)); }
   .gl-brand { margin-bottom: 0; }
-  .gl-col { width: 300px; }
-  .gl.has-set { gap: 20px; }
-  .gl.has-set > .gl-brand { display: none; }
-  .gl.has-set .gl-col { width: 260px; }
-  .gl-set { width: 420px; gap: 6px; }
+  .gl-pn { width: 324px; padding: 14px; }
   .gl-ttl { font-size: 19px; }
-  .gl-in.code { font-size: 22px; }
-  .gl-card { border-radius: 14px; padding: 8px 10px; }
-  .gl-card h4 { margin-bottom: 6px; }
+  .gl-card { padding: 6px 0; }
+  .gl-card h4 { font-size: 14px; }
   .gl-opts, .gl-step { gap: 6px; }
-  .gl-opt { height: 36px; font-size: 14px; border-radius: 10px; }
-  .gl-back { font-size: 12px; }
-  .gl.wait { gap: 24px; }
-  .gl.wait .gl-col.a { width: 210px; }
-  .gl.wait .gl-col.b { width: 300px; }
-  .gl-code { padding: 10px 12px; gap: 4px; }
-  .gl-code b { font-size: 34px; letter-spacing: .24em; text-indent: .24em; }
+  .gl-opt { font-size: 16px; }
+  /* 開房：一塊面板，左設定｜直線｜右欄 236 */
+  .gl.has-set .gl-pn { display: grid; grid-template-columns: minmax(0, 1fr) 1px 236px; column-gap: 14px; align-items: center; width: min(716px, 100%); padding: 12px 14px; }
+  .gl-vr { display: block; align-self: stretch; background: linear-gradient(180deg, transparent, rgba(217,178,95,.4) 15%, rgba(217,178,95,.4) 85%, transparent); }
+  /* 等人：一塊面板，左 244｜直線｜右欄 */
+  .gl.wait .gl-pn { display: grid; grid-template-columns: 244px 1px minmax(0, 1fr); column-gap: 14px; align-items: center; width: min(672px, 100%); padding: 12px 14px; }
+  .gl-code b { font-size: 38px; }
   .gl-chips { gap: 6px; }
-  .gl-chips span { height: 26px; padding: 0 8px; font-size: 12px; }
   .gl-seats { gap: 6px; }
-  .gl-seat { --av: 32px; height: 44px; border-radius: 12px; gap: 8px; padding: 0 10px 0 6px; }
-  .gl-seat .nm { font-size: 15px; }
-  .gl-btn.line { height: 40px; }
+  .gl-seat { --av: 32px; height: 44px; gap: 8px; }
+  .gl-seat .nm { font-size: 16px; }
 }
-/* iPhone SE 橫向（667×375）：設定區 420＋間距 20＋右欄 260＝700 > 667，名字欄和「建立房間」超出畫面（小宜規格 A5） */
+/* iPhone SE 橫向（667×375）：右欄 208、間距 10、面板內距 10；等人左欄 220 */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 720px) {
-  .gl.has-set { gap: 12px; }
-  .gl.has-set .gl-col { width: 240px; }
-  .gl-set { width: 380px; }
-  .gl-opt { font-size: 13px; }
+  .gl.has-set .gl-pn { grid-template-columns: minmax(0, 1fr) 1px 208px; column-gap: 10px; padding: 10px; }
+  .gl.wait .gl-pn { grid-template-columns: 220px 1px minmax(0, 1fr); column-gap: 10px; padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gl-pn, .gl-seat { animation: none; }
 }

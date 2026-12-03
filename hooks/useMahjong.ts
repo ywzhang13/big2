@@ -19,6 +19,7 @@ import { authHeaders, mjStorage } from "@/lib/mahjong/clientAuth";
 import { receiveFx, setFxRoom, type FxEvent } from "@/lib/mahjong/fx/transport";
 import { receiveChat, type ChatMessage } from "@/lib/mahjong/chatClient";
 import { chiKinds, forbidBy } from "@/lib/mahjong/chiForbid";
+import { kickEventOf, kickOutcome, parseBody, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
 
 /** 兩組按鈕一樣（種類和牌都一樣）：沿用舊的，不換掉陣列 */
 function sameActions(a: { type: string; tiles?: Tile[] }[], b: { type: string; tiles?: Tile[] }[]): boolean {
@@ -251,6 +252,9 @@ export function useMahjong(
   const [privateChannel, setPrivateChannel] = useState<string | null>(null);
   const myIdRef = useRef(myId);
   myIdRef.current = myId;
+  // 房主踢人的推播（老闆 2026-12-02）：被踢的是我 → 頁面回大廳；別人 → 畫面上方一條提示
+  const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
+  const kickSeqRef = useRef(0);
   const onAuthErrorRef = useRef(onAuthError);
   onAuthErrorRef.current = onAuthError;
 
@@ -1090,6 +1094,9 @@ export function useMahjong(
     // --- mj_player_left：有人在等人時退出房間（POST /api/mahjong/leave）：座位空出來、房主照伺服器給的 ---
     onHeld(channel, "mj_player_left", ({ payload }) => {
       const { playerId, hostId } = payload as { playerId: string; hostId?: string | null };
+      // 被房主踢（kicked: true）：名字要在拿掉座位前取
+      const ke = kickEventOf(payload, myIdRef.current, (id) => stateRef.current.players.find((p) => p.id === id)?.name, ++kickSeqRef.current);
+      if (ke) setKickEvent(ke);
       setState((prev) => {
         if (prev.status !== "waiting") return prev;
         return { ...prev, players: prev.players.filter((p) => p.id !== playerId), hostId: hostId ?? prev.hostId };
@@ -1927,6 +1934,21 @@ export function useMahjong(
    * 等人階段退出房間（POST /api/mahjong/leave）：回傳 null＝已經離開（成功，或伺服器說本來就不在房內 404），
    * 字串＝失敗要顯示的提示；開局了（409）順便重抓狀態，畫面換成牌桌、走原本的投票離開
    */
+  /** 房主踢人（POST /api/mahjong/kick，帶登入）：不經過 call（403 not_host 不是登入問題，不能把人退回大廳）；只有 401 交給登入處理 */
+  const kickPlayer = useCallback(async (targetPlayerId: string): Promise<KickResult> => {
+    const rid = roomIdRef.current;
+    if (!rid) return { ok: false, message: "操作失敗，請重新整理" };
+    try {
+      await api("POST", "/api/mahjong/kick", { roomId: rid, targetPlayerId });
+      return { ok: true };
+    } catch (err) {
+      const status = (err as { status?: number }).status ?? 0;
+      if (status === 401) onAuthErrorRef.current?.(401);
+      fetchState(rid);
+      return kickOutcome(status, parseBody((err as Error).message));
+    }
+  }, [fetchState]);
+
   const leaveWaiting = useCallback(async (): Promise<string | null> => {
     const rid = roomIdRef.current;
     if (!rid) return null;
@@ -2080,6 +2102,8 @@ export function useMahjong(
   }, [autoDraw]);
 
   return {
+    kickEvent,
+    kickPlayer,
     state,
     isHost,
     isMyTurn,

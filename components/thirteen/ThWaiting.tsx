@@ -5,7 +5,8 @@
 //   四家都同意伺服器就發牌（畫面跟著狀態換成理牌）；時間到有人沒按就回等人，上面一條提示「○○ 沒按同意」，房主的開始鈕照常可以再按。
 //   全部照 GET state 的 startConfirm、lastStartConfirm 畫（廣播只當「該重抓了」），重新整理也一樣
 import { useEffect, useRef, useState } from "react";
-import { WaitingRoom } from "@/components/gameLobby/GameLobby";
+import { KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
+import type { KickEvent, KickResult } from "@/components/gameLobby/kick";
 import StartConfirm, { type StartConfirmSeat } from "@/components/gameLobby/StartConfirm";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import type { ThWaitingView } from "./useThirteenRoom";
@@ -38,7 +39,7 @@ export function lastConfirmNote(view: ThWaitingView, myPlayerId: string): string
 }
 
 const NOOP = async () => ({ ok: true });
-export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, onLeave, onAgree = NOOP, onCancel = NOOP, onTimeUp }: {
+export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, onLeave, onAgree = NOOP, onCancel = NOOP, onTimeUp, onKick, kickEvent = null }: {
   view: ThWaitingView;
   myPlayerId: string;
   /** 伺服器時間 − 本機時間（毫秒） */
@@ -50,6 +51,10 @@ export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, on
   onCancel?: (confirmId: string) => Promise<{ ok: boolean; message?: string }>;
   /** 倒數到 0：請伺服器判斷（POST tick），回到等人或開局都照伺服器 */
   onTimeUp?: () => void;
+  /** 房主踢人（帶對方的玩家 id）；只有房主、還沒進開局確認時才給畫面 */
+  onKick?: (targetPlayerId: string) => Promise<KickResult>;
+  /** 有人被房主請出房間的推播（別人被踢：上方提示） */
+  kickEvent?: KickEvent | null;
 }) {
   const sc = view.startConfirm ?? null;
   const isHost = view.hostId === myPlayerId;
@@ -78,10 +83,12 @@ export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, on
   const note = lastConfirmNote(view, myPlayerId);
   return (
     <>
-      <WaitingRoom className="mjl" code={view.code} inviteUrl={typeof window === "undefined" ? `/thirteen#room=${view.code}` : `${window.location.origin}/thirteen#room=${view.code}`}
+      <WaitingRoom game="thirteen" className="mjl" code={view.code} inviteUrl={typeof window === "undefined" ? `/thirteen#room=${view.code}` : `${window.location.origin}/thirteen#room=${view.code}`}
         summary={waitingSummary(view)} isHost={isHost} onStart={onStart} onLeave={onLeave}
-        seats={view.seats.map((s) => ({ seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
+        onKick={isHost && !sc ? onKick : undefined}
+        seats={view.seats.map((s) => ({ id: s.playerId, seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
       {note && <div className="stc-note" role="status" data-th-start-note={view.lastStartConfirm?.reason}>{note}</div>}
+      <KickNote ev={kickEvent} />
       {sc && (
         <StartConfirm seats={confirmSeats(view, myPlayerId)} secondsLeft={secs} totalSeconds={START_CONFIRM_MS / 1000} busy={busy} error={err}
           onAgree={() => void run(() => onAgree(sc.id))} onCancel={() => void run(() => onCancel(sc.id))} />

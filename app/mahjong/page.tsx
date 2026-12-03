@@ -4,7 +4,7 @@ import MjLeaveVoteStatus from "@/components/mahjong/MjLeaveVoteStatus";
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import { useMahjong, getMjId, type MjJoinInfo, type MjConfirmInfo } from "@/hooks/useMahjong";
 import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm";
-import { CreateRoomShell, InviteNamePrompt, JoinByCode, WaitingRoom } from "@/components/gameLobby/GameLobby";
+import { CreateRoomShell, InviteNamePrompt, JoinByCode, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import { MJ_SECTIONS } from "@/components/mahjong/mjLobbySections";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import { mjConfirmNote, mjConfirmSeats } from "@/components/mahjong/mjStartConfirmView";
@@ -126,6 +126,8 @@ export default function MahjongPage() {
   const [showRecords, setShowRecords] = useState(false);
   // 開房、加入被伺服器擋下（房卡 v1.2 2-4：帳號已暫停）
   const [blocked, setBlocked] = useState<Blocked | null>(null);
+  // 被房主請出房間：回麻將大廳，蓋「你已被請出房間」（按「知道了」才關；老闆 2026-12-02）
+  const [kickedFrom, setKickedFrom] = useState("");
   // 被暫停（房卡 v1.2 2-4，房卡第二批）：大廳按鈕上面紅條、建立／加入變灰不能按；歷史紀錄、排行榜、回到房間照常
   const suspended = !!useMyCards(auth.status === "in" ? auth.user : null)?.suspended;
   // 自動換新版（lib/autoUpdate.ts）：大廳首頁才算安全；建立、加入的表單填到一半不動；進房間後由 RoomView 判斷
@@ -193,8 +195,11 @@ export default function MahjongPage() {
       window.location.hash = "";
       return;
     }
+    // 被房主請出這間房（403 kicked）：顯示伺服器的話（等開局後可以申請觀戰）
+    const kickedMsg = code === "kicked" ? ((body as { message?: string } | undefined)?.message ?? "你已被房主請出這間房，不能再加入") : null;
     setError(
-      code === "guest_not_allowed"
+      kickedMsg ? kickedMsg
+      : code === "guest_not_allowed"
         ? "遊客只能加入遊客建的房間"
         : code === "guest_room"
           ? "這是遊客的測試房間，LINE 帳號不能加入"
@@ -224,7 +229,7 @@ export default function MahjongPage() {
       return null;
     }
     if (res.status === 401 || res.status === 403) {
-      handleAuthError(res.status, data.error);
+      handleAuthError(res.status, data.error, data);
       return null;
     }
     // 410：這場已結束，進房後顯示總結算
@@ -402,10 +407,10 @@ export default function MahjongPage() {
       <>
         <PortraitHint label="返回首頁" onClick={goHome} />
         {screen === "create" ? (
-          <CreateRoomShell className="mjl" attrs={{ "data-mj-lobby": "create" }} brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
+          <CreateRoomShell game="mahjong" className="mjl" attrs={{ "data-mj-lobby": "create" }} brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
             sections={MJ_SECTIONS} initialName={nameInit()} busy={isSubmitting} error={error} onCreate={(v, nm) => void handleCreate(v, nm)} onBack={back} />
         ) : (
-          <JoinByCode className="mjl" brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
+          <JoinByCode game="mahjong" className="mjl" brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
             initialName={nameInit()} busy={isSubmitting} error={error} onJoin={(code, nm) => void handleJoin(code, nm)} onBack={back} />
         )}
         <MjPrefsPanel />
@@ -424,6 +429,7 @@ export default function MahjongPage() {
         <AuthBar user={auth.user} onSignOut={auth.signOut} />
         <MjPrefsPanel />
         <BlockedDialog blocked={blocked} onClose={() => setBlocked(null)} />
+        {kickedFrom && <KickedNotice code={kickedFrom} onClose={() => setKickedFrom("")} />}
         {auth.pairedAs !== null && <PairedNotice name={auth.pairedAs} onOk={auth.dismissPairedAs} onNotMe={auth.signOut} />}
         <Brand />
         <div className="mjl-col">
@@ -531,6 +537,13 @@ export default function MahjongPage() {
         setMyRoom(null);
         window.location.hash = "";
       }}
+      onKicked={(c) => {
+        // 被房主請出房間：同上回麻將大廳，再蓋提示
+        setKickedFrom(c);
+        setJoined(null);
+        setMyRoom(null);
+        window.location.hash = "";
+      }}
     />
   );
 }
@@ -569,6 +582,7 @@ function RoomView({
   onAuthError,
   onGoHome,
   onLeft,
+  onKicked,
   accountId,
   guest,
 }: {
@@ -586,9 +600,13 @@ function RoomView({
   onGoHome: () => void;
   /** 等人時退出房間成功（回麻將大廳） */
   onLeft: () => void;
+  /** 被房主請出房間（回麻將大廳並提示） */
+  onKicked: (code: string) => void;
 }) {
 
   const {
+    kickEvent,
+    kickPlayer,
     state,
     isHost,
     isMyTurn,
@@ -617,6 +635,9 @@ function RoomView({
   // 等人時「退出房間」（老闆 2026-10-24）：伺服器真的把你移出房間、空出座位，才回大廳；失敗留在原畫面並提示
   // 等人時「退出房間」（老闆 2026-10-24）：伺服器真的把你移出房間、空出座位，才回大廳；失敗留在原畫面，由共用等人畫面顯示原因。
   // 房間已滿、自己不在裡面（按鈕是「返回」）：直接回大廳
+  // 被房主請出房間（推播 mj_player_left kicked: true，是我）：回麻將大廳
+  useEffect(() => { if (kickEvent?.self) onKicked(code); }, [kickEvent, code, onKicked]);
+
   const leaveWaitingRoom = async (notSeated: boolean): Promise<{ ok: boolean; message?: string }> => {
     if (notSeated) { onLeft(); return { ok: true }; }
     const err = await leaveWaiting();
@@ -746,7 +767,7 @@ function RoomView({
     return (
       <>
         <PortraitHint label="返回首頁" onClick={onGoHome} />
-        <InviteNamePrompt className="mjl" brand={<Brand />} code={code} initialName={nameInit} busy={false} error="" onJoin={(n) => onSetName(n)} onBack={onGoHome} />
+        <InviteNamePrompt game="mahjong" className="mjl" brand={<Brand />} code={code} initialName={nameInit} busy={false} error="" onJoin={(n) => onSetName(n)} onBack={onGoHome} />
       </>
     );
   }
@@ -774,9 +795,12 @@ function RoomView({
     return (
       <>
         <PortraitHint label="退出房間" onClick={() => void leaveWaitingRoom(roomFull)} />
-        <WaitingRoom className="mjl" code={code} inviteUrl={inviteUrl} summary={rs ? [`${rs.totalRounds}圈`, `底${rs.basePoints}`, `台${rs.fanPoints}`] : []}
+        <WaitingRoom game="mahjong" className="mjl" code={code} inviteUrl={inviteUrl} summary={rs ? [`${rs.totalRounds}圈`, `底${rs.basePoints}`, `台${rs.fanPoints}`] : []}
           isHost={isHost} full={roomFull} onStart={start} onLeave={() => leaveWaitingRoom(roomFull)}
-          seats={state.players.map((p) => ({ seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
+          // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
+          onKick={isHost && !startConfirm.startConfirm ? kickPlayer : undefined}
+          seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
+        <KickNote ev={kickEvent} />
         <BlockedDialog blocked={startBlocked} onClose={() => setStartBlocked(null)} />
         {/* 開局確認（老闆 2026-11-20）：房主按開始後蓋共用的 StartConfirm（四家小牌子、10 秒倒數、同意／房主取消）；
             四家都同意伺服器就發牌（畫面跟著狀態換成牌桌）；時間到沒到齊就回等人，上面一條提示誰沒按 */}

@@ -31,7 +31,7 @@ const w = (n: number, me: string) => renderToStaticMarkup(createElement(ThWaitin
   ok(/data-gl-room="?[^>]*>1234</.test(h4) && /複製邀請連結/.test(h4) && /理牌 60 秒/.test(plain(h4)) && /2局/.test(plain(h4)) && /class="gl-seat me" data-gl-seat="0"[\s\S]*?老闆[\s\S]*?gl-tag host">房主</.test(h4)
     && /退出房間/.test(h4) && !/座位 \d|\(你\)|等待中|房間碼|等待玩家加入/.test(plain(h4)),
     "W4 房號＋複製邀請連結、設定摘要、自己金色（me）、房主膠囊、退出房間；不寫「座位 N」「(你)」「等待中...」「房間碼」、沒有標題");
-  ok(/class="gl wait mjl"/.test(h4) && count(h4, /data-gl-seat=/g) === 4, "W5 用三款共用的等人畫面（components/gameLobby 的 .gl wait），四列座位");
+  ok(/class="gl wait gl-st mjl"/.test(h4) && count(h4, /data-gl-seat=/g) === 4, "W5 用三款共用的等人畫面（components/gameLobby 的 .gl wait，十三支大廳背景 gl-st），四列座位");
 }
 
 // ---- T 牌桌 ----

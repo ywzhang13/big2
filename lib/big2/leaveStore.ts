@@ -12,12 +12,13 @@ export interface Big2LeaveRoom {
   scores: Record<string, number> | null;
   row_version: number;
   start_confirm: StartConfirm | null; // 開局確認（退出時作廢，記下誰沒按）
+  kicked_ids: string[] | null; // 被房主請出的玩家 id（20261202_big2_room_kick.sql）
 }
 
 export async function loadRoom(roomId: string): Promise<Big2LeaveRoom | null> {
   const { data, error } = await getSupabaseAdmin()
     .from("big2_rooms")
-    .select("id, code, status, host_id, scores, row_version, start_confirm")
+    .select("id, code, status, host_id, scores, row_version, start_confirm, kicked_ids")
     .eq("id", roomId)
     .maybeSingle();
   if (error) throw new Error(`查詢房間失敗：${error.message}`);

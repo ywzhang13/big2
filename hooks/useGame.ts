@@ -10,6 +10,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { closedFromEvent, closedFromResponse, type RoomClosedInfo } from "./roomClosed";
 import { StateRequestGate } from "@/lib/mahjong/stateSync";
 import { BIG2_CLIENT_PROTO } from "@/lib/big2/clientProto";
+import { kickEventOf, kickOutcome, parseBody, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
 
 /** 開局確認（老柯〈大老二開局確認 API〉2026-11-20）：房主按開始後 10 秒內四家都同意才發牌；deadline、serverNow 是伺服器毫秒 */
 /** id：這一輪確認的編號（老柯 R1 修正）；同意、取消都要帶，舊一輪晚到的請求伺服器回 409 stale_confirm */
@@ -97,6 +98,9 @@ export function useGame(roomCode: string, playerName: string) {
   const roomIdRef = useRef(roomId);
   // 房間已關閉（閒置清除後刪房）：顯示「這場已結束」，不再輪詢
   const [closed, setClosed] = useState<RoomClosedInfo | null>(null);
+  // 房主踢人的推播（老闆 2026-12-02）：被踢的是我 → 頁面回大廳；別人 → 畫面上方一條提示
+  const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
+  const kickSeqRef = useRef(0);
   const closedRef = useRef(false);
   const markClosed = useCallback((info: RoomClosedInfo) => {
     closedRef.current = true;
@@ -233,6 +237,9 @@ export function useGame(roomCode: string, playerName: string) {
     // 有人在等人時退出房間（POST /api/game/leave）：座位空出來、房主照伺服器給的；準備確認中有人走就回到等人
     onEvent("player_left", ({ payload }) => {
       const { playerId, hostId, readyCheckCancelled } = payload as { playerId: string; hostId?: string | null; readyCheckCancelled?: boolean };
+      // 被房主踢（kicked: true）：名字要在拿掉座位前取；是我就交給頁面回大廳、其他人顯示提示（老闆 2026-12-02）
+      const ke = kickEventOf(payload, myId, (id) => stateRef.current.players.find((p) => p.id === id)?.name, ++kickSeqRef.current);
+      if (ke) setKickEvent(ke);
       setState((prev) => {
         if (prev.status !== "waiting") return prev;
         return {
@@ -598,11 +605,26 @@ export function useGame(roomCode: string, playerName: string) {
    * 等人階段退出房間（POST /api/game/leave）：回傳 null＝已經離開（成功，或伺服器說本來就不在房內 404），
    * 字串＝失敗要顯示的提示；開局了（409）順便重抓狀態，畫面換成牌桌
    */
+  /** 房主踢人（POST /api/game/kick，房主要帶自己的入座憑證）：回傳結果，畫面顯示 message；對方已經不在也算成功，重抓狀態 */
+  const kickPlayer = useCallback(async (targetPlayerId: string): Promise<KickResult> => {
+    const rid = roomIdRef.current;
+    if (!rid) return { ok: false, message: "操作失敗，請重新整理" };
+    try {
+      const res = await fetch("/api/game/kick", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomId: rid, playerId: myId, seatKey: loadSeatKey(rid), targetPlayerId }) });
+      const r = kickOutcome(res.status, res.ok ? null : parseBody(await res.text()));
+      if (!r.ok || res.status !== 200) fetchState(rid);
+      return r;
+    } catch {
+      return { ok: false, message: "操作失敗，請再試一次" };
+    }
+  }, [myId, fetchState]);
+
   const leaveWaiting = useCallback(async (): Promise<string | null> => {
     const rid = roomIdRef.current;
     if (!rid) return null;
     try {
-      await api("POST", "/api/game/leave", { roomId: rid, playerId: myId });
+      await api("POST", "/api/game/leave", { roomId: rid, playerId: myId, seatKey: loadSeatKey(rid) }); // 2026-12-02 起後端要驗入座憑證（只有本人能退出）
       return null;
     } catch (err) {
       const status = (err as { status?: number }).status;
@@ -622,6 +644,8 @@ export function useGame(roomCode: string, playerName: string) {
   }, []);
 
   return {
+    kickEvent,
+    kickPlayer,
     state,
     stateLoaded,
     isHost,

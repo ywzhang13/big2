@@ -48,7 +48,7 @@ export function ThBrand() {
   );
 }
 
-export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onHome }: {
+export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onHome, onRecords }: {
   user: MjAuthUser;
   onSignOut: () => void;
   busy: boolean;
@@ -60,6 +60,8 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
   onJoin: (code: string, name: string) => void;
   onResume: (code: string) => void;
   onHome: () => void;
+  /** 歷史紀錄：頁內換頁（router.push），背景音樂不從頭 */
+  onRecords?: () => void;
 }) {
   const [screen, setScreen] = useState<"home" | "create" | "join">("home");
   // 自動換新版（lib/autoUpdate.ts，審伯 R1）：建立、加入房間的表單開著時不能重新整理（會清掉填到一半的暱稱、房號、開房設定）
@@ -67,11 +69,11 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
   const top = <AuthBar user={user} onSignOut={onSignOut} />;
   const sus = !!useMyCards(user)?.suspended;
   if (screen === "create") {
-    return <CreateRoomShell className="mjl" attrs={{ "data-th-lobby": "create" }} brand={<ThBrand />} top={top} sections={TH_SECTIONS} initialName={nameInit} busy={busy} error={error}
+    return <CreateRoomShell game="thirteen" className="mjl" attrs={{ "data-th-lobby": "create" }} brand={<ThBrand />} top={top} sections={TH_SECTIONS} initialName={nameInit} busy={busy} error={error}
       onCreate={(v, name) => onCreate(v.sec, v.hands, v.base, name)} onBack={() => setScreen("home")} />;
   }
   if (screen === "join") {
-    return <JoinByCode className="mjl" brand={<ThBrand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
+    return <JoinByCode game="thirteen" className="mjl" brand={<ThBrand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
   }
   return (
     // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage，按鈕區位置和樣式在 lobby.css 的 .lb-game
@@ -90,7 +92,9 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
           {sus && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
           <button onClick={() => setScreen("create")} disabled={sus} className={`mjl-btn primary${sus ? " rc-lock" : ""}`}>建立房間</button>
           <button onClick={() => setScreen("join")} disabled={sus} className={`mjl-btn second${sus ? " rc-lock" : ""}`}>加入房間</button>
-          <a href="/records?game=thirteen" className="mjl-btn ghost text-center" data-th-records>歷史紀錄</a>
+          {/* 頁內換頁（頁面用 router.push）：背景音樂 A 接著播、不從頭（整頁重新載入會從頭播）；沒給 onRecords 就照舊整頁換 */}
+          <a href="/records?game=thirteen" className="mjl-btn ghost text-center" data-th-records
+            onClick={(e) => { if (onRecords && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onRecords(); } }}>歷史紀錄</a>
           <button onClick={onHome} className="mjl-foot">返回首頁</button>
         </div>
         {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}

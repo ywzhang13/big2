@@ -97,15 +97,14 @@ export function SpectateRequestCard({ info, roomId, playerId, desk, onChanged }:
           <SpxAvatar url={req.avatarUrl} name={req.name} large={desk} />
           <div className="who">
             <div className="t">
-              {req.name}想觀戰你的視角
+              <em>{req.name}</em>想觀戰你的視角
               {shown.length > 1 && <span className="more">另有 {shown.length - 1} 筆</span>}
             </div>
             <div className="s" aria-hidden>LINE 本名・剩 {left} 秒</div>
             {ariaLeft && <span className="sr-only">申請剩 {ariaLeft} 秒</span>}
           </div>
         </div>
-        <div className="warn">同意後，對方會即時看到你的手牌。</div>
-        <div className="sub">你可以隨時收回，效力到房間結束。</div>
+        <div className="warn">同意後對方會即時看到你的手牌，可以隨時收回</div>
         <div className="acts">
           <button type="button" className="spx-btn danger" disabled={busy} onClick={() => answer(false)} data-spectate-reject>拒絕</button>
           <button type="button" className="spx-btn primary" disabled={busy} onClick={() => answer(true)} data-spectate-approve>同意觀戰</button>
@@ -140,15 +139,16 @@ export function SpectateManage({ info, roomId, playerId, onClose, onChanged }: {
       <div className="spx-manage-mask" onClick={onClose} />
       <div className="spx spx-manage" role="dialog" aria-label="觀戰管理" data-spectate-manage>
         <h3>觀戰管理・{viewers.length} 人</h3>
-        <div className="note">收回後，對方會立即離開你的視角。</div>
+        {!confirm && <div className="note">收回後，對方會立即離開你的視角。</div>}
         {viewers.length === 0 && <div className="note">目前沒有人在觀戰你的視角。</div>}
-        {viewers.map((v) => (
+        {/* 人多時只捲名單，底下的按鈕、確認一直看得到 */}
+        <div className="list">{viewers.map((v) => (
           <div className="row" key={v.requestId}>
             <SpxAvatar url={v.avatarUrl} name={v.name} />
             <span className="nm">{v.name}</span>
             <button type="button" className="spx-btn danger" onClick={() => setConfirm({ requestId: v.requestId, name: v.name })} data-spectate-revoke={v.requestId}>收回觀戰同意</button>
           </div>
-        ))}
+        ))}</div>
         {confirm && (
           <div className="confirm" role="alert">
             {confirm.requestId ? `收回${confirm.name}？` : "收回全部觀戰者？"}收回後，對方會立即離開你的視角。
