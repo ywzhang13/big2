@@ -40,6 +40,7 @@ export async function revokeSpectate(roomId: string, targetPlayerId: string, req
 }
 
 export async function loadRoomSpectate(roomId: string): Promise<SpectateRow[]> {
+  if (failNext.load) { failNext.load = false; throw new Error("模擬觀戰資料查詢失敗"); }
   const r = await (await db()).query<Record<string, string | null>>(
     "select spectator_id, target_player_id, request_id, status, spectator_name, spectator_avatar, requested_at from mj_spectate where room_id = $1", [roomId]);
   return r.rows.map((x) => ({
@@ -53,7 +54,7 @@ export async function deleteRoomSpectate(roomId: string): Promise<void> {
   await (await db()).query("delete from mj_spectate where room_id = $1", [roomId]);
 }
 
-export const failNext = { deleteOld: false }; // true：下一次 deleteOldSpectate 丟錯（測「失敗只記錄、不影響關房」）
+export const failNext = { deleteOld: false, load: false }; // true：下一次 deleteOldSpectate／loadRoomSpectate 丟錯（測「失敗只記錄、不影響關房／讀狀態」）
 export async function deleteOldSpectate(): Promise<void> {
   if (failNext.deleteOld) { failNext.deleteOld = false; throw new Error("模擬資料庫錯誤"); }
   await (await db()).query("delete from mj_spectate where requested_at < $1", [new Date(clock.now - SPECTATE_KEEP_MS).toISOString()]);

@@ -8,6 +8,7 @@ import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
 import { loadPlayers } from "@/lib/thirteen/db";
 import { baseScoreOf, clock, viewFor } from "@/lib/thirteen/flow";
 import { advanceAndSave, goneResponse, fail, json, seatOwnerError, withRoom } from "@/lib/thirteen/server";
+import { spectatorCounts } from "@/lib/thirteen/spectate";
 import { confirmView, settleStartConfirm } from "@/lib/thirteen/startConfirm";
 
 export async function GET(request: Request) {
@@ -31,6 +32,6 @@ export async function GET(request: Request) {
     if (playerId) { const e = await seatOwnerError(request, room.game_state, playerId); if (e) return e; }
     const { s, sv, closed } = await advanceAndSave(room);
     if (closed) return goneResponse(room.id);
-    return json({ status: room.status, code: room.code, sv, ...viewFor(s, playerId, clock.now()) });
+    return json({ status: room.status, code: room.code, sv, spectatorCounts: await spectatorCounts(room.id, s), ...viewFor(s, playerId, clock.now()) });
   });
 }
