@@ -798,11 +798,8 @@ function RoomView({
         <WaitingRoom game="mahjong" className="mjl" code={code} inviteUrl={inviteUrl} summary={rs ? [`${rs.totalRounds}圈`, `底${rs.basePoints}`, `台${rs.fanPoints}`] : []}
           isHost={isHost} full={roomFull} onStart={start} onLeave={() => leaveWaitingRoom(roomFull)}
           // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
-          onKick={isHost && !startConfirm.startConfirm ? (seat) => {
-            const t = state.players.find((p) => p.seat === seat);
-            return t ? kickPlayer(t.id) : Promise.resolve({ ok: true });
-          } : undefined}
-          seats={state.players.map((p) => ({ seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
+          onKick={isHost && !startConfirm.startConfirm ? kickPlayer : undefined}
+          seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
         <KickNote ev={kickEvent} />
         <BlockedDialog blocked={startBlocked} onClose={() => setStartBlocked(null)} />
         {/* 開局確認（老闆 2026-11-20）：房主按開始後蓋共用的 StartConfirm（四家小牌子、10 秒倒數、同意／房主取消）；

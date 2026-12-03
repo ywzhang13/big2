@@ -85,11 +85,8 @@ export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, on
     <>
       <WaitingRoom game="thirteen" className="mjl" code={view.code} inviteUrl={typeof window === "undefined" ? `/thirteen#room=${view.code}` : `${window.location.origin}/thirteen#room=${view.code}`}
         summary={waitingSummary(view)} isHost={isHost} onStart={onStart} onLeave={onLeave}
-        onKick={isHost && !sc && onKick ? (seat) => {
-          const t = view.seats.find((s) => s.seat === seat);
-          return t ? onKick(t.playerId) : Promise.resolve({ ok: true });
-        } : undefined}
-        seats={view.seats.map((s) => ({ seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
+        onKick={isHost && !sc ? onKick : undefined}
+        seats={view.seats.map((s) => ({ id: s.playerId, seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
       {note && <div className="stc-note" role="status" data-th-start-note={view.lastStartConfirm?.reason}>{note}</div>}
       <KickNote ev={kickEvent} />
       {sc && (
