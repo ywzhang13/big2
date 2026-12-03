@@ -120,9 +120,9 @@ export function preloadList(): string[] {
   const pick = (key: SfxKey) => (key === "hrafter" ? HR_AFTER_DEFAULT : key in IHR_DEFAULT ? IHR_DEFAULT[key as IhrSfxKey] : SFX_PICK[key]);
   return [...SFX_LIST.flatMap(({ key }) => { const v = pick(key); return v === "none" ? [] : [sfxSrc(key, v)]; }), ...(big ? [big] : [])]; // 不播的（小號、擊球後）不載
 }
-export function preloadSfx(): void {
-  if (typeof window === "undefined") return;
-  for (const src of preloadList()) void loadBuffer(src);
+export function preloadSfx(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return Promise.all(preloadList().map(loadBuffer)).then(() => undefined);
 }
 
 /** 舊的十三支「音效」開關（localStorage th_sfx，"0"＝關）：第一次載入時轉成共用設定的互動音效靜音，然後刪掉（小宜〈共用設定面板 v1〉§8）。
@@ -238,7 +238,7 @@ export function revealSfxEvents(steps: Step[], mySeat: number, values?: Record<R
  *  lab：只有特效測試頁傳；正式牌局不傳＝定案（場內全壘打悶雷 A、咚 B、小號不播，擊球後無）——審伯 2026-11-28 R2：試聽存在本機的候選不能流進正式牌局 */
 export function useRevealSfx(steps: Step[], t: number, mySeat: number, values?: Record<Row, HandValue>[], lab?: LabSfx): void {
   const last = useRef<number | null>(null);
-  useEffect(() => { preloadSfx(); }, []);
+  useEffect(() => { void preloadSfx(); }, []);
   useEffect(() => {
     if (!values) return;
     for (const src of new Set(values.flatMap((v) => (["front", "middle", "back"] as Row[]).map((row) => voiceSrc(row, v[row]))))) void loadBuffer(src);

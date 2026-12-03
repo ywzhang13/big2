@@ -4,7 +4,7 @@
 // 冷卻以伺服器為準：成功照 cooldownMs、429 照 retryAfterMs 倒數；target_protected（對方剛被打過）不算自己的冷卻；
 // target_arranging（對方還在理牌，十三支）回「理牌中」。麻將這次不換，繼續用自己的 transport。
 import { mjFetch } from "@/lib/mahjong/clientAuth";
-import { isFxReady, isLightFx, type FxKind } from "@/lib/mahjong/fx/engine";
+import { isLightFx, type FxKind } from "@/lib/mahjong/fx/engine";
 import type { EffectEvent } from "../events";
 
 /** 伺服器的特效名稱 ↔ 前端的 */
@@ -13,17 +13,16 @@ const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "e
 
 export interface SocialFxMessage { id: string; kind: FxKind; from: number; to: number; fromId: string; fromName: string; toName: string }
 export type SendFxResult = { ok: true }
-  | { ok: false; reason: "loading" | "busy" | "cooldown" | "target_protected" | "target_arranging" | "no_target" | "failed" | "stale"; leftMs?: number };
+  | { ok: false; reason: "busy" | "cooldown" | "target_protected" | "target_arranging" | "no_target" | "failed" | "stale"; leftMs?: number };
 
 /** 送出要用的 IO（測試換成假的） */
-export type FxIO = { now(): number; post(url: string, body: object): Promise<{ status: number; body: Record<string, unknown> }>; ready(): boolean };
+export type FxIO = { now(): number; post(url: string, body: object): Promise<{ status: number; body: Record<string, unknown> }> };
 const browserIO: FxIO = {
   now: () => Date.now(),
   async post(url, body) {
     const r = await mjFetch(url, { method: "POST", body: JSON.stringify(body) });
     return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
   },
-  ready: isFxReady,
 };
 let io: FxIO = browserIO;
 
@@ -71,7 +70,6 @@ export async function sendSocialFx(kind: FxKind, toSeat: number | null): Promise
   const t = table;
   const to = t?.players.find((p) => p.seat === toSeat && p.seat !== t.mySeat)?.id;
   if (!t || !to) return { ok: false, reason: "no_target" };
-  if (!io.ready()) return { ok: false, reason: "loading" };
   const left = socialFxCooldownLeft(kind);
   if (left > 0) return { ok: false, reason: "cooldown", leftMs: left };
   if (sendingGen === gen) return { ok: false, reason: "busy" }; // 只擋同一個 session 上一則還在送（連點）

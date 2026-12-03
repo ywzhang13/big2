@@ -4,7 +4,7 @@
 //   ・送收（transport.ts）：送出網址由遊戲傳進來、多一個 target_arranging
 //   ・選單位置（place.ts）：位置由遊戲指定
 //   ・名牌錨點換成遊戲自己的鍵（下面 playSocialFx）
-export { FX_LABEL, abortFx, enqueueFx, isFxBusy, preloadFx, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
+export { FX_LABEL, abortFx, enqueueFx, isFxBusy, isFxReady, preloadFxGently, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
 export { bindFxBlockRoom, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/mahjong/fx/block";
 export { createFxMenu, type FxMenu } from "@/lib/mahjong/fx/menu";
 import { enqueueFx, type FxKind } from "@/lib/mahjong/fx/engine";

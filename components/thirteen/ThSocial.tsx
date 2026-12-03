@@ -21,7 +21,14 @@ import SocialChatDock, { type SocialDockLayout, type StackPlace } from "@/compon
 import SocialFxMenu from "@/components/social/SocialFxMenu";
 import { bindChatLog, setChatLogOpen } from "@/components/social/chatLog";
 import { useSocialChatFeed } from "@/components/social/useSocialChatFeed";
+import { preloadFxGently } from "@/lib/social/fx";
+import { preloadRevealFx } from "./ThRevealFx";
+import { preloadSfx } from "./sfx";
 import type { ThJoin } from "./useThirteenRoom";
+
+/** 丟道具素材理牌時就在背景載（老馬 2026-12-04：原本送出後才載，開始比牌時按鈕還是灰的）。
+ *  先後：牌面（preloadRevealFx 裡等）→ 亮牌圖 → 亮牌音效 → 丟道具素材，慢速網路下亮牌不會被丟道具擠到後面。載過了直接回來 */
+const preloadToss = () => preloadFxGently(preloadRevealFx().then(preloadSfx));
 
 export type ThSocialPhase = "table" | "arrange" | "result";
 export const CHAT_URL = "/api/thirteen/chat";
@@ -159,6 +166,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   const mySeat = join.seat;
   useSession(account ? { account, roomId: join.roomId, roomCode: join.code, myId: join.playerId, mySeat, chatUrl: CHAT_URL } : null);
   useSeatChannel(join);
+  useEffect(() => { void preloadToss(); }, []);
   useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: historyUrl(join.roomId) });
 
   const layout: SocialDockLayout = {
@@ -190,7 +198,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
         <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
-          keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} />
+          keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadToss} />
       )}
     </>
   );

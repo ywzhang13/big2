@@ -3,21 +3,25 @@
 //   ・點對方名牌（命中範圍至少 44×44，以名牌中心往外擴）→ 名牌旁跳出直排選單 → 點一下就丟。點自己沒反應；點選單外、4 秒沒操作、換局、卸載都收起
 //   ・遊戲說這家現在不能丟（例如十三支「理牌中」）：不開選單，名牌下方出現那句提示 1.8 秒
 //   ・選單最下面「關閉互動」：不播這位玩家丟給自己的特效，只在這一房有效
-//   ・收到的特效交給播放引擎；hold＝true 時（十三支牌型大字播放中）先排著，hold 結束再播。卸載（離開牌桌）時特效層整層清空；
+//   ・按了道具馬上有回饋（按鈕亮一下，不等伺服器）；素材還在載也收，先寫「已送出」，載好再播（老馬 2026-12-04）
+//   ・收到的特效交給播放引擎；hold＝true 時（十三支牌型大字播放中）、素材還沒載好時先排著，之後照順序一則一則補播。卸載（離開牌桌）時特效層整層清空；
 //     十三支換畫面不卸載、進結算只把 enabled 關掉，正在播的、排著的照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27）
 //   ・只有 LINE 登入、已入座的人能丟（enabled）；訪客看得到特效但不能丟
 // 特效層 pointer-events: none，不擋牌桌操作。互動音效音量、靜音跟著共用設定（usePrefs）
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { FX_ICON, FX_LABEL, MENU_ORDER, abortFx, bindFxBlockRoom, createFxMenu, playSocialFx, preloadFx, setFxBlocked, setFxLayer, setFxVolume, shouldPlayFx, unlockAudio, useFxBlocked, type FxKind } from "@/lib/social/fx";
+import { FX_ICON, FX_LABEL, MENU_ORDER, abortFx, bindFxBlockRoom, createFxMenu, isFxReady, playSocialFx, setFxBlocked, setFxLayer, setFxVolume, shouldPlayFx, unlockAudio, useFxBlocked, type FxKind } from "@/lib/social/fx";
 import { bindSocialFxTable, sendSocialFx, socialFxCooldownLeft, subscribeSocialFx, type SocialFxMessage } from "@/lib/social/fx/transport";
+import { createFxReplay } from "@/lib/social/fx/replay";
 import { noteUnderPlate, placeBesidePlate, type MenuPlacement, type SocialMenuPlace } from "@/lib/social/fx/place";
 import { rectOf, type Box } from "@/lib/social/anchors";
 import { fxGain, usePrefs } from "@/lib/mahjong/prefs";
 
 const MIN_HIT = 44;
 const NOTE_MS = 1800;
+/** 按下道具，按鈕亮多久 */
+const PRESSED_MS = 700;
 
-export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roomId, effectUrl, keyOf, placement, blockedReason, noteBelow, hold = false }: {
+export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roomId, effectUrl, keyOf, placement, blockedReason, noteBelow, hold = false, preload }: {
   players: { id: string; name: string; seat: number }[];
   mySeat: number;
   /** LINE 登入、已入座 */
@@ -38,22 +42,24 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
   noteBelow?: (seat: number) => Box | null;
   /** true＝先別播收到的特效（排著，false 時照順序播） */
   hold?: boolean;
+  /** 載丟道具素材（載過了直接回來；失敗回 false，再呼叫一次就重試） */
+  preload: () => Promise<boolean>;
 }) {
   const layerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menu] = useState(() => createFxMenu());
   const { target, note, now } = useSyncExternalStore(menu.subscribe, menu.get, menu.get);
   const [place, setPlace] = useState<(SocialMenuPlace & { seat: number }) | null>(null);
-  const [ready, setReady] = useState(false);
+  const [pressed, setPressed] = useState<{ kind: FxKind; n: number } | null>(null);
   const [deny, setDeny] = useState<{ seat: number; text: string } | null>(null);
   const denyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setFxLayer(layerRef.current);
-    void preloadFx().then((ok) => setReady(ok));
+    void preload();
     Object.values(FX_ICON).forEach((u) => { const i = new Image(); i.src = u; void i.decode().catch(() => {}); });
     return () => { abortFx(); setFxLayer(null); };
-  }, []);
+  }, [preload]);
   useEffect(() => {
     bindSocialFxTable(roomId ? { effectUrl, roomId, players: players.map((p) => ({ id: p.id, seat: p.seat })), mySeat } : null);
   }, [effectUrl, roomId, players, mySeat]);
@@ -69,24 +75,28 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
   useLayoutEffect(() => () => menu.reset(), [menu, hand, enabled]);
   useEffect(() => () => { if (denyTimer.current) clearTimeout(denyTimer.current); }, []);
 
-  // 收到特效：hold 時先排著
+  useEffect(() => {
+    if (!pressed) return;
+    const t = setTimeout(() => setPressed(null), PRESSED_MS);
+    return () => clearTimeout(t);
+  }, [pressed]);
+
+  // 收到特效：hold 時、素材還沒載好時先排著
   const holdRef = useRef(hold);
-  const pending = useRef<SocialFxMessage[]>([]);
   const keyRef = useRef(keyOf);
   useEffect(() => { holdRef.current = hold; keyRef.current = keyOf; }, [hold, keyOf]);
   useEffect(() => {
-    const play = (m: SocialFxMessage) => {
-      if (!shouldPlayFx(m, mySeat)) return; // 被關閉互動的玩家丟給我的：不播
-      const k = keyRef.current;
-      playSocialFx({ kind: m.kind, fromKey: k(m.from), toKey: k(m.to), meKey: k(mySeat) });
-    };
-    const off = subscribeSocialFx((m) => { if (holdRef.current) pending.current.push(m); else play(m); });
-    const t = setInterval(() => {
-      if (holdRef.current || !pending.current.length) return;
-      const list = pending.current; pending.current = [];
-      list.forEach(play);
-    }, 150);
-    return () => { off(); clearInterval(t); pending.current = []; };
+    const replay = createFxReplay<SocialFxMessage>({
+      canPlay: () => !holdRef.current && isFxReady(),
+      play: (m) => {
+        if (!shouldPlayFx(m, mySeat)) return; // 被關閉互動的玩家丟給我的：不播
+        const k = keyRef.current;
+        playSocialFx({ kind: m.kind, fromKey: k(m.from), toKey: k(m.to), meKey: k(mySeat) });
+      },
+    });
+    const off = subscribeSocialFx(replay.push);
+    const t = setInterval(replay.tick, 150);
+    return () => { off(); clearInterval(t); replay.clear(); };
   }, [mySeat]);
 
   // 點名牌：在 document 上判斷點到哪一家
@@ -139,12 +149,15 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
     unlockAudio();
     menu.touch();
     const same = menu.guard();
+    setPressed((p) => ({ kind, n: (p?.n ?? 0) + 1 }));
+    if (!isFxReady()) void preload().then((ok) => { if (!ok && same()) menu.flash("素材載入失敗"); }); // 之前載失敗的，按了再試一次
+    if (holdRef.current || !isFxReady()) menu.flash("已送出"); // 要等一下才播的先說收到了；被擋（冷卻、失敗）下面會換成原因
     const r = await sendSocialFx(kind, target);
     if (!same() || (!r.ok && r.reason === "stale")) return; // 舊 session 的結果：不出任何提示
     menu.touch();
     if (r.ok) return;
     const sec = Math.ceil((r.leftMs ?? 0) / 1000);
-    menu.flash(r.reason === "busy" ? "送出中…" : r.reason === "loading" ? "素材還在載入" : r.reason === "cooldown" ? `冷卻中，還要 ${sec} 秒`
+    menu.flash(r.reason === "busy" ? "送出中…" : r.reason === "cooldown" ? `冷卻中，還要 ${sec} 秒`
       : r.reason === "target_protected" ? `對方剛被打過，還要 ${sec} 秒` : r.reason === "target_arranging" ? "理牌中"
       : r.reason === "failed" ? "送出失敗" : "先選一位玩家");
   };
@@ -153,7 +166,7 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
   const blocked = useFxBlocked(who?.id);
   const pos = place && place.seat === target ? place : null;
   const open = enabled && target != null && target !== mySeat && !!who;
-  const tip = open ? note ?? (!ready ? "素材載入中…" : null) : null;
+  const tip = open ? note : null;
   const tipSeat = tip ? target : deny?.seat ?? null;
   const tipText = tip ?? deny?.text ?? null;
   const tipPlate = tipSeat != null ? rectOf(`[data-fx-seat="${keyOf(tipSeat)}"]`) : null;
@@ -169,7 +182,7 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
             {MENU_ORDER.map((k) => {
               const left = socialFxCooldownLeft(k, now);
               return (
-                <button type="button" key={k} data-fx-kind={k} disabled={!ready} onClick={() => fire(k)}>
+                <button type="button" key={k} data-fx-kind={k} data-fx-pressed={pressed?.kind === k ? pressed.n : undefined} onClick={() => fire(k)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={FX_ICON[k]} alt="" />
                   <span>{FX_LABEL[k]}</span>

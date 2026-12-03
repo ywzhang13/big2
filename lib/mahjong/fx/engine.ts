@@ -136,9 +136,9 @@ function ensureAudio(): boolean {
   } catch { return false; }
 }
 
-async function loadSounds() {
+async function loadSounds(names: readonly SoundKey[] = SOUNDS) {
   if (!ensureAudio()) return;
-  await Promise.all(SOUNDS.map(async (n) => {
+  await Promise.all(names.map(async (n) => {
     try {
       const ab = await fetch(`${BASE}s/${n}.mp3`).then((r) => r.arrayBuffer());
       BUF[n] = await AC!.decodeAudioData(ab);
@@ -451,6 +451,7 @@ export function playBigWin8Sound(url: string, zeroAt: number | null): () => void
 /** 進牌桌就呼叫：全部圖片解碼好、Lottie 跑過一次才算 ready（音效載不到不擋）。
  *  牌優先（老馬 2026-11-21）：等牌桌上的牌面、大頭照載完才開始下載（約 1.4MB 圖＋25 個音效），4G 下手牌才不會空白好幾秒 */
 export function preloadFx(): Promise<boolean> {
+  hurryGentle?.(); // 十三支的分批預載還沒跑完就進了麻將：剩下的照麻將的規則一次載完
   readyPromise ??= (async () => {
     try {
       await whenScreenImagesLoaded();
@@ -461,6 +462,65 @@ export function preloadFx(): Promise<boolean> {
       console.warn("[mj-fx] 素材載入失敗", e);
       readyPromise = null; // 下次再試
       return false;
+    }
+  })();
+  return readyPromise;
+}
+
+// ---------------- 分批預載（十三支理牌時用；老馬 2026-12-04） ----------------
+// 內容和 preloadFx 一樣、共用同一個「載好了沒」，只是排在 before（亮牌圖、亮牌音效）後面，一次一小批；
+// 每批之間等手指放開、瀏覽器有空才繼續，理牌拖牌不會被解碼卡到
+let hurryGentle: (() => void) | null = null;
+const GENTLE_IMGS = 3, GENTLE_SOUNDS = 5;
+/** 手指按著最多等多久（iPhone 手指按著的牌被移走時不會收到放開的事件，不能一直等） */
+const CALM_MAX_MS = 5000;
+let fingerDownAt: number | null = null;
+function watchFinger(): () => void {
+  const down = () => { fingerDownAt = performance.now(); }, up = () => { fingerDownAt = null; };
+  window.addEventListener("pointerdown", down, true);
+  window.addEventListener("pointerup", up, true);
+  window.addEventListener("pointercancel", up, true);
+  return () => {
+    fingerDownAt = null;
+    window.removeEventListener("pointerdown", down, true);
+    window.removeEventListener("pointerup", up, true);
+    window.removeEventListener("pointercancel", up, true);
+  };
+}
+const calm = () => new Promise<void>((done) => {
+  const check = () => {
+    if (fingerDownAt !== null && performance.now() - fingerDownAt < CALM_MAX_MS) setTimeout(check, 100);
+    else if (window.requestIdleCallback) window.requestIdleCallback(() => done(), { timeout: 500 });
+    else setTimeout(done, 50); // 舊 iPhone 沒有 requestIdleCallback
+  };
+  check();
+});
+const chunk = <T,>(list: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
+  readyPromise ??= (async () => {
+    let rush = false;
+    const rushed = new Promise<void>((r) => { hurryGentle = () => { rush = true; r(whenScreenImagesLoaded()); }; });
+    const unwatch = watchFinger();
+    try {
+      await Promise.race([before, rushed]);
+      const batches: (() => Promise<unknown>)[] = [
+        ...chunk(Object.keys(IMG) as ImgKey[], GENTLE_IMGS).map((ks) => () => Promise.all(ks.map(loadImg))),
+        loadEgg, loadClap,
+        ...chunk(SOUNDS, GENTLE_SOUNDS).map((ns) => () => loadSounds(ns)),
+      ];
+      while (batches.length) {
+        if (!rush) await Promise.race([calm(), rushed]);
+        await Promise.all(batches.splice(0, rush ? batches.length : 1).map((load) => load()));
+      }
+      ready = true;
+      return true;
+    } catch (e) {
+      console.warn("[fx] 素材載入失敗", e);
+      readyPromise = null; // 下次再試
+      return false;
+    } finally {
+      unwatch();
+      hurryGentle = null;
     }
   })();
   return readyPromise;

@@ -28,9 +28,9 @@ ok(/onSocial\?: \(s: \{ phase: "table" \| "result"; hold: boolean \}\) => void/.
 ok(/\(phase === "table" \|\| phase === "result"\) && \(/.test(social) && /enabled=\{!guest && !watching && phase === "table"\}/.test(social),
   "S7 結算時 SocialFxMenu 照樣掛著（正在播的、排隊的特效播完），只是 enabled＝false 不能丟");
 
-// 4. SocialFxMenu 本身的規則沒變：卸載才清特效層；enabled 關掉時收起選單；hold 結束才播排著的
+// 4. SocialFxMenu 本身的規則沒變：卸載才清特效層；enabled 關掉時收起選單；hold 結束、素材載好才播排著的（順序和不遺失見 _th-toss-smooth.ts）
 ok(/return \(\) => \{ abortFx\(\); setFxLayer\(null\); \};/.test(fx) && /useLayoutEffect\(\(\) => \(\) => menu\.reset\(\), \[menu, hand, enabled\]\)/.test(fx)
-  && /if \(holdRef\.current \|\| !pending\.current\.length\) return;/.test(fx), "S8 SocialFxMenu 規則照舊（麻將、大老二沒用它，行為不變）");
+  && /canPlay: \(\) => !holdRef\.current && isFxReady\(\)/.test(fx) && /replay\.clear\(\)/.test(fx), "S8 SocialFxMenu 規則照舊（麻將、大老二沒用它，行為不變）");
 
 console.log(results.join("\n"));
 const failed = results.filter((r) => r.startsWith("❌")).length;
