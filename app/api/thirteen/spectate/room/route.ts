@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     const counts = viewerCounts(rows, s.players.map((p) => p.id));
     const mine = rows.filter((r) => r.spectatorId === user.id);
     return json({ roomId: room!.id, code: room!.code, serverNow: now,
-      players: s.players.map((p) => ({ playerId: p.id, name: p.name, seat: p.seat,
+      players: s.players.map((p) => ({ playerId: p.id, name: p.name, avatarUrl: p.avatarUrl ?? null, seat: p.seat,
         ...spectateStatus(mine.find((r) => r.targetPlayerId === p.id), now), viewerCount: counts[p.id] })) });
   } catch (err) {
     console.error("[th-spectate] room", err instanceof Error ? err.message : err);

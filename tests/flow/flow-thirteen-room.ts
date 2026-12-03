@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { setupThirteenDb, setTotalHands } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
-import { loadRoomSpectate } from "../support/stub-spectate-store";
+import { failNext, loadRoomSpectate } from "../support/stub-spectate-store";
 import { POST as createRoute } from "../../app/api/thirteen/create/route";
 import { POST as joinRoute } from "../../app/api/thirteen/join/route";
 import { POST as startRoute } from "../support/thirteen-start-all"; // 開始＝房主發起＋其他三家同意（2026-11-20 起；確認本身見 flow-thirteen-start-confirm）
@@ -403,6 +403,64 @@ async function ageRoom(id: string, hours: number) {
   const gone = await get(spViewRoute, `roomId=${m2.roomId}&target=p3`, "watch");
   eq([r2.status, before, await roomN(m2.roomId), (await loadRoomSpectate(m2.roomId)).length, gone.status], [200, 1, 0, 0, 404],
     "P7 房間解散關掉：這房的觀戰申請和同意一起刪掉，觀戰畫面 404");
+
+  // 重新整理（重新讀狀態）就有四家的觀戰人數；查房帶大頭照。兩個回應都不多帶手牌、排法、帳號 id、觀戰者是誰
+  const PIC = "https://profile.line-scdn.net/p0", WATCH_PIC = "https://profile.line-scdn.net/watch";
+  const watch2 = "00000000-0000-4000-8000-0000000000ca";
+  tokens["tk-p0"].pictureUrl = PIC; tokens["tk-watch"].pictureUrl = WATCH_PIC;
+  tokens["tk-watch2"] = { id: watch2, displayName: "第二位觀戰", pictureUrl: null, isGuest: false };
+  const m3 = await newMatch();
+  const hands3: Card[][] = [];
+  for (const p of ["p0", "p1", "p2", "p3"]) hands3.push((await state(m3.roomId, p)).body.me.hand);
+  await submitAll(m3.roomId, ["p2"]); // 有一家已送出：排法也不能跟著出來
+  const players = ["p0", "p1", "p2", "p3"];
+  const counts = async () => (await Promise.all(players.map((p) => state(m3.roomId, p)))).map((r) => r.body.spectatorCounts);
+  const same = (c: Record<string, number>) => players.map(() => c);
+  const approve = async (who: string, target: string) => {
+    await post(spRequestRoute, { roomId: m3.roomId, targetPlayerId: target }, who);
+    const id = (await get(spManageRoute, `roomId=${m3.roomId}&playerId=${target}`, target)).body.pending[0].requestId as string;
+    const beforeOk = await counts();
+    await post(spRespondRoute, { roomId: m3.roomId, playerId: target, requestId: id, approve: true }, target);
+    return { id, beforeOk };
+  };
+  const c0 = await counts();
+  const a1 = await approve("watch", "p1");
+  const c1 = await counts();
+  const a2 = await approve("watch2", "p1");
+  const c2 = await counts();
+  const viewer = await state(m3.roomId, "watch", null); // 不帶 playerId（被同意的觀戰者）也帶
+  const own3 = await state(m3.roomId, "p0");
+  const room3 = await get(spRoomRoute, `code=${m3.code}`, "watch");
+  await post(spRevokeRoute, { roomId: m3.roomId, playerId: "p1", requestId: a1.id }, "p1");
+  const c3 = await counts();
+  await post(spRevokeRoute, { roomId: m3.roomId, playerId: "p1" }, "p1");
+  const c4 = await counts();
+  const none = { p0: 0, p1: 0, p2: 0, p3: 0 };
+  eq([c0, a1.beforeOk, c1, a2.beforeOk, c2, viewer.body.spectatorCounts, c3, c4],
+    [same(none), same(none), same({ ...none, p1: 1 }), same({ ...none, p1: 1 }), same({ ...none, p1: 2 }), { ...none, p1: 2 }, same({ ...none, p1: 1 }), same(none)],
+    "P8 狀態 API 帶四家的觀戰人數：四家各自重新整理都一樣；只申請不算，同意 +1、收回一位 -1、全部收回歸 0");
+
+  eq([room3.status, room3.body.players.map((p: { playerId: string; avatarUrl: unknown }) => [p.playerId, p.avatarUrl]), Object.keys(room3.body).sort(),
+    Object.keys(room3.body.players[0]).sort()],
+    [200, [["p0", PIC], ["p1", null], ["p2", null], ["p3", null]], ["code", "players", "roomId", "serverNow"], ["avatarUrl", "canRequest", "cooldownUntil", "expiresAt", "name", "playerId", "seat", "status", "viewerCount"]],
+    "P9 查房帶每位玩家的大頭照，沒有就是 null；除此之外欄位不變");
+
+  const others = (own: number) => hands3.filter((_, i) => i !== own).flat().map((c) => c.id);
+  const lucky = own3.body.luckyCard?.id;
+  const cardsIn = (x: unknown, cards: string[]) => { const t = JSON.stringify(x); return cards.filter((id) => id !== lucky && t.includes(`"${id}"`)); };
+  const secret = [...PIDS.map((_, i) => uid(i)), tokens["tk-watch"].id, watch2, "觀戰員", "第二位觀戰", WATCH_PIC, a1.id, a2.id];
+  const secretIn = (x: unknown) => secret.filter((v) => JSON.stringify(x).includes(v));
+  eq([cardsIn(own3.body, others(0)), cardsIn(viewer.body, hands3.flat().map((c) => c.id)), cardsIn(room3.body, hands3.flat().map((c) => c.id)),
+    secretIn(own3.body), secretIn(viewer.body), secretIn(room3.body)], [[], [], [], [], [], []],
+    "P10 亮牌前：玩家的狀態沒有別家的牌和排法，觀戰者的狀態、查房一張牌都沒有；三個回應都沒有帳號 id、觀戰者的名字／頭像／申請編號");
+
+  // 觀戰資料查不到：牌局照樣讀得到（不帶人數，前端保留原本的數字），不能讓整桌卡住
+  failNext.load = true;
+  const broken = await state(m3.roomId, "p0");
+  const back = await state(m3.roomId, "p0");
+  eq([broken.status, broken.body.me?.hand.length, "spectatorCounts" in broken.body, back.body.spectatorCounts], [200, hands3[0].length, false, none],
+    "P11 觀戰人數查詢失敗：狀態照樣 200、有自己的手牌，只是不帶 spectatorCounts；下一次讀就恢復");
+  tokens["tk-p0"].pictureUrl = null; tokens["tk-watch"].pictureUrl = null;
 }
 
 // ---------- H 我的對局紀錄 ----------
