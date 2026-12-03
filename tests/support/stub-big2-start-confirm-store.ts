@@ -15,10 +15,6 @@ export async function loadConfirmRoom(roomId: string) {
   return { id: b.room.id, code: b.room.code, status: b.room.status, host_id: x?.host_id ?? null, row_version: b.room.row_version ?? 0,
     start_confirm: x?.start_confirm ?? null, last_start_confirm: x?.last_start_confirm ?? null };
 }
-export async function saveSeatKeyHash(roomId: string, playerId: string, keyHash: string) {
-  await wait();
-  seatKeyHashes[`${roomId}:${playerId}`] = keyHash;
-}
 export async function loadSeatKeyHash(roomId: string, playerId: string) {
   await wait();
   return big2Rooms[roomId]?.players.some((p) => p.player_id === playerId) ? seatKeyHashes[`${roomId}:${playerId}`] ?? null : null;

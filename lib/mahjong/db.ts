@@ -1,7 +1,7 @@
 import { getSupabaseAdmin } from "../supabase-admin";
 import { MahjongGameState, Meld, PlayerState, WinFx } from "./gameState";
 import { Tile } from "./tiles";
-import { cacheGameState, getCachedGameState } from "./cache";
+import { cacheGameState, getCachedGameState, invalidateGameState } from "./cache";
 import { allHands, chiForbiddenBy, chiForbiddenKeys, eyeDiscardOptions, canDeclareTingNow, getAvailableActions, ownTurnActions } from "./gameLogic";
 import { opponentHands } from "./events";
 import { recordZimoWins } from "./donate/record";
@@ -245,31 +245,16 @@ export async function loadSeatsByUser(
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
-/** 等人階段退出用：房裡的座位，最早加入的在前（房主轉交給最早加入、還在房裡的人）。查詢失敗丟出 */
-export async function loadLobbySeats(roomId: string): Promise<(Pick<MjPlayer, "seat" | "player_id" | "user_id" | "name"> & { created_at: string })[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("mj_players")
-    .select("seat, player_id, user_id, name, created_at")
-    .eq("room_id", roomId)
-    .order("created_at", { ascending: true })
-    .order("seat", { ascending: true });
-  if (error) throw new Error(`查詢玩家失敗：${error.message}`);
-  return data ?? [];
-}
-
 /**
- * 等人階段退出的「先佔住房間」：只有房間還在等人、而且大廳狀態版本仍是 baseVersion 時才寫入
- * （版本 +1、需要時換房主）。同時有人按開局（開局也用版本做條件寫入）時只有一邊會成功，
- * 不會開出少一人的局。條件不成立丟 StateConflictError（呼叫端重讀再做一次）。
+ * 等人階段的條件寫入（開局確認用）：只有房間還在等人、而且大廳狀態版本仍是 baseVersion 時才寫入（版本 +1）。
+ * 條件不成立丟 StateConflictError（呼叫端重讀再做一次）。
  */
 export async function claimLobbyForLeave(
   roomId: string,
   baseVersion: number | undefined,
-  lobbyState: Record<string, unknown>,
-  newHostId?: string
+  lobbyState: Record<string, unknown>
 ): Promise<void> {
   const update: Record<string, unknown> = { game_state: { ...lobbyState, stateVersion: (baseVersion ?? 0) + 1 } };
-  if (newHostId) update.host_id = newHostId;
   let query = getSupabaseAdmin().from("mj_rooms").update(update).eq("id", roomId).eq("status", "waiting");
   query =
     baseVersion === undefined
@@ -295,27 +280,36 @@ export async function renameLobbyPlayer(roomId: string, playerId: string, name: 
   return r.result;
 }
 
-/** 離座：刪掉這個玩家的座位（等人階段退出用），回傳刪了幾筆 */
-export async function deletePlayer(roomId: string, playerId: string): Promise<number> {
-  const { data, error } = await getSupabaseAdmin().from("mj_players").delete().eq("room_id", roomId).eq("player_id", playerId).select("id");
-  if (error) throw new Error(`退出房間失敗：${error.message}`);
-  return data?.length ?? 0;
+export type MjJoinResult =
+  | { ok: true; rejoined: boolean; seat: number; player_id: string; player_count?: number }
+  | { error: "room_not_found" | "player_taken" | "started" | "kicked" | "full" };
+export type MjRemoveResult =
+  | { ok: true; closed: true; code: string; host_id: null; player_id: string; seat: number }
+  | { ok: true; closed: false; code: string; host_id: string | null; player_id: string; seat: number; player_count: number; missing_ids: string[] | null; game_state: MahjongGameState }
+  | { error: "not_in_room" | "game_in_progress" | "not_host" | "start_confirming" | "cannot_kick_self" | "target_not_in_room" };
+
+/** 入座（等人階段）：資料庫函式 mj_lobby_join（20261203_mj_lobby_seats.sql）鎖住房間那一列再檢查、坐下，和踢人、離開、開局不會交錯 */
+export async function lobbyJoin(roomId: string, playerId: string, name: string, userId: string): Promise<MjJoinResult> {
+  const { data, error } = await getSupabaseAdmin().rpc("mj_lobby_join", { p_room_id: roomId, p_player_id: playerId, p_name: name, p_user_id: userId });
+  if (error) throw new Error(`加入房間失敗：${error.message}`);
+  return data as MjJoinResult;
 }
 
-/** 坐下：座位或玩家 id 重複回 "duplicate"，其他錯誤丟出 */
-export async function insertPlayer(row: {
-  room_id: string;
-  player_id: string;
-  name: string;
-  seat: number;
-  user_id: string | null;
-}): Promise<"ok" | "duplicate"> {
-  const { error } = await getSupabaseAdmin().from("mj_players").insert(row);
-  if (error) {
-    if (error.code === "23505") return "duplicate";
-    throw new Error(`加入房間失敗：${error.message}`);
+/**
+ * 離座（等人階段）：資料庫函式 mj_lobby_remove 在同一個交易裡做完。targetPlayerId＝房主要踢的人；null＝自己離開。
+ * 搶鎖失敗（死結 40P01、序列化 40001、等鎖逾時 55P03）整筆取消、什麼都沒改 → 丟 StateConflictError，呼叫端可以直接重做。
+ */
+export async function lobbyRemove(roomId: string, userId: string, targetPlayerId: string | null): Promise<MjRemoveResult> {
+  const { data, error } = await getSupabaseAdmin().rpc("mj_lobby_remove", { p_room_id: roomId, p_user_id: userId, p_target_player_id: targetPlayerId });
+  if (error && ["40P01", "40001", "55P03"].includes(error.code)) throw new StateConflictError();
+  if (error) throw new Error(`退出房間失敗：${error.message}`);
+  const r = data as MjRemoveResult;
+  if ("ok" in r) {
+    // 等人階段版本變了，快取跟著換；房間刪了就清掉
+    if (r.closed) await invalidateGameState(roomId).catch(() => {});
+    else void cacheGameState(roomId, r.game_state).catch(() => {});
   }
-  return "ok";
+  return r;
 }
 
 // ---------------------------------------------------------------------------

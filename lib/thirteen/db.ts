@@ -166,7 +166,7 @@ export async function lobbyJoin(roomId: string, playerId: string, name: string, 
   return data as LobbyJoinResult;
 }
 export type LobbyLeaveResult =
-  | { ok: true; closed: boolean; host_id: string | null; player_id: string; seat: number; player_count?: number; state_version?: number }
+  | { ok: true; closed: boolean; host_id: string | null; player_id: string; seat: number; player_count?: number; state_version?: number; missing_ids?: string[] | null }
   | { error: "not_in_room" | "game_in_progress" };
 export async function lobbyLeave(roomId: string, userId: string): Promise<LobbyLeaveResult> {
   const { data, error } = await getSupabaseAdmin().rpc("th_lobby_leave", { p_room_id: roomId, p_user_id: userId });

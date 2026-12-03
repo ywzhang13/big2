@@ -1,5 +1,6 @@
 // 記憶體版 db：模擬 Postgres 的樂觀鎖。讀、寫都會 await 一段時間，讓同時送出的請求真的交錯。
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
+import { deleted } from "./stub-records-store"; // 刪房記在同一份清單（互相 import：只在函式裡用到，沒有載入順序問題）
 import { afterSave as replayAfter, beforeSave as replayBefore } from "../../lib/mahjong/replay/record";
 export const rooms: Record<string, { id: string; code: string; game_state: MahjongGameState; status?: string; host_id?: string | null; updated_at?: string }> = {};
 export const stats = { conflicts: 0, writes: 0 };
@@ -86,35 +87,71 @@ export async function loadSeatsByUser(userId: string) {
   }
   return out.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
-export async function insertPlayer(row: { room_id: string; player_id: string; name: string; seat: number; user_id: string | null }) {
+/** mj_lobby_join 的記憶體版：await 之後沒有 await＝等同資料庫鎖住房間的同一個交易 */
+export async function lobbyJoin(roomId: string, playerId: string, name: string, userId: string) {
   await wait();
-  const list = (seats[row.room_id] ??= []);
-  if (list.some((p) => p.seat === row.seat || p.player_id === row.player_id)) return "duplicate" as const;
-  list.push({ player_id: row.player_id, name: row.name, seat: row.seat, user_id: row.user_id });
-  return "ok" as const;
+  const r = rooms[roomId];
+  if (!r) return { error: "room_not_found" as const };
+  const list = (seats[roomId] ??= []);
+  const mine = list.find((p) => p.user_id === userId);
+  if (mine) return { ok: true as const, rejoined: true, seat: mine.seat, player_id: mine.player_id };
+  if (list.some((p) => p.player_id === playerId)) return { error: "player_taken" as const };
+  if ((r.status ?? "waiting") !== "waiting") return { error: "started" as const };
+  const gs = r.game_state as unknown as { kickedUserIds?: string[] } | null;
+  if (gs?.kickedUserIds?.includes(userId)) return { error: "kicked" as const };
+  if (list.length >= 4) return { error: "full" as const };
+  const seat = [0, 1, 2, 3].find((x) => !list.some((p) => p.seat === x))!;
+  list.push({ player_id: playerId, name, seat, user_id: userId });
+  return { ok: true as const, rejoined: false, seat, player_id: playerId, player_count: list.length };
 }
 // 純函式（不連資料庫），沿用真的版本：state 路由、開局廣播用（公開資訊不能含手牌）
 export { toPlayerGameState, toPublicGameState, toSpectatorGameState, hideConcealedKongs } from "../../lib/mahjong/db";
-// 等人階段退出（/api/mahjong/leave）：座位依加入順序（陣列順序＝created_at 先後）
-export async function loadLobbySeats(roomId: string) {
-  await wait();
-  return (seats[roomId] ?? []).map((p, i) => ({ ...p, created_at: String(i).padStart(6, "0") }));
-}
-/** 故障注入（審伯 2026-10-24 的補測）：claimError＞0 時丟一般錯誤；conflicts＞0 時丟版本衝突（每次減 1） */
+/** 離座的故障注入（審伯 2026-10-24 的補測）：claimError＞0 時丟一般錯誤；conflicts＞0 時丟衝突（資料庫搶鎖整筆取消；每次減 1） */
 export const leaveFaults = { claimError: 0, conflicts: 0 };
-/** 測試用（開局確認的交錯）：等人階段條件寫入判斷之前插進來的事（模擬另一台伺服器剛好寫入、時間經過） */
-export const lobbyHooks: { beforeClaim?: (roomId: string, lobby: Record<string, unknown>) => Promise<void> | void } = {};
-export async function claimLobbyForLeave(roomId: string, base: number | undefined, lobby: Record<string, unknown>, newHostId?: string) {
+/** mj_lobby_remove 的記憶體版（座位陣列順序＝加入先後）：await 之後沒有 await＝同一個交易，出錯就什麼都不改 */
+export async function lobbyRemove(roomId: string, userId: string, target: string | null) {
   await wait();
-  await lobbyHooks.beforeClaim?.(roomId, lobby);
   if (leaveFaults.claimError > 0) { leaveFaults.claimError--; throw new Error("模擬資料庫錯誤"); }
   if (leaveFaults.conflicts > 0) { leaveFaults.conflicts--; stats.conflicts++; throw new StateConflictError(); }
+  const r = rooms[roomId], list = seats[roomId] ?? [];
+  const me = list.find((p) => p.user_id === userId);
+  if (!r || !me) return { error: "not_in_room" as const };
+  if ((r.status ?? "waiting") !== "waiting") return { error: "game_in_progress" as const };
+  const gs = { ...((r.game_state as unknown as Record<string, unknown> | null) ?? {}) };
+  const sc = gs.startConfirm as { seatIds: string[]; readyIds: string[] } | null | undefined;
+  let gone = me;
+  if (target !== null) {
+    if (r.host_id !== me.player_id) return { error: "not_host" as const };
+    if (sc) return { error: "start_confirming" as const };
+    if (target === me.player_id) return { error: "cannot_kick_self" as const };
+    const t = list.find((p) => p.player_id === target);
+    if (!t) return { error: "target_not_in_room" as const };
+    gone = t;
+  }
+  list.splice(list.indexOf(gone), 1);
+  if (!list.length) {
+    delete rooms[roomId];
+    deleted.push({ game: "mahjong", roomId });
+    return { ok: true as const, closed: true as const, code: r.code, host_id: null, player_id: gone.player_id, seat: gone.seat };
+  }
+  if (r.host_id === gone.player_id) r.host_id = list[0].player_id;
+  const missing = sc ? sc.seatIds.filter((id) => !sc.readyIds.includes(id)) : null;
+  if (sc) { gs.startConfirm = null; gs.lastStartConfirm = { reason: "seats_changed", missingIds: missing, at: Date.now() }; }
+  if (target !== null && gone.user_id) gs.kickedUserIds = [...new Set([...((gs.kickedUserIds as string[] | undefined) ?? []), gone.user_id])];
+  gs.stateVersion = ((gs.stateVersion as number | undefined) ?? 0) + 1;
+  r.game_state = clone(gs) as unknown as MahjongGameState; stats.writes++;
+  return { ok: true as const, closed: false as const, code: r.code, host_id: r.host_id ?? null, player_id: gone.player_id, seat: gone.seat, player_count: list.length, missing_ids: missing, game_state: r.game_state };
+}
+/** 測試用（開局確認的交錯）：等人階段條件寫入判斷之前插進來的事（模擬另一台伺服器剛好寫入、時間經過） */
+export const lobbyHooks: { beforeClaim?: (roomId: string, lobby: Record<string, unknown>) => Promise<void> | void } = {};
+export async function claimLobbyForLeave(roomId: string, base: number | undefined, lobby: Record<string, unknown>) {
+  await wait();
+  await lobbyHooks.beforeClaim?.(roomId, lobby);
   const r = rooms[roomId];
   const cur = (r?.game_state as unknown as { stateVersion?: number } | null)?.stateVersion;
   if (!r || (r.status ?? "waiting") !== "waiting" || cur !== base) { stats.conflicts++; throw new StateConflictError(); }
   lobby.stateVersion = (base ?? 0) + 1;
   r.game_state = clone(lobby) as unknown as MahjongGameState; stats.writes++;
-  if (newHostId) r.host_id = newHostId;
 }
 /** mj_lobby_rename 的記憶體版：await 之後沒有 await＝等同資料庫鎖住房間的同一個交易 */
 export async function renameLobbyPlayer(roomId: string, playerId: string, name: string) {
@@ -130,12 +167,4 @@ export async function renameLobbyPlayer(roomId: string, playerId: string, name: 
   r.game_state = { ...gs, stateVersion: ((gs.stateVersion as number | undefined) ?? 0) + 1 } as unknown as MahjongGameState;
   stats.writes++;
   return "renamed";
-}
-export async function deletePlayer(roomId: string, playerId: string) {
-  await wait();
-  const list = seats[roomId] ?? [];
-  const i = list.findIndex((p) => p.player_id === playerId);
-  if (i < 0) return 0;
-  list.splice(i, 1);
-  return 1;
 }

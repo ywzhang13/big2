@@ -3,24 +3,28 @@
 // 牌局欄位（current_turn 等）測試直接寫在 big2Rooms[id].room 上，沒寫就是 null。
 import { big2Rooms } from "./stub-records-store";
 import { extra } from "./stub-big2-leave-store";
+import { seatKeyHashes } from "./stub-big2-start-confirm-store";
 const wait = () => new Promise((r) => setTimeout(r, 2));
 const byCode = (code: string) => Object.values(big2Rooms).find((b) => b.room.code === code);
 export async function findRoomByCode(code: string) {
   await wait();
   const b = byCode(code);
-  return b ? { id: b.room.id, code: b.room.code, status: b.room.status, kicked_ids: extra[b.room.id]?.kicked_ids ?? [] } : null;
+  return b ? { id: b.room.id, code: b.room.code, status: b.room.status } : null;
 }
-export async function loadSeats(roomId: string) {
+/** big2_lobby_join 的記憶體版：await 之後沒有 await＝等同資料庫鎖住房間的同一個交易 */
+export async function lobbyJoin(roomId: string, playerId: string, name: string, keyHash: string) {
   await wait();
-  return [...(big2Rooms[roomId]?.players ?? [])].sort((a, b) => a.seat - b.seat).map((p) => ({ seat: p.seat, player_id: p.player_id }));
-}
-export async function insertSeat(row: { room_id: string; player_id: string; name: string; seat: number }) {
-  await wait();
-  const list = big2Rooms[row.room_id]?.players;
-  if (!list) return { code: "23503" };
-  if (list.some((p) => p.seat === row.seat || p.player_id === row.player_id)) return { code: "23505" };
-  list.push({ player_id: row.player_id, name: row.name, seat: row.seat, hand: [] });
-  return null;
+  const b = big2Rooms[roomId];
+  if (!b) return { error: "room_not_found" as const };
+  const mine = b.players.find((p) => p.player_id === playerId);
+  if (mine) return { ok: true as const, rejoined: true as const, seat: mine.seat };
+  if (b.room.status !== "waiting") return { error: "started" as const };
+  if (extra[roomId]?.kicked_ids?.includes(playerId)) return { error: "kicked" as const };
+  if (b.players.length >= 4) return { error: "full" as const };
+  seatKeyHashes[`${roomId}:${playerId}`] = keyHash;
+  const seat = [0, 1, 2, 3].find((x) => !b.players.some((p) => p.seat === x))!;
+  b.players.push({ player_id: playerId, name, seat, hand: [] });
+  return { ok: true as const, rejoined: false as const, seat, player_count: b.players.length };
 }
 export async function loadRoomState(roomId: string) {
   await wait();

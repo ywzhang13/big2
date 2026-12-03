@@ -26,9 +26,7 @@ export async function dealAndStart(
 
   // Get players ordered by seat
   const players = await loadSeatedPlayers(roomId);
-  if (players.length !== 4) {
-    throw new Error("無法取得玩家資料");
-  }
+  if (players.length !== 4) return false; // 讀完版本之後剛好有人離開：不開局（呼叫端回 409，不是伺服器錯誤）
 
   // Deal cards
   const hands = deal();
