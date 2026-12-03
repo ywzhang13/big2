@@ -4,6 +4,7 @@
 //   ・理牌中目標還沒送出 → 409 target_arranging（伺服器擋，不只靠前端不開選單）
 //   ・冷卻表 mj_effect_take 直接共用（room_id 沒限定麻將房）：發送者同組冷卻中 429 cooldown、目標在重組保護期 429 target_protected（附 retryAfterMs）
 //   ・成功 → 廣播 mj_effect 到同桌四人各自的座位頻道＋已同意觀戰者各自的觀戰頻道（和聊天一樣，公開頻道收不到）；回 { ok, effect, cooldownMs }。不入庫
+//   ・整場最後一局亮牌就關房：到比牌動畫播完（伺服器的 settleAt＋3 秒）之前照樣能丟，規則、冷卻、頻道都一樣；時間過了、解散等其他關房 → 404 room_not_found
 //   ・「關閉互動」只記在收件人自己的分頁、不通知伺服器（設計如此），由前端收到時不播
 import { randomUUID } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
@@ -13,7 +14,7 @@ import { approvedSpectators } from "@/lib/mahjong/chat/send";
 import { EFFECT_GROUP, GROUP_COOLDOWN_MS, isEffect } from "@/lib/mahjong/effects/rules";
 import { takeEffect } from "@/lib/mahjong/effects/store";
 import { loadRoom } from "@/lib/thirteen/db";
-import { chatMembers, fail, json, privateChannel } from "@/lib/thirteen/server";
+import { chatMembers, fail, json, lastHandMembers, privateChannel } from "@/lib/thirteen/server";
 
 export async function POST(request: Request) {
   try {
@@ -32,8 +33,12 @@ async function handle(request: Request): Promise<Response> {
 
   const user = await getAuthUser(request);
   if (!user) return fail(401, "not_logged_in");
-  const room = await chatMembers(body.roomId);
-  if (room instanceof Response) return room;
+  let room = await chatMembers(body.roomId);
+  if (room instanceof Response) {
+    const last = room.status === 404 ? await lastHandMembers(body.roomId as string) : null;
+    if (!last) return room;
+    room = last;
+  }
   const me = room.members.find((m) => m.userId && m.userId === user.id);
   if (!me) return fail(403, "not_in_room");
   if (body.playerId !== undefined && body.playerId !== me.playerId) return fail(403, "not_your_seat");
@@ -46,7 +51,9 @@ async function handle(request: Request): Promise<Response> {
   if (target.playerId === me.playerId) return fail(400, "cannot_target_self");
 
   // 理牌中：目標還沒送出三墩就不能丟（伺服器擋）
-  const gs = (await loadRoom(room.id))?.game_state;
+  const live = await loadRoom(room.id);
+  if (!live && !(await lastHandMembers(room.id))) return fail(404, "room_not_found"); // 上面讀完之後才關的房也照同一個規則
+  const gs = live?.game_state;
   if (gs?.phase === "arranging" && !gs.players?.find((p) => p.id === target.playerId)?.arrangement) {
     return fail(409, "target_arranging", undefined, { reason: "target_arranging" });
   }
