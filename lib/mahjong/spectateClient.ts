@@ -7,13 +7,17 @@ import { safeHand } from "./handOrder";
 import type { Meld } from "@/lib/mahjong/gameState";
 import { mjFetch } from "./clientAuth";
 
+/** 哪一款遊戲的觀戰 API（十三支 2026-12-03 起共用這支；格式一樣，只有網址不同）。不給＝麻將 */
+export type SpectateGame = "mahjong" | "thirteen";
+
 export type SpectateStatus = "available" | "pending" | "approved" | "rejected" | "revoked" | "expired";
 
 /** 3.1 的一位玩家（照座位 0～3 排） */
 export interface SpectateTarget {
   playerId: string;
   name: string;
-  avatarUrl: string | null;
+  /** 十三支的 room 沒有給（顯示名字第一個字） */
+  avatarUrl?: string | null;
   seat: number;
   status: SpectateStatus;
   /** pending：申請失效的時間（伺服器毫秒） */
@@ -73,14 +77,14 @@ export function lookupError(code: string): SpectateLookupError {
 }
 
 /** 3.1 查房、列出玩家與申請狀態 */
-export async function lookupRoom(code: string): Promise<{ ok: true; data: SpectateRoom } | { ok: false; error: SpectateLookupError }> {
-  const r = await call<SpectateRoom>("GET", `/api/mahjong/spectate/room?code=${encodeURIComponent(code)}`);
+export async function lookupRoom(code: string, game: SpectateGame = "mahjong"): Promise<{ ok: true; data: SpectateRoom } | { ok: false; error: SpectateLookupError }> {
+  const r = await call<SpectateRoom>("GET", `/api/${game}/spectate/room?code=${encodeURIComponent(code)}`);
   return r.ok ? r : { ok: false, error: lookupError(r.error) };
 }
 
 /** 3.2 申請觀戰；失敗時 error＝already_pending／already_approved／cooldown（附 cooldownUntil）… */
-export function requestSpectate(roomId: string, targetPlayerId: string) {
-  return call<{ status: "pending"; expiresAt: number; serverNow: number }>("POST", "/api/mahjong/spectate/request", { roomId, targetPlayerId });
+export function requestSpectate(roomId: string, targetPlayerId: string, game: SpectateGame = "mahjong") {
+  return call<{ status: "pending"; expiresAt: number; serverNow: number }>("POST", `/api/${game}/spectate/request`, { roomId, targetPlayerId });
 }
 
 interface ServerPlayer { id: string; name: string; seat: number; tileCount: number; revealed: Meld[]; flowers: Tile[]; discards: Tile[]; isDealer: boolean; winFx?: MjPlayer["winFx"]; avatarUrl?: string | null }
@@ -102,8 +106,8 @@ export interface SpectateViewResponse {
 }
 
 /** 3.3 看某位已同意玩家的視角；沒同意或已收回＝403 not_approved，房間結束＝404／410 */
-export function fetchView(roomId: string, targetPlayerId: string) {
-  return call<SpectateViewResponse>("GET", `/api/mahjong/spectate/view?roomId=${encodeURIComponent(roomId)}&target=${encodeURIComponent(targetPlayerId)}`);
+export function fetchView<T = SpectateViewResponse>(roomId: string, targetPlayerId: string, game: SpectateGame = "mahjong") {
+  return call<T>("GET", `/api/${game}/spectate/view?roomId=${encodeURIComponent(roomId)}&target=${encodeURIComponent(targetPlayerId)}`);
 }
 
 /** 伺服器的牌局狀態 → 牌桌元件用的形狀（同 hooks/useMahjong.ts fetchState 的換算，只取觀戰需要的欄位）；prevFocus：中間那張大牌沿用上一次的 */
@@ -152,18 +156,18 @@ export function toSpectateView(r: SpectateViewResponse, prevFocus: SpectateView[
 }
 
 /** 4.1 觀戰管理清單（座位本人） */
-export function fetchManage(roomId: string, playerId: string) {
-  return call<SpectateManageInfo>("GET", `/api/mahjong/spectate/manage?roomId=${encodeURIComponent(roomId)}&playerId=${encodeURIComponent(playerId)}`);
+export function fetchManage(roomId: string, playerId: string, game: SpectateGame = "mahjong") {
+  return call<SpectateManageInfo>("GET", `/api/${game}/spectate/manage?roomId=${encodeURIComponent(roomId)}&playerId=${encodeURIComponent(playerId)}`);
 }
 
 /** 4.2 同意／拒絕；409 not_pending＝已過期或已處理 */
-export function respondSpectate(roomId: string, playerId: string, requestId: string, approve: boolean) {
-  return call<{ status: "approved" | "rejected" }>("POST", "/api/mahjong/spectate/respond", { roomId, playerId, requestId, approve });
+export function respondSpectate(roomId: string, playerId: string, requestId: string, approve: boolean, game: SpectateGame = "mahjong") {
+  return call<{ status: "approved" | "rejected" }>("POST", `/api/${game}/spectate/respond`, { roomId, playerId, requestId, approve });
 }
 
 /** 4.3 收回；requestId 不給＝收回全部 */
-export function revokeSpectate(roomId: string, playerId: string, requestId?: string) {
-  return call<{ revoked: number }>("POST", "/api/mahjong/spectate/revoke", { roomId, playerId, ...(requestId ? { requestId } : {}) });
+export function revokeSpectate(roomId: string, playerId: string, requestId?: string, game: SpectateGame = "mahjong") {
+  return call<{ revoked: number }>("POST", `/api/${game}/spectate/revoke`, { roomId, playerId, ...(requestId ? { requestId } : {}) });
 }
 
 /** 伺服器時間差（伺服器 − 本機，毫秒）：每次收到 serverNow 就更新，倒數一律用「本機現在＋時間差」換成伺服器時間 */

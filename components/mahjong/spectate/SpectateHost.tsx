@@ -4,11 +4,11 @@
 //   ・觀戰管理：牌桌選單「觀戰管理・n 人」打開，可單筆或全部收回，收回前先確認
 // 清單用 useSpectateManage 抓（進牌桌時、收到 mj_spectate_request／mj_spectators 時、分頁回前景時；2026-11-01 起不再每 5 秒輪詢，見 lib/mahjong/spectate/manageSync.ts）
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clockSkew, fetchManage, respondSpectate, revokeSpectate, secondsLeft, type SpectateManageInfo } from "@/lib/mahjong/spectateClient";
+import { clockSkew, fetchManage, respondSpectate, revokeSpectate, secondsLeft, type SpectateGame, type SpectateManageInfo } from "@/lib/mahjong/spectateClient";
 import { browserManageSyncEnv, startManageSync } from "@/lib/mahjong/spectate/manageSync";
 import "./spectate.css";
 
-export function SpxAvatar({ url, name, large }: { url: string | null; name: string; large?: boolean }) {
+export function SpxAvatar({ url, name, large }: { url?: string | null; name: string; large?: boolean }) {
   const [broken, setBroken] = useState(false);
   return (
     <span className={`spx-av${large ? " l" : ""}`} aria-hidden>
@@ -41,26 +41,28 @@ export function SpxToast({ text, assertive }: { text: string | null; assertive?:
 }
 
 /** 被觀戰的玩家本人的觀戰清單（申請中、已同意）。active＝牌局進行中、本人有座位；tick 變了（收到觀戰事件）就重抓；不輪詢 */
-export function useSpectateManage(roomId: string, playerId: string, tick: number | undefined, active: boolean) {
+export function useSpectateManage(roomId: string, playerId: string, tick: number | undefined, active: boolean, game: SpectateGame = "mahjong") {
   const [info, setInfo] = useState<SpectateManageInfo | null>(null);
   const reload = useCallback(async () => {
     if (!active || !roomId || !playerId) return;
-    const r = await fetchManage(roomId, playerId);
+    const r = await fetchManage(roomId, playerId, game);
     if (r.ok) setInfo(r.data);
-  }, [roomId, playerId, active]);
+  }, [roomId, playerId, active, game]);
   useEffect(() => {
     if (!active || !roomId || !playerId) return;
     let alive = true;
-    const load = () => { void fetchManage(roomId, playerId).then((r) => { if (alive && r.ok) setInfo(r.data); }); };
+    const load = () => { void fetchManage(roomId, playerId, game).then((r) => { if (alive && r.ok) setInfo(r.data); }); };
     const stop = startManageSync(load, browserManageSyncEnv);
     return () => { alive = false; stop(); };
-  }, [active, roomId, playerId, tick]);
+  }, [active, roomId, playerId, tick, game]);
   return { info: active ? info : null, reload };
 }
 
-/** 申請卡（牌桌上，非阻斷） */
-export function SpectateRequestCard({ info, roomId, playerId, desk, onChanged }: {
+/** 申請卡（牌桌上，非阻斷）。compact＝十三支的小條（小宜〈觀戰-麻將換風格與十三支觀戰〉6-6）：沒有「看得到手牌」的提醒，
+ *  位置和大小由 compact 這個 class 決定（components/thirteen/thWatch.css） */
+export function SpectateRequestCard({ info, roomId, playerId, desk, onChanged, game = "mahjong", compact }: {
   info: SpectateManageInfo | null; roomId: string; playerId: string; desk: boolean; onChanged: () => void;
+  game?: SpectateGame; compact?: string;
 }) {
   const skew = clockSkew(info?.serverNow);
   const [busy, setBusy] = useState(false);
@@ -82,7 +84,7 @@ export function SpectateRequestCard({ info, roomId, playerId, desk, onChanged }:
   if (!req) return <SpxToast text={toast} />;
   const answer = async (approve: boolean) => {
     setBusy(true);
-    const r = await respondSpectate(roomId, playerId, req.requestId, approve);
+    const r = await respondSpectate(roomId, playerId, req.requestId, approve, game);
     setBusy(false);
     if (r.ok) { setDone((d) => [...d, req.requestId]); onChanged(); }
     else if (r.error === "not_pending") { setDone((d) => [...d, req.requestId]); flash(`${req.name}的申請已失效`); onChanged(); }
@@ -90,6 +92,25 @@ export function SpectateRequestCard({ info, roomId, playerId, desk, onChanged }:
   };
   // 讀屏只在 10 秒、5 秒時更新說明，不每秒播報
   const ariaLeft = left <= 5 ? 5 : left <= 10 ? 10 : null;
+  if (compact) {
+    return (
+      <>
+        <section className={`spx ${compact}`} role="region" aria-label="觀戰申請" data-spectate-request={req.requestId}>
+          <SpxAvatar url={req.avatarUrl} name={req.name} />
+          <div className="who">
+            <b>{req.name}</b>
+            <span aria-hidden>想觀戰・{left} 秒</span>
+            <span className="sr-only">想觀戰{ariaLeft ? `，申請剩 ${ariaLeft} 秒` : ""}</span>
+          </div>
+          <div className="acts">
+            <button type="button" className="spx-btn danger" disabled={busy} onClick={() => answer(false)} data-spectate-reject>拒絕</button>
+            <button type="button" className="spx-btn primary" disabled={busy} onClick={() => answer(true)} data-spectate-approve>同意</button>
+          </div>
+        </section>
+        <SpxToast text={toast} />
+      </>
+    );
+  }
   return (
     <>
       <section className={`spx spx-req${desk ? " d" : ""}`} role="region" aria-label="觀戰申請" data-spectate-request={req.requestId}>
@@ -115,9 +136,10 @@ export function SpectateRequestCard({ info, roomId, playerId, desk, onChanged }:
   );
 }
 
-/** 觀戰管理（從牌桌選單打開）：看誰在觀戰、單筆或全部收回 */
-export function SpectateManage({ info, roomId, playerId, onClose, onChanged }: {
+/** 觀戰管理（從牌桌選單打開）：看誰在觀戰、單筆或全部收回。what＝對方在看什麼（十三支看不到手牌，是「你的座位」） */
+export function SpectateManage({ info, roomId, playerId, onClose, onChanged, game = "mahjong", what = "你的視角" }: {
   info: SpectateManageInfo | null; roomId: string; playerId: string; onClose: () => void; onChanged: () => void;
+  game?: SpectateGame; what?: string;
 }) {
   const viewers = info?.approved ?? [];
   const [confirm, setConfirm] = useState<{ requestId?: string; name: string } | null>(null);
@@ -126,7 +148,7 @@ export function SpectateManage({ info, roomId, playerId, onClose, onChanged }: {
   const revoke = async () => {
     if (!confirm) return;
     setBusy(true);
-    const r = await revokeSpectate(roomId, playerId, confirm.requestId);
+    const r = await revokeSpectate(roomId, playerId, confirm.requestId, game);
     setBusy(false);
     const text = r.ok ? (confirm.requestId ? `已收回${confirm.name}的觀戰權限` : "已收回全部觀戰權限") : "收回失敗，請再試一次";
     setConfirm(null);
@@ -139,8 +161,8 @@ export function SpectateManage({ info, roomId, playerId, onClose, onChanged }: {
       <div className="spx-manage-mask" onClick={onClose} />
       <div className="spx spx-manage" role="dialog" aria-label="觀戰管理" data-spectate-manage>
         <h3>觀戰管理・{viewers.length} 人</h3>
-        {!confirm && <div className="note">收回後，對方會立即離開你的視角。</div>}
-        {viewers.length === 0 && <div className="note">目前沒有人在觀戰你的視角。</div>}
+        {!confirm && <div className="note">收回後，對方會立即離開{what}。</div>}
+        {viewers.length === 0 && <div className="note">目前沒有人在觀戰{what}。</div>}
         {/* 人多時只捲名單，底下的按鈕、確認一直看得到 */}
         <div className="list">{viewers.map((v) => (
           <div className="row" key={v.requestId}>
@@ -151,7 +173,7 @@ export function SpectateManage({ info, roomId, playerId, onClose, onChanged }: {
         ))}</div>
         {confirm && (
           <div className="confirm" role="alert">
-            {confirm.requestId ? `收回${confirm.name}？` : "收回全部觀戰者？"}收回後，對方會立即離開你的視角。
+            {confirm.requestId ? `收回${confirm.name}？` : "收回全部觀戰者？"}收回後，對方會立即離開{what}。
             <div className="foot">
               <button type="button" className="spx-btn" onClick={() => setConfirm(null)}>取消</button>
               <button type="button" className="spx-btn danger" disabled={busy} onClick={revoke} data-spectate-revoke-confirm>確定收回</button>
