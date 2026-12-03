@@ -5,7 +5,7 @@
   "description": "四人線上台灣十六張麻將",
   "lang": "zh-TW",
   "start_url": "/mahjong",
-  "scope": "/mahjong",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0f2a1a",
   "theme_color": "#0f2a1a",
