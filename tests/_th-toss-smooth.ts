@@ -66,7 +66,7 @@ const { createFxReplay, REPLAY_GAP_MS } = await import("../lib/social/fx/replay"
 {
   let t = 0, can = false, busyUntil = 0;
   const out: { id: number; at: number }[] = [];
-  const r = createFxReplay<{ kind: FxKind; id: number }>({ canPlay: () => can, now: () => t, busy: () => t < busyUntil, play: (m) => { out.push({ id: m.id, at: t }); busyUntil = Math.max(busyUntil, t + 1800); } });
+  const r = createFxReplay<{ kind: FxKind; id: number }>({ canPlay: () => can, now: () => t, busy: () => t < busyUntil, room: () => true, play: (m) => { out.push({ id: m.id, at: t }); busyUntil = Math.max(busyUntil, t + 1800); } });
   const kinds: FxKind[] = ["love", "cash", "egg", "clap", "love", "water", "punch", "cash"];
   kinds.forEach((kind, id) => r.push({ kind, id }));
   for (; t < 5000; t += 150) r.tick();

@@ -74,10 +74,11 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-async function loadImg(k: ImgKey) {
-  const blob = await fetch(BASE + IMG[k]).then((r) => { if (!r.ok) throw new Error(IMG[k]); return r.blob(); });
+/* 下面幾支載入都「載好才放進去、已經有就不動」：分批預載逾時後會重試，舊的那次晚到不能蓋掉正在用的圖 */
+async function loadImg(k: ImgKey, signal?: AbortSignal) {
+  if (MASTER[k]) return;
+  const blob = await fetch(BASE + IMG[k], { signal }).then((r) => { if (!r.ok) throw new Error(IMG[k]); return r.blob(); });
   const url = URL.createObjectURL(blob);
-  URL_OF[k] = url;
   const list: HTMLImageElement[] = [];
   for (let n = 0; n < (COPIES[k] ?? 2); n++) {
     const i = new Image();
@@ -86,16 +87,18 @@ async function loadImg(k: ImgKey) {
     await i.decode();
     list.push(i);
   }
+  if (MASTER[k]) return URL.revokeObjectURL(url);
+  URL_OF[k] = url;
   MASTER[k] = list;
   POOL[k] = list.slice();
 }
 
-async function loadEgg() {
+async function loadEgg(signal?: AbortSignal) {
+  if (eggLottie) return;
   if (!(window as unknown as { lottie?: LottieLib }).lottie) await loadScript(BASE + "lottie_light.min.js");
   lottie = (window as unknown as { lottie: LottieLib }).lottie;
-  const txt = await fetch(BASE + "lottie-egg-broken.json").then((r) => r.text());
+  const txt = await fetch(BASE + "lottie-egg-broken.json", { signal }).then((r) => r.text());
   const j = JSON.parse(txt) as { w: number; h: number; fr: number; op: number };
-  eggLottie = { txt, w: j.w, h: j.h, fr: j.fr, op: j.op };
   // 先在畫面外跑一次，讓動畫裡內嵌的圖先解碼
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;left:-9999px;top:0;width:40px;height:40px";
@@ -106,16 +109,18 @@ async function loadEgg() {
   await new Promise((r) => setTimeout(r, 200));
   a.destroy();
   box.remove();
+  eggLottie ??= { txt, w: j.w, h: j.h, fr: j.fr, op: j.op };
 }
 
-async function loadClap() {
-  const blob = await fetch(BASE + "clap-anim.webp").then((r) => { if (!r.ok) throw new Error("clap-anim.webp"); return r.blob(); });
-  clapAnim = blob;
+async function loadClap(signal?: AbortSignal) {
+  if (clapAnim) return;
+  const blob = await fetch(BASE + "clap-anim.webp", { signal }).then((r) => { if (!r.ok) throw new Error("clap-anim.webp"); return r.blob(); });
   // 先解碼一次，第一次播不會等
   const u = URL.createObjectURL(blob), i = new Image();
   i.src = u;
   await i.decode().catch(() => {});
   URL.revokeObjectURL(u);
+  clapAnim ??= blob;
 }
 
 /** 建 AudioContext 和總出口（總音量 → 壓縮器 → 喇叭）；特效音效和配音共用。建不起來回 false */
@@ -136,11 +141,12 @@ function ensureAudio(): boolean {
   } catch { return false; }
 }
 
-async function loadSounds(names: readonly SoundKey[] = SOUNDS) {
+async function loadSounds(names: readonly SoundKey[] = SOUNDS, signal?: AbortSignal) {
   if (!ensureAudio()) return;
   await Promise.all(names.map(async (n) => {
+    if (BUF[n]) return;
     try {
-      const ab = await fetch(`${BASE}s/${n}.mp3`).then((r) => r.arrayBuffer());
+      const ab = await fetch(`${BASE}s/${n}.mp3`, { signal }).then((r) => r.arrayBuffer());
       BUF[n] = await AC!.decodeAudioData(ab);
     } catch { /* 這個音效載不到就安靜，動畫照播 */ }
   }));
@@ -452,24 +458,35 @@ export function playBigWin8Sound(url: string, zeroAt: number | null): () => void
  *  牌優先（老馬 2026-11-21）：等牌桌上的牌面、大頭照載完才開始下載（約 1.4MB 圖＋25 個音效），4G 下手牌才不會空白好幾秒 */
 export function preloadFx(): Promise<boolean> {
   hurryGentle?.(); // 十三支的分批預載還沒跑完就進了麻將：剩下的照麻將的規則一次載完
-  readyPromise ??= (async () => {
+  if (readyPromise) return readyPromise;
+  let mine: Promise<boolean> | null = null;
+  mine = (async () => {
     try {
       await whenScreenImagesLoaded();
-      await Promise.all([...(Object.keys(IMG) as ImgKey[]).map(loadImg), loadEgg(), loadClap(), loadSounds()]);
+      await Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadEgg(), loadClap(), loadSounds()]);
       ready = true;
       return true;
     } catch (e) {
       console.warn("[mj-fx] 素材載入失敗", e);
-      readyPromise = null; // 下次再試
+      if (readyPromise === mine) readyPromise = null; // 下次再試
       return false;
     }
   })();
-  return readyPromise;
+  readyPromise = mine;
+  return mine;
 }
 
 // ---------------- 分批預載（十三支理牌時用；老馬 2026-12-04） ----------------
 // 內容和 preloadFx 一樣、共用同一個「載好了沒」，只是排在 before（亮牌圖、亮牌音效）後面，一次一小批；
-// 每批之間等手指放開、瀏覽器有空才繼續，理牌拖牌不會被解碼卡到
+// 每批之間等手指放開、瀏覽器有空才繼續，理牌拖牌不會被解碼卡到。
+// 每一段等待都有上限（審伯 2026-12-04 R3）：前面的亮牌圖、音效卡住就不等了；一批圖卡住就放棄（中斷請求）、回 false，再呼叫會重試，已經載好的不重抓
+/** 亮牌圖、亮牌音效最多等多久（慢速 4G 約 44 秒才全部載完，最後幾張是比牌後段才用的） */
+export const BEFORE_MAX_MS = 40_000;
+/** 一批丟道具素材最多等多久 */
+export const BATCH_MAX_MS = 30_000;
+/** 圖都好了之後，音效最多再等多久 */
+export const SOUNDS_WAIT_MS = 10_000;
+let beforeGaveUp = false; // 前面的等到上限過一次：重試時不再等
 let hurryGentle: (() => void) | null = null;
 const GENTLE_IMGS = 3, GENTLE_SOUNDS = 5;
 /** 手指按著最多等多久（iPhone 手指按著的牌被移走時不會收到放開的事件，不能一直等） */
@@ -496,34 +513,69 @@ const calm = () => new Promise<void>((done) => {
   check();
 });
 const chunk = <T,>(list: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+const after = (ms: number) => { let t: ReturnType<typeof setTimeout>; return { p: new Promise<"late">((r) => { t = setTimeout(() => r("late"), ms); }), stop: () => clearTimeout(t) }; };
+/** 載一批，最多等 BATCH_MAX_MS；時間到就中斷請求、當成失敗 */
+async function loadBatch(load: (signal: AbortSignal) => Promise<unknown>) {
+  const c = new AbortController(), cap = after(BATCH_MAX_MS);
+  try {
+    if (await Promise.race([load(c.signal), cap.p]) === "late") throw new Error("素材逾時");
+  } finally { cap.stop(); c.abort(); }
+}
+let gentle: Promise<boolean> | null = null;
 export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
-  readyPromise ??= (async () => {
+  if (ready) return Promise.resolve(true);
+  if (gentle) return gentle;
+  const theirs = readyPromise; // 麻將那次還沒載完就進了十三支：先等它，等到上限就自己載
+  const mine: Promise<boolean> = (async () => {
     let rush = false;
     const rushed = new Promise<void>((r) => { hurryGentle = () => { rush = true; r(whenScreenImagesLoaded()); }; });
+    if (theirs) {
+      const cap = after(BEFORE_MAX_MS), r = await Promise.race([theirs, rushed, cap.p]);
+      cap.stop();
+      if (rush) { gentle = null; readyPromise = ready ? Promise.resolve(true) : theirs; return theirs; } // 又回麻將了：還給麻將那次
+      if (r === true) return true;
+    }
     const unwatch = watchFinger();
     try {
-      await Promise.race([before, rushed]);
-      const batches: (() => Promise<unknown>)[] = [
-        ...chunk(Object.keys(IMG) as ImgKey[], GENTLE_IMGS).map((ks) => () => Promise.all(ks.map(loadImg))),
+      if (!beforeGaveUp) {
+        const cap = after(BEFORE_MAX_MS);
+        beforeGaveUp = await Promise.race([before.catch(() => {}), rushed, cap.p]) === "late";
+        cap.stop();
+      }
+      const batches: ((signal?: AbortSignal) => Promise<unknown>)[] = [
+        ...chunk(Object.keys(IMG) as ImgKey[], GENTLE_IMGS).map((ks) => (s?: AbortSignal) => Promise.all(ks.map((k) => loadImg(k, s)))),
         loadEgg, loadClap,
-        ...chunk(SOUNDS, GENTLE_SOUNDS).map((ns) => () => loadSounds(ns)),
       ];
+      const sounds = chunk(SOUNDS, GENTLE_SOUNDS);
       while (batches.length) {
         if (!rush) await Promise.race([calm(), rushed]);
-        await Promise.all(batches.splice(0, rush ? batches.length : 1).map((load) => load()));
+        if (rush) await Promise.all([...batches.splice(0).map((load) => load()), ...sounds.splice(0).map((ns) => loadSounds(ns))]);
+        else await loadBatch(batches.shift()!);
       }
+      // 音效載不到不擋，動畫照播：等一下子就算好了，剩下的在背景繼續載
+      const rest = (async () => {
+        while (sounds.length) {
+          if (!rush) await Promise.race([calm(), rushed]);
+          await Promise.all(sounds.splice(0, rush ? sounds.length : 1).map((ns) => loadBatch((s) => loadSounds(ns, s)).catch(() => {})));
+        }
+      })();
+      const cap = after(SOUNDS_WAIT_MS);
+      await Promise.race([rest, cap.p]);
+      cap.stop();
+      if (rush) await rest;
       ready = true;
       return true;
     } catch (e) {
       console.warn("[fx] 素材載入失敗", e);
-      readyPromise = null; // 下次再試
-      return false;
+      gentle = readyPromise = null; // 下次再試
+      return rush ? preloadFx() : false; // 已經在麻將等著用了：照麻將原本的方式重新載
     } finally {
       unwatch();
       hurryGentle = null;
     }
   })();
-  return readyPromise;
+  gentle = readyPromise = mine;
+  return mine;
 }
 
 /** 手機要在使用者點擊時解鎖音效（iPhone 上暫停或被打斷 interrupted 時都要叫醒） */
@@ -989,7 +1041,8 @@ async function clap(c: Ctx) {
 }
 
 // ---------------- 播放：重組一次只播一個、排隊；輕組馬上播、可以同時好幾則；切到背景就收掉 ----------------
-export interface FxJob { kind: FxKind; from: number; to: number; mySeat: number; crack: boolean; muted: boolean }
+/** fromId：丟的人（十三支關閉互動時，用來找出他還在排隊的） */
+export interface FxJob { kind: FxKind; from: number; to: number; mySeat: number; crack: boolean; muted: boolean; fromId?: string }
 // lane：light＝輕組（同時播）、heavy＝重組（排隊）；at：開始播的時間（performance.now）；
 // dropped：沒播就丟掉的原因（重組排太多、輕組同時太多、分頁在背景、素材還沒好）
 export interface FxRunLog {
@@ -1047,11 +1100,23 @@ export function viewOf(job: FxJob): FxView {
   return job.to === job.mySeat ? "victim" : job.from === job.mySeat ? "sender" : "bystander";
 }
 
+/** 現在排這一種會不會被丟掉（原因）；null＝有空位 */
+function dropReason(kind: FxKind): FxRunLog["dropped"] | null {
+  return !ready || !layerEl ? "not_ready" : document.hidden ? "hidden"
+    : isLightFx(kind) ? (lights.size >= LIGHT_MAX ? "light_full" : null) : queue.length >= QUEUE_MAX ? "queue_full" : null;
+}
+/** 現在排得進去嗎（補播用：沒空位先留著，不要交給引擎被丟掉） */
+export const hasFxRoom = (kind: FxKind) => dropReason(kind) === null;
+/** 丟掉還在排隊、還沒開始播的重組（換局、關閉某人的互動時）；正在播的照播完 */
+export function dropQueuedFx(drop: (job: FxJob) => boolean) {
+  queue = queue.filter((j) => !drop(j));
+  emit();
+}
+
 /** 排一個特效；回傳 false＝沒播（素材還沒好、分頁在背景、重組排太多、輕組同時太多），會記在 fxLog（dropped） */
 export function enqueueFx(job: FxJob): boolean {
   const light = isLightFx(job.kind);
-  const drop = !ready || !layerEl ? "not_ready" : document.hidden ? "hidden"
-    : light ? (lights.size >= LIGHT_MAX ? "light_full" : null) : queue.length >= QUEUE_MAX ? "queue_full" : null;
+  const drop = dropReason(job.kind);
   if (drop) {
     logRun({ kind: job.kind, view: viewOf(job), lane: light ? "light" : "heavy", at: Math.round(performance.now()), ms: 0, anims: 0, done: 0, imgs: 0, notReady: 0, sounds: 0, left: 0, aborted: false, dropped: drop });
     return false;

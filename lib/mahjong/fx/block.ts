@@ -7,6 +7,8 @@ let roomKey: string | null = null;
 let blocked = new Set<string>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
+/** 關閉互動的名單變了 */
+export function onFxBlock(l: () => void): () => void { listeners.add(l); return () => { listeners.delete(l); }; }
 
 /** 告訴它「現在是哪一房的哪個座位」（null＝不在房裡）；變了就清空 */
 export function bindFxBlockRoom(key: string | null) {
