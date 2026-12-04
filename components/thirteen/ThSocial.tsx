@@ -125,13 +125,14 @@ function useSeatChannel(join: ThJoin) {
       ch.on("broadcast", { event: "mj_effect" }, ({ payload }) => {
         const p = payload as { playerId?: string; effect?: EffectEvent } | null;
         const s = socialChatSession();
-        if (p?.effect && s && p.playerId === s.myId) receiveSocialFx(p.effect);
+        // 換房後同一個分頁的 playerId 不變：舊房頻道晚到的不能播在新房，所以連房間一起比
+        if (p?.effect && s && s.roomId === join.roomId && p.playerId === s.myId) receiveSocialFx(p.effect);
       });
     };
     hook();
     const t = setInterval(hook, 1000);
     return () => clearInterval(t);
-  }, [join.channel]);
+  }, [join.channel, join.roomId]);
 }
 
 function useDesk(): boolean {
@@ -144,7 +145,7 @@ function useDesk(): boolean {
   return desk;
 }
 
-export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false }: {
+export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, chat = true, canToss = true }: {
   phase: ThSocialPhase;
   join: ThJoin;
   /** 登入帳號 id */
@@ -161,12 +162,17 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   revealed?: boolean;
   /** 全壘打、場內全壘打播放中 */
   hold?: boolean;
+  /** false＝整場最後一局的比牌：房間已經關了、聊天不能送，不掛聊天鈕和聊天室（和原本一樣），只有互動 */
+  chat?: boolean;
+  /** false＝拿不到四家的 playerId（最後一局重新整理）：只收不送 */
+  canToss?: boolean;
 }) {
   const desk = useDesk();
   const mySeat = join.seat;
   useSession(account ? { account, roomId: join.roomId, roomCode: join.code, myId: join.playerId, mySeat, chatUrl: CHAT_URL } : null);
   useSeatChannel(join);
   useEffect(() => { void preloadToss(); }, []);
+  useEffect(() => { if (!chat) setChatLogOpen(false); }, [chat]);
   useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: historyUrl(join.roomId) });
 
   const layout: SocialDockLayout = {
@@ -193,11 +199,11 @@ export default function ThSocial({ phase, join, account, guest, watching = false
 
   return (
     <>
-      <SocialChatDock canSend={!guest && !watching} guest={guest} desk={desk} layout={layout} bubbles={phase !== "result"} oneStack={phase === "arrange"}
-        initials={initials} mySeat={mySeat} phase={phase} />
+      {chat && <SocialChatDock canSend={!guest && !watching} guest={guest} desk={desk} layout={layout} bubbles={phase !== "result"} oneStack={phase === "arrange"}
+        initials={initials} mySeat={mySeat} phase={phase} />}
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
-        <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
+        <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && canToss && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
           keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadToss} />
       )}
     </>

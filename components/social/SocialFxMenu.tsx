@@ -175,6 +175,7 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
     if (!same() || (!r.ok && r.reason === "stale")) return; // 舊 session 的結果：不出任何提示
     menu.touch();
     if (r.ok) return;
+    if (r.reason === "closed") return menu.close(); // 這一桌已經結束：收起選單就好，不跳錯誤
     const sec = Math.ceil((r.leftMs ?? 0) / 1000);
     menu.flash(r.reason === "busy" ? "送出中…" : r.reason === "cooldown" ? `冷卻中，還要 ${sec} 秒`
       : r.reason === "target_protected" ? `對方剛被打過，還要 ${sec} 秒` : r.reason === "target_arranging" ? "理牌中"

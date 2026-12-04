@@ -11,6 +11,18 @@ const JOIN_KEY = "th_last_join";
 const finalKey = (roomId: string) => `th_final_seen_${roomId}`;
 const safe = <T>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
 
+// 四家的 playerId（座位 0～3）：最後一局關房後只拿得到紀錄，紀錄沒有 playerId；比牌中重新整理要靠這份才送得出互動（老闆 2026-12-04）
+const SEATS_KEY = "th_last_seats";
+export function saveSeatIds(store: Store, roomId: string, players: readonly { id: string; seat: number }[]): void {
+  const ids = [0, 1, 2, 3].map((seat) => players.find((p) => p.seat === seat)?.id ?? null);
+  safe(() => store.setItem(SEATS_KEY, JSON.stringify({ roomId, ids })), undefined);
+}
+/** 這一房四家的 playerId；不是這一房、不齊都回 null */
+export function loadSeatIds(store: Store, roomId: string): string[] | null {
+  const v = safe(() => JSON.parse(store.getItem(SEATS_KEY) ?? "null") as { roomId?: unknown; ids?: unknown } | null, null);
+  return v?.roomId === roomId && Array.isArray(v.ids) && v.ids.length === 4 && v.ids.every((x) => typeof x === "string" && x) ? (v.ids as string[]) : null;
+}
+
 export function saveLastJoin(store: Store, j: ThJoin): void {
   safe(() => store.setItem(JOIN_KEY, JSON.stringify(j)), undefined);
 }
@@ -21,6 +33,7 @@ export function loadLastJoin(store: Store, code: string): ThJoin | null {
 }
 export function clearLastJoin(store: Store): void {
   safe(() => store.removeItem(JOIN_KEY), undefined);
+  safe(() => store.removeItem(SEATS_KEY), undefined);
 }
 export function markFinalSeen(store: Store, roomId: string): void {
   safe(() => store.setItem(finalKey(roomId), "1"), undefined);
