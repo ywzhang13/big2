@@ -485,9 +485,10 @@ export function preloadFx(): Promise<boolean> {
   if (readyPromise) return readyPromise;
   let mine: Promise<boolean> | null = null;
   mine = (async () => {
+    const until = loadUntil();
     try {
       await whenScreenImagesLoaded();
-      if (crossed) await loadAll();
+      if (crossed) await loadAll(until);
       else await Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadEgg(), loadClap(), loadSounds()]);
       ready = true;
       return true;
@@ -510,6 +511,8 @@ export function preloadFx(): Promise<boolean> {
 export const BEFORE_MAX_MS = 40_000;
 /** 丟道具素材多久沒有任何進展就放棄（有收到資料就重新計時，網路慢但有在前進不會被放棄） */
 export const BATCH_MAX_MS = 30_000;
+/** 一次載入的總上限：一直漏一點資料、永遠不結束的也到此為止（阿哲 2026-12-04）。十三支分批載時，整批載完才重新算 */
+export const LOAD_MAX_MS = 180_000;
 /** 圖都好了之後，音效最多再等多久 */
 export const SOUNDS_WAIT_MS = 10_000;
 let beforeGaveUp = false; // 前面的等到上限過一次：重試時不再等
@@ -539,15 +542,16 @@ const calm = () => new Promise<void>((done) => {
   check();
 });
 const chunk = <T,>(list: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
-/** ms 內沒有 moved 就回 "late" */
-function after(ms: number) {
+const loadUntil = () => performance.now() + LOAD_MAX_MS;
+/** ms 內沒有 moved 就回 "late"；有 moved 也不會超過 until（performance.now） */
+function after(ms: number, until = Infinity) {
   let t: ReturnType<typeof setTimeout>, moved = () => {};
-  const p = new Promise<"late">((r) => { moved = () => { clearTimeout(t); t = setTimeout(() => r("late"), ms); }; moved(); });
+  const p = new Promise<"late">((r) => { moved = () => { clearTimeout(t); t = setTimeout(() => r("late"), Math.min(ms, until - performance.now())); }; moved(); });
   return { p, moved, stop: () => clearTimeout(t) };
 }
-/** 載一批，BATCH_MAX_MS 沒有進展就中斷請求、當成失敗 */
-async function loadBatch(load: (w: Watch) => Promise<unknown>) {
-  const c = new AbortController(), cap = after(BATCH_MAX_MS);
+/** 載一批，BATCH_MAX_MS 沒有進展、或到了 until 就中斷請求、當成失敗 */
+async function loadBatch(load: (w: Watch) => Promise<unknown>, until = loadUntil()) {
+  const c = new AbortController(), cap = after(BATCH_MAX_MS, until);
   try {
     if (await Promise.race([load({ signal: c.signal, moved: cap.moved }), cap.p]) === "late") throw new Error("素材逾時");
   } finally { cap.stop(); c.abort(); }
@@ -555,25 +559,25 @@ async function loadBatch(load: (w: Watch) => Promise<unknown>) {
 let crossed = false; // 這次開著網頁進過十三支
 let soundsRun: Promise<void> | null = null; // 音效正在載（同時只有一次）
 /** 載還沒有的音效；載不到不擋，動畫照播 */
-function runSounds(load: () => Promise<unknown> = () => loadBatch((w) => loadSounds(SOUNDS, w))): Promise<void> {
+function runSounds(load: () => Promise<unknown>): Promise<void> {
   soundsRun ??= load().then(() => {}, () => {}).finally(() => { soundsRun = null; });
   return soundsRun;
 }
 /** 動畫能播了、但音效之前卡住沒載到的：再進牌桌、再播互動時補載 */
-function retrySounds() { if (crossed && !soundsRun && SOUNDS.some((n) => !BUF[n])) void runSounds(); }
+function retrySounds() { if (crossed && !soundsRun && SOUNDS.some((n) => !BUF[n])) void runSounds(() => loadBatch((w) => loadSounds(SOUNDS, w))); }
 /** 音效最多再等 SOUNDS_WAIT_MS，剩下的在背景繼續載 */
-async function waitSounds(run: Promise<unknown>) {
-  const cap = after(SOUNDS_WAIT_MS);
+async function waitSounds(run: Promise<unknown>, until: number) {
+  const cap = after(SOUNDS_WAIT_MS, until);
   await Promise.race([run, cap.p]);
   cap.stop();
 }
 /** 圖和動畫都好了沒（不管音效） */
 const hasArt = () => !!eggLottie && !!clapAnim && (Object.keys(IMG) as ImgKey[]).every((k) => MASTER[k]);
 /** 還沒有的一次全載，有上限 */
-async function loadAll() {
-  const run = runSounds();
-  await loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadEgg(w), loadClap(w)]));
-  await waitSounds(run);
+async function loadAll(until: number) {
+  const run = runSounds(() => loadBatch((w) => loadSounds(SOUNDS, w), until));
+  await loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadEgg(w), loadClap(w)]), until);
+  await waitSounds(run, until);
 }
 let gentle: Promise<boolean> | null = null;
 export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
@@ -582,15 +586,15 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
   if (gentle) return gentle;
   const theirs = readyPromise; // 麻將那次還沒載完就進了十三支：先等它，太久沒進展就自己載
   const mine: Promise<boolean> = (async () => {
-    let rush = false;
+    let rush = false, until = loadUntil();
     const rushed = new Promise<void>((r) => { hurryGentle = () => { rush = true; r(whenScreenImagesLoaded()); }; });
     const unwatch = watchFinger();
     try {
       if (theirs) {
-        const cap = after(BEFORE_MAX_MS);
+        const cap = after(BEFORE_MAX_MS, until);
         const art = new Promise<void>((r) => { onLoaded = () => { cap.moved(); if (hasArt()) r(); }; onLoaded(); });
         const end = Promise.race([theirs, cap.p]).finally(() => { onLoaded = null; cap.stop(); });
-        if (await Promise.race([end, art.then(() => waitSounds(end))]) === true) return true;
+        if (await Promise.race([end, art.then(() => waitSounds(end, until))]) === true) return true;
         if (hasArt()) { // 只差音效：動畫先播，音效讓麻將那次在背景繼續載
           void runSounds(() => end);
           ready = true;
@@ -598,7 +602,7 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
         }
       }
       if (!beforeGaveUp) {
-        const cap = after(BEFORE_MAX_MS);
+        const cap = after(BEFORE_MAX_MS, until);
         beforeGaveUp = await Promise.race([before.catch(() => {}), rushed, cap.p]) === "late";
         cap.stop();
       }
@@ -609,21 +613,22 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
       while (batches.length) {
         if (!rush) await Promise.race([calm(), rushed]);
         if (rush) break;
-        await loadBatch(batches.shift()!);
+        await loadBatch(batches.shift()!, until);
+        if (!rush) until = loadUntil(); // 整批載完才重新算；切進麻將後不再延長
       }
-      if (rush) await loadAll();
+      if (rush) await loadAll(until);
       else await waitSounds(runSounds(async () => {
         for (const ns of chunk(SOUNDS, GENTLE_SOUNDS)) {
           if (!rush) await Promise.race([calm(), rushed]);
           await loadBatch((w) => loadSounds(ns, w)); // 有一批卡住就先停，之後由 retrySounds 補
         }
-      }));
+      }), until);
       ready = true;
       return true;
     } catch (e) {
       console.warn("[fx] 素材載入失敗", e);
-      // 已經在麻將等著用了：再載一次（一樣有上限）
-      if (rush && await loadAll().then(() => true, () => false)) ready = true;
+      // 已經在麻將等著用了：再載一次（同一個總上限，時間用完就不載了）
+      if (rush && performance.now() < until && await loadAll(until).then(() => true, () => false)) ready = true;
       if (!ready) gentle = readyPromise = null; // 下次再試
       return ready;
     } finally {

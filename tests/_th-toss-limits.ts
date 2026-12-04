@@ -93,7 +93,7 @@ const doc = Object.assign(new N(9, "#document"), { createElement: (t: string) =>
 const setHidden = (v: boolean) => act(async () => { doc.hidden = v; heard.get("visibilitychange")?.forEach((f) => f({})); await flush(); });
 // 假網路：每個網址可以卡住、失敗；中斷請求（signal）會馬上失敗；放行卡住的＝release
 // （late＝中斷不了的，放行後照樣回來，像已經在解碼的圖）
-let mode: (u: string) => "ok" | "hang" | "late" | "fail" | "slow" = () => "ok";
+let mode: (u: string) => "ok" | "hang" | "late" | "fail" | "slow" | "drip" = () => "ok";
 const imgs: N[] = []; // 建過的圖
 const capped: string[] = []; // 有上限（可以中斷）的請求
 // 慢但有在前進：每 10 秒來一小段，一個檔 50 秒才收完
@@ -101,6 +101,9 @@ const slow = async (u: string) => {
   let n = 0;
   return new Response(new ReadableStream<Uint8Array>({ pull: (c) => new Promise<void>((r) => setTimeout(() => { c.enqueue(new TextEncoder().encode(n ? " " : /json/.test(u) ? '{"w":1,"h":1,"fr":30,"op":9}' : "x")); if (++n === 5) c.close(); r(); }, 10_000)) }, { highWaterMark: 0 }));
 };
+// 每 10 秒漏一點、永遠不結束；dripEnd＝最後才全部收完（舊請求晚到）
+let dripEnd = false;
+const drip = async () => new Response(new ReadableStream<Uint8Array>({ pull: (c) => new Promise<void>((r) => setTimeout(() => { if (dripEnd) c.close(); else c.enqueue(new TextEncoder().encode(" ")); r(); }, 10_000)) }, { highWaterMark: 0 }));
 const asked: string[] = [], stuck: { u: string; go: () => void }[] = [];
 const body = () => ({ ok: true, blob: async () => new Blob(["x"]), text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }), arrayBuffer: async () => new ArrayBuffer(8) });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, document: doc, HTMLIFrameElement: class {}, Node: N, Element: N, location: new URL("http://t/thirteen"), innerWidth: 852, innerHeight: 393, ...listen,
@@ -110,7 +113,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, 
     createDynamicsCompressor = () => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect: (x: unknown) => x }); createBufferSource = () => ({ playbackRate: {}, connect: (x: unknown) => x, start() {}, stop() {}, addEventListener() {} }); decodeAudioData = async () => ({ duration: 1 }); },
   lottie: { loadAnimation: () => ({ addEventListener: (e: string, f: () => void) => { if (e === "DOMLoaded") f(); }, setSpeed() {}, playSegments() {}, goToAndStop() {}, destroy() {} }) },
   fetch: (u: string, o?: { signal?: AbortSignal }) => { asked.push(String(u)); if (o?.signal) capped.push(String(u)); const m = mode(String(u));
-    return m === "slow" ? slow(String(u)) : m === "ok" ? Promise.resolve(body()) : m === "fail" ? Promise.reject(new Error("斷線")) : new Promise((go, bad) => { stuck.push({ u: String(u), go: () => go(body()) }); if (m === "hang") o?.signal?.addEventListener("abort", () => bad(new Error("中斷"))); }); } });
+    return m === "slow" ? slow(String(u)) : m === "drip" ? drip() : m === "ok" ? Promise.resolve(body()) : m === "fail" ? Promise.reject(new Error("斷線")) : new Promise((go, bad) => { stuck.push({ u: String(u), go: () => go(body()) }); if (m === "hang") o?.signal?.addEventListener("abort", () => bad(new Error("中斷"))); }); } });
 const warn = console.warn; console.warn = () => {};
 
 const E = await import("../lib/mahjong/fx/engine"), F = await import("../lib/social/fx/transport"), Menu = (await import("../components/social/SocialFxMenu")).default, B = await import("../lib/mahjong/fx/block");
@@ -183,6 +186,7 @@ if (one === "fail") {
 const plays = async () => { const a = await mount(); from(); await recv("love", 1, 0); await step(4000); const good = played() === "love" && lost() === "", l = log()[0]; await a.done(); return good && l.notReady === 0 ? l : null; };
 const count = (re: RegExp) => asked.filter((u) => re.test(u)).length;
 const never = new Promise<never>(() => {});
+const THREE_MIN = 180_000; // 總上限照驗收寫死，不跟著引擎的常數走
 const LIMIT = 8_000 + 2 * E.BATCH_MAX_MS + E.SOUNDS_WAIT_MS + 2_000; // 等畫面的圖＋卡住那批＋再載一次＋等音效
 const [way, what] = (one ?? "").split(":");
 const STUCK: Record<string, RegExp> = { heart: /heart-glossy/, egg: /egg-broken/, clap: /clap-anim/, all: /./, sound: /\/s\// };
@@ -236,6 +240,48 @@ if (way === "x-before" || way === "x-batch" || way === "x-back") {
     await step(300_000);
   }
   ok(new Set(asked).size === asked.length, `S ${what}：沒有一個檔重抓（共 ${asked.length} 個）`);
+} else if (way === "drip") {
+  // T 總上限：每 10 秒漏一點資料、永遠不結束，有收到資料也不能延長
+  const [route, kind] = what.split("-"), name = `T ${{ thirteen: "十三支分批載入", before: "等亮牌素材時切麻將", batch: "下載到一半切麻將", back: "麻將 → 十三支 → 麻將", again: "切過之後再進麻將" }[route]}，${kind} 一直漏資料`, re = STUCK[kind];
+  mode = (u) => (re.test(u) ? "drip" : "ok");
+  if (route === "back") { void E.preloadFx(); await step(1500); }
+  const g = E.preloadFxGently(route === "before" ? never : Promise.resolve());
+  if (route !== "thirteen") await step(route === "batch" ? 100_000 : 1000);
+  let p = route === "thirteen" ? g : E.preloadFx();
+  if (route === "again") { await settle(p, THREE_MIN); p = E.preloadFx(); }
+  ok(await settle(p, THREE_MIN + 1000) === false && !E.isFxReady(), `${name}：最多 3 分鐘就結束`);
+  const others = asked.filter((u) => !re.test(u)).length, n = count(re);
+  mode = () => "ok";
+  ok(await settle(route === "thirteen" ? E.preloadFxGently(Promise.resolve()) : E.preloadFx(), 15_000) === true && count(re) > n, `${name}：鎖解開了，網路恢復後重試成功`);
+  ok(kind === "all" || count(re) === n + 1 && asked.filter((u) => !re.test(u) && !/\/s\//.test(u)).length === new Set(asked.filter((u) => !re.test(u) && !/\/s\//.test(u))).size && (others > 0 || route !== "back"), `${name}：已載好的圖沒有重抓`);
+  const l = await plays(), old = new Set(imgs), total = asked.length;
+  dripEnd = true; // 舊的請求這時才收完
+  await step(25_000);
+  const a = await mount();
+  from(); await recv("love", 1, 0); await step(400);
+  const used = layer().childNodes.flatMap(function all(x: N): N[] { return [...(x.nodeName === "IMG" ? [x] : []), ...x.childNodes.flatMap(all)]; });
+  await step(4000);
+  ok(!!l && l.sounds > 0 && asked.length === total && used.length > 0 && used.every((i) => old.has(i)) && played() === "love", `${name}：之後照播；舊的請求晚到，不覆蓋、不重播`);
+  await a.done();
+} else if (one === "drip-rush") {
+  // T 切進麻將時第一批還在慢慢載、後面的一直漏資料：從切進麻將算起還是 3 分鐘，前一批載完不能再延長
+  mode = (u) => (/clap-anim/.test(u) ? "drip" : /heart-glossy/.test(u) ? "slow" : "ok");
+  void E.preloadFxGently(Promise.resolve());
+  await step(1000);
+  ok(await settle(E.preloadFx(), THREE_MIN + 1000) === false, "T 切進麻將後前一批才載完：總上限不會再延長");
+  mode = () => "ok";
+  ok(await settle(E.preloadFx(), 15_000) === true && count(/heart-glossy/) === 1, "T 切進麻將後前一批才載完：恢復後重試成功，載好的不重抓");
+} else if (one === "drip-sound") {
+  // T 音效一直漏資料：不擋動畫，3 分鐘後放掉，恢復後補得到
+  mode = (u) => (/\/s\//.test(u) ? "drip" : "ok");
+  void E.preloadFxGently(never);
+  await step(1000);
+  ok(await settle(E.preloadFx(), E.SOUNDS_WAIT_MS + 3000) === true, "T 音效一直漏資料：不擋動畫");
+  mode = () => "ok";
+  await step(THREE_MIN);
+  void E.preloadFx();
+  await step(1000);
+  ok(((await plays())?.sounds ?? 0) > 0, "T 音效一直漏資料：最多 3 分鐘就放掉，恢復後補載、有聲音");
 } else if (one === "direct") {
   // M 沒進過十三支、直接打麻將：照原本的，同時全部開始、不加上限、不中斷
   mode = (u) => (/heart-glossy/.test(u) ? "late" : "ok");
@@ -265,7 +311,8 @@ if (way === "x-before" || way === "x-batch" || way === "x-back") {
   ok(played() === "love", `M2 之後收到的照播（${played()}）`);
 }
 if (one) end();
-const CASES = ["fail", "mj-after", "mj-before", ...["heart", "egg", "clap", "all"].map((w) => `x-batch:${w}`), "x-batch:sound", "x-before:heart", "x-before:sound", "x-back:heart", "x-back:all", "x-back:sound", "slow:thirteen", "slow:cross", "slow:mj", "direct", "mj-table"];
+const CASES = ["fail", "mj-after", "mj-before", ...["heart", "egg", "clap", "all"].map((w) => `x-batch:${w}`), "x-batch:sound", "x-before:heart", "x-before:sound", "x-back:heart", "x-back:all", "x-back:sound", "slow:thirteen", "slow:cross", "slow:mj",
+  ...["thirteen", "before", "batch", "back", "again"].flatMap((r) => [`drip:${r}-heart`, `drip:${r}-all`]), "drip-rush", "drip-sound", "direct", "mj-table"];
 // 子程序同時跑 4 個
 const outs: string[][] = [];
 let nextCase = 0;
