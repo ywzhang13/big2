@@ -3,11 +3,12 @@
 //   A 等人時開好的選單，關房進比牌還在；按 1 次就送出、馬上播；view 停在理牌中也不會說「理牌中」；四家丟的都收得到；沒有聊天
 //   B 冷卻跨過關房照算
 //   C 全壘打、場內全壘打：先寫「已送出」，演完照順序補播，一個都不少；進結算選單收起、不能再送，排著的播完
-//   D 比牌到一半重新整理：照樣能送能收；沒有四家 playerId 時只收不送、不出錯誤
+//   D 比牌到一半重新整理：照樣能送能收；四家 playerId、自己的座位有一項對不上就只收不送、不出錯誤
 //   E 404 room_not_found：收起選單、不跳錯誤；其他錯誤照舊
 //   F 回大廳、進新房：舊房的不再出現（舊頻道晚到的也不收）
 //   G 解散：不開放；前面幾局照舊（聊天在、理牌中不能丟）
-//   H 觀戰：最後一局播完才退訂；解散馬上退訂
+//   H 觀戰：最後一局播完才退訂；解散、收回同意、換人看、離開馬上清掉
+//   I 最後一局比牌沒有聊天：不讀聊天紀錄
 import * as nodeModule from "node:module";
 import { act, createElement as h, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -108,6 +109,7 @@ type Res = { status: number; body: object };
 let state: (roomId: string) => Res = () => ({ status: 404, body: {} });
 let effect: (b: { roomId: string; effect: string; to: string }) => Res = () => ({ status: 500, body: {} });
 const joinRoom: Res = { status: 404, body: {} };
+let reads = 0; // 讀聊天紀錄幾次
 const posts: { roomId: string; effect: string; to: string }[] = [];
 /** 音訊節點、參數：讀什麼都有、呼叫什麼都沒事 */
 const audioNode = (): object => new Proxy({}, { get: (_, k) => (k === "connect" ? (x: unknown) => x : k === "value" ? 1 : /^(gain|playbackRate|threshold|knee|ratio|attack|release|detune)$/.test(String(k)) ? audioNode() : typeof k === "symbol" || k === "then" ? undefined : () => {}), set: () => true });
@@ -121,6 +123,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, 
   fetch: async (u: string, o?: { body?: string }) => {
     const url = new URL(String(u), "http://t"), b = o?.body ? JSON.parse(o.body) : {};
     if (!url.pathname.startsWith("/api/")) return asset;
+    if (url.pathname === "/api/thirteen/chat/history") { reads++; return new Response(JSON.stringify({ messages: [] })); }
     const r: Res = url.pathname === "/api/thirteen/state" ? state(url.searchParams.get("roomId")!) : url.pathname === "/api/thirteen/effect" ? (posts.push(b), effect(b))
       : url.pathname === "/api/thirteen/join" ? joinRoom : url.pathname === "/api/thirteen/spectate/view" ? state(url.searchParams.get("roomId")!) : { status: 404, body: {} };
     return new Response(JSON.stringify(r.body), { status: r.status });
@@ -169,6 +172,8 @@ async function open() {
 const tapSeat = (k: string) => act(async () => { const n = doc.querySelector(`[data-fx-seat="${k}"]`)!, r = n.getBoundingClientRect(), e = { target: n, clientX: r.left + 40, clientY: r.top + 19 }; heard.get("pointerdown")?.forEach((f) => f(e)); heard.get("click")?.forEach((f) => f(e)); await flush(); });
 const click = (n: N) => act(async () => { const k = Object.keys(n).find((x) => x.startsWith("__reactProps$"))!; (n as unknown as Record<string, { onClick: () => void }>)[k].onClick(); await flush(); });
 const menu = () => doc.querySelector("[data-fx-menu]"), kind = (k: FxKind) => doc.querySelector(`[data-fx-kind="${k}"]`)!, note = () => doc.querySelectorAll("[data-fx-note]").map((n) => n.textContent).join(), has = (a: string) => !!doc.querySelector(`[${a}]`);
+/** 切到別的 App 再切回來 */
+const backToFront = () => act(async () => { heard.get("visibilitychange")?.forEach((f) => f({})); await flush(); });
 let mark = 0;
 const from = () => { mark = E.fxLog.length; posts.length = 0; };
 const played = () => E.fxLog.slice(mark).filter((x) => !x.dropped && !x.aborted).sort((a, b) => a.at - b.at).map((x) => x.kind).join(), lost = () => E.fxLog.slice(mark).filter((x) => x.dropped || x.aborted).length;
@@ -193,7 +198,10 @@ async function toLast(rvName: string) {
   await tapSeat("r"); await click(kind("egg"));
   const cd = socialFxCooldownLeft("egg");
   ok(!!menu() && cd > 0, "B0 關房前丟了一個雞蛋、選單開著");
-  await a.reveal();
+  const r0 = reads; await backToFront();
+  ok(r0 > 0 && reads === r0 + 1, "I1 還有聊天時：進來、切回前景照舊各讀一次聊天紀錄");
+  await a.reveal(); const r1 = reads; await backToFront();
+  ok(reads === r1 && r1 === r0 + 1, `I2 最後一局比牌沒有聊天：關房、切回前景都不再讀聊天紀錄（多 ${reads - r0 - 1} 次）`);
   ok(!!menu(), "A1 等人時開好的選單，關房進比牌還在");
   ok(socialFxCooldownLeft("egg") === cd - 400 && kind("egg").all("data-fx-cd").length === 1, "B1 關房後冷卻照算、不重設");
   ok(!has("data-chat-btn") && !has("data-chat-input"), "A2 最後一局比牌沒有聊天鈕、沒有輸入框（和原本一樣）");
@@ -241,18 +249,26 @@ for (const name of ["homerun", "insidehr"]) {
   const live = await toLast("gun");
   effect = okSend;
   await live.reveal(); await step(3000); await live.done();
-  let a = await open(); await step(1500); from();
+  const r0 = reads;
+  let a = await open(); await step(1500); from(); await backToFront();
+  ok(reads === r0, `I3 比牌中重新整理、切回前景都不讀聊天紀錄（${reads - r0} 次）`);
   ok(has("data-fx-seat"), "D0 重新整理後回到比牌畫面（只有 410 的紀錄）");
   await tapSeat("t"); ok(!!menu(), "D1 重新整理後照樣點得開名牌");
   await click(kind("love")); await toss("cash", 1); await step(4000);
-  ok(posts[0]?.to === "p2" && posts[0]?.roomId === "A" && played() === "love,cash", `D1 照樣能送（帶真的 playerId）也能收（${JSON.stringify(posts)}、${played()}）`);
+  ok(posts.length === 1 && posts[0].to === "p2" && posts[0].roomId === "A" && played() === "love,cash", `D1 照樣能送（帶真的 playerId）也能收（${JSON.stringify(posts)}、${played()}）`);
   await a.done();
-  for (const [what, v] of [["沒有存到", null], ["存的是別間房", JSON.stringify({ roomId: "Z", ids: ["a", "b", "c", "d"] })], ["存的不齊", JSON.stringify({ roomId: "A", ids: ["p0", null, "p2", "p3"] })]] as const) {
+  const good = ["p0", "p1", "p2", "p3"], seats = (ids: (string | null)[], roomId = "A") => JSON.stringify({ roomId, ids });
+  for (const [what, v, seat] of [["沒有存到", null, 0], ["存的是別間房", seats(good, "Z"), 0], ["存的不齊", seats(["p0", null, "p2", "p3"]), 0],
+    ["自己的 ID 在別座（審伯 R1）", seats(["p1", "p0", "p2", "p3"]), 0], ["別家兩座同一個 ID（審伯 R1）", seats(["p0", "p1", "p1", "p3"]), 0], ["別座也是自己的 ID", seats(["p0", "p0", "p2", "p3"]), 0],
+    ["自己不在裡面", seats(["x0", "p1", "p2", "p3"]), 0], ["自己的座位記成別座", seats(good), 1], ["自己的座位無效（9）", seats(good), 9], ["自己的座位無效（-1）", seats(good), -1], ["自己的座位無效（0.5）", seats(good), 0.5]] as const) {
+    tab.setItem("th_last_join", JSON.stringify({ ...J, seat }));
     if (v) tab.setItem("th_last_seats", v); else tab.removeItem("th_last_seats");
+    const rv = finalOf("gun", now - 2000); state = () => closed(rv); // 每一種都從比牌第 2 秒重新整理
     a = await open(); await step(500); from();
-    await tapSeat("t");
-    const opened = !!menu(); await toss("cash", 1); await step(3000);
-    ok(!opened && note() === "" && posts.length === 0 && played() === "cash", `D2 ${what}四家的 playerId：只收不送、沒有錯誤（${played()}）`);
+    let opened = false;
+    for (const k of ["r", "t", "l", "b"]) if (doc.querySelector(`[data-fx-seat="${k}"]`)) { await tapSeat(k); opened ||= !!menu(); }
+    await toss("cash", 1); await step(3000);
+    ok(!opened && note() === "" && posts.length === 0 && played() === "cash", `D2 ${what}：只收不送、沒有錯誤（${played()}、選單 ${opened}、送 ${posts.length}）`);
     await a.done();
   }
 }
@@ -333,6 +349,42 @@ for (const [why, rvName] of [["completed", "gun"], ["dissolved", null]] as const
     ok(still && !c.live, "H1 播完（伺服器還收的 3 秒過了）才退訂");
   }
   await act(async () => { root.unmount(); await flush(); });
+}
+
+// 觀戰者中途不看了：最後一局比牌中離開、換人看；關房前一刻被收回同意（關房後後端就不能收回了）
+for (const how of ["離開", "換人看", "收回同意"] as const) {
+  const t1 = { roomId: "A", code: "1234", playerId: "p1", seat: 1, name: "小明" }, t2 = { roomId: "B", code: "5678", playerId: "p1", seat: 1, name: "小明" };
+  const wv = (r: string) => ({ ...viewOf(), me: null, roomId: r, target: t1, spectatorCounts: {}, channels: { public: r === "A" ? "th-1234" : "th-5678", spectator: `spec-${r}` } });
+  let a: () => Res = () => ({ status: 200, body: wv("A") });
+  state = (r) => (r === "A" ? a() : { status: 200, body: wv("B") });
+  const exits: string[] = [], onExit = (w: string) => { exits.push(w); };
+  let seen: ReturnType<typeof useThirteenWatch> | null = null;
+  const Probe = ({ t }: { t: typeof t1 | null }) => { const w = useThirteenWatch(t, onExit); useEffect(() => { seen = w; }); return null; };
+  const root = createRoot(new N(1, "DIV") as unknown as HTMLElement), show = (t: typeof t1 | null) => act(async () => { root.render(h(Probe, { t })); await flush(); });
+  await show(null); const idle = new Set(timers.keys()), on = () => ["visibilitychange", "pageshow", "online"].map((e) => heard.get(e)?.size ?? 0).join(), idleOn = on();
+  await show(t1); await step(500);
+  const pub = ch("th-1234")!, c = ch("spec-A")!, rv = finalOf("gun", now + 1200), left = () => [...timers.keys()].filter((k) => !idle.has(k)).length;
+  a = how === "收回同意" ? () => ({ status: 403, body: { error: "not_approved" } }) : () => closed(rv);
+  const before = c.live && pub.live;
+  await pub.emit(how === "收回同意" ? "th_spectators" : "th_room_closed", {}); await step(500);
+  if (how === "收回同意") {
+    ok(before && !c.live && !pub.live && left() === 0 && on() === idleOn && exits.join() === "revoked", `H3 收回同意：兩個頻道、計時器、監聽馬上清掉（剩 ${left()}），只通知一次`);
+    a = () => closed(rv); await step(8000); // 之後真的關房也不會再回來
+    ok(!ch("spec-A") && !(seen as ReturnType<typeof useThirteenWatch> | null)?.closed && exits.length === 1, "H3 收回後才關房：不會再訂閱、不會拿到這一局");
+  } else {
+    await step(3000); const live = c.live && left() === 1;
+    await show(how === "離開" ? null : t2);
+    const w = seen as ReturnType<typeof useThirteenWatch> | null;
+    ok(live && !c.live && !ch("spec-A") && !w?.closed, `H4 最後一局比牌中${how}：觀戰頻道馬上退訂、這一局的紀錄清掉`);
+    if (how === "離開") ok(left() === 0 && on() === idleOn && chans.length === 0, `H4 離開：計時器、監聽、頻道都不剩（計時器 ${left()}）`);
+    else {
+      await step(500); const b = ch("spec-B");
+      await step(rv.settleAt + 8000 - now);
+      ok(!!b?.live && ch("spec-B") === b && !(seen as ReturnType<typeof useThirteenWatch> | null)?.closed, "H4 換人看：新的一桌訂閱得到，舊的那一局時間到了也不會把它退掉");
+    }
+  }
+  await act(async () => { root.unmount(); await flush(); });
+  ok(left() === 0 && on() === idleOn, `H5 ${how}之後離開頁面：沒有留下計時器和監聽`);
 }
 
 console.log(results.join("\n"));

@@ -259,7 +259,7 @@ function ThirteenScreens() {
   const recPlayers = finalHand ? closedRec?.players ?? null : null, myId = join?.playerId ?? "", mySeat = join?.seat ?? 0;
   const recSeats = useMemo(() => {
     if (tablePlayers || !recPlayers || !roomId) return null;
-    const ids = loadSeatIds(tabStore(), roomId);
+    const ids = loadSeatIds(tabStore(), { roomId, seat: mySeat, playerId: myId });
     return { canToss: !!ids, players: [0, 1, 2, 3].map((seat) => ({ id: ids?.[seat] ?? (seat === mySeat ? myId : `s${seat}`), seat, submitted: true, name: recPlayers.find((p) => p.seat === seat)?.playerName ?? "" })) };
   }, [tablePlayers, recPlayers, roomId, mySeat, myId]);
   const social4 = view && view.status !== "waiting" ? { players: view.players, canToss: true, hand: view.handNo, revealed: view.phase === "revealed" }

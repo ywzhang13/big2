@@ -173,7 +173,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   useSeatChannel(join);
   useEffect(() => { void preloadToss(); }, []);
   useEffect(() => { if (!chat) setChatLogOpen(false); }, [chat]);
-  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: historyUrl(join.roomId) });
+  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: chat ? historyUrl(join.roomId) : null });
 
   const layout: SocialDockLayout = {
     dock: (btn, width) => phaseDock(phase, measure(), btn, width),
