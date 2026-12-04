@@ -5,8 +5,8 @@
 // 為什麼用 Web Audio、不用 <audio>：
 //   ・iPhone 不理 <audio>.volume，音量只能靠 GainNode 調；交叉淡入淡出也要 GainNode。
 //   ・<audio> 是 MediaPlayback 類別，會把玩家的 Spotify 停掉；Web Audio 跟音效一樣是 ambient（跟背景音樂混音、靜音開關打開時沒聲音，老闆 2026-11-23 的決定）。
-// 記憶體：解碼後的曲子很大，所以檔案轉成單聲道 32kHz（public/mahjong-fx/bgm），用 32kHz 的 AudioContext 解碼，150 秒約 19MB；
-//   同時只留「正在播」和「正在淡出」的那首，原始 mp3（每首 1.5～1.8MB）留著，回到同一場景時重新解碼。
+// 記憶體：解碼後的曲子很大，所以檔案轉成單聲道 32kHz、64kbps（public/mahjong-fx/bgm；v2 由原始曲重壓，老馬 2026-12-04），用 32kHz 的 AudioContext 解碼，150 秒約 19MB；
+//   同時只留「正在播」和「正在淡出」的那首，原始 mp3（每首約 0.2～1.2MB）留著，回到同一場景時重新解碼。
 // 自動播放：第一次點畫面（touchend、click、按鍵）才建 AudioContext，之前不建，主控台不會有自動播放的警告。
 // 切到背景、鎖屏：AudioContext 直接 suspend（停在原處），回到前景再接著播。
 // 循環：每首的頭尾有淡入、淡出段，裁掉後用 3 秒交叉淡化接回開頭（LOOPS），聽不出接縫。
@@ -17,10 +17,10 @@ export type BgmScene = "lobby" | "game" | "final" | "end";
 const DIR = "/mahjong-fx/bgm/";
 /** loop＝[從第幾秒開始, 第幾秒接回開頭]（量過每 0.25 秒的音量，避開開頭的靜音和結尾的淡出）；null＝只播一次 */
 export const TRACKS: Record<BgmScene, { url: string; loop: readonly [number, number] | null }> = {
-  lobby: { url: `${DIR}wuxia-lobby-a.v1.mp3`, loop: [2.0, 147.0] },  // A 清幽村莊（149.96 秒：前 2 秒幾乎無聲，147 秒起淡出）
-  game: { url: `${DIR}wuxia-game-b.v1.mp3`, loop: [0.5, 145.0] },    // B 高手過招（149.72 秒：145 秒起淡出）
-  final: { url: `${DIR}wuxia-final-c.v1.mp3`, loop: [0.25, 120.75] }, // C 決戰（122.4 秒：121 秒起收尾）
-  end: { url: `${DIR}wuxia-end-d.v1.mp3`, loop: null },              // D 收刀入鞘（19.8 秒，播一次）
+  lobby: { url: `${DIR}wuxia-lobby-a.v2.mp3`, loop: [2.0, 147.0] },  // A 清幽村莊（149.96 秒：前 2 秒幾乎無聲，147 秒起淡出）
+  game: { url: `${DIR}wuxia-game-b.v2.mp3`, loop: [0.5, 145.0] },    // B 高手過招（149.72 秒：145 秒起淡出）
+  final: { url: `${DIR}wuxia-final-c.v2.mp3`, loop: [0.25, 120.75] }, // C 決戰（122.4 秒：121 秒起收尾）
+  end: { url: `${DIR}wuxia-end-d.v2.mp3`, loop: null },              // D 收刀入鞘（19.8 秒，播一次）
 };
 /** 音樂音量預設 35（0～100，設定的拉桿；實際增益＝數值／100，35 就是原本的「音效原本大小的 35%」） */
 export const BGM_DEFAULT_VOL = 35;
