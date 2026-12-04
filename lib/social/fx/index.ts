@@ -4,8 +4,8 @@
 //   ・送收（transport.ts）：送出網址由遊戲傳進來、多一個 target_arranging
 //   ・選單位置（place.ts）：位置由遊戲指定
 //   ・名牌錨點換成遊戲自己的鍵（下面 playSocialFx）
-export { FX_LABEL, abortFx, enqueueFx, isFxBusy, preloadFx, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
-export { bindFxBlockRoom, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/mahjong/fx/block";
+export { FX_LABEL, abortFx, dropQueuedFx, enqueueFx, isFxBusy, isFxReady, preloadFxGently, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
+export { bindFxBlockRoom, onFxBlock, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/mahjong/fx/block";
 export { createFxMenu, type FxMenu } from "@/lib/mahjong/fx/menu";
 import { enqueueFx, type FxKind } from "@/lib/mahjong/fx/engine";
 
@@ -19,7 +19,7 @@ export const FX_ICON: Record<FxKind, string> = {
 /** 播一次特效。引擎用 `[data-fx-seat="<鍵>"]` 找名牌、用「to 是不是自己」決定三種視角；
  *  麻將的鍵是座位數字，十三支共用名牌（GamePlate）的鍵是相對位置 b／r／t／l，所以這裡收字串鍵。
  *  引擎的型別寫的是 number，但它只拿鍵去拼選擇器和比相等，傳字串行為一樣（等引擎搬進共用資料夾時改成 string） */
-export function playSocialFx(job: { kind: FxKind; fromKey: string; toKey: string; meKey: string }): boolean {
+export function playSocialFx(job: { kind: FxKind; fromKey: string; toKey: string; meKey: string; fromId: string }): boolean {
   const k = (s: string) => s as unknown as number;
-  return enqueueFx({ kind: job.kind, from: k(job.fromKey), to: k(job.toKey), mySeat: k(job.meKey), crack: true, muted: false });
+  return enqueueFx({ kind: job.kind, from: k(job.fromKey), to: k(job.toKey), mySeat: k(job.meKey), crack: true, muted: false, fromId: job.fromId });
 }

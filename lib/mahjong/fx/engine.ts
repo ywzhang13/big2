@@ -74,28 +74,50 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-async function loadImg(k: ImgKey) {
-  const blob = await fetch(BASE + IMG[k]).then((r) => { if (!r.ok) throw new Error(IMG[k]); return r.blob(); });
+/** 有上限的載入：signal＝放棄時中斷請求；moved＝有進展（收到資料、解碼好一張），重新計時 */
+type Watch = { signal: AbortSignal; moved: () => void };
+let onLoaded: (() => void) | null = null; // 十三支在等麻將那次載入時：載好一個檔就通知一下
+const loaded = (w?: Watch) => { w?.moved(); onLoaded?.(); };
+/** 讀回應內容；有上限的載入邊收邊回報，網路慢但有在前進就不會被當成卡住 */
+async function received(r: Response, w?: Watch): Promise<Response> {
+  if (!w || !r.body) return r;
+  const reader = r.body.getReader(), parts: BlobPart[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return new Response(new Blob(parts, { type: r.headers.get("content-type") ?? "" }));
+    parts.push(value);
+    w.moved();
+  }
+}
+
+/* 下面幾支載入都「載好才放進去、已經有就不動」：分批預載逾時後會重試，舊的那次晚到不能蓋掉正在用的圖 */
+async function loadImg(k: ImgKey, w?: Watch) {
+  if (MASTER[k]) return;
+  const blob = await fetch(BASE + IMG[k], { signal: w?.signal }).then((r) => { if (!r.ok) throw new Error(IMG[k]); return received(r, w); }).then((r) => r.blob());
   const url = URL.createObjectURL(blob);
-  URL_OF[k] = url;
   const list: HTMLImageElement[] = [];
   for (let n = 0; n < (COPIES[k] ?? 2); n++) {
     const i = new Image();
     i.decoding = "sync";
     i.src = url;
     await i.decode();
+    w?.moved();
     list.push(i);
   }
+  if (MASTER[k]) return URL.revokeObjectURL(url);
+  URL_OF[k] = url;
   MASTER[k] = list;
   POOL[k] = list.slice();
+  loaded(w);
 }
 
-async function loadEgg() {
+async function loadEgg(w?: Watch) {
+  if (eggLottie) return;
   if (!(window as unknown as { lottie?: LottieLib }).lottie) await loadScript(BASE + "lottie_light.min.js");
   lottie = (window as unknown as { lottie: LottieLib }).lottie;
-  const txt = await fetch(BASE + "lottie-egg-broken.json").then((r) => r.text());
+  loaded(w);
+  const txt = await fetch(BASE + "lottie-egg-broken.json", { signal: w?.signal }).then((r) => received(r, w)).then((r) => r.text());
   const j = JSON.parse(txt) as { w: number; h: number; fr: number; op: number };
-  eggLottie = { txt, w: j.w, h: j.h, fr: j.fr, op: j.op };
   // 先在畫面外跑一次，讓動畫裡內嵌的圖先解碼
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;left:-9999px;top:0;width:40px;height:40px";
@@ -106,16 +128,20 @@ async function loadEgg() {
   await new Promise((r) => setTimeout(r, 200));
   a.destroy();
   box.remove();
+  eggLottie ??= { txt, w: j.w, h: j.h, fr: j.fr, op: j.op };
+  loaded(w);
 }
 
-async function loadClap() {
-  const blob = await fetch(BASE + "clap-anim.webp").then((r) => { if (!r.ok) throw new Error("clap-anim.webp"); return r.blob(); });
-  clapAnim = blob;
+async function loadClap(w?: Watch) {
+  if (clapAnim) return;
+  const blob = await fetch(BASE + "clap-anim.webp", { signal: w?.signal }).then((r) => { if (!r.ok) throw new Error("clap-anim.webp"); return received(r, w); }).then((r) => r.blob());
   // 先解碼一次，第一次播不會等
   const u = URL.createObjectURL(blob), i = new Image();
   i.src = u;
   await i.decode().catch(() => {});
   URL.revokeObjectURL(u);
+  clapAnim ??= blob;
+  loaded(w);
 }
 
 /** 建 AudioContext 和總出口（總音量 → 壓縮器 → 喇叭）；特效音效和配音共用。建不起來回 false */
@@ -136,12 +162,15 @@ function ensureAudio(): boolean {
   } catch { return false; }
 }
 
-async function loadSounds() {
+async function loadSounds(names: readonly SoundKey[] = SOUNDS, w?: Watch) {
   if (!ensureAudio()) return;
-  await Promise.all(SOUNDS.map(async (n) => {
+  await Promise.all(names.map(async (n) => {
+    if (BUF[n]) return;
     try {
-      const ab = await fetch(`${BASE}s/${n}.mp3`).then((r) => r.arrayBuffer());
-      BUF[n] = await AC!.decodeAudioData(ab);
+      const ab = await fetch(`${BASE}s/${n}.mp3`, { signal: w?.signal }).then((r) => received(r, w)).then((r) => r.arrayBuffer());
+      const buf = await AC!.decodeAudioData(ab);
+      BUF[n] ??= buf;
+      loaded(w);
     } catch { /* 這個音效載不到就安靜，動畫照播 */ }
   }));
 }
@@ -451,19 +480,164 @@ export function playBigWin8Sound(url: string, zeroAt: number | null): () => void
 /** 進牌桌就呼叫：全部圖片解碼好、Lottie 跑過一次才算 ready（音效載不到不擋）。
  *  牌優先（老馬 2026-11-21）：等牌桌上的牌面、大頭照載完才開始下載（約 1.4MB 圖＋25 個音效），4G 下手牌才不會空白好幾秒 */
 export function preloadFx(): Promise<boolean> {
-  readyPromise ??= (async () => {
+  hurryGentle?.(); // 十三支的分批預載還沒跑完就進了麻將：剩下的照麻將的規則一次載完
+  if (ready) retrySounds();
+  if (readyPromise) return readyPromise;
+  let mine: Promise<boolean> | null = null;
+  mine = (async () => {
+    const until = loadUntil();
     try {
       await whenScreenImagesLoaded();
-      await Promise.all([...(Object.keys(IMG) as ImgKey[]).map(loadImg), loadEgg(), loadClap(), loadSounds()]);
+      if (crossed) await loadAll(until);
+      else await Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadEgg(), loadClap(), loadSounds()]);
       ready = true;
       return true;
     } catch (e) {
       console.warn("[mj-fx] 素材載入失敗", e);
-      readyPromise = null; // 下次再試
+      if (readyPromise === mine) readyPromise = null; // 下次再試
       return false;
     }
   })();
-  return readyPromise;
+  readyPromise = mine;
+  return mine;
+}
+
+// ---------------- 分批預載（十三支理牌時用；老馬 2026-12-04） ----------------
+// 內容和 preloadFx 一樣、共用同一個「載好了沒」，只是排在 before（亮牌圖、亮牌音效）後面，一次一小批；
+// 每批之間等手指放開、瀏覽器有空才繼續，理牌拖牌不會被解碼卡到。
+// 每一段等待都有上限（審伯 2026-12-04 R3）：前面的亮牌圖、音效卡住就不等了；一批圖卡住就放棄（中斷請求）、回 false，再呼叫會重試，已經載好的不重抓
+// 進過十三支之後（crossed），切到麻將的載入也都有上限；沒進過十三支、直接打麻將照原本的
+/** 亮牌圖、亮牌音效最多等多久（慢速 4G 約 44 秒才全部載完，最後幾張是比牌後段才用的） */
+export const BEFORE_MAX_MS = 40_000;
+/** 丟道具素材多久沒有任何進展就放棄（有收到資料就重新計時，網路慢但有在前進不會被放棄） */
+export const BATCH_MAX_MS = 30_000;
+/** 一次載入的總上限：一直漏一點資料、永遠不結束的也到此為止（阿哲 2026-12-04）。十三支分批載時，整批載完才重新算 */
+export const LOAD_MAX_MS = 180_000;
+/** 圖都好了之後，音效最多再等多久 */
+export const SOUNDS_WAIT_MS = 10_000;
+let beforeGaveUp = false; // 前面的等到上限過一次：重試時不再等
+let hurryGentle: (() => void) | null = null;
+const GENTLE_IMGS = 3, GENTLE_SOUNDS = 5;
+/** 手指按著最多等多久（iPhone 手指按著的牌被移走時不會收到放開的事件，不能一直等） */
+const CALM_MAX_MS = 5000;
+let fingerDownAt: number | null = null;
+function watchFinger(): () => void {
+  const down = () => { fingerDownAt = performance.now(); }, up = () => { fingerDownAt = null; };
+  window.addEventListener("pointerdown", down, true);
+  window.addEventListener("pointerup", up, true);
+  window.addEventListener("pointercancel", up, true);
+  return () => {
+    fingerDownAt = null;
+    window.removeEventListener("pointerdown", down, true);
+    window.removeEventListener("pointerup", up, true);
+    window.removeEventListener("pointercancel", up, true);
+  };
+}
+const calm = () => new Promise<void>((done) => {
+  const check = () => {
+    if (fingerDownAt !== null && performance.now() - fingerDownAt < CALM_MAX_MS) setTimeout(check, 100);
+    else if (window.requestIdleCallback) window.requestIdleCallback(() => done(), { timeout: 500 });
+    else setTimeout(done, 50); // 舊 iPhone 沒有 requestIdleCallback
+  };
+  check();
+});
+const chunk = <T,>(list: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+const loadUntil = () => performance.now() + LOAD_MAX_MS;
+/** ms 內沒有 moved 就回 "late"；有 moved 也不會超過 until（performance.now） */
+function after(ms: number, until = Infinity) {
+  let t: ReturnType<typeof setTimeout>, moved = () => {};
+  const p = new Promise<"late">((r) => { moved = () => { clearTimeout(t); t = setTimeout(() => r("late"), Math.min(ms, until - performance.now())); }; moved(); });
+  return { p, moved, stop: () => clearTimeout(t) };
+}
+/** 載一批，BATCH_MAX_MS 沒有進展、或到了 until 就中斷請求、當成失敗 */
+async function loadBatch(load: (w: Watch) => Promise<unknown>, until = loadUntil()) {
+  const c = new AbortController(), cap = after(BATCH_MAX_MS, until);
+  try {
+    if (await Promise.race([load({ signal: c.signal, moved: cap.moved }), cap.p]) === "late") throw new Error("素材逾時");
+  } finally { cap.stop(); c.abort(); }
+}
+let crossed = false; // 這次開著網頁進過十三支
+let soundsRun: Promise<void> | null = null; // 音效正在載（同時只有一次）
+/** 載還沒有的音效；載不到不擋，動畫照播 */
+function runSounds(load: () => Promise<unknown>): Promise<void> {
+  soundsRun ??= load().then(() => {}, () => {}).finally(() => { soundsRun = null; });
+  return soundsRun;
+}
+/** 動畫能播了、但音效之前卡住沒載到的：再進牌桌、再播互動時補載 */
+function retrySounds() { if (crossed && !soundsRun && SOUNDS.some((n) => !BUF[n])) void runSounds(() => loadBatch((w) => loadSounds(SOUNDS, w))); }
+/** 音效最多再等 SOUNDS_WAIT_MS，剩下的在背景繼續載 */
+async function waitSounds(run: Promise<unknown>, until: number) {
+  const cap = after(SOUNDS_WAIT_MS, until);
+  await Promise.race([run, cap.p]);
+  cap.stop();
+}
+/** 圖和動畫都好了沒（不管音效） */
+const hasArt = () => !!eggLottie && !!clapAnim && (Object.keys(IMG) as ImgKey[]).every((k) => MASTER[k]);
+/** 還沒有的一次全載，有上限 */
+async function loadAll(until: number) {
+  const run = runSounds(() => loadBatch((w) => loadSounds(SOUNDS, w), until));
+  await loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadEgg(w), loadClap(w)]), until);
+  await waitSounds(run, until);
+}
+let gentle: Promise<boolean> | null = null;
+export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
+  crossed = true;
+  if (ready) { retrySounds(); return Promise.resolve(true); }
+  if (gentle) return gentle;
+  const theirs = readyPromise; // 麻將那次還沒載完就進了十三支：先等它，太久沒進展就自己載
+  const mine: Promise<boolean> = (async () => {
+    let rush = false, until = loadUntil();
+    const rushed = new Promise<void>((r) => { hurryGentle = () => { rush = true; r(whenScreenImagesLoaded()); }; });
+    const unwatch = watchFinger();
+    try {
+      if (theirs) {
+        const cap = after(BEFORE_MAX_MS, until);
+        const art = new Promise<void>((r) => { onLoaded = () => { cap.moved(); if (hasArt()) r(); }; onLoaded(); });
+        const end = Promise.race([theirs, cap.p]).finally(() => { onLoaded = null; cap.stop(); });
+        if (await Promise.race([end, art.then(() => waitSounds(end, until))]) === true) return true;
+        if (hasArt()) { // 只差音效：動畫先播，音效讓麻將那次在背景繼續載
+          void runSounds(() => end);
+          ready = true;
+          return true;
+        }
+      }
+      if (!beforeGaveUp) {
+        const cap = after(BEFORE_MAX_MS, until);
+        beforeGaveUp = await Promise.race([before.catch(() => {}), rushed, cap.p]) === "late";
+        cap.stop();
+      }
+      const batches: ((w: Watch) => Promise<unknown>)[] = [
+        ...chunk(Object.keys(IMG) as ImgKey[], GENTLE_IMGS).map((ks) => (w: Watch) => Promise.all(ks.map((k) => loadImg(k, w)))),
+        loadEgg, loadClap,
+      ];
+      while (batches.length) {
+        if (!rush) await Promise.race([calm(), rushed]);
+        if (rush) break;
+        await loadBatch(batches.shift()!, until);
+        if (!rush) until = loadUntil(); // 整批載完才重新算；切進麻將後不再延長
+      }
+      if (rush) await loadAll(until);
+      else await waitSounds(runSounds(async () => {
+        for (const ns of chunk(SOUNDS, GENTLE_SOUNDS)) {
+          if (!rush) await Promise.race([calm(), rushed]);
+          await loadBatch((w) => loadSounds(ns, w)); // 有一批卡住就先停，之後由 retrySounds 補
+        }
+      }), until);
+      ready = true;
+      return true;
+    } catch (e) {
+      console.warn("[fx] 素材載入失敗", e);
+      // 已經在麻將等著用了：再載一次（同一個總上限，時間用完就不載了）
+      if (rush && performance.now() < until && await loadAll(until).then(() => true, () => false)) ready = true;
+      if (!ready) gentle = readyPromise = null; // 下次再試
+      return ready;
+    } finally {
+      unwatch();
+      hurryGentle = null;
+    }
+  })();
+  gentle = readyPromise = mine;
+  return mine;
 }
 
 /** 手機要在使用者點擊時解鎖音效（iPhone 上暫停或被打斷 interrupted 時都要叫醒） */
@@ -929,7 +1103,8 @@ async function clap(c: Ctx) {
 }
 
 // ---------------- 播放：重組一次只播一個、排隊；輕組馬上播、可以同時好幾則；切到背景就收掉 ----------------
-export interface FxJob { kind: FxKind; from: number; to: number; mySeat: number; crack: boolean; muted: boolean }
+/** fromId：丟的人（十三支關閉互動時，用來找出他還在排隊的） */
+export interface FxJob { kind: FxKind; from: number; to: number; mySeat: number; crack: boolean; muted: boolean; fromId?: string }
 // lane：light＝輕組（同時播）、heavy＝重組（排隊）；at：開始播的時間（performance.now）；
 // dropped：沒播就丟掉的原因（重組排太多、輕組同時太多、分頁在背景、素材還沒好）
 export interface FxRunLog {
@@ -987,15 +1162,28 @@ export function viewOf(job: FxJob): FxView {
   return job.to === job.mySeat ? "victim" : job.from === job.mySeat ? "sender" : "bystander";
 }
 
+/** 現在排這一種會不會被丟掉（原因）；null＝有空位 */
+function dropReason(kind: FxKind): FxRunLog["dropped"] | null {
+  return !ready || !layerEl ? "not_ready" : document.hidden ? "hidden"
+    : isLightFx(kind) ? (lights.size >= LIGHT_MAX ? "light_full" : null) : queue.length >= QUEUE_MAX ? "queue_full" : null;
+}
+/** 現在排得進去嗎（補播用：沒空位先留著，不要交給引擎被丟掉） */
+export const hasFxRoom = (kind: FxKind) => dropReason(kind) === null;
+/** 丟掉還在排隊、還沒開始播的重組（換局、關閉某人的互動時）；正在播的照播完 */
+export function dropQueuedFx(drop: (job: FxJob) => boolean) {
+  queue = queue.filter((j) => !drop(j));
+  emit();
+}
+
 /** 排一個特效；回傳 false＝沒播（素材還沒好、分頁在背景、重組排太多、輕組同時太多），會記在 fxLog（dropped） */
 export function enqueueFx(job: FxJob): boolean {
   const light = isLightFx(job.kind);
-  const drop = !ready || !layerEl ? "not_ready" : document.hidden ? "hidden"
-    : light ? (lights.size >= LIGHT_MAX ? "light_full" : null) : queue.length >= QUEUE_MAX ? "queue_full" : null;
+  const drop = dropReason(job.kind);
   if (drop) {
     logRun({ kind: job.kind, view: viewOf(job), lane: light ? "light" : "heavy", at: Math.round(performance.now()), ms: 0, anims: 0, done: 0, imgs: 0, notReady: 0, sounds: 0, left: 0, aborted: false, dropped: drop });
     return false;
   }
+  retrySounds();
   if (light) {
     void play(job, (run) => lights.add(run), (run) => lights.delete(run)); // 輕組：馬上播，疊在正在播的上面
     return true;

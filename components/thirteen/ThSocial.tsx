@@ -5,7 +5,7 @@
 //   ・table（等其他人、亮牌）：聊天室右緣貼右家牌列左緣 −8、下緣在聊天鈕上面 8、往上到 ≡ 鈕下方（規格 P3，不再蓋左家）；泡泡貼四家名牌（§3）；點名牌丟道具，還在理牌的人只出「理牌中」
 //   ・arrange（理牌）：聊天室右緣貼右欄；泡泡疊在聊天鈕上方、帶頭像字；不能丟、不播收到的特效
 //   ・result（本局結算）：聊天室右緣對齊聊天鈕右緣；按「查看牌桌」時照牌桌的位置；不顯示泡泡、不能丟、特效層清空
-//   hold：牌型大字、打槍、全壘打播放中，收到的互動先排著，播完再播
+//   hold：全壘打、場內全壘打播放中，收到的互動先排著，播完照順序補播；牌型大字、打槍時不等
 // 即時事件：伺服器把 mj_chat、mj_effect 送到自己的座位頻道（join.channel，useThirteenRoom 已經訂閱那個頻道收 th_ 事件）。
 //   這裡不改 useThirteenRoom：同一個頻道物件上另外掛 mj_chat、mj_effect 兩個監聽（Supabase 同名頻道回傳同一個物件）；
 //   useThirteenRoom 重建頻道（斷線、換房）時，下一輪檢查會在新的物件上再掛一次（每個物件只掛一次）
@@ -21,7 +21,14 @@ import SocialChatDock, { type SocialDockLayout, type StackPlace } from "@/compon
 import SocialFxMenu from "@/components/social/SocialFxMenu";
 import { bindChatLog, setChatLogOpen } from "@/components/social/chatLog";
 import { useSocialChatFeed } from "@/components/social/useSocialChatFeed";
+import { preloadFxGently } from "@/lib/social/fx";
+import { preloadRevealFx } from "./ThRevealFx";
+import { preloadSfx } from "./sfx";
 import type { ThJoin } from "./useThirteenRoom";
+
+/** 丟道具素材理牌時就在背景載（老馬 2026-12-04：原本送出後才載，開始比牌時按鈕還是灰的）。
+ *  先後：牌面（preloadRevealFx 裡等）→ 亮牌圖 → 亮牌音效 → 丟道具素材，慢速網路下亮牌不會被丟道具擠到後面。載過了直接回來 */
+const preloadToss = () => preloadFxGently(preloadRevealFx().then(preloadSfx));
 
 export type ThSocialPhase = "table" | "arrange" | "result";
 export const CHAT_URL = "/api/thirteen/chat";
@@ -152,13 +159,14 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   hand: number;
   /** 已經在亮牌：沒有人在理牌了 */
   revealed?: boolean;
-  /** 牌型大字播放中 */
+  /** 全壘打、場內全壘打播放中 */
   hold?: boolean;
 }) {
   const desk = useDesk();
   const mySeat = join.seat;
   useSession(account ? { account, roomId: join.roomId, roomCode: join.code, myId: join.playerId, mySeat, chatUrl: CHAT_URL } : null);
   useSeatChannel(join);
+  useEffect(() => { void preloadToss(); }, []);
   useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: historyUrl(join.roomId) });
 
   const layout: SocialDockLayout = {
@@ -190,7 +198,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
         <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
-          keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} />
+          keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadToss} />
       )}
     </>
   );

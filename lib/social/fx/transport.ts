@@ -4,7 +4,7 @@
 // 冷卻以伺服器為準：成功照 cooldownMs、429 照 retryAfterMs 倒數；target_protected（對方剛被打過）不算自己的冷卻；
 // target_arranging（對方還在理牌，十三支）回「理牌中」。麻將這次不換，繼續用自己的 transport。
 import { mjFetch } from "@/lib/mahjong/clientAuth";
-import { isFxReady, isLightFx, type FxKind } from "@/lib/mahjong/fx/engine";
+import { isLightFx, type FxKind } from "@/lib/mahjong/fx/engine";
 import type { EffectEvent } from "../events";
 
 /** 伺服器的特效名稱 ↔ 前端的 */
@@ -13,17 +13,16 @@ const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "e
 
 export interface SocialFxMessage { id: string; kind: FxKind; from: number; to: number; fromId: string; fromName: string; toName: string }
 export type SendFxResult = { ok: true }
-  | { ok: false; reason: "loading" | "busy" | "cooldown" | "target_protected" | "target_arranging" | "no_target" | "failed" | "stale"; leftMs?: number };
+  | { ok: false; reason: "busy" | "cooldown" | "target_protected" | "target_arranging" | "no_target" | "failed" | "stale"; leftMs?: number };
 
 /** 送出要用的 IO（測試換成假的） */
-export type FxIO = { now(): number; post(url: string, body: object): Promise<{ status: number; body: Record<string, unknown> }>; ready(): boolean };
+export type FxIO = { now(): number; post(url: string, body: object): Promise<{ status: number; body: Record<string, unknown> }> };
 const browserIO: FxIO = {
   now: () => Date.now(),
   async post(url, body) {
     const r = await mjFetch(url, { method: "POST", body: JSON.stringify(body) });
     return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
   },
-  ready: isFxReady,
 };
 let io: FxIO = browserIO;
 
@@ -32,12 +31,24 @@ const listeners = new Set<Listener>();
 export function subscribeSocialFx(l: Listener): () => void { listeners.add(l); return () => { listeners.delete(l); }; }
 
 const seen = new Set<string>();
+const see = (id: string) => { seen.add(id); if (seen.size > 300) seen.delete(seen.values().next().value!); };
+// 送出中的請求記著「哪一段」送的：換局、切到背景（expireSocialFx）、換房、離場之後才回來的是舊的，
+// 不管先到的是廣播還是 API 回應，都不再播（審伯 2026-12-04 R2）；冷卻照伺服器的算
+type Sent = { from: string; to: string; effect: string; part: number };
+const sent = new Set<Sent>();
+let part = 0;
+/** 換局、切到背景：之前送出、還沒回來的，晚到也不播 */
+export function expireSocialFx(): void { part++; }
 /** 收到伺服器的特效（廣播或 API 回應）；同一則只處理一次 */
 export function receiveSocialFx(e: EffectEvent): void {
+  // 可能是舊的那筆：廣播不播、也先不記看過（剛好又丟了同一個人同一種時，由新那筆的 API 回應播）
+  for (const s of sent) if (s.part !== part && s.from === e?.from && s.to === e.to && s.effect === e.effect) return;
+  deliver(e);
+}
+function deliver(e: EffectEvent): void {
   const kind = FROM_API[e?.effect];
   if (!kind || !e.id || seen.has(e.id)) return;
-  seen.add(e.id);
-  if (seen.size > 300) seen.delete(seen.values().next().value!);
+  see(e.id);
   const m: SocialFxMessage = { id: e.id, kind, from: e.fromSeat, to: e.toSeat, fromId: e.from, fromName: e.fromName, toName: e.toName };
   listeners.forEach((l) => l(m));
 }
@@ -60,7 +71,7 @@ let cdKey: string | null = null; // readyAt 屬於哪個 session（離場後重�
 let gen = 0; // session 世代：換 session 或解除綁定就 +1，舊請求比對不到就作廢
 export function bindSocialFxTable(t: Table | null): void {
   const k = t ? keyOf(t) : null;
-  if (k !== tableKey) gen++;
+  if (k !== tableKey) { gen++; part++; }
   if (k && k !== cdKey) { readyAt = {}; cdKey = k; }
   tableKey = k;
   table = t;
@@ -71,19 +82,21 @@ export async function sendSocialFx(kind: FxKind, toSeat: number | null): Promise
   const t = table;
   const to = t?.players.find((p) => p.seat === toSeat && p.seat !== t.mySeat)?.id;
   if (!t || !to) return { ok: false, reason: "no_target" };
-  if (!io.ready()) return { ok: false, reason: "loading" };
   const left = socialFxCooldownLeft(kind);
   if (left > 0) return { ok: false, reason: "cooldown", leftMs: left };
   if (sendingGen === gen) return { ok: false, reason: "busy" }; // 只擋同一個 session 上一則還在送（連點）
   const my = gen;
   sendingGen = my;
+  const req: Sent = { from: t.players.find((p) => p.seat === t.mySeat)?.id ?? "", to, effect: API_NAME[kind], part };
+  sent.add(req);
   try {
     const r = await io.post(t.effectUrl, { roomId: t.roomId, effect: API_NAME[kind], to });
-    if (my !== gen) return { ok: false, reason: "stale" };
     const body = r.body as { effect?: EffectEvent; cooldownMs?: number; retryAfterMs?: number; reason?: string; error?: string };
+    if (req.part !== part && body.effect?.id) see(body.effect.id); // 舊的：廣播晚到也認得，不播
+    if (my !== gen) return { ok: false, reason: "stale" };
     if (r.status === 200 && body.effect) {
       readyAt[groupOf(kind)] = io.now() + (body.cooldownMs ?? 0);
-      receiveSocialFx(body.effect);
+      deliver(body.effect);
       return { ok: true };
     }
     if (body.reason === "target_arranging" || body.error === "target_arranging") return { ok: false, reason: "target_arranging" };
@@ -97,9 +110,10 @@ export async function sendSocialFx(kind: FxKind, toSeat: number | null): Promise
   } catch {
     return { ok: false, reason: my === gen ? "failed" : "stale" };
   } finally {
+    sent.delete(req);
     if (sendingGen === my) sendingGen = null;
   }
 }
 
 /** 測試用 */
-export function __testSocialFx(fake: FxIO): void { io = fake; readyAt = {}; table = null; tableKey = null; cdKey = null; gen++; seen.clear(); sendingGen = null; }
+export function __testSocialFx(fake: FxIO): void { io = fake; readyAt = {}; table = null; tableKey = null; cdKey = null; gen++; seen.clear(); sent.clear(); sendingGen = null; }

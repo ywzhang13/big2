@@ -42,11 +42,11 @@ ok(!B.mahjongIsLastGame(2, { currentRound: 1, currentGame: 4 }) && B.mahjongIsLa
 ok(!B.mahjongIsLastGame(undefined, { currentRound: 9, currentGame: 4 }) && !B.mahjongIsLastGame(1, undefined), "B4 麻將沒有圈數資料：不算最後一局（維持 B）");
 ok(!B.thirteenIsLastHand(3, 4) && B.thirteenIsLastHand(4, 4) && !B.thirteenIsLastHand(4, undefined), "B4 十三支：第 totalHands 局才是最後一局");
 
-// B5 音樂檔：存在、不大（單聲道 32kHz 96kbps）、有登記在長期快取清單
+// B5 音樂檔：存在、不大（單聲道 32kHz 64kbps，四首合計約 3.5MB）、有登記在長期快取清單
 const list = JSON.parse(readFileSync("scripts/immutable-assets.json", "utf8")) as Record<string, string>;
 for (const s of ["lobby", "game", "final", "end"] as const) {
   const url = B.TRACKS[s].url, f = `public${url}`;
-  ok(existsSync(f) && statSync(f).size < 2_000_000, `B5 ${s} 音樂檔存在、小於 2MB（${existsSync(f) ? Math.round(statSync(f).size / 1024) : "?"} KB）`);
+  ok(existsSync(f) && statSync(f).size < 1_300_000, `B5 ${s} 音樂檔存在、小於 1.3MB（${existsSync(f) ? Math.round(statSync(f).size / 1024) : "?"} KB）`);
   ok(url in list && /\.v\d+\.mp3$/.test(url), `B5 ${s} 有登記在長期快取清單、檔名帶版本號`);
 }
 

@@ -103,7 +103,7 @@ off();
 
 // ---------- F 互動送收 ----------
 const fx: { url: string; body: Record<string, unknown>; resolve: (r: Res) => void }[] = [];
-F.__testSocialFx({ now: () => t, post: (url, body) => new Promise((resolve) => fx.push({ url, body: body as Record<string, unknown>, resolve })), ready: () => true });
+F.__testSocialFx({ now: () => t, post: (url, body) => new Promise((resolve) => fx.push({ url, body: body as Record<string, unknown>, resolve })) });
 const got: string[] = [];
 const offFx = F.subscribeSocialFx((m) => got.push(`${m.kind}:${m.from}>${m.to}`));
 const ev = (over: Partial<EffectEvent>): EffectEvent => ({ id: crypto.randomUUID(), effect: "water", from: "p0", fromName: "我", fromSeat: 0, to: "p1", toName: "阿華", toSeat: 1, ts: t, ...over });
@@ -140,7 +140,7 @@ offFx();
 {
   type Pend = { body: Record<string, unknown>; resolve: (r: Res) => void; reject: (e: unknown) => void };
   const q: Pend[] = [];
-  F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })), ready: () => true });
+  F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })) });
   const seen: string[] = [];
   const offR = F.subscribeSocialFx((m) => seen.push(m.id));
   const seats = (pre: string) => [0, 1, 2, 3].map((s) => ({ id: `${pre}${s}`, seat: s }));
@@ -164,7 +164,7 @@ offFx();
   ok((await b1).ok && seen.join() === "new-B" && F.socialFxCooldownLeft("love") === 4000 && F.socialFxCooldownLeft("water") === 0, "R1-4 B 結束：只有 B 的事件、只套 B 的輕組冷卻");
 
   // 舊房 429：不影響新房冷卻
-  F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })), ready: () => true });
+  F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })) });
   q.length = 0;
   F.bindSocialFxTable(A);
   const a2 = F.sendSocialFx("water", 1);
@@ -186,7 +186,7 @@ offFx();
 
   // 同一個 session：players 重讀（新陣列、同一批人）不清冷卻、不作廢送出中的請求
   q.length = 0;
-  F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })), ready: () => true });
+  F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })) });
   F.bindSocialFxTable(A);
   const a4 = F.sendSocialFx("water", 1);
   F.bindSocialFxTable({ ...A, players: A.players.map((p) => ({ ...p })) });

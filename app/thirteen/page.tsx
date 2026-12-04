@@ -15,7 +15,6 @@ import ThArrange from "@/components/thirteen/ThArrange";
 import ThLobby, { ThBrand } from "@/components/thirteen/ThLobby";
 import { InviteNamePrompt, KickedNotice } from "@/components/gameLobby/GameLobby";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
-import ThTable from "@/components/thirteen/ThTable";
 import ThReveal from "@/components/thirteen/ThReveal";
 import { ThFinalResult, type MatchStat } from "@/components/thirteen/ThResult";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
@@ -213,7 +212,7 @@ function ThirteenScreens() {
   const [showState, setShow] = useState<RevealShow<Reveal> | null>(null);
   const [confirmedKey, setConfirmedKey] = useState<string | null>(null); // 末局「看總結算」（本機）
   const [confirmSt, setConfirmSt] = useState<ConfirmState>(null);        // 一般局「確認」：照伺服器回應（審伯必修 1）
-  /** 亮牌畫面回報給互動元件的階段（哪一局的亮牌、牌桌或結算、牌型大字播放中） */
+  /** 亮牌畫面回報給互動元件的階段（哪一局的亮牌、牌桌或結算、全壘打、場內全壘打播放中） */
   const [revealSocial, setRevealSocial] = useState<{ key: string; phase: "table" | "result"; hold: boolean } | null>(null);
   const closedRec = room.closed?.record ?? null;
   const finalHand = closedRec?.endReason === "completed" ? closedRec.finalHand : null;
@@ -330,10 +329,10 @@ function ThirteenScreens() {
     // 起點、結算面板都照伺服器時間（revealedAt、settleAt）＋時差換算；410 才拿到的末局一樣（審伯必修 2）
     const { startAt } = revealClock({ revealedAt: rv.revealedAt ?? null, settleAt: rv.settleAt ?? null }, room.clockSkew, Date.now(), show.startAt);
     const cv = confirmView(confirmSt, show.key, view && view.status !== "waiting" ? view.nextReady : undefined, join.playerId);
-    // 亮牌中是牌桌（牌型大字播放中 hold），結算面板出現後是 result：由 ThReveal 往上報，互動元件掛在這一層（不在 ThReveal 裡面），換畫面不重裝
+    // 亮牌中是牌桌（全壘打、場內全壘打播放中 hold），結算面板出現後是 result：由 ThReveal 往上報，互動元件掛在這一層（不在 ThReveal 裡面），換畫面不重裝
     const rs = revealSocial?.key === show.key ? revealSocial : { phase: "table" as const, hold: false };
     return (<>
-      <ThReveal key={show.key} view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - room.clockSkew : null}
+      <ThReveal key="th-desk" view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - room.clockSkew : null}
         confirmBy={!show.final && nextHandAt !== null ? nextHandAt - room.clockSkew : null}
         confirmed={!show.final && cv.confirmed} sending={!show.final && cv.sending} error={show.final ? null : cv.error}
         confirmLabel={show.final ? "看總結算" : "確認"}
@@ -411,5 +410,6 @@ function ThirteenScreens() {
       </>
     );
   }
-  return <><ThTable view={view} now={now} clockSkew={room.clockSkew} spectate={spectateMenu} viewers={viewers} />{social("table")}{spectate("table")}</>;
+  // 和亮牌同一個元件、同一個 key：開始比牌時牌桌不拆掉重建
+  return <><ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={room.clockSkew} spectate={spectateMenu} viewers={viewers} />{social("table")}{spectate("table")}</>;
 }

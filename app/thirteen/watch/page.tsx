@@ -13,7 +13,6 @@ import { useTick } from "@/components/mahjong/spectate/SpectateHost";
 import SpectatePicker from "@/components/mahjong/spectate/SpectatePicker";
 import { EyeIcon } from "@/components/mahjong/MjIcons";
 import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
-import ThTable from "@/components/thirteen/ThTable";
 import ThReveal from "@/components/thirteen/ThReveal";
 import { ThFinalResult } from "@/components/thirteen/ThResult";
 import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
@@ -175,7 +174,7 @@ export default function ThirteenWatchPage() {
       const rs = revealSocial?.key === show.key ? revealSocial : { phase: "table" as const, hold: false };
       return (
         <>
-          <ThReveal key={show.key} view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - clockSkew : null} confirmBy={null} confirmed={false}
+          <ThReveal key="th-desk" view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - clockSkew : null} confirmBy={null} confirmed={false}
             confirmLabel="看總結算" onConfirm={() => { if (show.final) setFinalKey(show.key); }} watch={{ seat: target.seat, onLeave: leave }} viewers={view?.spectatorCounts}
             onSocial={(s) => setRevealSocial((p) => (p?.key === show.key && p.phase === s.phase && p.hold === s.hold ? p : { key: show.key, ...s }))} />
           {show.final ? null : social(rs.phase, rs.hold)}
@@ -199,7 +198,8 @@ export default function ThirteenWatchPage() {
     if (!view) return <div className="th-room th-loading" data-th-watch-loading>進入觀戰中…</div>;
     return (
       <>
-        <ThTable view={view} now={now} clockSkew={clockSkew} watchSeat={target.seat} viewers={view.spectatorCounts} />
+        {/* 和亮牌同一個元件、同一個 key：開始比牌時牌桌不拆掉重建 */}
+        <ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={clockSkew} watch={{ seat: target.seat, onLeave: leave }} viewers={view.spectatorCounts} />
         {social("table")}
         {tag()}
         <button type="button" className="th-watch-leave" onClick={leave} data-th-watch-leave="">離開觀戰</button>
