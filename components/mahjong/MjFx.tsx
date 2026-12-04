@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { FX_LABEL, abortFx, enqueueFx, preloadFx, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
+import { FX_LABEL, abortFx, enqueueFx, isFxReady, preloadFx, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
 import { bindFxBlockRoom, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/mahjong/fx/block";
 import { fxGain, usePrefs } from "@/lib/mahjong/prefs";
 import { fxCooldownLeft, sendFx, setFxTable, subscribeFx, type FxMessage } from "@/lib/mahjong/fx/transport";
@@ -17,6 +17,9 @@ const ICON: Record<FxKind, string> = {
   water: "/mahjong-fx/bucket-water.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
 };
 const MIN_HIT = 44; // 手機點擊範圍至少 44px
+
+/** 進牌桌就載；之前載失敗的，收到互動、點名牌時再試（正在載就等同一次） */
+const loadFx = (done: (ok: boolean) => void) => { void preloadFx().then(() => done(isFxReady())); };
 
 /** 互動特效（小宜〈互動特效-5種定案規格〉；入口改版 2026-10-21 老闆）：點對方的名牌 → 名牌旁邊跳出 6 種特效 → 點一下就丟給他。
  *  選單貼在名牌旁邊、有箭頭指著名牌，不放進海底（位置規則見 lib/mahjong/fx/menu.ts）。
@@ -49,7 +52,7 @@ export default function MjFx({
 
   useEffect(() => {
     setFxLayer(layerRef.current);
-    void preloadFx().then((ok) => setReady(ok));
+    loadFx(setReady);
     // 選單的 6 個圖示先載好、解碼好：第一次點名牌時圖示就在，不會先空白一下
     Object.values(ICON).forEach((u) => { const i = new Image(); i.src = u; void i.decode().catch(() => {}); });
     return () => { abortFx(); setFxLayer(null); };
@@ -78,6 +81,7 @@ export default function MjFx({
   // 收到特效：交給播放引擎（重組排隊、輕組同時播）
   useEffect(() => subscribeFx((m: FxMessage) => {
     if (suspended || !shouldPlayFx(m, mySeat)) return; // 被關閉互動的玩家丟給我的：動畫和聲音都不播
+    if (!isFxReady()) loadFx(setReady);
     enqueueFx({ kind: m.kind, from: m.from, to: m.to, mySeat, crack: true, muted: false });
   }), [mySeat, suspended]);
 
@@ -102,6 +106,7 @@ export default function MjFx({
       const seat = hit(e.clientX, e.clientY);
       if (seat === undefined) return;
       unlockAudio();
+      if (!isFxReady()) loadFx(setReady);
       menu.toggle(seat);
     };
     document.addEventListener("pointerdown", down, true);
