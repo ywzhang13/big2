@@ -162,7 +162,7 @@ export default function ThirteenWatchPage() {
     /** 聊天、互動：只看得到，不能說、不能丟（同麻將） */
     const social = (phase: ThSocialPhase, hold = false) => (view && account ? (
       <ThSocial key="th-social" phase={phase} hold={hold} join={{ roomId: target.roomId, code: target.code, playerId: SPECTATOR_ID, seat: target.seat, channel: view.channels.spectator }}
-        account={account} guest={false} watching players={view.players} hand={view.handNo} revealed={view.phase === "revealed"} />
+        account={account} guest={false} watching players={view.players} hand={show?.final ? show.rv.handNo : view.handNo} revealed={!!show?.final || view.phase === "revealed"} chat={!show?.final} />
     ) : null);
     if (show && screen === "reveal") {
       const rv = show.rv;
@@ -177,7 +177,7 @@ export default function ThirteenWatchPage() {
           <ThReveal key="th-desk" view={tableView} rv={rv} startAt={startAt} settleAt={rv.settleAt != null ? rv.settleAt - clockSkew : null} confirmBy={null} confirmed={false}
             confirmLabel="看總結算" onConfirm={() => { if (show.final) setFinalKey(show.key); }} watch={{ seat: target.seat, onLeave: leave }} viewers={view?.spectatorCounts}
             onSocial={(s) => setRevealSocial((p) => (p?.key === show.key && p.phase === s.phase && p.hold === s.hold ? p : { key: show.key, ...s }))} />
-          {show.final ? null : social(rs.phase, rs.hold)}
+          {social(rs.phase, rs.hold)}
           {tag(rs.phase === "result")}
           {rs.phase === "table" && <button type="button" className="th-watch-leave" onClick={leave} data-th-watch-leave="">離開觀戰</button>}
           {portrait}

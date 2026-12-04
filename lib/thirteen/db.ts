@@ -4,6 +4,7 @@
 // 關房＋寫對局紀錄走共用的 lib/records/store.ts closeRoom("thirteen", …)，紀錄內容用這裡的 buildThirteenRecord 組。
 import type { StartConfirm } from "@/lib/lobby/startConfirm";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import type { Member } from "@/lib/mahjong/effects/members";
 import type { MatchRecordInput, EndReason, MatchRecordSummary } from "@/lib/records/types";
 import type { Card } from "./cards";
 import type { Arrangement } from "./arrange";
@@ -319,6 +320,20 @@ export async function findThirteenRecord(roomId: string): Promise<(MatchRecordSu
     players: (ps ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })),
     finalHand: (m.settings as { finalHand?: unknown } | null)?.finalHand ?? null,
     stats: (m.settings as { stats?: unknown } | null)?.stats ?? null };
+}
+
+/** 整場打完、房間已關：這場的房號、同桌四人（含帳號，只在伺服器用）、最後一局結算面板出現的時間；解散或沒有紀錄回 null */
+export async function findCompletedTable(roomId: string): Promise<{ code: string; settleAt: number | null; members: Member[] } | null> {
+  const db = getSupabaseAdmin();
+  const { data: m, error } = await db.from("match_records").select("id, room_code, settings")
+    .eq("game", "thirteen").eq("room_id", roomId).eq("end_reason", "completed").maybeSingle();
+  if (error) throw new Error(`讀取十三支紀錄失敗：${error.message}`);
+  if (!m) return null;
+  const { data: ps, error: e2 } = await db.from("match_record_players").select("seat, player_name, player_id, user_id")
+    .eq("match_id", m.id).order("seat", { ascending: true });
+  if (e2) throw new Error(`讀取十三支紀錄失敗：${e2.message}`);
+  return { code: m.room_code, settleAt: (m.settings as { finalHand?: { settleAt?: number | null } } | null)?.finalHand?.settleAt ?? null,
+    members: (ps ?? []).map((p) => ({ playerId: p.player_id, name: p.player_name, seat: p.seat, userId: p.user_id })) };
 }
 
 /** 我的十三支對局紀錄（一頁）＋累計（th_my_matches，20261118_thirteen_records.sql）。cursor＝上一頁最後一筆的 endedAt 和 id */

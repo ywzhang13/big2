@@ -11,16 +11,34 @@ const JOIN_KEY = "th_last_join";
 const finalKey = (roomId: string) => `th_final_seen_${roomId}`;
 const safe = <T>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
 
+// 四家的 playerId（座位 0～3）：最後一局關房後只拿得到紀錄，紀錄沒有 playerId；比牌中重新整理要靠這份才送得出互動（老闆 2026-12-04）
+const SEATS_KEY = "th_last_seats";
+export function saveSeatIds(store: Store, roomId: string, players: readonly { id: string; seat: number }[]): void {
+  const ids = [0, 1, 2, 3].map((seat) => players.find((p) => p.seat === seat)?.id ?? null);
+  safe(() => store.setItem(SEATS_KEY, JSON.stringify({ roomId, ids })), undefined);
+}
+/** 這一房四家的 playerId；有任何一項對不上（不是這一房、不齊、重複、自己的座位無效、那個座位不是自己）都回 null，免得丟錯人（審伯 R1） */
+export function loadSeatIds(store: Store, { roomId, seat, playerId }: Pick<ThJoin, "roomId" | "seat" | "playerId">): string[] | null {
+  const v = safe(() => JSON.parse(store.getItem(SEATS_KEY) ?? "null") as { roomId?: unknown; ids?: unknown } | null, null);
+  return v?.roomId === roomId && Array.isArray(v.ids) && v.ids.length === 4 && v.ids.every((x) => typeof x === "string" && x)
+    && new Set(v.ids).size === 4 && v.ids[seat] === playerId ? (v.ids as string[]) : null;
+}
+
 export function saveLastJoin(store: Store, j: ThJoin): void {
   safe(() => store.setItem(JOIN_KEY, JSON.stringify(j)), undefined);
 }
-/** 網址的房號跟上次入座的一樣才回傳（換了房號＝要進別的房，照常 join） */
+/** 網址的房號跟上次入座的一樣才回傳（換了房號＝要進別的房，照常 join）。
+ *  座位不是 0～3（存壞了）：牌桌排不出來會整頁當掉，改從 0 號的角度看；四家的 playerId 也丟掉，最後一局重新整理就只收不送 */
 export function loadLastJoin(store: Store, code: string): ThJoin | null {
   const j = safe(() => JSON.parse(store.getItem(JOIN_KEY) ?? "null") as ThJoin | null, null);
-  return j && j.code === code && typeof j.roomId === "string" && typeof j.seat === "number" ? j : null;
+  if (!j || j.code !== code || typeof j.roomId !== "string" || typeof j.seat !== "number") return null;
+  if ([0, 1, 2, 3].includes(j.seat)) return j;
+  safe(() => store.removeItem(SEATS_KEY), undefined);
+  return { ...j, seat: 0 };
 }
 export function clearLastJoin(store: Store): void {
   safe(() => store.removeItem(JOIN_KEY), undefined);
+  safe(() => store.removeItem(SEATS_KEY), undefined);
 }
 export function markFinalSeen(store: Store, roomId: string): void {
   safe(() => store.setItem(finalKey(roomId), "1"), undefined);

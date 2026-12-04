@@ -13,7 +13,7 @@ const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "e
 
 export interface SocialFxMessage { id: string; kind: FxKind; from: number; to: number; fromId: string; fromName: string; toName: string }
 export type SendFxResult = { ok: true }
-  | { ok: false; reason: "busy" | "cooldown" | "target_protected" | "target_arranging" | "no_target" | "failed" | "stale"; leftMs?: number };
+  | { ok: false; reason: "busy" | "cooldown" | "target_protected" | "target_arranging" | "no_target" | "closed" | "failed" | "stale"; leftMs?: number };
 
 /** 送出要用的 IO（測試換成假的） */
 export type FxIO = { now(): number; post(url: string, body: object): Promise<{ status: number; body: Record<string, unknown> }> };
@@ -100,6 +100,7 @@ export async function sendSocialFx(kind: FxKind, toSeat: number | null): Promise
       return { ok: true };
     }
     if (body.reason === "target_arranging" || body.error === "target_arranging") return { ok: false, reason: "target_arranging" };
+    if (r.status === 404 && body.error === "room_not_found") return { ok: false, reason: "closed" }; // 這一桌已經結束（最後一局比牌播完）
     if (r.status === 429) {
       const leftMs = body.retryAfterMs ?? 0;
       if (body.reason === "target_protected") return { ok: false, reason: "target_protected", leftMs };

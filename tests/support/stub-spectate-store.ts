@@ -1,6 +1,7 @@
 // 測試用：lib/mahjong/spectate/store.ts 的記憶體版本。
 // 在 PGlite（記憶體 PostgreSQL）跑真的 20261030_mahjong_spectate.sql，呼叫真的 SQL 函式，時間用 clock.now 控制。
 import { PGlite } from "@electric-sql/pglite";
+import { rooms } from "./stub-db";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,5 +58,6 @@ export async function deleteRoomSpectate(roomId: string): Promise<void> {
 export const failNext = { deleteOld: false, load: false }; // true：下一次 deleteOldSpectate／loadRoomSpectate 丟錯（測「失敗只記錄、不影響關房／讀狀態」）
 export async function deleteOldSpectate(): Promise<void> {
   if (failNext.deleteOld) { failNext.deleteOld = false; throw new Error("模擬資料庫錯誤"); }
-  await (await db()).query("delete from mj_spectate where requested_at < $1", [new Date(clock.now - SPECTATE_KEEP_MS).toISOString()]);
+  // 還在的麻將房不刪（stub-db 的房間）；十三支房間、剛打完的房和查詢失敗由 flow-spectate-clean 用真程式碼測
+  await (await db()).query("delete from mj_spectate where requested_at < $1 and room_id <> all($2::text[])", [new Date(clock.now - SPECTATE_KEEP_MS).toISOString(), Object.keys(rooms)]);
 }

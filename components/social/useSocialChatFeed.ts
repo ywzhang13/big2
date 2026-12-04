@@ -22,7 +22,7 @@ export async function fetchChatHistory(url: string): Promise<HistoryResult> {
 }
 
 export function useSocialChatFeed({ account, roomId, me, historyUrl }: {
-  account: string; roomId: string; me: string; /** 例：/api/thirteen/chat/history?roomId=… */ historyUrl: string;
+  account: string; roomId: string; me: string; /** 例：/api/thirteen/chat/history?roomId=…；null＝不讀紀錄（沒有聊天的畫面） */ historyUrl: string | null;
 }): () => void {
   const key = account && roomId && me ? `${account}|${roomId}|${me}` : null;
   const [tick, setTick] = useState(0);
@@ -31,7 +31,7 @@ export function useSocialChatFeed({ account, roomId, me, historyUrl }: {
   useEffect(() => subscribeSocialChatClosed(markChatLogClosed), []);
   useEffect(() => subscribeSocialFx((m) => addChatEffect({ id: m.id, ts: Date.now(), fromName: m.fromName, toName: m.toName, label: FX_LABEL[m.kind] })), []);
   useEffect(() => {
-    if (!key) return;
+    if (!key || !historyUrl) return;
     const load = () => void loadChatHistory(() => fetchChatHistory(historyUrl));
     load();
     const onBack = () => { if (!document.hidden) load(); };

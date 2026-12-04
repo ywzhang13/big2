@@ -3,7 +3,7 @@
 //   → 亮牌（開始比牌、三墩輪流翻、牌型特效、打槍、全壘打）→ 本局結算 → 下一局 …… → 整場總結算 → 回十三支大廳
 // 房號放在網址 #room=1234：重新整理、斷線回來都用同一個房號再呼叫 join，伺服器認回原座位（同一局、同一手牌）
 // 登入沿用麻將（LINE／測試用遊客）；資料同步見 components/thirteen/useThirteenRoom.ts
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildDeck, handRuleOf, type Arrangement } from "@/lib/thirteen";
 import { useMjAuth } from "@/hooks/useMjAuth";
@@ -23,7 +23,7 @@ import ThSpectateHost from "@/components/thirteen/ThSpectateHost";
 import { useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
 import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
-import { clearLastJoin, confirmView, finalSeen, loadLastJoin, markFinalSeen, revealClock, revealScreen, saveLastJoin, sendConfirm, syncShow, type ConfirmState, type RevealShow } from "@/components/thirteen/roomScreen";
+import { clearLastJoin, confirmView, finalSeen, loadLastJoin, loadSeatIds, markFinalSeen, revealClock, revealScreen, saveLastJoin, saveSeatIds, sendConfirm, syncShow, type ConfirmState, type RevealShow } from "@/components/thirteen/roomScreen";
 import { toServerArrangeSec } from "@/components/thirteen/arrangeTime";
 import { apiJson, useThirteenRoom, type ThGameView, type ThJoin } from "@/components/thirteen/useThirteenRoom";
 import { cardSrc, deckSrcs } from "@/components/thirteen/cardArt";
@@ -253,6 +253,18 @@ function ThirteenScreens() {
   // 自己的人數以管理清單為準（和 ☰ 觀戰管理同一個數字）
   const viewers = join && spx.info ? { ...room.spectatorCounts, [join.playerId]: spx.info.approved.length } : room.spectatorCounts;
 
+  // 互動元件要的四家：有牌局狀態就用狀態的，順便把 playerId 存在這個分頁；最後一局比牌中重新整理只有紀錄（沒有 playerId），用存的，沒存到就只收不送
+  const tablePlayers = view && view.status !== "waiting" ? view.players : null;
+  useEffect(() => { if (roomId && tablePlayers) saveSeatIds(tabStore(), roomId, tablePlayers); }, [roomId, tablePlayers]);
+  const recPlayers = finalHand ? closedRec?.players ?? null : null, myId = join?.playerId ?? "", mySeat = join?.seat ?? 0;
+  const recSeats = useMemo(() => {
+    if (tablePlayers || !recPlayers || !roomId) return null;
+    const ids = loadSeatIds(tabStore(), { roomId, seat: mySeat, playerId: myId });
+    return { canToss: !!ids, players: [0, 1, 2, 3].map((seat) => ({ id: ids?.[seat] ?? (seat === mySeat ? myId : `s${seat}`), seat, submitted: true, name: recPlayers.find((p) => p.seat === seat)?.playerName ?? "" })) };
+  }, [tablePlayers, recPlayers, roomId, mySeat, myId]);
+  const social4 = view && view.status !== "waiting" ? { players: view.players, canToss: true, hand: view.handNo, revealed: view.phase === "revealed" }
+    : recSeats ? { ...recSeats, hand: 0, revealed: true } : null;
+
   const goHome = () => router.push("/");
   /** 回十三支大廳：清掉網址的房號、離開這間房（useThirteenRoom 的關閉訊息跟著房間 id，離開後就不再顯示結束畫面） */
   const backToLobby = () => {
@@ -301,10 +313,11 @@ function ThirteenScreens() {
 
   /** 聊天與互動（小宜〈十三支共用聊天互動 v1〉）：理牌、牌桌、本局結算三個階段都掛，位置由 ThSocial 照階段量。
    *  key 固定（阿妍〈十三支丟道具沒反應〉2026-11-27）：理牌、牌桌、亮牌、結算各畫面都回傳「<>畫面 + 這一個</>」，React 靠 key 認出是同一個，
-   *  換畫面不重裝——原本重裝會清掉正在播的特效、收起打開的選單、丟掉亮牌中排隊的特效 */
-  const social = (phase: ThSocialPhase, hold = false) => (join && view && view.status !== "waiting" && auth.user ? (
-    <ThSocial key="th-social" phase={phase} hold={hold} join={join} account={auth.user.id} guest={!!auth.user.isGuest} players={view.players} hand={view.handNo}
-      revealed={view.phase === "revealed"} />
+   *  換畫面不重裝——原本重裝會清掉正在播的特效、收起打開的選單、丟掉亮牌中排隊的特效。
+   *  整場最後一局亮牌就關房（老闆 2026-12-04）：照樣掛著、規則一樣，只是沒有聊天；view 可能停在理牌中，所以 revealed、第幾局照紀錄 */
+  const social = (phase: ThSocialPhase, hold = false) => (join && social4 && auth.user ? (
+    <ThSocial key="th-social" phase={phase} hold={hold} join={join} account={auth.user.id} guest={!!auth.user.isGuest} players={social4.players} canToss={social4.canToss}
+      hand={show?.final ? show.rv.handNo : social4.hand} revealed={!!show?.final || social4.revealed} chat={!show?.final} />
   ) : null);
 
   if (show && join && (screen === "reveal" || screen === "final")) {
@@ -336,12 +349,12 @@ function ThirteenScreens() {
         confirmBy={!show.final && nextHandAt !== null ? nextHandAt - room.clockSkew : null}
         confirmed={!show.final && cv.confirmed} sending={!show.final && cv.sending} error={show.final ? null : cv.error}
         confirmLabel={show.final ? "看總結算" : "確認"}
-        onSocial={show.final ? undefined : (s) => setRevealSocial((p) => (p?.key === show.key && p.phase === s.phase && p.hold === s.hold ? p : { key: show.key, ...s }))}
+        onSocial={(s) => setRevealSocial((p) => (p?.key === show.key && p.phase === s.phase && p.hold === s.hold ? p : { key: show.key, ...s }))}
         onConfirm={() => {
           if (show.final) { setConfirmedKey(show.key); markFinalSeen(tabStore(), join.roomId); return; }
           void sendConfirm(room.next, show.key, setConfirmSt);
         }} spectate={spectateMenu} viewers={viewers} />
-      {show.final ? null : social(rs.phase, rs.hold)}
+      {social(rs.phase, rs.hold)}
       {show.final ? null : spectate(rs.phase)}
     </>);
   }

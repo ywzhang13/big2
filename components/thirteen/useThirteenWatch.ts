@@ -29,6 +29,9 @@ export function watchOutcome(status: number, body: Record<string, unknown>): { k
   return { kind: "ignore" };
 }
 
+/** 最後一局的互動：結算面板出現後，觀戰頻道再留多久 */
+export const WATCH_FX_TAIL_MS = 5000;
+
 export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "revoked" | "gone") => void) {
   const [view, setView] = useState<ThWatchView | null>(null);
   const [closed, setClosed] = useState<ThFinalRecord | null>(null);
@@ -100,15 +103,24 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
     return () => { stop(); setView(null); setClosed(null); }; // 離開、換人看：不留上一次的牌桌
   }, [target]);
 
-  // 自己的觀戰頻道：只負責訂閱，聊天、互動的監聽由 ThSocial 掛
+  // 自己的觀戰頻道：只負責訂閱，聊天、互動的監聽由 ThSocial 掛。
+  // 最後一局亮牌就關房，比牌中同桌還在丟互動：留著聽到播完（伺服器收到 settleAt＋3 秒，再留 2 秒給網路）才退訂；解散等其他關房馬上退訂
   const spectator = view?.channels.spectator ?? null;
+  const listenUntil = !closed ? Infinity : closed.endReason === "completed" ? (closed.finalHand?.settleAt ?? 0) - clockSkew + WATCH_FX_TAIL_MS : 0;
+  const [over, setOver] = useState<ThFinalRecord | null>(null);
   useEffect(() => {
-    if (!spectator || closed) return;
+    if (!closed) return;
+    const t = setTimeout(() => setOver(closed), Math.max(0, listenUntil - Date.now()));
+    return () => clearTimeout(t);
+  }, [closed, listenUntil]);
+  const done = !!closed && over === closed;
+  useEffect(() => {
+    if (!spectator || done) return;
     const supabase = getSupabase();
     const ch = supabase.channel(spectator);
     ch.subscribe();
     return () => { void supabase.removeChannel(ch); };
-  }, [spectator, closed]);
+  }, [spectator, done]);
 
   return { view, closed, clockSkew };
 }

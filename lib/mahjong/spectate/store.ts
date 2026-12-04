@@ -54,8 +54,26 @@ export async function deleteRoomSpectate(roomId: string): Promise<void> {
   if (error) throw new Error(`刪除觀戰資料失敗：${error.message}`);
 }
 
-/** 刪掉 7 天前的觀戰列（不分房間、不分狀態） */
+/**
+ * 清掉關房後留下的舊觀戰列（麻將、十三支共用這張表）：申請超過 7 天、房間已經不在、而且不是 7 天內才打完的。
+ * 還在的房間一筆都不刪；剛打完的也留著（十三支最後一局比牌時還要送互動給觀戰者，申請可能是很久以前的）。
+ * 任何一個查詢失敗就丟錯、什麼都不刪。一次最多看最舊的 200 列（房間 id 放在網址裡，不能太長），剩的下次關房再清
+ */
 export async function deleteOldSpectate(): Promise<void> {
-  const { error } = await getSupabaseAdmin().from("mj_spectate").delete().lt("requested_at", new Date(nowMs() - SPECTATE_KEEP_MS).toISOString());
+  const db = getSupabaseAdmin();
+  const before = new Date(nowMs() - SPECTATE_KEEP_MS).toISOString();
+  const old = await db.from("mj_spectate").select("room_id").lt("requested_at", before).order("requested_at", { ascending: true }).limit(200);
+  if (old.error) throw new Error(`查詢舊觀戰資料失敗：${old.error.message}`);
+  const ids = [...new Set(old.data.map((r) => String(r.room_id)))];
+  if (ids.length === 0) return;
+  // 先查房間、再查紀錄：兩次查詢中間剛好關掉的房，一定查得到其中一個（寫紀錄和刪房在同一個交易）
+  const [mj, th] = await Promise.all([db.from("mj_rooms").select("id").in("id", ids), db.from("th_rooms").select("id").in("id", ids)]);
+  const ended = await db.from("match_records").select("room_id").in("room_id", ids).gte("ended_at", before);
+  const failed = mj.error ?? th.error ?? ended.error;
+  if (failed) throw new Error(`查詢舊觀戰資料的房間失敗：${failed.message}`);
+  const keep = new Set([...mj.data!, ...th.data!].map((r) => String(r.id)).concat(ended.data!.map((r) => String(r.room_id))));
+  const gone = ids.filter((id) => !keep.has(id));
+  if (gone.length === 0) return;
+  const { error } = await db.from("mj_spectate").delete().lt("requested_at", before).in("room_id", gone);
   if (error) throw new Error(`清除舊觀戰資料失敗：${error.message}`);
 }

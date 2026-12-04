@@ -11,11 +11,11 @@ import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
 import { SPECTATORS, spectatorChannelName } from "@/lib/mahjong/access";
 import type { Member } from "@/lib/mahjong/effects/members";
 import type { ChatMessage } from "@/lib/social/events";
-import { deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
 import { IDLE_ACTIVE_MS, IDLE_WAITING_MS } from "@/lib/records/types";
 import { deleteThirteenChat } from "./chat";
 import { chargeThirteenHand } from "@/lib/roomCard/charge";
-import { buildThirteenRecord, closeThirteen, findThirteenRecord, listIdleThirteenRooms, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError,
+import { buildThirteenRecord, closeThirteen, findCompletedTable, findThirteenRecord, listIdleThirteenRooms, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError,
   type CloseResult, type ThirteenGameState, type ThRoom } from "./db";
 import { advance, cancelIfDenied, clock, evaluateLeave, luckyCardOf, revealPayload, isOver } from "./flow";
 
@@ -134,11 +134,15 @@ export async function finishMatch(room: ThRoom, s: ThirteenGameState, sv: number
 
 /**
  * 房間剛關掉之後：清這房的聊天紀錄和觀戰申請／同意（和麻將關房一樣只保存在這一場），再廣播房間關了。
+ * 例外：整場打完、最後一局還在比牌時，這房的觀戰列先留著（互動道具還要送給已同意的觀戰者；房間不在，觀戰 API 本來就拿不到資料），
+ * 房間關閉後，超過 7 天的會在之後有房間關閉時由 deleteOldSpectate 清掉。
  * 清除失敗只記 log（房間已經關了；聊天孤兒由 mj_chat_append 清，觀戰列由 mj_spectate_request／麻將關房清舊的）
  */
 async function afterClosed(room: Pick<ThRoom, "id" | "code">, endReason: "completed" | "dissolved",
   rec: ReturnType<typeof buildThirteenRecord>, before: Ev[] = []): Promise<void> {
-  for (const [what, fn] of [["聊天", deleteThirteenChat], ["觀戰", deleteRoomSpectate]] as const) {
+  const last = (rec?.settings as { finalHand?: { settleAt?: number | null } } | undefined)?.finalHand;
+  const keepSpectate = endReason === "completed" && lastHandFxOpen(last?.settleAt);
+  for (const [what, fn] of [["聊天", deleteThirteenChat], ...(keepSpectate ? [] : [["觀戰", deleteRoomSpectate] as const]), ["舊觀戰", deleteOldSpectate]] as const) {
     try { await fn(room.id); } catch (err) { console.error(`[th-close] 房 ${room.id} 刪除${what}資料失敗：`, err instanceof Error ? err.message : err); }
   }
   await send(room, [...before, { event: "th_room_closed", payload: { endReason, recorded: !!rec,
@@ -209,6 +213,19 @@ export async function chatMembers(roomId: unknown): Promise<(Pick<ThRoom, "id" |
     ? gs.players.map((p) => ({ playerId: p.id, name: p.name, seat: p.seat, userId: p.userId }))
     : (await loadPlayers(roomId)).map((p) => ({ playerId: p.player_id, name: p.name, seat: p.seat, userId: p.user_id }));
   return { id: room.id, code: room.code, members };
+}
+
+/** 最後一局的互動開放到結算面板出現後再多 3 秒（動畫快播完時按的，扣掉網路延遲還送得到） */
+const LAST_HAND_FX_GRACE_MS = 3000;
+const lastHandFxOpen = (settleAt: number | null | undefined) => settleAt != null && clock.now() <= settleAt + LAST_HAND_FX_GRACE_MS;
+
+/**
+ * 互動道具用：整場最後一局亮牌就關房，比牌動畫播完前同桌還可以丟（老闆 2026-12-04）。座位、帳號、時間都從這場的紀錄拿；
+ * 解散、沒有紀錄、時間過了都回 null。聊天不用這個（關房後照樣不能送）
+ */
+export async function lastHandMembers(roomId: string): Promise<(Pick<ThRoom, "id" | "code"> & { members: Member[] }) | null> {
+  const t = await findCompletedTable(roomId);
+  return t && lastHandFxOpen(t.settleAt) ? { id: roomId, code: t.code, members: t.members } : null;
 }
 
 /** 一則聊天送給同桌四人各自的十三支座位頻道＋每位已同意觀戰者自己的觀戰頻道（事件名稱、格式和麻將一樣：mj_chat） */
