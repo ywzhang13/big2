@@ -12,6 +12,8 @@ import { CARD_BACK_SRC } from "./cardArt";
 import { whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
 import { stageScale } from "./stageScale";
 import { fxCenter, fxWidth } from "./fanLayout";
+import { preloadList, voiceList } from "./sfx";
+import { loadBuffer } from "./thAudio";
 
 const FX = "/tiles/thirteen/fx";
 const DESKTOP = "(min-width: 1100px) and (min-height: 700px)";
@@ -26,7 +28,7 @@ export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${V
 export const FX_AR: Record<string, [number, number]> = {
   start: [1400, 515], chongsan: [990, 622], tiezhi: [1000, 551], tonghuashun: [1000, 372], wulong: [1000, 516],
   jpchongsan: [1000, 529], jphulu: [1000, 532], jptiezhi: [1000, 490], gun: [440, 200], muzzle: [336, 232], bullet: [1024, 191],
-  hole1: [144, 144], hole2: [144, 144], hole3: [144, 144], hole4: [144, 144], hrready: [458, 640], ball: [1200, 450], homerun: [1500, 562],
+  hrready: [458, 640], ball: [1200, 450], homerun: [1500, 562],
   burst: [1600, 893], fireworks: [1600, 893], hrfield: [1376, 768], hrbatter: [980, 1080], hrstar: [360, 360],
   ihrfield: [1376, 768], ihrstand: [640, 894], ihrkneel: [900, 1012], ihrword: [1500, 556],
 };
@@ -41,19 +43,41 @@ function Pic({ name, className, style }: { name: string; className?: string; sty
   );
 }
 
-export const FX_NAMES = ["start", "chongsan", "tiezhi", "tonghuashun", "wulong", "jpchongsan", "jphulu", "jptiezhi", "gun", "muzzle", "bullet", "hole1", "hole2", "hole3", "hole4", "hrready", "ball", "homerun", "burst", "fireworks", "hrfield", "hrbatter", "hrstar", "ihrfield", "ihrstand", "ihrkneel", "ihrword"];
+export const FX_NAMES = ["start", "chongsan", "tiezhi", "tonghuashun", "wulong", "jpchongsan", "jphulu", "jptiezhi", "gun", "muzzle", "bullet", "hrready", "ball", "homerun", "burst", "fireworks", "hrfield", "hrbatter", "hrstar", "ihrfield", "ihrstand", "ihrkneel", "ihrword"];
+/** 牌桌上的彈孔（ThTable HOLE_SRC、HOLE_BIG_SRC）和結算的小彈孔（ThResult HOLE）：檔名要跟那兩個檔一樣（tests/_thirteen-preload-early.ts 比對） */
+export const EARLY_IMGS = ["/tiles/thirteen/fx/th-fx-hole.v2.d.webp", "/tiles/thirteen/fx/th-fx-hole.v2.m.webp", "/tiles/thirteen/fx/th-fx-hole1.v1.m.webp"];
+const loadImg = (src: string) => new Promise<void>((done) => {
+  const img = new Image();
+  img.onload = () => { img.decode().catch(() => {}).finally(done); };
+  img.onerror = () => done(); // 載不到也不卡住牌局
+  img.src = src;
+});
+let early: Promise<void> | null = null;
+/** 理牌開始後換成「亮牌圖載完」：提早抓還沒抓完的，等亮牌圖好了才接著抓（慢速 4G 等人時間短時，不跟亮牌圖搶網路） */
+let earlyGate: Promise<unknown> = Promise.resolve();
+const EARLY_BATCH = 4;
+/** 提早抓（阿妍〈預先載入素材〉卡 C）：正式會播的亮牌音效、全部牌型配音、彈孔圖（約 0.7MB）。
+ *  等人房一打開就叫（ThWaiting；一樣等牌面先載完），一次 4 個；第一批（開始比牌等短音效）馬上抓，之後每批先看 earlyGate：
+ *  理牌開始了就等亮牌圖載完才繼續。理牌中才進來（重新整理、斷線回來）的人由 preloadRevealFx 補叫 */
+export function preloadRevealEarly(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  early ??= whenScreenImagesLoaded().then(async () => { // 牌優先：大廳先載的牌面好了才開始
+    const jobs = [...preloadList().map((src) => () => loadBuffer(src)), ...voiceList().map((src) => () => loadBuffer(src)), ...EARLY_IMGS.map((src) => () => loadImg(src))];
+    for (let i = 0; i < jobs.length; i += EARLY_BATCH) {
+      if (i) await earlyGate;
+      await Promise.all(jobs.slice(i, i + EARLY_BATCH).map((j) => j()));
+    }
+  });
+  return early;
+}
 let preloaded: Promise<void> | null = null;
 /** 先把特效圖和牌背載好（理牌畫面一打開就呼叫）：第一次播的時候圖才不會還沒下載完、整段看不到。只載這台裝置那一套（手機 .m／桌機 .d） */
 export function preloadRevealFx(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   const srcs = [CARD_BACK_SRC, ...FX_NAMES.map((n) => fxSrc(n, isDesktop() ? "d" : "m"))]; // 牌背也先載：理牌時只看得到牌面
   // 牌優先（老馬 2026-11-21）：等理牌畫面的牌面載完才開始下載（手機約 2.8MB），4G 下手牌才不會一張張冒出來
-  preloaded ??= whenScreenImagesLoaded().then(() => Promise.all(srcs.map((src) => new Promise<void>((done) => {
-    const img = new Image();
-    img.onload = () => { img.decode().catch(() => {}).finally(done); };
-    img.onerror = () => done(); // 載不到也不卡住牌局
-    img.src = src;
-  })))).then(() => undefined);
+  // 理牌開始：提早抓還沒抓完的排到亮牌圖後面；理牌中才進來、沒經過等人房的人也在這裡補抓（第一批短音效和亮牌圖一起發，其他等亮牌圖好了）
+  preloaded ??= whenScreenImagesLoaded().then(() => { const imgs = Promise.all(srcs.map(loadImg)); earlyGate = imgs; return Promise.all([imgs, preloadRevealEarly()]); }).then(() => undefined);
   return preloaded;
 }
 

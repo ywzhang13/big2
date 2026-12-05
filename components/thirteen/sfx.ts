@@ -114,11 +114,12 @@ export function playSrc(src: string, opts: { force?: boolean; volume?: number; d
   if (typeof window === "undefined") return;
   void playBuffer(src, opts);
 }
-/** 正式牌局預載：場內全壘打、擊球後都用定案值（審伯 R2：測試頁的候選不預載、也不播；測試頁自己會預載全部候選） */
+/** 正式牌局預載：場內全壘打、擊球後都用定案值（審伯 R2：測試頁的候選不預載、也不播；測試頁自己會預載全部候選）。
+ *  靜音的（SFX_MUTED：衝三、鐵支、同花順、集氣、全壘打、煙火）正式不會播，不載；選了大牌音效就載那一個（阿妍〈預先載入素材〉卡 C） */
 export function preloadList(): string[] {
   const big = bigSrc(loadBigSfx());
   const pick = (key: SfxKey) => (key === "hrafter" ? HR_AFTER_DEFAULT : key in IHR_DEFAULT ? IHR_DEFAULT[key as IhrSfxKey] : SFX_PICK[key]);
-  return [...SFX_LIST.flatMap(({ key }) => { const v = pick(key); return v === "none" ? [] : [sfxSrc(key, v)]; }), ...(big ? [big] : [])]; // 不播的（小號、擊球後）不載
+  return [...SFX_LIST.flatMap(({ key }) => { const v = pick(key); return v === "none" || SFX_MUTED.has(key) ? [] : [sfxSrc(key, v)]; }), ...(big ? [big] : [])]; // 不播的（小號、擊球後）不載
 }
 export function preloadSfx(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
@@ -196,6 +197,12 @@ export const voiceSrc = (row: Row, v: HandValue) => {
   const name = row === "front" && v.cat === CAT.THREE_KIND ? "chongsan" : row === "front" && v.cat === CAT.LUCKY_THREE ? "luckychongsan" : `cat${VOICE_ALIAS[v.cat] ?? v.cat}`;
   return `/tiles/thirteen/voice/th-voice-${name}.v1.mp3`;
 };
+/** 全部牌型配音（等人房就先載，阿妍〈預先載入素材〉卡 C：亮牌前還不知道誰拿什麼牌型，約 0.34MB 全載） */
+export function voiceList(): string[] {
+  const hv = (cat: number) => ({ cat }) as HandValue;
+  const cats = Object.values(CAT) as number[];
+  return [...new Set([...cats.map((c) => voiceSrc("middle", hv(c))), voiceSrc("front", hv(CAT.THREE_KIND)), voiceSrc("front", hv(CAT.LUCKY_THREE))])];
+}
 export type SfxEvent = { t: number; k: SfxKey | "voice"; volume?: number; src?: string };
 /** 大字特效對應的大牌音效：彩金三種沿用對應一般牌型的音效（老闆沒有另外給彩金音效；彩金葫蘆用衝三那個） */
 const FX_SFX: Record<PatternFx, SfxKey> = { chongsan: "chongsan", tiezhi: "tiezhi", tonghuashun: "tonghuashun", wulong: "wulong", jpchongsan: "chongsan", jphulu: "chongsan", jptiezhi: "tiezhi" };
