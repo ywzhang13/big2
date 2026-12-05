@@ -1,6 +1,6 @@
 "use client";
 // 娛樂城大廳（中式賭坊，老闆 2026-12-01 拍板：山巔牌局背景、品牌字寫在天空、老闆的書法字圖；小宜〈賭坊大廳v2／v3〉）
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { bgmWaitFor } from "@/lib/bgm";
 import HomeAccount from "@/components/roomCard/HomeAccount";
@@ -18,35 +18,73 @@ const GAMES = [
 type Next = "mahjong" | "thirteen";
 const LAST_KEY = "lb.lastGame";
 const isNext = (k: string | null): k is Next => k === "mahjong" || k === "thirteen";
-/** 抓一張圖（只下載、進快取；大廳的 <img> 用同一個網址就不再下載） */
-function fetchImage(src: string, priority: "high" | "low"): Promise<void> {
-  return new Promise((done) => {
-    const img = new Image();
+type Timer = ReturnType<typeof setTimeout>;
+type Img = Pick<HTMLImageElement, "src" | "fetchPriority" | "onload" | "onerror">;
+/** 預抓用到的瀏覽器功能（測試換成假的） */
+export interface PreloadDeps { image: () => Img; setT: (f: () => void, ms: number) => Timer; clearT: (t: Timer) => void; ready: () => boolean; onReady: (f: () => void) => () => void }
+const browserDeps: PreloadDeps = {
+  image: () => new Image(), setT: (f, ms) => setTimeout(f, ms), clearT: (t) => clearTimeout(t), ready: () => document.readyState === "complete",
+  onReady: (f) => { window.addEventListener("load", f, { once: true }); return () => window.removeEventListener("load", f); },
+};
+/** 首頁的預抓（只下載、進快取；大廳的 <img> 用同一個網址就不再下載）。
+ *  ・可以點之後 300ms 背景抓上次玩的那一款大廳圖和招牌字（low）；按下遊戲卡抓要進的大廳圖（high）
+ *  ・同一個網址同時只抓一次（背景預抓、連按都共用）；抓好、失敗、取消都拿掉監聽
+ *  ・離開首頁（leave）：還沒跑的計時器、load 監聽清掉；要進的那一款（go）的圖留著給大廳接手，其他的取消（審伯 c14246a R2） */
+export function homePreloader(last: Next | null, d: PreloadDeps = browserDeps) {
+  const jobs = new Map<string, { img: Img; p: Promise<void>; cancel: () => void }>();
+  const get = (src: string, priority: "high" | "low") => {
+    const had = jobs.get(src);
+    if (had) { if (priority === "high") had.img.fetchPriority = "high"; return had.p; }
+    const img = d.image();
+    let done!: () => void;
+    const p = new Promise<void>((r) => { done = r; });
+    const finish = () => { img.onload = img.onerror = null; if (jobs.get(src)?.p === p) jobs.delete(src); done(); };
     img.fetchPriority = priority;
-    img.onload = img.onerror = () => done();
+    img.onload = img.onerror = finish;
     img.src = src;
-  });
+    jobs.set(src, { img, p, cancel: () => { finish(); img.src = ""; } });
+    return p;
+  };
+  let timer: Timer | null = null, target: Next | null = null, offReady = () => {};
+  if (last) {
+    const go = () => { timer = d.setT(() => { timer = null; void get(LOBBY_BG[last].src, "low"); void get(TITLE[last].ink, "low"); }, 300); };
+    if (d.ready()) go(); else offReady = d.onReady(go);
+  }
+  return {
+    /** 按下遊戲卡：抓要進的大廳圖；回傳抓好（或失敗、取消）的時候 */
+    press: (key: Next) => get(LOBBY_BG[key].src, "high"),
+    /** 真的要進這一款（放開、點下去）；null＝去別的地方 */
+    go: (key: Next | null) => { target = key; },
+    leave: () => {
+      offReady();
+      if (timer) { d.clearT(timer); timer = null; }
+      const keep = target ? [LOBBY_BG[target].src, TITLE[target].ink] : [];
+      for (const [src, j] of [...jobs]) if (!keep.includes(src)) j.cancel();
+    },
+    /** 還在抓的網址（測試用） */
+    loading: () => [...jobs.keys()],
+  };
 }
 
 export default function WuxiaHome() {
   const router = useRouter();
-  // 首頁可以點之後，背景抓「上次玩的那一款」大廳圖和招牌字；沒玩過就不抓
+  const pre = useRef<ReturnType<typeof homePreloader> | null>(null);
+  // 首頁可以點之後，背景抓「上次玩的那一款」大廳圖和招牌字；沒玩過就不抓。離開首頁時清掉（要進的那一款留著）
   useEffect(() => {
     let last: string | null = null;
     try { last = localStorage.getItem(LAST_KEY); } catch { /* 讀不到：當沒玩過 */ }
-    if (!isNext(last)) return;
-    const game = last;
-    let t: ReturnType<typeof setTimeout> | null = null;
-    const go = () => { t = setTimeout(() => { void fetchImage(LOBBY_BG[game].src, "low"); void fetchImage(TITLE[game].ink, "low"); }, 300); };
-    if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
-    return () => { window.removeEventListener("load", go); if (t) clearTimeout(t); };
+    const h = homePreloader(isNext(last) ? last : null);
+    pre.current = h;
+    return () => { h.leave(); if (pre.current === h) pre.current = null; };
   }, []);
   /** 按下（還沒放開）就開始抓要進的大廳圖，音樂等它好了才下載；記住這一款，下次首頁先備好 */
   const onPress = (key: string) => {
     if (!isNext(key)) return;
     try { localStorage.setItem(LAST_KEY, key); } catch { /* 存不了：下次不先備 */ }
-    bgmWaitFor(fetchImage(LOBBY_BG[key].src, "high"));
+    const h = pre.current;
+    if (h) bgmWaitFor(h.press(key));
   };
+  const onOpen = (key: string, href: string) => { pre.current?.go(isNext(key) ? key : null); router.push(href); };
   return (
     <div className="lb-home" data-lb-home>
       <LobbyBackdrop bg={LOBBY_BG.casino} shade="casino" />
@@ -62,7 +100,7 @@ export default function WuxiaHome() {
       </header>
       <nav className="lb-cards" aria-label="選擇遊戲">
         {GAMES.map((g, i) => (
-          <button key={g.key} type="button" className={`lb-card ${g.key}`} style={{ animationDelay: `${0.4 + i * 0.08}s` }} onPointerDown={() => onPress(g.key)} onClick={() => router.push(g.href)} data-lb-card={g.key}>
+          <button key={g.key} type="button" className={`lb-card ${g.key}`} style={{ animationDelay: `${0.4 + i * 0.08}s` }} onPointerDown={() => onPress(g.key)} onClick={() => onOpen(g.key, g.href)} data-lb-card={g.key}>
             <span className="lb-card-in">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="lb-art" src={g.art} alt={g.artAlt} width={760} height={570} />

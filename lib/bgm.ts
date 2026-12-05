@@ -176,11 +176,21 @@ let lastWant: BgmScene | null = null;
 // 音樂讓路（阿妍〈預先載入素材〉卡 B）：要進的大廳背景圖先載，音樂晚一點才開始下載，不跟它搶網路
 /** 音樂最多等多久（背景圖一直沒好也照樣下載音樂） */
 export const BGM_WAIT_MAX_MS = 5000;
-let gate: Promise<unknown> = Promise.resolve();
+let gate: Promise<void> = Promise.resolve();
+let gateWait: { timer: ReturnType<typeof setTimeout>; end: () => void } | null = null;
 /** p 完成（或過了 BGM_WAIT_MAX_MS）之前，音樂先不開始下載；已經在下載的不受影響。
- *  首頁按下遊戲卡時呼叫：同一次按下觸發的第一次音樂下載也會等（load 先讓出一輪才看 gate） */
+ *  首頁按下遊戲卡時呼叫：同一次按下觸發的第一次音樂下載也會等（load 先讓出一輪才看 gate）
+ *  p 先好就清掉 5 秒計時器；再呼叫一次（連按）：舊的計時器清掉，在等舊的那些跟著新的一起放行（審伯 c14246a R2） */
 export function bgmWaitFor(p: Promise<unknown>): void {
-  gate = Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, BGM_WAIT_MAX_MS))]);
+  const old = gateWait;
+  if (old) clearTimeout(old.timer);
+  let w!: { timer: ReturnType<typeof setTimeout>; end: () => void };
+  gate = new Promise<void>((resolve) => {
+    const end = () => { clearTimeout(w.timer); if (gateWait === w) gateWait = null; resolve(); old?.end(); };
+    w = { timer: setTimeout(end, BGM_WAIT_MAX_MS), end };
+  });
+  gateWait = w;
+  void p.then(w.end, w.end);
 }
 
 const IN_CURVE = curve((x) => Math.sin((x * Math.PI) / 2));
@@ -198,12 +208,23 @@ function load(url: string): Promise<ArrayBuffer | null> {
   if (!p) {
     const ctl = new AbortController();
     downloading.set(url, ctl);
-    p = new Promise((r) => setTimeout(r, 0)).then(() => gate)
-      .then(() => fetch(url, { signal: ctl.signal })).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
-    raw.set(url, p);
-    void p.then((b) => { downloading.delete(url); if (!b) raw.delete(url); }); // 下載失敗、中止：下次再試
+    const q: Promise<ArrayBuffer | null> = new Promise((r) => setTimeout(r, 0)).then(() => gate)
+      .then(() => (ctl.signal.aborted ? null : fetch(url, { signal: ctl.signal }))).then((r) => (r?.ok ? r.arrayBuffer() : null)).catch(() => null); // 等的時候就中止了：不發請求
+    p = q;
+    raw.set(url, q);
+    // 下載失敗：下次再試。只清自己的：中止後馬上回來重新下載的那份不能被這裡刪掉（審伯 c14246a R1）
+    void q.then((b) => { if (downloading.get(url) === ctl) downloading.delete(url); if (!b && raw.get(url) === q) raw.delete(url); });
   }
   return p;
+}
+
+/** 中止還沒載完的下載，快取同時拿掉：馬上回來要同一首會重新下載，不會接到這份已中止、最後是空的（審伯 c14246a R1） */
+function abortLoad(url: string) {
+  const ctl = downloading.get(url);
+  if (!ctl) return;
+  ctl.abort();
+  downloading.delete(url);
+  raw.delete(url);
 }
 
 /** 第一次點畫面才建（iPhone、Chrome 都要使用者操作才能出聲；先建會在主控台留警告） */
@@ -256,7 +277,7 @@ function apply() {
   if (scene !== "end" && !dropTimer) endDone = false;
   const want = audible() ? scene : null;
   // 離開大廳（進房、關掉音樂）：還沒載完的大廳曲停掉，不跟牌局素材搶網路；換頁空檔不算離開（首頁→遊戲大廳都要 A）
-  if (!dropTimer) { if (lastWant === "lobby" && want !== "lobby") downloading.get(TRACKS.lobby.url)?.abort(); lastWant = want; }
+  if (!dropTimer) { if (lastWant === "lobby" && want !== "lobby") abortLoad(TRACKS.lobby.url); lastWant = want; }
   // 已經在播要的這首：還在下載的別首作廢（例：牌局→最後一局下載中，又回到牌局）
   if (voice?.scene === want) { if (pending) { token++; pending = null; } return; }
   if (want && pending === want) return;

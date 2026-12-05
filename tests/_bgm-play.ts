@@ -1,6 +1,8 @@
 // 背景音樂播放流程（lib/bgm.ts apply，老馬 2026-12-01，審伯 R1、R2）：用假的 AudioContext、fetch 控制下載延遲和失敗
 //   R1 總結算的 D：關→開、音量 0→35、回復預設，同一次總結算都只開始播 1 次；離開結算、下一場的總結算照樣播
 //   P  音樂讓路（卡 B）：要進的大廳圖好了（最多 5 秒）才下載；離開大廳中止還沒載完的大廳曲；換頁空檔不算離開
+//   Q  返回大廳（審伯 c14246a R1）：中止過的大廳曲不能留在快取；圖片等待中進房再回來、關掉再打開、下載中中止馬上回來，A 都自己恢復；舊請求不誤播、不刪新的快取
+//   W  音樂等待的計時器（審伯 c14246a R2）：圖片先好就清掉 5 秒計時器；連按只留一個；圖片永遠不回應照樣 5 秒放行、沒有未處理的 rejection
 //   R2 換曲：新曲下載、解碼好才淡出舊曲；下載或解碼失敗留著舊曲；等待中換場景或關掉，過期的請求不能開播
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
@@ -40,7 +42,9 @@ const failUrls = new Set<string>();
 let autoRelease = true;
 const fetched: string[] = [], signals = new Map<string, AbortSignal | undefined>();
 g.fetch = (url: string, o?: { signal?: AbortSignal }) => new Promise((res, rej) => {
-  fetched.push(url); signals.set(url, o?.signal); o?.signal?.addEventListener("abort", () => rej(new Error("AbortError")));
+  fetched.push(url); signals.set(url, o?.signal);
+  if (o?.signal?.aborted) { rej(new Error("AbortError")); return; } // 同原生 fetch：呼叫前就中止的馬上失敗（審伯 c14246a R1）
+  o?.signal?.addEventListener("abort", () => rej(new Error("AbortError")));
   const key = Object.keys(ID).find((k) => url.includes(k))!;
   const go = () => res(failUrls.has(key) ? { ok: false } : { ok: true, arrayBuffer: () => Promise.resolve(new Uint8Array([ID[key]]).buffer) });
   if (autoRelease) go(); else waiting.set(key, go);
@@ -209,6 +213,92 @@ ok(playing() === "", "卸載最後一個元件：空檔過了還沒人登記，�
   P.bgmWaitFor(new Promise(() => {})); P.setBgmClaim(pid2, "lobby"); await flush();
   ok(playing().endsWith("A"), "P6 已經下載過的曲子不用等：馬上換回 A");
   P.dropBgmClaim(pid2); autoRelease = true;
+}
+
+// ---------- Q 返回大廳（審伯 c14246a R1）：每個情境一份新模組（A 沒快取過） ----------
+{
+  let n = 0;
+  const fresh = async () => (await import(`../lib/bgm.ts?q=${++n}`)) as typeof B;
+  const got = (u: string) => fetched.filter((x) => x === u).length;
+  const gate = () => { let open!: () => void; const p = new Promise<void>((r) => { open = r; }); return { p, open }; };
+  // Q1 圖片等待中：大廳 → 進房 → 回大廳，圖片才好
+  {
+    const P = await fresh(), q = Symbol("q1"), A = P.TRACKS.lobby.url; autoRelease = true; fetched.length = 0; const a0 = starts("A");
+    const img = gate();
+    P.setBgmClaim(q, "lobby"); tap(); P.bgmWaitFor(img.p); await flush();
+    P.setBgmClaim(q, "game"); await flush(); P.setBgmClaim(q, "lobby"); await flush();
+    img.open(); await flush(); await flush();
+    ok(starts("A") === a0 + 1 && playing().endsWith("A") && got(A) === 1, `Q1 圖片等待中進房再回大廳：圖片好了 A 自己開始播（不用再點），A 只下載 1 次（${got(A)}）`);
+    P.dropBgmClaim(q); await new Promise((r) => setTimeout(r, 700));
+  }
+  // Q2 圖片等待中：大廳 → 關掉音樂 → 打開
+  {
+    const P = await fresh(), q = Symbol("q2"); autoRelease = true; fetched.length = 0; const a0 = starts("A");
+    const img = gate();
+    P.setBgmClaim(q, "lobby"); tap(); P.bgmWaitFor(img.p); await flush();
+    P.setBgmOn(false); await flush(); P.setBgmOn(true); await flush();
+    img.open(); await flush(); await flush();
+    ok(starts("A") === a0 + 1 && playing().endsWith("A"), "Q2 圖片等待中關掉再打開音樂：圖片好了 A 自己開始播");
+    P.dropBgmClaim(q); await new Promise((r) => setTimeout(r, 700));
+  }
+  // Q3 圖片一直沒好（5 秒上限）：進房再回大廳，5 秒到 A 自己播
+  {
+    const P = await fresh(), q = Symbol("q3"); autoRelease = true; fetched.length = 0; const a0 = starts("A");
+    P.setBgmClaim(q, "lobby"); tap(); P.bgmWaitFor(new Promise(() => {})); await flush();
+    P.setBgmClaim(q, "game"); await flush(); P.setBgmClaim(q, "lobby"); await flush();
+    await new Promise((r) => setTimeout(r, P.BGM_WAIT_MAX_MS + 100)); await flush();
+    ok(starts("A") === a0 + 1 && playing().endsWith("A"), "Q3 圖片一直沒好、進房再回大廳：5 秒上限到 A 自己播");
+    P.dropBgmClaim(q); await new Promise((r) => setTimeout(r, 700));
+  }
+  // Q4 A 真的在下載中：進房（中止）馬上回大廳；舊的那份回來不能刪掉新的快取
+  {
+    const P = await fresh(), q = Symbol("q4"), A = P.TRACKS.lobby.url; autoRelease = false; fetched.length = 0; const a0 = starts("A");
+    P.setBgmClaim(q, "lobby"); tap(); await flush();
+    const first = signals.get(A);
+    P.setBgmClaim(q, "game"); P.setBgmClaim(q, "lobby"); await flush();
+    ok(first?.aborted === true && got(A) === 2 && signals.get(A)?.aborted === false, "Q4 下載中進房馬上回來：舊的中止、重新下載一份");
+    release("wuxia-lobby-a"); await flush(); await flush();
+    ok(starts("A") === a0 + 1 && playing().endsWith("A"), "Q4 新的那份好了：A 自己播");
+    release("wuxia-game-b"); await flush();
+    P.setBgmClaim(q, "game"); await flush(); P.setBgmClaim(q, "lobby"); await flush();
+    ok(got(A) === 2, `Q4 之後再進房、回大廳：用快取的 A，不重新下載（舊請求沒刪掉新的快取；共 ${got(A)} 次）`);
+    P.dropBgmClaim(q); autoRelease = true; await new Promise((r) => setTimeout(r, 700));
+  }
+  // Q5 進房後一直在房裡：中止的舊 A 不能自己開播
+  {
+    const P = await fresh(), q = Symbol("q5"); autoRelease = true; fetched.length = 0; const a0 = starts("A");
+    const img = gate();
+    P.setBgmClaim(q, "lobby"); tap(); P.bgmWaitFor(img.p); await flush();
+    P.setBgmClaim(q, "game"); await flush(); img.open(); await flush(); await flush();
+    ok(starts("A") === a0 && playing().endsWith("B"), "Q5 圖片等待中進房、留在房裡：舊的 A 不開播，播 B");
+    P.dropBgmClaim(q); await new Promise((r) => setTimeout(r, 700));
+  }
+}
+
+// ---------- W 音樂等待的計時器（審伯 c14246a R2） ----------
+{
+  const W_MOD: string = "../lib/bgm.ts?w=1";
+  const P = (await import(W_MOD)) as typeof B;
+  const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout;
+  const live = new Set<unknown>();
+  g.setTimeout = ((f: () => void, ms?: number) => { const t = realSet(() => { live.delete(t); f(); }, ms); if (ms === P.BGM_WAIT_MAX_MS) live.add(t); return t; }) as typeof setTimeout;
+  g.clearTimeout = ((t: ReturnType<typeof setTimeout>) => { live.delete(t); realClear(t); }) as typeof clearTimeout;
+  let unhandled = 0; const onUn = () => { unhandled++; }; process.on("unhandledRejection", onUn);
+  P.bgmWaitFor(Promise.resolve()); await flush();
+  ok(live.size === 0, "W1 圖片先好：5 秒計時器馬上清掉");
+  P.bgmWaitFor(new Promise(() => {})); P.bgmWaitFor(new Promise(() => {})); P.bgmWaitFor(new Promise(() => {}));
+  ok(live.size === 1, `W2 連按三次（圖片都還沒好）：只留最新的一個 5 秒計時器（${live.size}）`);
+  // 在等舊的那次的下載，跟著新的一起放行（不會永遠卡住）
+  const q = Symbol("w"); fetched.length = 0; autoRelease = true;
+  P.bgmWaitFor(new Promise(() => {})); P.setBgmClaim(q, "lobby"); tap(); await flush();
+  P.bgmWaitFor(new Promise(() => {})); await flush();
+  ok(fetched.filter((u) => u === P.TRACKS.lobby.url).length === 0, "W3 圖片永遠不回應：先不下載");
+  await new Promise((r) => realSet(r, P.BGM_WAIT_MAX_MS + 100)); await flush();
+  ok(fetched.filter((u) => u === P.TRACKS.lobby.url).length === 1 && live.size === 0, "W3 5 秒上限到：換過等待也照樣放行下載，計時器都清掉");
+  P.bgmWaitFor(Promise.reject(new Error("img"))); await flush();
+  ok(unhandled === 0 && live.size === 0, "W4 圖片失敗（rejected）：放行、計時器清掉，沒有未處理的 rejection");
+  process.off("unhandledRejection", onUn); g.setTimeout = realSet; g.clearTimeout = realClear;
+  P.dropBgmClaim(q);
 }
 
 console.log(results.join("\n"));
