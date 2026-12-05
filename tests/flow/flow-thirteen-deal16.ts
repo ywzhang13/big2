@@ -4,8 +4,9 @@
 //   F3 亮牌：每家公開的三墩剛好 13 張；四家不用的 3 張只在亮牌內容的 unusedCards，沒發的那 1 張只在 luckyCard（2026-11-19 v4 起）
 //   F4 時間到代排：沒送出的人由系統從他的 16 張挑 13 張排好、不倒水；他不用的 3 張一樣不公開
 //   F5 紀錄：整場打完寫進對局紀錄的最後一局（finalHand）、關房後回的 410 紀錄，不用的 3 張只在 unusedCards，沒發的那張只在 luckyCard
-//   F6 觀戰（小測 2026-11-18 補驗）：被同意的觀戰者直接讀觀戰畫面 /api/thirteen/spectate/view——
-//      亮牌前手牌一張都沒有（只有彩金牌）；亮牌後四家三墩的 52 張＋unusedCards 的 12 張＋luckyCard
+//   F6 觀戰（小測 2026-11-18 補驗；2026-12-06 觀戰理牌看牌）：被同意的觀戰者直接讀觀戰畫面 /api/thirteen/spectate/view——
+//      亮牌前只有同意者 p1 自己的 16 張（targetHand；送出後多他的三墩 13 張），其他家的牌、沒發的那張都沒有（只有彩金牌）；
+//      亮牌後 targetHand 是 null，四家三墩的 52 張＋unusedCards 的 12 張＋luckyCard
 import { setupThirteenDb, setTotalHands } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
@@ -147,11 +148,19 @@ const sameUnused = (x: unknown) => { const u = unusedOf(x); return u.length > 0 
   const arrs = (after.body.reveal?.arrangements ?? []) as { front: Card[]; middle: Card[]; back: Card[] }[];
   const usedBy = arrs.map((a) => ids([...a.front, ...a.middle, ...a.back]));
   const unusedW = hs.map((h, i) => ids(h).filter((id) => !(usedBy[i] ?? []).includes(id)));
-  eq([rq.ok, before.status, leaks(strip(before.body), all65).length, mid.status, leaks(strip(mid.body), all65).length, onlyLucky([before.body, mid.body], wRest),
+  const noTH = (b: Record<string, unknown>) => ({ ...b, targetHand: undefined });
+  const thOf = (b: Record<string, unknown>) => b.targetHand as { hand: Card[]; arrangement: { front: Card[]; middle: Card[]; back: Card[] } | null } | null;
+  const p1Ids = ids(hs[1]), sameSet = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+  const midArr = ((a) => (a ? ids([...a.front, ...a.middle, ...a.back]) : []))(thOf(mid.body)?.arrangement);
+  eq([sameSet(ids(thOf(before.body)?.hand ?? []), p1Ids), p1Ids.length, thOf(before.body)?.arrangement, sameSet(ids(thOf(mid.body)?.hand ?? []), p1Ids),
+    midArr.length, midArr.every((id) => p1Ids.includes(id)), leaks(strip(thOf(before.body)), all65.filter((id) => !p1Ids.includes(id))).length, thOf(after.body)],
+    [true, 16, null, true, 13, true, 0, null],
+    "F6 觀戰理牌看牌：亮牌前 targetHand 正好是同意者 p1 的 16 張、還沒送出 arrangement 是 null；p1 送出後 arrangement 13 張都是他的；targetHand 裡沒有別家的牌和沒發的那張；亮牌後 targetHand 是 null");
+  eq([rq.ok, before.status, leaks(strip(noTH(before.body)), all65).length, mid.status, leaks(strip(noTH(mid.body)), all65).length, onlyLucky([noTH(before.body), noTH(mid.body)], wRest),
     after.status, after.body.phase, usedBy.map((u) => u.length), unusedW.map((u) => u.length), leaks(strip(after.body), [...unusedW.flat(), ...wRest]).length, after.body.me,
     onlyLucky(after.body, wRest), JSON.stringify(unusedOf(after.body)) === JSON.stringify(unusedW.map((u) => [...u].sort()))],
     [true, 200, 0, 200, 0, true, 200, "revealed", [13, 13, 13, 13], [3, 3, 3, 3], 0, null, true, true],
-    "F6 被同意的觀戰者讀 /api/thirteen/spectate/view：亮牌前（含兩家已送出時）手牌一張都沒有、只有彩金牌 luckyCard；亮牌後四家三墩各 13 張＋unusedCards 每家 3 張（和實際一致）＋luckyCard，其他地方沒有不用的牌和剩下的那張");
+    "F6 被同意的觀戰者讀 /api/thirteen/spectate/view：亮牌前（含兩家已送出時）拿掉 targetHand 後手牌一張都沒有、只有彩金牌 luckyCard；亮牌後四家三墩各 13 張＋unusedCards 每家 3 張（和實際一致）＋luckyCard，其他地方沒有不用的牌和剩下的那張");
 }
 
 console.log(results.join("\n"));

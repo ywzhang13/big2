@@ -228,6 +228,16 @@ export async function lastHandMembers(roomId: string): Promise<(Pick<ThRoom, "id
   return t && lastHandFxOpen(t.settleAt) ? { id: roomId, code: t.code, members: t.members } : null;
 }
 
+/** 即時排列（2026-12-06）：th_draft 只送到「已同意看這位玩家」的觀戰者各自的觀戰頻道（公開頻道、座位頻道都不送） */
+export async function sendDraft(room: Pick<ThRoom, "id" | "code">, spectators: string[], payload: Record<string, unknown>): Promise<void> {
+  if (spectators.length === 0) return;
+  try {
+    await mjBroadcastBatch(room.code, spectators.map((u) => ({ event: "th_draft", payload, channel: spectatorChannelName(room.code, room.id, u) })));
+  } catch (err) {
+    console.error("[th-draft] 廣播失敗（觀戰者下一筆排列或 sync 會補上）：", err instanceof Error ? err.message : err);
+  }
+}
+
 /** 一則聊天送給同桌四人各自的十三支座位頻道＋每位已同意觀戰者自己的觀戰頻道（事件名稱、格式和麻將一樣：mj_chat） */
 export async function sendChat(room: Pick<ThRoom, "id" | "code"> & { members: Member[] }, spectators: string[], message: ChatMessage): Promise<void> {
   try {

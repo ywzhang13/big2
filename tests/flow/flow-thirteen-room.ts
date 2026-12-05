@@ -4,7 +4,7 @@
 //   K  入座、離開、開局、空房關閉、閒置清除的每一種先後順序（審伯必修 1～3）：牌局玩家＝座位表、房主在房裡、不留孤兒座位
 //   R  找回房間：只認登入身分；斷線重進認回原座位和手牌；外人、遊客、已離開、已關房都拿不到
 //   G  閒置清除（規則同麻將）：等人 2 小時、開局後 12 小時沒寫入才清；選中後有人動過就不清（進行中的房不會被刪）
-//   P  觀戰：申請 → 被申請者同意 → 亮牌前一張牌都看不到、能讀聊天不能發言；沒同意、別人代答、收回、自己這桌都擋下
+//   P  觀戰：申請 → 被申請者同意 → 亮牌前只看得到同意者自己的牌（targetHand，2026-12-06），其他三家一張都看不到、能讀聊天不能發言；沒同意、別人代答、收回、自己這桌都擋下
 //   H  我的對局紀錄：只回自己的十三支場次（分頁、累計），麻將場次不混進來；函式權限只給伺服器；可回滾
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -356,16 +356,20 @@ async function ageRoom(id: string, hours: number) {
   eq([manage.body.pending.map((x: { name: string }) => x.name), byOther.status, bySelf.status, manageOther.status, ok.body.status, twice.status],
     [["觀戰員"], 403, 403, 403, "approved", 409], "P2 只有被申請的 p1 本人能看申請、能同意：別的座位、申請者自己代答都 403；同意後不能再改（409）");
 
-  // 同意後：亮牌前觀戰畫面一張牌都沒有（連同意他的 p1 的手牌、已送出的三墩都沒有）；拿 p1 的 playerId 讀狀態照樣 403
+  // 同意後亮牌前（2026-12-06 觀戰理牌看牌）：觀戰畫面只有同意者 p1 自己的牌（targetHand：整手牌＋送出後的三墩），其他三家一張都沒有；
+  // me 照舊 null；狀態 API 一張都沒有（含 p1）；拿 p1 的 playerId 讀狀態照樣 403
   await submitAll(m.roomId, ["p1", "p2"]);
   const v = await get(spViewRoute, `roomId=${m.roomId}&target=p1`, "watch");
   const s = await state(m.roomId, "watch", null);
   const peek = await state(m.roomId, "watch", "p1");
   const otherTarget = await get(spViewRoute, `roomId=${m.roomId}&target=p0`, "watch");
-  eq([v.body.luckyCard?.id === rest[0].id, v.status, v.body.phase, v.body.me, v.body.reveal, v.body.players.map((p: { submitted: boolean }) => p.submitted), leak(v.body), s.status, leak(s.body),
-    peek.status, peek.body.error, otherTarget.status, v.body.target.playerId, v.body.spectatorCounts],
-    [true, 200, "arranging", null, null, [false, true, true, false], [], 200, [], 403, "not_your_seat", 403, "p1", { p0: 0, p1: 1, p2: 0, p3: 0 }],
-    "P3 同意後亮牌前：觀戰畫面和狀態裡除了公開的彩金牌 luckyCard，65 張牌一張都沒有（同意他的 p1 的手牌、已送出的三墩也沒有），只看得到誰送出了；偷拿 p1 的 playerId 讀 403；沒同意的 p0 視角 403");
+  const th = v.body.targetHand as { seat: number; handNo: number; hand: Card[]; arrangement: { front: Card[]; middle: Card[]; back: Card[] } | null } | null;
+  const sorted = (xs: string[]) => [...xs].sort();
+  eq([v.body.luckyCard?.id === rest[0].id, v.status, v.body.phase, v.body.me, v.body.reveal, v.body.players.map((p: { submitted: boolean }) => p.submitted),
+    th?.seat, th?.handNo === v.body.handNo, sorted(ids(th?.hand ?? [])).join() === sorted(ids(hands[1])).join(), ((a) => a.length === 13 && a.every((id) => ids(hands[1]).includes(id)))(ids([...(th?.arrangement?.front ?? []), ...(th?.arrangement?.middle ?? []), ...(th?.arrangement?.back ?? [])])),
+    leak({ ...v.body, targetHand: undefined }), s.status, leak(s.body), peek.status, peek.body.error, otherTarget.status, v.body.target.playerId, v.body.spectatorCounts],
+    [true, 200, "arranging", null, null, [false, true, true, false], 1, true, true, true, [], 200, [], 403, "not_your_seat", 403, "p1", { p0: 0, p1: 1, p2: 0, p3: 0 }],
+    "P3 同意後亮牌前：targetHand 正好是同意者 p1 的整手牌（加一色 16 張）和他送出的三墩（13 張都是他的）、me 仍是 null；拿掉 targetHand 後除了彩金牌 luckyCard，65 張一張都沒有；狀態 API 一張都沒有；偷拿 p1 的 playerId 讀 403；沒同意的 p0 視角 403");
 
   // 聊天：讀得到、收得到，不能發言
   await post(chatRoute, { roomId: m.roomId, text: "加油" }, "p0");

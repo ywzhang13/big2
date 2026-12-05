@@ -242,7 +242,7 @@ sortCards(cards)                // 顯示順序 A、2…K
 unusedCards: Card[][]   // 依座位 0～3，每家 3 張＝這局發到的 16 張扣掉排出去的 13 張，照 A、2…K 排
 ```
 
-- **只在亮牌後才有**。理牌中任何 API（自己、別家、觀戰、不在桌上的畫面）都拿不到別家的牌，也沒有 `unusedCards`。
+- **只在亮牌後才有**。理牌中任何 API（自己、別家、觀戰、不在桌上的畫面）都拿不到別家的牌，也沒有 `unusedCards`；唯一的例外是觀戰者看得到「同意他的那一家」的牌（見下面「觀戰理牌看牌」），其他三家照樣一張都拿不到。
 - 這次上線前存的舊局紀錄沒有這個欄位，前端要當作沒有。
 
 ## 亮牌順序
@@ -295,3 +295,42 @@ unusedCards: Card[][]   // 依座位 0～3，每家 3 張＝這局發到的 16 �
 前端 API 說明見「給老馬-十三支結算與下一局API說明.md」。
 
 **整場最後一局的互動道具（2026-12-04）**：最後一局亮牌就關房，`POST /api/thirteen/effect` 到 `settleAt`＋3 秒之前照樣能丟（這場紀錄是 `completed` 才算），請求、回應、規則、冷卻、廣播頻道都和關房前一樣。時間過了、解散、等人時關房 → 404 `room_not_found`。聊天不開放。已同意的觀戰者照樣收到：這時關房先不刪這房的觀戰列；房間關閉後，超過 7 天的會在之後有房間關閉時清掉（還在的房間不動）。
+
+## 觀戰理牌看牌（2026-12-06）
+
+老闆 12-06：觀戰者要看得到玩家拖牌理牌。只開放「同意他觀戰的那一家」（`mj_spectate` 裡 status＝approved、targetPlayerId＝那一家），其他三家亮牌前一張都看不到。沒有改資料庫、`viewFor`、state、submit、tick。
+
+### `GET /api/thirteen/spectate/view?roomId=&target=[&sync=1]` 加欄位
+
+```ts
+targetHand: { seat: number; handNo: number; hand: Card[]; arrangement: { front: Card[]; middle: Card[]; back: Card[] } | null } | null
+```
+
+- 只有 `phase === "arranging"` 才有值；等人、亮牌後、結束都是 `null`（亮牌後照舊看 `reveal`）。
+- `hand`：這家這局發到的 16 張（加一色）；`arrangement`：送出前 `null`，送出後是他送出的 13 張。
+- `me` 照舊是 `null`；沒同意、收回、看別家照舊 403 `not_approved`，回應沒有牌。
+- `sync=1`：觀戰者剛進來或重連時帶。理牌中、這家還沒送出 → 伺服器送一筆 `th_draft_sync { handNo }` 到**這家的座位頻道**（不含牌），請他的瀏覽器馬上補送一次目前排列。已送出、亮牌後、沒同意都不送。
+
+### `POST /api/thirteen/draft`（新）：玩家即時排列轉給觀戰者
+
+請求（要登入，只能代自己的座位）：
+
+```ts
+{ roomId: string; playerId: string; handNo: number; rows: { front: string[]; middle: string[]; back: string[] } }  // 牌 id，三墩最多 3／5／5 張，可以沒排滿
+```
+
+- 成功 200 `{ sent: number }`（送給幾位觀戰者，0＝沒人看，這時前端可以不再送）。
+- 廣播 `th_draft { playerId, handNo, at, rows }`（`at` 是伺服器時間毫秒），**只送到同意看這家的每位觀戰者的觀戰頻道**；公開頻道、座位頻道、其他觀戰者都不送。伺服器不存。
+- 錯誤：
+
+| 狀態 | error | 情況 |
+|---|---|---|
+| 413 | `too_large` | 本文超過 2 KB |
+| 400 | `bad_request` | JSON 壞掉、roomId 不對 |
+| 401／403 | `not_logged_in`／`not_your_seat` | 沒登入、不是這個座位的人（觀戰者也是 403） |
+| 429 | `rate_limited` | 同一位玩家每秒超過 5 筆，回應帶 `retryAfterMs`（建議前端節流 200 毫秒以上） |
+| 409 | `not_arranging`／`stale_hand`／`already_submitted` | 不在理牌、局數不對、已送出 |
+| 400 | `bad_input`／`bad_size`／`not_your_card`／`duplicate_card` | 格式不對、墩超過張數、不是這家這局的牌（含沒發的牌）、重複 |
+| 404／410 | | 房間不在（同其他十三支 API） |
+
+測試：`tests/flow/flow-thirteen-draft.ts`（D1–D9），`flow-thirteen-room.ts` P3、`flow-thirteen-deal16.ts` F6。
