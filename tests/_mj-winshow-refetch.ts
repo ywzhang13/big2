@@ -152,6 +152,8 @@ for (const [name, hand, len] of [["胡", { fans: ["門清"] }, CELE_MS.ron], ["�
   }
 
 // ---------- W2 ----------
+// 卡 D 起專屬音效只等牌面優先關卡（最少 0.3 秒、一頁只等一次）；真的牌局胡牌前早就過了，先過掉，第一手才不會多算這 0.3 秒
+{ const { preloadFx } = await import("../lib/mahjong/fx/engine"); void preloadFx(); await step(400); }
 const CASES: [string, Hand][] = [
   ["大三元（放槍）", { fans: ["大三元"] }], ["大四喜（自摸）", { fans: ["大四喜", "自摸"] }], ["天胡", { fans: ["天胡"] }], ["八仙過海", { fans: ["八仙過海"] }], ["七搶一", { fans: ["七搶一"] }],
   ["隕石自摸", { fans: ["自摸"], winFx: "meteor" }], ["大三元＋隕石", { fans: ["大三元", "自摸"], winFx: "meteor" }],
