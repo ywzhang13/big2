@@ -4,7 +4,7 @@
 //   D11 觀戰端收排列：別人的、別局的、比較舊的、格式不對的 th_draft 都丟掉；換人看、收回、換局、亮牌後排列清空；觀戰頻道訂閱好、重連、切回分頁帶 sync=1
 //   D12 畫面：墩上和手上的牌跟排列一致；送出後照三墩、加一色多的 3 張留在手上；另外三家只有牌背；沒有「自己」的金色名牌；沒有新的說明文字（選人畫面的舊句子拿掉）
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import { createElement, useEffect } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://stub.supabase.co";
@@ -30,40 +30,83 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   let nid = 0;
   const setT = (f: () => void, ms: number) => { const id = ++nid; timers.push({ at: t + ms, f, id }); return id as unknown as ReturnType<typeof setTimeout>; };
   const clearT = (id: ReturnType<typeof setTimeout>) => { const i = timers.findIndex((x) => x.id === (id as unknown as number)); if (i >= 0) timers.splice(i, 1); };
-  const advance = (ms: number) => { const end = t + ms; for (;;) { timers.sort((a, b) => a.at - b.at); const x = timers[0]; if (!x || x.at > end) break; timers.shift(); t = x.at; x.f(); } t = end; };
+  // 一筆回來才送下一筆（R2）：每跑一個計時器都讓送出的回應先處理完
+  const advance = async (ms: number) => { const end = t + ms; for (;;) { await new Promise((r) => setTimeout(r, 0)); timers.sort((a, b) => a.at - b.at); const x = timers[0]; if (!x || x.at > end) break; timers.shift(); t = x.at; x.f(); } t = end; await new Promise((r) => setTimeout(r, 0)); };
   const flush = () => new Promise((r) => setTimeout(r, 0));
   const sentAt: number[] = [];
   const make = (status = 200) => { const sent: Rows[] = []; sentAt.length = 0; const s = new DraftSender(async (r) => { sent.push(r); sentAt.push(t); return status; }, () => t, setT, clearT); return { s, sent }; };
 
-  { const { s, sent } = make(); s.count(0); for (let i = 0; i < 5; i++) { s.rows(R([hand13[i].id])); advance(400); }
+  { const { s, sent } = make(); s.count(0); for (let i = 0; i < 5; i++) { s.rows(R([hand13[i].id])); await advance(400); }
     ok(sent.length === 0, `D10-1 沒人在看：改 5 次排列，一筆都不送（${sent.length}）`); }
   { const { s, sent } = make(); s.count(1); const t0 = t;
     let last = R();
-    for (let i = 0; i < 10; i++) { last = R(hand13.slice(0, Math.min(3, i + 1)).map((c) => c.id), hand13.slice(3, 3 + Math.max(0, i - 2)).map((c) => c.id)); s.rows(last); advance(99); }
+    for (let i = 0; i < 10; i++) { last = R(hand13.slice(0, Math.min(3, i + 1)).map((c) => c.id), hand13.slice(3, 3 + Math.max(0, i - 2)).map((c) => c.id)); s.rows(last); await advance(99); }
     const n = sentAt.filter((x) => x < t0 + 1000).length;
-    advance(DRAFT_GAP_MS);
+    await advance(DRAFT_GAP_MS);
     ok(n >= 1 && n <= 4 && JSON.stringify(sent[sent.length - 1]) === JSON.stringify(last), `D10-2 有 1 人在看：1 秒內改 10 次 → 這 1 秒送 ${n} 筆（≤4），最後補一筆最新的排列（共 ${sent.length} 筆）`); }
   { const { s, sent } = make(); s.rows(R([hand13[0].id])); s.count(0); ok(sent.length === 0, "D10-3 人數 0 時記著目前排列、不送");
     s.count(2); ok(sent.length === 1 && sent[0].front[0] === hand13[0].id, "D10-3 人數 0→2：馬上送一次目前的排列"); }
-  { const { s, sent } = make(); s.count(1); s.rows(R([hand13[0].id])); advance(1000); const n0 = sent.length;
+  { const { s, sent } = make(); s.count(1); s.rows(R([hand13[0].id])); await advance(1000); const n0 = sent.length;
     s.syncRequest(); ok(sent.length === n0 + 1, "D10-4 收到 th_draft_sync：馬上送一次（不等節流）");
-    advance(200); s.syncRequest(); s.syncRequest(); ok(sent.length === n0 + 1, "D10-4 同一秒內又來 2 個 sync：不重送");
-    advance(1000); s.syncRequest(); ok(sent.length === n0 + 2, "D10-4 過了 1 秒的 sync：照送"); }
+    await advance(200); s.syncRequest(); s.syncRequest(); ok(sent.length === n0 + 1, "D10-4 同一秒內又來 2 個 sync：不重送");
+    await advance(1000); s.syncRequest(); ok(sent.length === n0 + 2, "D10-4 過了 1 秒的 sync：照送"); }
   { const { s, sent } = make(); s.rows(R([hand13[0].id])); s.syncRequest(); ok(sent.length === 1, "D10-5 人數還沒更新（0）就收到 sync：照送一次（有人剛被同意）");
-    s.rows(R([hand13[1].id])); advance(1000); ok(sent.length === 1, "D10-5 之後的排列變化：人數 0 照樣不送"); }
-  { const { s, sent } = make(); s.count(1); s.rows(R([hand13[0].id])); advance(1000); const n0 = sent.length;
-    s.stop(); s.rows(R([hand13[1].id])); s.syncRequest(); s.count(0); s.count(1); advance(2000);
+    s.rows(R([hand13[1].id])); await advance(1000); ok(sent.length === 1, "D10-5 之後的排列變化：人數 0 照樣不送"); }
+  { const { s, sent } = make(); s.count(1); s.rows(R([hand13[0].id])); await advance(1000); const n0 = sent.length;
+    s.stop(); s.rows(R([hand13[1].id])); s.syncRequest(); s.count(0); s.count(1); await advance(2000);
     ok(sent.length === n0, "D10-6 送出（stop）之後：排列、sync、人數變化都不再送"); }
-  { const { s, sent } = make(409); s.count(1); s.rows(R([hand13[0].id])); await flush(); advance(1000); const n0 = sent.length;
-    s.rows(R([hand13[1].id])); advance(1000); s.syncRequest(); ok(sent.length === n0, "D10-7 伺服器回 409（已送出、換局）：之後不再送"); }
+  { const { s, sent } = make(409); s.count(1); s.rows(R([hand13[0].id])); await flush(); await advance(1000); const n0 = sent.length;
+    s.rows(R([hand13[1].id])); await advance(1000); s.syncRequest(); ok(sent.length === n0, "D10-7 伺服器回 409（已送出、換局）：之後不再送"); }
 
   const arr = code("components/thirteen/ThArrange.tsx"), page = code("app/thirteen/page.tsx");
   const diffOnly = (arr.match(/onRowsChange/g) ?? []).length;
   ok(/useEffect\(\(\) => \{ onRowsChange\?\.\(rows\); \}, \[rows, onRowsChange\]\);/.test(arr) && diffOnly === 4,
-    `D10-8 ThArrange 只多一個 onRowsChange（props 型別、參數、一個 effect props、參數、effect 和依賴 共 ${diffOnly} 處），不碰 reducer 和拖放`);
+    `D10-8 ThArrange 只多一個 onRowsChange（props 型別、參數、effect 和依賴 共 ${diffOnly} 處），不碰 reducer 和拖放`);
   ok(arr.indexOf("onSubmit(state.submitted)") < arr.indexOf("onRowsChange?.(rows)"), "D10-8 通知排在送出之後：送出那一次先停掉送排列");
-  ok(/useDraftSync\(join, arrangingNow \? view\.handNo : null, spectateMenu\?\.count \?\? 0, arrangingNow\)/.test(page) && /onRowsChange=\{draft\.onRowsChange\}/.test(page) && /stopDraft\(\); void onSubmit\(a\)/.test(page),
-    "D10-9 玩家頁：人數用 ☰ 觀戰管理同一個數字（spectateMenu.count），送出時先停");
+  ok(/useDraftSync\(join, arrangingNow \? `\$\{view\.handNo\}-\$\{arrangeKey\}` : null, arrangingNow \? view\.handNo : null, spectateMenu\?\.count \?\? 0\)/.test(page)
+    && /<ThArrange key=\{`\$\{view\.handNo\}-\$\{arrangeKey\}`\}/.test(page) && /onRowsChange=\{draft\.onRowsChange\}/.test(page) && /stopDraft\(\); void onSubmit\(a\)/.test(page),
+    "D10-9 玩家頁：人數用 ☰ 觀戰管理同一個數字（spectateMenu.count），送出時先停；同步器和理牌畫面用同一個 key（局數＋重建次數）");
+}
+
+// ---------- R2 送的先後（審伯 R2）：同一時間只有一筆在送，其餘合併成最新一筆 ----------
+{
+  let t = 0; const timers: { at: number; f: () => void; id: number }[] = []; let nid = 0;
+  const setT = (f: () => void, ms: number) => { const id = ++nid; timers.push({ at: t + ms, f, id }); return id as unknown as ReturnType<typeof setTimeout>; };
+  const clearT = (id: ReturnType<typeof setTimeout>) => { const i = timers.findIndex((x) => x.id === (id as unknown as number)); if (i >= 0) timers.splice(i, 1); };
+  const advance = async (ms: number) => { const end = t + ms; for (;;) { timers.sort((a, b) => a.at - b.at); const x = timers[0]; if (!x || x.at > end) break; timers.shift(); t = x.at; x.f(); await Promise.resolve(); } t = end; await new Promise((r) => setTimeout(r, 0)); };
+  // 每一筆的回應由測試決定什麼時候回、回什麼；server＝伺服器照收到的先後記下最後一筆（同 th_draft 的 at）
+  const make = () => {
+    const calls: { rows: Rows; at: number; resolve: (s: number) => void; reject: () => void }[] = []; let open = 0, maxOpen = 0; const server: Rows[] = [];
+    const s = new DraftSender((r) => new Promise<number>((res, rej) => { open++; maxOpen = Math.max(maxOpen, open); server.push(r);
+      calls.push({ rows: r, at: t, resolve: (x) => { open--; res(x); }, reject: () => { open--; rej(new Error("network")); } }); }), () => t, setT, clearT);
+    return { s, calls, server, max: () => maxOpen };
+  };
+  const key = (r: Rows) => JSON.stringify(r);
+  { const { s, calls, server, max } = make(); s.count(1); s.rows(R([hand13[0].id])); // 人數 1：送第 1 筆（很慢）
+    const A = R([hand13[0].id]), B = R([hand13[0].id], [hand13[1].id]), C = R([hand13[0].id], [hand13[1].id], [hand13[2].id]);
+    s.rows(B); await advance(400); s.syncRequest(); s.count(2); s.rows(C); await advance(400);
+    ok(calls.length === 1, `R2-1 第 1 筆還沒回來：之後的拖牌、sync、人數變化都不另外送（目前 ${calls.length} 筆在路上）`);
+    calls[0].resolve(200); await advance(0);
+    ok(calls.length === 2 && key(calls[1].rows) === key(C), "R2-2 第 1 筆回來：馬上送合併後的最新排列（C），中間的 B 不送");
+    calls[1].resolve(200); await advance(1000);
+    ok(calls.length === 2 && max() === 1 && key(server.at(-1)!) === key(C) && key(calls[0].rows) === key(A), `R2-3 同一時間最多 ${max()} 筆在送；伺服器最後收到的是最後的排列`); }
+  { const { s, calls } = make(); s.count(1); s.rows(R([hand13[0].id])); calls[0].resolve(200); await advance(0);
+    s.rows(R([hand13[1].id])); s.rows(R([hand13[2].id])); s.rows(R([hand13[3].id])); await advance(DRAFT_GAP_MS - 1);
+    ok(calls.length === 1, "R2-4 300ms 節流照舊：第 1 筆回來後 299ms 內不送");
+    await advance(1);
+    ok(calls.length === 2 && calls[1].at - calls[0].at >= DRAFT_GAP_MS && calls[1].rows.front[0] === hand13[3].id, `R2-4 隔滿 300ms 才送，節流期間的 3 次變化合併成最新一筆（第 2 筆在第 1 筆之後 ${calls[1].at - calls[0].at}ms）`); }
+  { const { s, calls } = make(); s.count(1); s.rows(R([hand13[0].id])); s.rows(R([hand13[1].id])); s.stop(); calls[0].resolve(200); await advance(2000);
+    ok(calls.length === 1, "R2-5 送的途中按了送出（停）：回來後不補送"); }
+  { const { s, calls } = make(); s.count(1); s.rows(R([hand13[0].id])); s.rows(R([hand13[1].id])); calls[0].reject(); await advance(DRAFT_GAP_MS);
+    ok(calls.length === 2 && calls[1].rows.front[0] === hand13[1].id, "R2-6 第 1 筆網路失敗、途中有新排列：照樣補送最新的");
+    calls[1].resolve(500); await advance(DRAFT_GAP_MS);
+    ok(calls.length === 3 && calls[2].rows.front[0] === hand13[1].id, "R2-6 伺服器錯誤（500）：排列沒變也隔一下補送（不當成已送到）");
+    calls[2].reject(); await advance(DRAFT_GAP_MS); calls[3]?.resolve(503); await advance(3000);
+    ok(calls.length === 4, `R2-6 連續失敗：第 1 筆失敗後最多自動補送 3 次就停（共 ${calls.length} 筆），等下一次變化或 sync`);
+    s.rows(R([hand13[2].id])); await advance(DRAFT_GAP_MS);
+    ok(calls.length === 5 && calls[4].rows.front[0] === hand13[2].id, "R2-6 之後再拖牌：照常送"); }
+  { const { s, calls } = make(); s.count(1); s.rows(R([hand13[0].id])); calls[0].resolve(429); await advance(DRAFT_GAP_MS);
+    ok(calls.length === 2 && calls[1].rows.front[0] === hand13[0].id, "R2-7 太快被擋（429）：隔一下補送最新排列"); }
 }
 
 // ---------- D11 觀戰端 ----------
@@ -118,6 +161,190 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   const wp = read("app/thirteen/watch/page.tsx");
   ok(!wp.includes("理牌時看不到任何人的牌") && /hint="觀戰只能看，不能操作、聊天或發語音"/.test(wp), "D12-11 選人畫面的舊句子拿掉，不換新句子");
   ok(/view\.phase === "arranging" \? view\.targetHand \?\? null : null/.test(wp) && /<ThWatchHand /.test(wp), "D12-12 只在理牌中、有 targetHand 時蓋上這層（亮牌照舊用牌桌）");
+}
+
+// ---------- R1、R3：真的把 useDraftSync、useThirteenWatch 掛起來（React 19＋最小假 DOM、假時鐘、假頻道、假 fetch） ----------
+{
+  class N {
+    childNodes: N[] = []; parentNode: N | null = null; attrs: Record<string, string> = {}; style = { setProperty() {} }; nodeValue = ""; namespaceURI = "http://www.w3.org/1999/xhtml"; dataset = {};
+    constructor(public nodeType: number, public nodeName: string) {}
+    classList = { add() {}, remove() {}, toggle() {} };
+    get tagName() { return this.nodeName; }
+    get ownerDocument() { return doc; }
+    get firstChild() { return this.childNodes[0] ?? null; }
+    get lastChild() { return this.childNodes[this.childNodes.length - 1] ?? null; }
+    get nextSibling(): N | null { const c = this.parentNode?.childNodes; return c?.[c.indexOf(this) + 1] ?? null; }
+    setAttribute(k: string, v: string) { this.attrs[k] = String(v); }
+    removeAttribute(k: string) { delete this.attrs[k]; }
+    insertBefore(c: N, b: N | null) { c.parentNode?.removeChild(c); this.childNodes.splice(b ? this.childNodes.indexOf(b) : this.childNodes.length, 0, c); c.parentNode = this; return c; }
+    appendChild(c: N) { return this.insertBefore(c, null); }
+    removeChild(c: N) { this.childNodes.splice(this.childNodes.indexOf(c), 1); c.parentNode = null; return c; }
+    addEventListener() {} removeEventListener() {} focus() {}
+  }
+  type L = () => void;
+  const docL = new Map<string, Set<L>>(), winL = new Map<string, Set<L>>();
+  const on = (m: Map<string, Set<L>>) => (t: string, f: L) => { m.set(t, (m.get(t) ?? new Set()).add(f)); };
+  const off = (m: Map<string, Set<L>>) => (t: string, f: L) => { m.get(t)?.delete(f); };
+  const doc = Object.assign(new N(9, "#document"), { createElement: (t: string) => new N(1, t.toUpperCase()), createElementNS: (_: string, t: string) => new N(1, t), createTextNode: (t: string) => Object.assign(new N(3, "#text"), { nodeValue: t }), activeElement: null, head: new N(1, "HEAD"), querySelector: () => null, querySelectorAll: () => [], documentElement: new N(1, "HTML"), body: new N(1, "BODY"), hidden: false, visibilityState: "visible",
+    addEventListener: on(docL), removeEventListener: off(docL) });
+  const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } }; };
+  // 假時鐘：Date.now、setTimeout 都由 step 推進；setInterval（保險輪詢）不跑，只看事件觸發的讀取
+  const T0 = Date.now(); let passed = 0; let tid = 0; const timers = new Map<number, { at: number; f: () => void }>();
+  const realSet = globalThis.setTimeout;
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, document: doc, HTMLIFrameElement: class {}, history: { state: null, replaceState() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => "" }), localStorage: store(), sessionStorage: store(), location: new URL("http://t/thirteen"),
+    addEventListener: on(winL), removeEventListener: off(winL), setInterval: () => 0, clearInterval() {},
+    setTimeout: (f: () => void, ms = 0) => { timers.set(++tid, { at: passed + Math.max(0, ms), f }); return tid; }, clearTimeout: (i: number) => { timers.delete(i); } });
+  Date.now = () => T0 + passed;
+  const { act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const idle = () => new Promise<void>((r) => realSet(r, 0));
+  async function step(ms: number) {
+    const to = passed + ms;
+    await act(async () => {
+      for (;;) {
+        await idle();
+        const next = [...timers].filter(([, t]) => t.at <= to).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+        if (!next) break;
+        timers.delete(next[0]); passed = next[1].at; next[1].f();
+      }
+      passed = to; await idle(); await idle();
+    });
+  }
+  // 假頻道（取代 Supabase 即時連線）：記監聽、可以手動觸發訂閱狀態和事件
+  type FakeCh = { topic: string; removed: boolean; hs: { ev: string; f: (m: { payload: unknown }) => void }[]; sub: ((s: string) => void) | null; on: (...a: unknown[]) => FakeCh; subscribe: (f?: (s: string) => void) => FakeCh; emit: (ev: string, payload: unknown) => void };
+  const chans: FakeCh[] = [];
+  const fakeChannel = (name: string): FakeCh => {
+    const c: FakeCh = { topic: `realtime:${name}`, removed: false, hs: [], sub: null,
+      on(_t, filter, f) { c.hs.push({ ev: (filter as { event: string }).event, f: f as (m: { payload: unknown }) => void }); return c; },
+      subscribe(f) { c.sub = f ?? null; return c; },
+      emit(ev, payload) { for (const x of c.hs) if (x.ev === ev || x.ev === "*") x.f({ payload }); } };
+    chans.push(c); return c;
+  };
+  const chan = (name: string) => chans.filter((c) => c.topic === `realtime:${name}` && !c.removed).at(-1);
+  const { getSupabase } = await import("../lib/supabase");
+  const session = { access_token: "t", refresh_token: "r", user: { id: "00000000-0000-4000-8000-000000000009", user_metadata: { name: "x" }, app_metadata: { provider: "custom:line" } } };
+  Object.assign(getSupabase().auth, { getSession: async () => ({ data: { session }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) });
+  Object.assign(getSupabase(), { channel: fakeChannel, getChannels: () => chans.filter((c) => !c.removed), removeChannel: async (c: FakeCh) => { c.removed = true; return "ok"; } });
+  // 假 fetch：排列 API 記下內容；觀戰 view 記下網址，回應照 viewAnswer（可以是延後回的）
+  const drafts: { handNo: number; rows: Rows; at: number }[] = [];
+  let draftStatus: number | "throw" = 200;
+  const views: string[] = [];
+  let sv = 1;
+  const okView = (target: string) => ({ roomId: "r1", code: "1234", status: "playing", sv: ++sv, phase: "arranging", handNo: 3, settings: { arrangeSec: 60, totalHands: 8 }, serverNow: Date.now(), arrangeDeadline: Date.now() + 50_000,
+    players: [], me: null, reveal: null, target: { playerId: target, name: target, seat: 1 }, spectatorCounts: {}, channels: { public: "th-1234", spectator: "spx-1" },
+    targetHand: { seat: 1, handNo: 3, hand: hand13, arrangement: null } });
+  let viewAnswer: (url: string) => Promise<Response> | Response = (url) => new Response(JSON.stringify(okView(new URL(url, "http://t").searchParams.get("target")!)), { status: 200 });
+  globalThis.fetch = (async (u: unknown, init?: RequestInit) => {
+    const url = String(u);
+    if (url.includes("/api/thirteen/draft")) {
+      if (draftStatus === "throw") throw new TypeError("network");
+      const b = JSON.parse(String(init?.body)); drafts.push({ handNo: b.handNo, rows: b.rows, at: passed });
+      return new Response(JSON.stringify({ sent: 1 }), { status: draftStatus });
+    }
+    if (url.includes("/spectate/view")) { views.push(url); return viewAnswer(url); }
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  const box = new N(1, "DIV");
+  const root = createRoot(box as unknown as Element);
+
+  // ---- R1 送出失敗、理牌畫面重建 ----
+  const { useDraftSync } = await import("../components/thirteen/useDraftSync");
+  type Api = ReturnType<typeof useDraftSync>;
+  const got: { api: Api | null } = { api: null };
+  const join = { roomId: "r1", code: "1234", playerId: "p0", seat: 0, channel: "seat-p0" };
+  fakeChannel("seat-p0"); // 座位頻道由 useThirteenRoom 建立
+  function DraftHarness(p: { session: string | null; handNo: number | null; watchers: number }) { const a = useDraftSync(join, p.session, p.handNo, p.watchers); useEffect(() => { got.api = a; }); return null; }
+  const draw = async (p: { session: string | null; handNo: number | null; watchers: number } | null) => { await act(async () => { root.render(p ? createElement(DraftHarness, p) : null); }); await step(0); };
+  const rows = async (r: Rows) => { await act(async () => { got.api!.onRowsChange(r); }); await step(DRAFT_GAP_MS); };
+  const syncEv = async (handNo: number) => { await act(async () => { chan("seat-p0")!.emit("th_draft_sync", { handNo }); }); await step(0); };
+  const A = R([hand13[0].id]), B = R(hand13.slice(0, 3).map((c) => c.id), hand13.slice(3, 8).map((c) => c.id), hand13.slice(8, 13).map((c) => c.id));
+  const C = R([], [hand13[4].id]), D = R([], [hand13[4].id, hand13[5].id]);
+  for (const fail of ["網路失敗", "伺服器錯誤"]) {
+    drafts.length = 0;
+    await draw({ session: "3-0", handNo: 3, watchers: 1 }); await rows(A);
+    const n0 = drafts.length;
+    await act(async () => { got.api!.stop(); }); await rows(B); // 按送出：先停，ThArrange 把排法放進墩裡
+    const stopped = drafts.length === n0;
+    // 送出沒成功（page.tsx：網路或伺服器錯誤、時間還夠 → arrangeKey＋1，理牌畫面重建，排列從頭開始）
+    await draw({ session: "3-1", handNo: 3, watchers: 1 }); await rows(R()); await rows(C);
+    const afterRebuild = drafts.slice(n0);
+    await rows(D);
+    ok(stopped && afterRebuild.length >= 1 && JSON.stringify(afterRebuild.at(-1)!.rows) === JSON.stringify(C) && JSON.stringify(drafts.at(-1)!.rows) === JSON.stringify(D),
+      `R1-1 送出${fail}、理牌畫面重建：目前的排列（C）和之後的（D）都照常送（送出時停掉的那段 0 筆）`);
+    await syncEv(3);
+    ok(JSON.stringify(drafts.at(-1)!.rows) === JSON.stringify(D) && drafts.length >= afterRebuild.length + n0 + 2, `R1-2 送出${fail}重建後：th_draft_sync 也照樣回`);
+    await draw(null);
+  }
+  { drafts.length = 0; await draw({ session: "3-0", handNo: 3, watchers: 1 }); await rows(A);
+    await act(async () => { got.api!.stop(); }); await draw({ session: null, handNo: null, watchers: 1 }); await rows(B); await syncEv(3); await step(2000);
+    ok(drafts.length === 1, `R1-3 成功送出（不在理牌）：之後的排列、sync 都不送（共 ${drafts.length} 筆）`); await draw(null); }
+  { drafts.length = 0; await draw({ session: "3-0", handNo: 3, watchers: 1 }); await rows(A);
+    await act(async () => { got.api!.stop(); }); await rows(B); await syncEv(3); await step(2000);
+    ok(drafts.length === 1, `R1-4 時間到（自動送出、伺服器不收也不重建）：舊的同步器停著（共 ${drafts.length} 筆）`);
+    await draw({ session: "4-0", handNo: 4, watchers: 1 }); await rows(C); await syncEv(3); const n = drafts.length; await syncEv(4);
+    ok(drafts.slice(1).every((d) => d.handNo === 4) && drafts.length === n + 1 && JSON.stringify(drafts.at(-1)!.rows) === JSON.stringify(C), "R1-5 換局：新局照常送，舊局的 sync 不理、舊同步器不再送");
+    await draw(null); const m = drafts.length; await syncEv(4); await step(2000);
+    ok(drafts.length === m, "R1-6 離開（理牌畫面拿掉）：sync 也不送"); }
+  { // 送排列本身失敗：網路、伺服器錯誤都會隔一下補送目前的排列
+    for (const st of ["throw", 500] as const) {
+      drafts.length = 0; draftStatus = st; await draw({ session: "5-0", handNo: 5, watchers: 1 }); await rows(A); draftStatus = 200; await step(DRAFT_GAP_MS * 2);
+      ok(drafts.length >= 1 && JSON.stringify(drafts.at(-1)!.rows) === JSON.stringify(A), `R1-7 送排列${st === "throw" ? "網路失敗" : "伺服器錯誤"}：恢復後補送目前的排列`);
+      await draw(null);
+    }
+  }
+
+  // ---- R3 觀戰端：沒完成的 sync 需求要留著 ----
+  const { useThirteenWatch } = await import("../components/thirteen/useThirteenWatch");
+  type T = { roomId: string; code: string; playerId: string; seat: number; name: string };
+  function WatchHarness(p: { target: T | null }) { useThirteenWatch(p.target, () => {}); return null; }
+  const T1: T = { roomId: "r1", code: "1234", playerId: "p1", seat: 1, name: "甲" }, T2: T = { ...T1, playerId: "p2", seat: 2, name: "乙" };
+  const watchDraw = async (target: T | null) => { await act(async () => { root.render(createElement(WatchHarness, { target })); }); await step(0); };
+  const fire = async (m: Map<string, Set<L>>, t: string) => { await act(async () => { for (const f of [...(m.get(t) ?? [])]) f(); }); await step(0); };
+  const hasSync = (u?: string) => !!u && u.includes("sync=1");
+  const answer429 = (n: number) => { let left = n; const prev = viewAnswer; viewAnswer = (u) => { if (left-- > 0) return new Response(JSON.stringify({ error: "rate_limited", retryAfterMs: 1000 }), { status: 429 }); return prev(u); }; return () => { viewAnswer = prev; }; };
+  {
+    views.length = 0; await watchDraw(T1);
+    ok(views.length === 1 && !hasSync(views[0]), "R3-0 第一次讀（觀戰頻道還沒訂閱）不帶 sync");
+    // 觀戰頻道訂閱好 → 帶 sync=1，這一次回 429
+    const undo = answer429(1);
+    await act(async () => { chan("spx-1")!.sub!("SUBSCRIBED"); }); await step(0);
+    ok(hasSync(views.at(-1)), "R3-1 觀戰頻道訂閱好：帶 sync=1");
+    const n = views.length; await step(999);
+    ok(views.length === n, "R3-1 被 429 擋：等待時間內不再讀");
+    await step(1); undo();
+    ok(views.length === n + 1 && hasSync(views.at(-1)), "R3-2 sync 請求本身被 429 擋：等待時間到再讀，仍然帶 sync=1");
+    await act(async () => { chan("th-1234")!.emit("th_submitted", { seat: 0 }); }); await step(200);
+    ok(!hasSync(views.at(-1)), "R3-3 sync 成功之後：一般的重抓不再帶 sync");
+    // 一般重抓被 429 擋，等待中回到分頁 → 等待結束那次要帶 sync=1
+    const undo2 = answer429(1);
+    await act(async () => { chan("th-1234")!.emit("th_submitted", { seat: 2 }); }); await step(200);
+    const m = views.length; await fire(docL, "visibilitychange");
+    ok(views.length === m, "R3-4 等待中回到分頁：先不讀（還在等）");
+    await step(1000); undo2();
+    ok(views.length === m + 1 && hasSync(views.at(-1)), "R3-4 等待結束：補讀時帶 sync=1（回到分頁的需求沒丟）");
+    // 等待中重連（房間頻道重新訂閱）、網路恢復
+    const undo3 = answer429(1);
+    await act(async () => { chan("th-1234")!.emit("th_submitted", { seat: 3 }); }); await step(200);
+    await act(async () => { chan("th-1234")!.sub!("SUBSCRIBED"); }); await step(0); await fire(winL, "online");
+    await step(1000); undo3();
+    ok(hasSync(views.at(-1)), "R3-5 等待中重連、網路恢復：等待結束補讀時帶 sync=1");
+    // sync 請求在路上時又重連：回來後再帶一次 sync=1
+    let release: (() => void) | null = null; const prev = viewAnswer;
+    viewAnswer = (u) => new Promise<Response>((r) => { release = () => r(prev(u) as Response); });
+    await fire(docL, "visibilitychange"); const k = views.length;
+    viewAnswer = prev; await act(async () => { chan("th-1234")!.sub!("SUBSCRIBED"); }); await step(0);
+    await act(async () => { release!(); }); await step(0);
+    ok(hasSync(views[k - 1]) && views.length === k + 1 && hasSync(views.at(-1)), "R3-6 sync 請求還在路上又重連：回來後馬上再帶一次 sync=1");
+    // 離開、換人：舊目標的 sync 需求不能重試
+    const undo4 = answer429(1);
+    await fire(docL, "visibilitychange");
+    const before = views.length; await watchDraw(null); await step(5000);
+    ok(views.length === before, "R3-7 等待中離開觀戰：時間到也不再讀舊目標");
+    undo4(); await watchDraw(T2); await step(3000);
+    ok(views.slice(before).length >= 1 && views.slice(before).every((u) => u.includes("target=p2")), "R3-8 換人看：只讀新目標，沒有替舊目標補讀");
+    await watchDraw(null);
+  }
+  await act(async () => { root.unmount(); });
 }
 
 console.log(results.join("\n"));

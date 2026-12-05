@@ -260,7 +260,8 @@ function ThirteenScreens() {
   const viewers = join && spx.info ? { ...room.spectatorCounts, [join.playerId]: spx.info.approved.length } : room.spectatorCounts;
   // 理牌中把排列送給同意看自己的觀戰者（沒人在看就不送；見 useDraftSync）
   const arrangingNow = playing && view.phase === "arranging" && !!view.me && !view.me.arrangement && view.arrangeDeadline !== null;
-  const draft = useDraftSync(join, arrangingNow ? view.handNo : null, spectateMenu?.count ?? 0, arrangingNow);
+  // 同步器跟著理牌畫面（同 ThArrange 的 key）：送出失敗、理牌畫面重建就換新的（審伯 R1）
+  const draft = useDraftSync(join, arrangingNow ? `${view.handNo}-${arrangeKey}` : null, arrangingNow ? view.handNo : null, spectateMenu?.count ?? 0);
   const { stop: stopDraft } = draft;
   const onSubmitArr = useCallback((a: Arrangement) => { stopDraft(); void onSubmit(a); }, [stopDraft, onSubmit]);
 

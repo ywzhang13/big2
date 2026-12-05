@@ -74,20 +74,26 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
 
   useEffect(() => {
     if (!target) return;
-    let alive = true, inFlight = false, again = false, againSync = false, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0, subscribedOnce = false;
+    // syncWanted：還沒完成的「請同意者補送排列」。帶 sync=1 的那次成功才清掉；429 等待、網路失敗、等待中又來的重連／回到分頁都留著，
+    // 下一次讀（含等待結束的那次）照樣帶 sync=1（審伯 R3）。換人看、離開＝這個 effect 結束，不會再為舊目標重試
+    let alive = true, inFlight = false, again = false, syncWanted = 0, syncSent = 0, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0, subscribedOnce = false;
     const sync = new SyncPolicy();
     const later = (ms: number) => { if (!timer) timer = setTimeout(() => { timer = null; void pull(); }, ms); };
     const pull = async (wantSync = false) => {
-      if (Date.now() < backoffUntil) return; // 等待中：timer 會補抓
-      if (inFlight) { again = true; againSync ||= wantSync; return; }
+      if (wantSync) syncWanted++; // 計數：送出途中又來一次（例如送出後才重連），回來時還沒滿足，要再帶一次
+      if (Date.now() < backoffUntil) return; // 等待中：timer 會補抓（sync 需求留著）
+      if (inFlight) { again = true; return; }
       inFlight = true;
       sync.markSent(Date.now());
       const sentAt = Date.now();
-      if (wantSync) snapUntil.current = sentAt + 3000;
-      const r = await fetchThView(target.roomId, target.playerId, wantSync);
+      const withSync = syncWanted > syncSent, wantedAt = syncWanted;
+      if (withSync) snapUntil.current = sentAt + 3000;
+      const r = await fetchThView(target.roomId, target.playerId, withSync);
       inFlight = false;
       if (!alive) return;
       if (r.ok) {
+        if (withSync) syncSent = wantedAt;
+        if (syncWanted > syncSent) again = true; // 途中又有新的 sync 需求：馬上再讀一次（帶 sync=1）
         const verdict = sync.checkState(r.data.sv);
         if (verdict === "apply") {
           sync.noteVersion(r.data.sv, { fromState: true });
@@ -107,7 +113,7 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
           return;
         }
       }
-      if (again) { const s = againSync; again = false; againSync = false; void pull(s); }
+      if (again) { again = false; void pull(); }
     };
     pullSync.current = () => void pull(true);
     const supabase = getSupabase();
