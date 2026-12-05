@@ -19,9 +19,5 @@ export function setPos(el: HTMLElement | null, p: Pos | null): void {
   for (const k of ["left", "right", "top", "bottom"] as const) el.style[k] = p[k] == null ? "" : `${Math.round(p[k]!)}px`;
 }
 
-/** 兩個框重疊的面積（驗收量測、選單避讓用） */
-export const overlapArea = (a: Box, b: Box): number =>
-  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-
 /** 桌機：寬 ≥ 1100 且高 ≥ 700（和麻將 desk 同一條件） */
 export const isDesk = (w: number, h: number): boolean => w >= 1100 && h >= 700;

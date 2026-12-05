@@ -78,11 +78,6 @@ export function deductPreview(count: number, amount: number): Deduction {
   const deducted = Math.min(Math.max(0, count), Math.floor(Math.max(0, amount) / ZIMO_UNIT));
   return { deducted, remaining: count - deducted, tip: amount - deducted * ZIMO_UNIT };
 }
-export interface ZimoCountRow {
-  userId: string; shortId: string; name: string; avatarUrl: string | null; count: number; owed: number;
-  lastResetAt: number | null; lastResetSource: "donation" | "clear" | "system" | null; lastResetCleared: number | null;
-}
-export const getZimoCounts = () => call<{ price: number; players: ZimoCountRow[] }>("GET", "/api/mahjong/admin/zimo-counts");
 export const voidDonation = (id: string, reason: string) => call<{ voided: true }>("POST", "/api/mahjong/admin/donations/void", { id, reason });
 export const getPlayerFx = (userId: string) => call<PlayerFx>("GET", `/api/mahjong/admin/fx?userId=${encodeURIComponent(userId)}`);
 /** 開通：一律一次開全部 6 種（老闆 2026-11-02），永久、沒有到期日（2026-11-04）；active 選填，不送就不改玩家目前的選擇 */

@@ -1,7 +1,7 @@
 // 櫻花紛飛的單一畫布引擎（小宜〈櫻花紛飛與如來神掌-分鏡與實作規格-2026-11-05〉第 3、5、6、9 節；老闆 2026-11-05 同意）。
 // 畫面只由時間決定（draw(ms)），沒有 Web Animation、CSS filter、shadowBlur、每片一個 DOM：iOS 上動畫物件會累積（老馬 2026-11-04 查到），所以櫻花不走零件做法。
 // 暗幕、牌、大字、名字也由 runSakura 一個 requestAnimationFrame 迴圈寫 inline style，不用 CSS 動畫和 transition：播放時 document.getAnimations() 不增加（審伯 2026-11-05）。
-// 花瓣表（6 種形狀；上排清晰給中景，下排預先模糊給遠景、近景）由 scripts/gen-sakura-petals.mjs 產生。
+// 花瓣表（6 種形狀；上排清晰給中景，下排預先模糊給遠景、近景）由 scripts/gen-sakura-petal-art.mjs 產生（v3；舊的 gen-sakura-petals.mjs 和 v2 圖 2026-12-06 清理已刪）。
 
 export const SAKURA_TL = { hit: 1120, tile: 1420, zimo: 1880, name: 2120, total: 3400 };
 /** 手機／電腦上限：畫布倍率、遠中近花瓣數 */

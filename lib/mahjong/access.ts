@@ -1,7 +1,7 @@
 // 麻將一律要 LINE 登入，存取控制：
 //   1. 每個動作確認「送請求的登入使用者」就是 playerId 那個座位的主人
 //   2. 只給本人的事件（手牌、摸到的牌、可以吃碰槓胡）改走每個座位專屬的頻道，不在房間公開頻道廣播
-// 上線前就有的房間（座位沒有綁帳號）沒人能操作，上線時用 scripts/close-legacy-mahjong-rooms.ts 一次關掉。
+// 上線前就有的房間（座位沒有綁帳號）沒人能操作，上線時用一次性的關房腳本關掉（close-legacy-mahjong-rooms.ts，2026-12-06 清理已刪，要看去 git 歷史找）。
 import { createHmac } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
 import type { MahjongGameState } from "./gameState";

@@ -18,19 +18,6 @@ export const ZIMO_TITLE_AR: Record<ZimoFxNew, number> = { thunder: 1.896, storm:
 export const ZIMO_TITLE_EM = 1.2;
 export const zimoTitleArt = (fx: ZimoFxNew) => `/mahjong-fx/zimo/${fx}/${fx}-title.webp`;
 
-const loads = new Map<ZimoFxNew, Promise<boolean>>();
-/** 先載好、解碼好這一款大字圖（特效本身的預載已經包含；這支給只看大字的地方用） */
-export function loadZimoTitle(fx: ZimoFxNew): Promise<boolean> {
-  let p = loads.get(fx);
-  if (!p) {
-    const i = new Image();
-    i.src = zimoTitleArt(fx);
-    p = i.decode().then(() => true, () => false);
-    loads.set(fx, p);
-  }
-  return p;
-}
-
 /** 固定的小粒子（不用亂數，每次播都一樣）：櫻花花瓣、風暴葉片、黑洞星塵 */
 const PETALS = Array.from({ length: 10 }, (_, i) => {
   const a = (i / 10) * Math.PI * 2 + 0.4;

@@ -58,34 +58,6 @@ export function compareCardsDisplay(a: Card, b: Card): number {
   return pa.suit - pb.suit;
 }
 
-const SUIT_EMOJI: Record<string, string> = {
-  S: "♠",
-  H: "♥",
-  D: "♦",
-  C: "♣",
-};
-
-const SUIT_NAME: Record<string, string> = {
-  S: "spades",
-  H: "hearts",
-  D: "diamonds",
-  C: "clubs",
-};
-
-/**
- * Get the emoji for a suit character.
- */
-export function getSuitEmoji(suit: string): string {
-  return SUIT_EMOJI[suit] ?? suit;
-}
-
-/**
- * Get the full suit name.
- */
-export function getSuitName(suit: string): string {
-  return SUIT_NAME[suit] ?? suit;
-}
-
 /**
  * Extract the suit character from a card string.
  */
@@ -101,24 +73,8 @@ export function getCardRank(card: Card): string {
 }
 
 /**
- * Get a display string for a card, e.g. "♠A" or "♣3".
- */
-export function cardDisplay(card: Card): string {
-  const suit = getCardSuit(card);
-  const rank = getCardRank(card);
-  return `${getSuitEmoji(suit)}${rank}`;
-}
-
-/**
  * Get the color for a suit: red for hearts/diamonds, black for spades/clubs.
  */
 export function getSuitColor(suit: string): "red" | "black" {
   return suit === "H" || suit === "D" ? "red" : "black";
-}
-
-/**
- * Get the color for a card.
- */
-export function getCardColor(card: Card): "red" | "black" {
-  return getSuitColor(getCardSuit(card));
 }

@@ -69,7 +69,7 @@ function fakeEnv() {
   const cfg = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
   eq(/async headers\(\)\s*\{\s*return immutableHeaders\(\);/.test(cfg), true, "Q3 next.config.ts 的 headers() 用的就是 immutableHeaders()");
   const cacheOf = (p: string) => rules.find((r) => new RegExp("^" + r.source.replace("/:path*", "/.+") + "$").test(p))?.headers.find((h) => h.key === "Cache-Control")?.value ?? null;
-  eq([cacheOf("/tiles/faces/Chun.webp"), cacheOf("/mahjong-fx/zimo/storm/storm-main.webp"), cacheOf("/mahjong-fx/s/zimo-storm-pc.mp3"), cacheOf("/fonts/noto-sans-tc/zimo-black.woff2"), cacheOf("/home/home-big2.webp")],
+  eq([cacheOf("/tiles/faces/Chun.webp"), cacheOf("/mahjong-fx/zimo/storm/storm-main.webp"), cacheOf("/mahjong-fx/s/zimo-storm-pc.mp3"), cacheOf("/fonts/noto-sans-tc/bigwin8-black.woff2"), cacheOf("/home/home-big2.webp")],
     Array(5).fill(IMMUTABLE_CACHE), "Q3 牌面、特效圖、特效音效、字型、首頁圖都是一年 immutable");
   eq([cacheOf("/mahjong-app/icon-192.png"), cacheOf("/mahjong.webmanifest"), cacheOf("/api/mahjong/state"), cacheOf("/mahjong"), IMMUTABLE_CACHE],
     [null, null, null, null, "public, max-age=31536000, immutable"], "Q3 PWA 圖示、manifest、API、頁面都不加長快取");

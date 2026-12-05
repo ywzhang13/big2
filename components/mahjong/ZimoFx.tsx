@@ -49,7 +49,6 @@ export const ZFX_TL: Record<ZimoFxNew, { hit: number; tile: number; zimo: number
   sakura: SAKURA_TL,
   rulai: RULAI_TL,
 };
-export const isOwnTitleFx = (fx: string): fx is ZimoFxNew => fx in ZFX_TL;
 const hitOf = (fx: ZimoFxNew) => ZFX_TL[fx].hit;
 const boomOf = (fx: ZimoFxNew) => ZFX_TL[fx].boom ?? ZFX_TL[fx].hit;
 export const zfxTotal = (fx: ZimoFxNew) => ZFX_TL[fx].total;

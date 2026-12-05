@@ -1,5 +1,5 @@
 // 十三支打槍素材 v2（老闆 2026-11-28：漫畫風、黑手套握左輪）；彈孔照老闆 2026-11-29「彈孔不換」維持 hole v2（跟正式站一樣）
-//   A1 手槍用 gun v2、彈孔用 hole v2，程式不再引用 hole v3（v3 檔和清單那兩行留著，已登記的不動）；舊檔 gun v1 也留著
+//   A1 手槍用 gun v2、彈孔用 hole v2，程式不再引用 hole v3；hole v3、gun v1 已刪並進退休清單（2026-12-06 清理）
 //   A2 新檔手機版、電腦版都有，手機版每張 ≤120KB，而且都登記在 scripts/immutable-assets.json
 //   A3 GUN_MUZZLE 對準圖上的槍口：槍口點往後一點是槍管（不透明），往前一點是空的（透明）
 //   A4 GUN_ANCHOR 在槍身上（轉輪那一帶不透明），而且在槍口後面、同一高度附近
@@ -19,8 +19,13 @@ const manifest = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "s
 const HOLE = ["/tiles/thirteen/fx/th-fx-hole.v2.m.webp", "/tiles/thirteen/fx/th-fx-hole.v2.d.webp"];
 const fxCode = readFileSync(path.join(import.meta.dirname, "..", "components/thirteen/ThRevealFx.tsx"), "utf8");
 ok(fxSrc("gun", "m").endsWith("th-fx-gun.v2.m.webp") && HOLE.every((h) => table.includes(`"${h}"`)) && ![table, fxCode].some((c) => c.includes("hole.v3")), `A1 手槍 ${fxSrc("gun", "m")}、彈孔 hole.v2（ThTable，跟正式站一樣；不再引用 hole.v3）`);
-const OLD = ["gun.v1.m", "gun.v1.d", "hole.v2.m", "hole.v2.d", "hole.v3.m", "hole.v3.d"].map((n) => `/tiles/thirteen/fx/th-fx-${n}.webp`);
-ok(OLD.every((u) => manifest[u] && statSync(path.join(pub, u)).size > 0), "A1 舊檔 gun v1、hole v2、hole v3 還在、還在清單裡（只是不用）");
+// 2026-12-06 清理：撤回的 hole v3、退場滿 7 天的 gun v1（11-29 退場）都已刪，檔名進退休清單
+const KEEP = ["hole.v2.m", "hole.v2.d"].map((n) => `/tiles/thirteen/fx/th-fx-${n}.webp`);
+const GONE = ["gun.v1.m", "gun.v1.d", "hole.v3.m", "hole.v3.d"].map((n) => `/tiles/thirteen/fx/th-fx-${n}.webp`);
+const retired = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "scripts/retired-assets.json"), "utf8")) as Record<string, string>;
+const exists = (u: string) => { try { return statSync(path.join(pub, u)).size > 0; } catch { return false; } };
+ok(KEEP.every((u) => manifest[u] && exists(u)), "A1 hole v2（ThTable 在用）還在、還在清單裡");
+ok(GONE.every((u) => !manifest[u] && !exists(u) && !!retired[u]), "A1 gun v1、hole v3 已刪、不在清單裡、檔名進退休清單（不能再拿來放新內容）");
 const NEW = [fxSrc("gun", "m"), fxSrc("gun", "d")];
 const sizes = NEW.map((u) => statSync(path.join(pub, u)).size);
 ok(NEW.every((u) => !!manifest[u]) && sizes.every((b, i) => !NEW[i].includes(".m.") || b <= 120 * 1024),
