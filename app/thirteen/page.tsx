@@ -35,6 +35,8 @@ import "@/components/thirteen/thRoom.css";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 import { refreshMyCards } from "@/components/roomCard/useMyCards";
+import { preload } from "react-dom";
+import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
 
 /** 本機送出要比伺服器截止早一點：倒數到 0 的自動送出才不會晚到被拒（伺服器到點也會自己代排） */
 const SUBMIT_EARLY_MS = 1000;
@@ -58,6 +60,9 @@ const storedName = () => loadGameName(mjStorage(), { mj: mjStorage(), big2: wind
 
 export default function ThirteenPage() {
   const router = useRouter();
+  // 大廳背景圖和招牌字一開頁就抓（伺服器產生的 HTML 就帶 <link rel="preload">），不用等程式下載、執行完才由 <img> 去要（阿妍〈預先載入素材〉卡 A）
+  preload(LOBBY_BG.thirteen.src, { as: "image", fetchPriority: "high" });
+  preload(TITLE.thirteen.ink, { as: "image", fetchPriority: "high" });
   return (
     <>
       <ThirteenScreens />

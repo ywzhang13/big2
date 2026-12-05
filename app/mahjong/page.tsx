@@ -46,6 +46,8 @@ import { bindPrefsAccount } from "@/lib/mahjong/prefs";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 import { refreshMyCards, useMyCards } from "@/components/roomCard/useMyCards";
+import { preload } from "react-dom";
+import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
 
 // 手機橫向（小宜規格）：高度 ≤ 500px 的橫向畫面改用手機版牌桌
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
@@ -107,6 +109,9 @@ function Brand() {
 
 export default function MahjongPage() {
   const auth = useMjAuth();
+  // 大廳背景圖和招牌字一開頁就抓（伺服器產生的 HTML 就帶 <link rel="preload">），不用等程式下載、執行完才由 <img> 去要（阿妍〈預先載入素材〉卡 A）
+  preload(LOBBY_BG.mahjong.src, { as: "image", fetchPriority: "high" });
+  preload(TITLE.mahjong.ink, { as: "image", fetchPriority: "high" });
   useEffect(() => { warmImages(TILE_FACE_SRCS); }, []); // 牌優先：進麻將大廳就在背景先載全部牌面，開局時手牌不用一張張等（lib/perf/tableFirst.ts）
   // 偏好設定跟著登入的人：LINE 帳號用帳號的、訪客和沒登入用這台的；換帳號、登出就換主人（不沿用上一個帳號的顏色）
   const prefsUserId = auth.status === "in" ? auth.user?.id ?? null : null;

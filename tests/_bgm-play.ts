@@ -1,5 +1,6 @@
 // 背景音樂播放流程（lib/bgm.ts apply，老馬 2026-12-01，審伯 R1、R2）：用假的 AudioContext、fetch 控制下載延遲和失敗
 //   R1 總結算的 D：關→開、音量 0→35、回復預設，同一次總結算都只開始播 1 次；離開結算、下一場的總結算照樣播
+//   P  音樂讓路（卡 B）：要進的大廳圖好了（最多 5 秒）才下載；離開大廳中止還沒載完的大廳曲；換頁空檔不算離開
 //   R2 換曲：新曲下載、解碼好才淡出舊曲；下載或解碼失敗留著舊曲；等待中換場景或關掉，過期的請求不能開播
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
@@ -37,7 +38,9 @@ const ID: Record<string, number> = { "wuxia-lobby-a": 1, "wuxia-game-b": 2, "wux
 const waiting = new Map<string, () => void>();
 const failUrls = new Set<string>();
 let autoRelease = true;
-g.fetch = (url: string) => new Promise((res) => {
+const fetched: string[] = [], signals = new Map<string, AbortSignal | undefined>();
+g.fetch = (url: string, o?: { signal?: AbortSignal }) => new Promise((res, rej) => {
+  fetched.push(url); signals.set(url, o?.signal); o?.signal?.addEventListener("abort", () => rej(new Error("AbortError")));
   const key = Object.keys(ID).find((k) => url.includes(k))!;
   const go = () => res(failUrls.has(key) ? { ok: false } : { ok: true, arrayBuffer: () => Promise.resolve(new Uint8Array([ID[key]]).buffer) });
   if (autoRelease) go(); else waiting.set(key, go);
@@ -169,6 +172,44 @@ B.dropBgmClaim(id2); await flush();
 ok(playing() === "A", "卸載最後一個元件：換頁空檔內先不停");
 await grace();
 ok(playing() === "", "卸載最後一個元件：空檔過了還沒人登記，音樂淡出");
+
+// ---------- P 音樂讓路（預先載入卡 B）：新的一份模組（沒有快取過的曲子、還沒建 AudioContext） ----------
+{
+  const FRESH: string = "../lib/bgm.ts?fresh=1"; // 網址不同＝另一份模組（型別照 B）
+  const P = (await import(FRESH)) as typeof B;
+  const pid = Symbol("home"), A = P.TRACKS.lobby.url, Bu = P.TRACKS.game.url, got = (u: string) => fetched.filter((x) => x === u).length;
+  autoRelease = false; fetched.length = 0;
+  let open!: () => void; const img = new Promise<void>((r) => { open = r; });
+  // 首頁第一次按下遊戲卡：同一次按下先觸發音樂（document 捕獲階段），卡片的 onPointerDown 才說「等大廳圖」
+  P.setBgmClaim(pid, "lobby"); tap(); P.bgmWaitFor(img); await flush();
+  ok(got(A) === 0, "P1 同一次按下觸發的音樂：大廳圖還沒好，先不下載 A");
+  open(); await flush();
+  ok(got(A) === 1, "P1 大廳圖好了：才開始下載 A（只下載 1 次）");
+  // 離開大廳（進房）：還沒載完的 A 中止
+  P.setBgmClaim(pid, "game"); await flush();
+  ok(signals.get(A)?.aborted === true && got(Bu) === 1, "P2 A 還在下載就進房：A 中止，改下載 B");
+  release("wuxia-game-b"); await flush();
+  ok(playing().endsWith("B"), "P2 B 照常播");
+  // 回大廳：中止過的 A 重新下載、照常播
+  P.setBgmClaim(pid, "lobby"); await flush();
+  ok(got(A) === 2 && signals.get(A)?.aborted === false, "P3 回大廳：中止過的 A 重新下載（不會卡在壞掉的快取）");
+  // 換頁空檔（首頁→遊戲大廳，都要 A）：不算離開，不中止
+  P.dropBgmClaim(pid); await flush(); P.setBgmVol(40); P.setBgmVol(35); await flush(); const pid2 = Symbol("lobby"); P.setBgmClaim(pid2, "lobby"); await flush();
+  ok(signals.get(A)?.aborted === false && got(A) === 2, "P4 換頁空檔內（中間還調了音量）：還在下載的 A 不中止、不重抓");
+  release("wuxia-lobby-a"); await flush();
+  ok(playing().endsWith("A"), "P4 A 下載好照常播");
+  // 大廳圖一直沒好：最多等 5 秒，音樂照樣下載
+  P.bgmWaitFor(new Promise(() => {}));
+  P.setBgmClaim(pid2, "final"); await flush();
+  ok(got(P.TRACKS.final.url) === 0, "P5 等的圖一直沒好：先不下載");
+  await new Promise((r) => setTimeout(r, P.BGM_WAIT_MAX_MS + 100)); await flush();
+  ok(got(P.TRACKS.final.url) === 1, "P5 過了 5 秒：照樣下載（大廳圖壞掉也有音樂）");
+  release("wuxia-final-c"); await flush();
+  // 已經在播的不受影響：等待中換回大廳（A 已在快取）馬上播
+  P.bgmWaitFor(new Promise(() => {})); P.setBgmClaim(pid2, "lobby"); await flush();
+  ok(playing().endsWith("A"), "P6 已經下載過的曲子不用等：馬上換回 A");
+  P.dropBgmClaim(pid2); autoRelease = true;
+}
 
 console.log(results.join("\n"));
 process.exit(results.some((r) => r.startsWith("❌")) ? 1 : 0);

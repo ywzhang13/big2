@@ -170,6 +170,18 @@ const startCount: Record<BgmScene, number> = { lobby: 0, game: 0, final: 0, end:
 let bound = false;
 let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
 const raw = new Map<string, Promise<ArrayBuffer | null>>();
+const downloading = new Map<string, AbortController>(); // 還在下載的曲子（離開大廳時中止大廳曲）
+let lastWant: BgmScene | null = null;
+
+// 音樂讓路（阿妍〈預先載入素材〉卡 B）：要進的大廳背景圖先載，音樂晚一點才開始下載，不跟它搶網路
+/** 音樂最多等多久（背景圖一直沒好也照樣下載音樂） */
+export const BGM_WAIT_MAX_MS = 5000;
+let gate: Promise<unknown> = Promise.resolve();
+/** p 完成（或過了 BGM_WAIT_MAX_MS）之前，音樂先不開始下載；已經在下載的不受影響。
+ *  首頁按下遊戲卡時呼叫：同一次按下觸發的第一次音樂下載也會等（load 先讓出一輪才看 gate） */
+export function bgmWaitFor(p: Promise<unknown>): void {
+  gate = Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, BGM_WAIT_MAX_MS))]);
+}
 
 const IN_CURVE = curve((x) => Math.sin((x * Math.PI) / 2));
 const OUT_CURVE = curve((x) => Math.cos((x * Math.PI) / 2));
@@ -184,9 +196,12 @@ const visible = () => typeof document === "undefined" || document.visibilityStat
 function load(url: string): Promise<ArrayBuffer | null> {
   let p = raw.get(url);
   if (!p) {
-    p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    const ctl = new AbortController();
+    downloading.set(url, ctl);
+    p = new Promise((r) => setTimeout(r, 0)).then(() => gate)
+      .then(() => fetch(url, { signal: ctl.signal })).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
     raw.set(url, p);
-    void p.then((b) => { if (!b) raw.delete(url); }); // 下載失敗：下次再試
+    void p.then((b) => { downloading.delete(url); if (!b) raw.delete(url); }); // 下載失敗、中止：下次再試
   }
   return p;
 }
@@ -240,6 +255,8 @@ function apply() {
   // 換頁空檔（dropTimer 還在等）也不算離開：這時沒人登記、場景是空的，但新頁可能就是同一次結算接手（審伯 4cf836c R1）
   if (scene !== "end" && !dropTimer) endDone = false;
   const want = audible() ? scene : null;
+  // 離開大廳（進房、關掉音樂）：還沒載完的大廳曲停掉，不跟牌局素材搶網路；換頁空檔不算離開（首頁→遊戲大廳都要 A）
+  if (!dropTimer) { if (lastWant === "lobby" && want !== "lobby") downloading.get(TRACKS.lobby.url)?.abort(); lastWant = want; }
   // 已經在播要的這首：還在下載的別首作廢（例：牌局→最後一局下載中，又回到牌局）
   if (voice?.scene === want) { if (pending) { token++; pending = null; } return; }
   if (want && pending === want) return;
