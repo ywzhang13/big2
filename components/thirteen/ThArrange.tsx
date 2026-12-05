@@ -8,7 +8,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Arrangement, Card, HandRule, Row } from "@/lib/thirteen";
 import { cardSrc, isGold } from "./cardArt";
 import { findCombos, SHORTCUTS, type ShortcutKind } from "./shortcuts";
-import { arrangeReducer, derive, HAND, initArrange, ROW_NAME, ROW_SIZE, ROWS, rowLabel, type ArrangeAction, type Zone } from "./arrangeState";
+import { arrangeReducer, derive, HAND, initArrange, ROW_NAME, ROW_SIZE, ROWS, rowLabel, type ArrangeAction, type Rows, type Zone } from "./arrangeState";
 import { preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
 import { useStageScale } from "./stageScale";
@@ -28,9 +28,11 @@ export interface ThArrangeProps {
   lucky?: Card | null;
   /** ☰ 裡的觀戰管理 */
   spectate?: { count: number; onOpen: () => void };
+  /** 排列改變時通知（觀戰理牌看牌：交給 useDraftSync 送給同意看自己的觀戰者）；只讀，不影響理牌 */
+  onRowsChange?: (rows: Rows) => void;
 }
 
-export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = null, spectate }: ThArrangeProps) {
+export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = null, spectate, onRowsChange }: ThArrangeProps) {
   const lr = lucky?.rank ?? null;
   const gold = (c: Card) => (isGold(c, lr) ? " is-gold" : "");
   const [state, dispatch] = useReducer(arrangeReducer, { cards, rule }, (x) => initArrange(x.cards, x.rule));
@@ -70,6 +72,9 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = nul
     sentRef.current = true;
     onSubmit(state.submitted);
   }, [state.submitted, onSubmit]);
+
+  // ---- 排列改變時通知（放在送出之後：送出那一次先停掉送排列，不多送一筆） ----
+  useEffect(() => { onRowsChange?.(rows); }, [rows, onRowsChange]);
 
   // ---- 拖曳：DOM 查放開位置底下的墩，其餘交給 reducer ----
   function zoneAt(x: number, y: number): { zone: Zone; cardId?: string } | null {

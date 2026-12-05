@@ -2,10 +2,10 @@
 // 十三支觀戰（老闆 2026-12-03：跟麻將一樣；小宜〈觀戰-麻將換風格與十三支觀戰〉B 部分）。
 //   大廳「加入房間」輸入已開局的房號 → 這一頁（?code=）：選玩家、申請 → 那位玩家同意 → 觀戰：理牌 → 亮牌 → 本局結算 → 下一局…… → 總結算 → 離開
 //   選玩家、申請、拒絕、被收回的畫面和麻將共用（SpectatePicker）；牌桌、亮牌、結算用打牌同一組元件，只傳「在看誰那一桌」，沒有任何操作
-//   理牌時看不到任何人的牌（包含同意的那位）：伺服器亮牌前就不給，見 useThirteenWatch
+//   理牌時只看得到同意的那位玩家的牌和他即時的排列（ThWatchHand；伺服器只給這一位，其他三家亮牌前一張都不給，見 useThirteenWatch）
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildDeck } from "@/lib/thirteen";
+import { buildDeck, handRuleOf } from "@/lib/thirteen";
 import { useMjAuth } from "@/hooks/useMjAuth";
 import { bindPrefsAccount } from "@/lib/mahjong/prefs";
 import { clockSkew as skewOf, lookupRoom, requestSpectate, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/mahjong/spectateClient";
@@ -14,6 +14,7 @@ import SpectatePicker from "@/components/mahjong/spectate/SpectatePicker";
 import { EyeIcon } from "@/components/mahjong/MjIcons";
 import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import ThReveal from "@/components/thirteen/ThReveal";
+import ThWatchHand from "@/components/thirteen/ThWatchHand";
 import { ThFinalResult } from "@/components/thirteen/ThResult";
 import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
@@ -121,7 +122,7 @@ export default function ThirteenWatchPage() {
     if (why === "revoked" && t) { setRevokedBy({ seat: t.seat, name: t.name }); void lookup(t.code); }
     else { setRoom(null); setError("ended"); }
   });
-  const { view, closed, clockSkew } = watch;
+  const { view, closed, clockSkew, draft } = watch;
   const start = (seat: number) => {
     const p = room?.players.find((x) => x.seat === seat);
     if (!room || !p) return;
@@ -158,7 +159,7 @@ export default function ThirteenWatchPage() {
   const portrait = <PortraitHint label="返回大廳" onClick={home} />;
 
   if (target) {
-    const tag = (result = false) => <div className={`th-watch-tag${result ? " is-result" : ""}`} data-th-watching={target.seat}><EyeIcon size={16} />觀戰中</div>;
+    const tag = (result = false, arr = false) => <div className={`th-watch-tag${result ? " is-result" : ""}${arr ? " is-arr" : ""}`} data-th-watching={target.seat}><EyeIcon size={16} />觀戰中</div>;
     /** 聊天、互動：只看得到，不能說、不能丟（同麻將） */
     const social = (phase: ThSocialPhase, hold = false) => (view && account ? (
       <ThSocial key="th-social" phase={phase} hold={hold} join={{ roomId: target.roomId, code: target.code, playerId: SPECTATOR_ID, seat: target.seat, channel: view.channels.spectator }}
@@ -196,12 +197,24 @@ export default function ThirteenWatchPage() {
       );
     }
     if (!view) return <div className="th-room th-loading" data-th-watch-loading>進入觀戰中…</div>;
+    // 理牌中：同意者的牌和即時排列蓋在牌桌上面（牌桌留在底下，開牌時拿掉這層，牌桌不用重建）
+    const th = view.phase === "arranging" ? view.targetHand ?? null : null;
+    const plate = (seat: number) => {
+      const p = view.players.find((x) => x.seat === seat);
+      return { seat, name: p?.name ?? "", score: view.playerScores?.[seat] ?? 0, avatarUrl: p?.avatarUrl ?? null, submitted: !!p?.submitted };
+    };
     return (
       <>
         {/* 和亮牌同一個元件、同一個 key：開始比牌時牌桌不拆掉重建 */}
         <ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={clockSkew} watch={{ seat: target.seat, onLeave: leave }} viewers={view.spectatorCounts} />
+        {th && (
+          <ThWatchHand hand={th.hand} submitted={th.arrangement} rows={draft?.rows ?? null} snap={draft?.snap ?? true}
+            rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null}
+            target={plate(th.seat)} others={[1, 2, 3].map((k) => plate((th.seat + k) % 4))}
+            left={view.arrangeDeadline !== null ? Math.max(0, Math.ceil((view.arrangeDeadline - (now + clockSkew)) / 1000)) : 0} />
+        )}
         {social("table")}
-        {tag()}
+        {tag(false, !!th)}
         <button type="button" className="th-watch-leave" onClick={leave} data-th-watch-leave="">離開觀戰</button>
         {portrait}
       </>
@@ -212,7 +225,7 @@ export default function ThirteenWatchPage() {
     <>
       <SpectatePicker
         game="thirteen" code={code} setCode={setCode} room={room} skew={skew} error={error} setError={setError} busy={busy} lineIn={lineIn} desk={desk}
-        lede="理牌時看不到任何人的牌，開牌後才看得到。" hint="理牌時看不到任何人的牌，開牌後才看得到。觀戰只能看，不能操作、聊天或發語音" watchLabel="進入觀戰"
+        lede="" hint="觀戰只能看，不能操作、聊天或發語音" watchLabel="進入觀戰"
         onLookup={lookup} onLogin={() => auth.signIn(null)} onHome={home} onBack={() => { setRoom(null); setRevokedBy(null); }} onApply={apply} onWatch={start} toast={toast}
         revoked={revokedBy ? { ...revokedBy, note: "已經離開這一桌", cta: "回到玩家清單", onCta: () => setRevokedBy(null) } : null}
       />

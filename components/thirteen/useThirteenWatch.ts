@@ -2,11 +2,15 @@
 // 十三支觀戰者的資料同步（做法同 useThirteenRoom，只讀）。作弊防線在伺服器，這裡只走觀戰者能用的管道：
 //   ・GET /api/thirteen/spectate/view：每次都重新檢查有沒有被同意；亮牌前誰的手牌、三墩都沒有，只有「送出了沒」
 //   ・房間公開頻道 th-<房號>：收到任何事件就重抓一次；不訂閱任何玩家的座位頻道、不帶 playerId 讀狀態
-//   ・自己的觀戰頻道（view 回傳）：聊天、互動（ThSocial 在同一個頻道物件上掛監聽）
+//   ・自己的觀戰頻道（view 回傳）：聊天、互動（ThSocial 在同一個頻道物件上掛監聽）；理牌中同意者的即時排列 th_draft（只有牌 id）
+//   ・理牌中 view 另有 targetHand（只有同意者這局的牌、送出後的三墩）；觀戰頻道訂閱好、切回分頁、網路恢復、重連時帶 sync=1，
+//     伺服器請同意者的手機馬上送一次目前排列（阿妍〈十三支觀戰理牌看牌〉⑦）
 // 被收回＝403；整場打完、中途解散＝410 附紀錄（末局亮牌、總結算靠它）；沒有紀錄的關房＝404
 import { useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
-import { fetchView } from "@/lib/mahjong/spectateClient";
+import { mjFetch } from "@/lib/mahjong/clientAuth";
+import type { Card } from "@/lib/thirteen";
+import type { Rows } from "./arrangeState";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import { saveSkew } from "./roomScreen";
 import type { ThFinalRecord, ThGameView } from "./useThirteenRoom";
@@ -16,7 +20,33 @@ export type ThWatchView = ThGameView & {
   target: { playerId: string; name: string; seat: number };
   spectatorCounts: Record<string, number>;
   channels: { public: string; spectator: string };
+  /** 理牌中才有：同意者這局的牌（一般 13、加一色 16 張）和送出後的三墩；等人、亮牌後 null */
+  targetHand?: { seat: number; handNo: number; hand: Card[]; arrangement: { front: Card[]; middle: Card[]; back: Card[] } | null } | null;
 };
+/** 同意者的即時排列（觀戰頻道 th_draft）；snap＝剛進來、重連補到的，直接顯示不播動畫 */
+export interface ThDraft { playerId: string; handNo: number; at: number; rows: Rows; snap: boolean }
+
+/** 收到一筆 th_draft：不是現在看的人、不是這一局、比手上的舊、格式不對都丟掉（回傳原本的） */
+export function acceptDraft(prev: ThDraft | null, payload: unknown, ctx: { playerId: string; handNo: number | null }, snap = false): ThDraft | null {
+  const p = payload as { playerId?: unknown; handNo?: unknown; at?: unknown; rows?: Record<string, unknown> } | null;
+  if (!p || p.playerId !== ctx.playerId || typeof p.handNo !== "number" || p.handNo !== ctx.handNo || typeof p.at !== "number" || !p.rows) return prev;
+  const ids = (v: unknown) => (Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : null);
+  const front = ids(p.rows.front), middle = ids(p.rows.middle), back = ids(p.rows.back);
+  if (!front || !middle || !back) return prev;
+  if (prev && prev.playerId === p.playerId && prev.handNo === p.handNo && p.at <= prev.at) return prev;
+  return { playerId: ctx.playerId, handNo: p.handNo, at: p.at, rows: { front, middle, back }, snap: snap || !prev || prev.handNo !== p.handNo };
+}
+
+type ViewRes = { ok: true; data: ThWatchView } | { ok: false; status: number; body: Record<string, unknown> };
+async function fetchThView(roomId: string, playerId: string, sync: boolean): Promise<ViewRes> {
+  try {
+    const r = await mjFetch(`/api/thirteen/spectate/view?roomId=${encodeURIComponent(roomId)}&target=${encodeURIComponent(playerId)}${sync ? "&sync=1" : ""}`, { method: "GET" });
+    const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    return r.ok ? { ok: true, data: j as unknown as ThWatchView } : { ok: false, status: r.status, body: j };
+  } catch {
+    return { ok: false, status: 0, body: {} };
+  }
+}
 export interface ThWatchTarget { roomId: string; code: string; playerId: string; seat: number; name: string }
 
 /** view 失敗時怎麼辦：revoked＝同意被收回（403）；ended＝有紀錄的關房（410）；gone＝沒有紀錄的關房（404）；
@@ -36,21 +66,25 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
   const [view, setView] = useState<ThWatchView | null>(null);
   const [closed, setClosed] = useState<ThFinalRecord | null>(null);
   const [clockSkew, setClockSkew] = useState(0);
+  const [draft, setDraft] = useState<ThDraft | null>(null);
+  const pullSync = useRef<(() => void) | null>(null);
+  const snapUntil = useRef(0); // 帶 sync=1 之後一小段時間內到的排列＝補到的，直接顯示
   const onExitRef = useRef(onExit);
   useEffect(() => { onExitRef.current = onExit; }, [onExit]);
 
   useEffect(() => {
     if (!target) return;
-    let alive = true, inFlight = false, again = false, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0, subscribedOnce = false;
+    let alive = true, inFlight = false, again = false, againSync = false, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0, subscribedOnce = false;
     const sync = new SyncPolicy();
     const later = (ms: number) => { if (!timer) timer = setTimeout(() => { timer = null; void pull(); }, ms); };
-    const pull = async () => {
+    const pull = async (wantSync = false) => {
       if (Date.now() < backoffUntil) return; // 等待中：timer 會補抓
-      if (inFlight) { again = true; return; }
+      if (inFlight) { again = true; againSync ||= wantSync; return; }
       inFlight = true;
       sync.markSent(Date.now());
       const sentAt = Date.now();
-      const r = await fetchView<ThWatchView>(target.roomId, target.playerId, "thirteen");
+      if (wantSync) snapUntil.current = sentAt + 3000;
+      const r = await fetchThView(target.roomId, target.playerId, wantSync);
       inFlight = false;
       if (!alive) return;
       if (r.ok) {
@@ -73,20 +107,21 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
           return;
         }
       }
-      if (again) { again = false; void pull(); }
+      if (again) { const s = againSync; again = false; againSync = false; void pull(s); }
     };
+    pullSync.current = () => void pull(true);
     const supabase = getSupabase();
     const ch = supabase.channel(`th-${target.code}`);
     ch.on("broadcast", { event: "*" }, () => later(150)); // 連發只補抓一次
     ch.subscribe((status) => {
       sync.setChannel("room", status === "SUBSCRIBED");
       if (status !== "SUBSCRIBED") return;
-      if (subscribedOnce) void pull(); // 斷線重連：中間的事件收不到，補抓
+      if (subscribedOnce) void pull(true); // 斷線重連：中間的事件收不到，補抓（排列也請同意者補送）
       subscribedOnce = true;
     });
     void pull();
     const poll = setInterval(() => { if (sync.due(Date.now(), document.hidden)) void pull(); }, POLL_TICK_MS);
-    const back = () => { if (!document.hidden) void pull(); };
+    const back = () => { if (!document.hidden) void pull(true); };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("pageshow", back);
     window.addEventListener("online", back);
@@ -99,8 +134,9 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
       window.removeEventListener("pageshow", back);
       window.removeEventListener("online", back);
       void supabase.removeChannel(ch);
+      pullSync.current = null;
     }
-    return () => { stop(); setView(null); setClosed(null); }; // 離開、換人看：不留上一次的牌桌
+    return () => { stop(); setView(null); setClosed(null); setDraft(null); }; // 離開、換人看：不留上一次的牌桌、排列
   }, [target]);
 
   // 自己的觀戰頻道：只負責訂閱，聊天、互動的監聽由 ThSocial 掛。
@@ -114,13 +150,23 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
     return () => clearTimeout(t);
   }, [closed, listenUntil]);
   const done = !!closed && over === closed;
+  const ctx = useRef<{ playerId: string; handNo: number | null }>({ playerId: "", handNo: null });
+  useEffect(() => { ctx.current = { playerId: target?.playerId ?? "", handNo: view?.targetHand?.handNo ?? null }; }, [target, view]);
   useEffect(() => {
     if (!spectator || done) return;
     const supabase = getSupabase();
     const ch = supabase.channel(spectator);
-    ch.subscribe();
+    ch.on("broadcast", { event: "th_draft" }, ({ payload }) => {
+      const snap = Date.now() < snapUntil.current;
+      setDraft((prev) => acceptDraft(prev, payload, ctx.current, snap));
+    });
+    ch.subscribe((status) => { if (status === "SUBSCRIBED") pullSync.current?.(); }); // 訂閱好才請同意者送排列（之前送的收不到）
     return () => { void supabase.removeChannel(ch); };
   }, [spectator, done]);
 
-  return { view, closed, clockSkew };
+  useEffect(() => { if (draft) snapUntil.current = 0; }, [draft]); // 補到的那一筆收下了：之後的照常播動畫
+  // 只留現在看的人、這一局的排列（換人、換局、亮牌後自然不用）
+  const th = view?.targetHand ?? null;
+  const liveDraft = draft && th && draft.playerId === target?.playerId && draft.handNo === th.handNo ? draft : null;
+  return { view, closed, clockSkew, draft: liveDraft };
 }

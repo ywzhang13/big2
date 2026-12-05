@@ -58,3 +58,38 @@ body:has(.th-req.is-result) .gr-l::after { content: ""; flex: 1 1 0; }
 .gp.th-gp-top .gp-view { left: auto; right: calc(50% + 30px); }
 .gp.th-gp .gp-view .spx-badge { height: calc(20px * var(--k)); margin: 0; padding: 0 calc(6px * var(--k)); gap: calc(3px * var(--k)); border-radius: 999px; font-size: calc(14px * var(--k)); }
 .gp.th-gp .gp-view .spx-badge svg { width: calc(14px * var(--k)); height: calc(14px * var(--k)); }
+
+/* ---------- 理牌中看同意者拖牌（小宜〈觀戰理牌-十三支即時看同意者拖牌〉，ThWatchHand.tsx）：座標都是 844×390 基準 ---------- */
+.th-arr.th-wh { z-index: 15; } /* 蓋在牌桌上（牌桌留在底下，開牌時拿掉這層）、在「觀戰中」「離開觀戰」底下 */
+.th-wh .th-arr-stage { display: block; padding: 0; }
+.th-wh-in { position: absolute; inset: 0; }
+@media (min-width: 1100px) and (min-height: 700px) { .th-wh-in { top: 7px; } .th-wh .th-arr-lucky { top: 66px; } } /* 同玩家畫面：桌機整組往下 7 */
+.th-wh-name { position: absolute; width: var(--pill-w); height: var(--slot-h); }
+.th-wh-slots { position: absolute; display: flex; gap: var(--slot-gap); border-radius: 8px; outline: 2px solid transparent; outline-offset: 3px; }
+.th-wh-slots.is-foul { outline-color: var(--red); background: rgba(208, 69, 60, .22); } /* 倒水：只有紅框，不放字 */
+.th-wh-card { position: absolute; left: 0; top: 0; width: var(--hand-w); height: var(--hand-h); transform-origin: 0 0; cursor: default; touch-action: auto; pointer-events: none;
+  box-shadow: -2px 1px 4px rgba(0, 0, 0, .35); transition: transform 180ms cubic-bezier(.2, .8, .2, 1) var(--d, 0ms); }
+.th-wh-card.is-gold { box-shadow: 0 0 0 1px rgba(255,236,160,.85), 0 0 8px rgba(255,214,110,.55), -2px 1px 4px rgba(0, 0, 0, .35); }
+/* 飛行中最上層、影子加深，落定後回原本（兩個一樣的動畫輪流用：連續移動也會重播） */
+.th-wh-card.is-fly-0 { animation: th-wh-fly0 180ms var(--d, 0ms) both; }
+.th-wh-card.is-fly-1 { animation: th-wh-fly1 180ms var(--d, 0ms) both; }
+@keyframes th-wh-fly0 { 0%, 99% { z-index: 60; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); } }
+@keyframes th-wh-fly1 { 0%, 99% { z-index: 60; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); } }
+.th-wh.is-snap .th-wh-card { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { .th-wh-card { transition: none !important; animation: none !important; } }
+/* 被看的玩家：名牌在手牌正下方（319, 324），不是金色；送出後泡泡換成右邊 8px 的 ✓ */
+.th-wh .gp.th-wh-me { position: absolute; left: 319px; top: 324px; }
+.th-wh-me-ok { position: absolute; left: 415px; top: 335px; }
+.th-wh-ok { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  background: linear-gradient(180deg, #E3C27A, #C9A14A); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); animation: th-wh-ok .18s ease-out both; }
+.th-wh-ok svg { width: 14px; height: 14px; }
+@keyframes th-wh-ok { from { transform: scale(.6); } to { transform: scale(1); } }
+/* 右欄：倒數（680, 52）、另外三家（680, 104／180／256：牌背 3 張＋間隔 8＋名牌，下方留 22 給思考中泡泡） */
+.th-wh-side { position: absolute; left: 680px; top: 8px; width: var(--side-w); padding-top: 44px; display: flex; flex-direction: column; gap: 10px; }
+.th-wh-other { display: flex; align-items: center; gap: 8px; height: 44px; margin-bottom: 22px; }
+.th-wh-backs { position: relative; flex: none; width: 55px; height: 40px; }
+.th-wh-backs img { position: absolute; top: 0; width: 29px; height: 40px; border-radius: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+.th-wh-backs img:nth-child(2) { left: 13px; } .th-wh-backs img:nth-child(3) { left: 26px; }
+.th-wh-backs .th-wh-ok { position: absolute; right: -6px; bottom: -6px; }
+/* 「觀戰中」小標在這個畫面往左到 60（原位置會壓到頭墩的標籤） */
+.th-watch-tag.is-arr { left: max(calc(50% - 362px * var(--th-s2, 1)), calc(var(--sa-l) + 52px)); top: calc(50% - 184px * var(--th-s2, 1)); }

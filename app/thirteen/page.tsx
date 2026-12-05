@@ -12,6 +12,7 @@ import { migrateOldSfxSwitch } from "@/components/thirteen/sfx";
 import { mjStorage } from "@/lib/mahjong/clientAuth";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import ThArrange from "@/components/thirteen/ThArrange";
+import { useDraftSync } from "@/components/thirteen/useDraftSync";
 import ThLobby, { ThBrand } from "@/components/thirteen/ThLobby";
 import { InviteNamePrompt, KickedNotice } from "@/components/gameLobby/GameLobby";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
@@ -257,6 +258,11 @@ function ThirteenScreens() {
   const spectateMenu = spectateActive ? { count: spx.info?.approved.length ?? 0, onOpen: () => setShowSpectate(true) } : undefined;
   // 自己的人數以管理清單為準（和 ☰ 觀戰管理同一個數字）
   const viewers = join && spx.info ? { ...room.spectatorCounts, [join.playerId]: spx.info.approved.length } : room.spectatorCounts;
+  // 理牌中把排列送給同意看自己的觀戰者（沒人在看就不送；見 useDraftSync）
+  const arrangingNow = playing && view.phase === "arranging" && !!view.me && !view.me.arrangement && view.arrangeDeadline !== null;
+  const draft = useDraftSync(join, arrangingNow ? view.handNo : null, spectateMenu?.count ?? 0, arrangingNow);
+  const { stop: stopDraft } = draft;
+  const onSubmitArr = useCallback((a: Arrangement) => { stopDraft(); void onSubmit(a); }, [stopDraft, onSubmit]);
 
   // 互動元件要的四家：有牌局狀態就用狀態的，順便把 playerId 存在這個分頁；最後一局比牌中重新整理只有紀錄（沒有 playerId），用存的，沒存到就只收不送
   const tablePlayers = view && view.status !== "waiting" ? view.players : null;
@@ -420,8 +426,8 @@ function ThirteenScreens() {
   if (view.phase === "arranging" && me && !me.arrangement && view.arrangeDeadline !== null) {
     return (
       <>
-        <ThArrange key={`${view.handNo}-${arrangeKey}`} cards={me.hand} deadline={view.arrangeDeadline - room.clockSkew - SUBMIT_EARLY_MS} onSubmit={onSubmit}
-          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null} spectate={spectateMenu} />
+        <ThArrange key={`${view.handNo}-${arrangeKey}`} cards={me.hand} deadline={view.arrangeDeadline - room.clockSkew - SUBMIT_EARLY_MS} onSubmit={onSubmitArr}
+          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null} spectate={spectateMenu} onRowsChange={draft.onRowsChange} />
         {notice && <div className="th-toast" role="alert">{notice}</div>}
         {social("arrange")}
         {spectate("arrange")}
