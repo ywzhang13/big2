@@ -2,6 +2,7 @@
 //   D10 玩家端送排列：人數 0 一筆都不送；人數 1、1 秒內改 10 次最多 4 筆、最後一筆是最新的；人數 0→1、th_draft_sync 馬上送（同一秒多個 sync 只回一次）；送出、409 之後不送；
 //       ThArrange 只多一個排列改變時通知的 callback，理牌操作不變
 //   D11 觀戰端收排列：別人的、別局的、比較舊的、格式不對的 th_draft 都丟掉；換人看、收回、換局、亮牌後排列清空；觀戰頻道訂閱好、重連、切回分頁帶 sync=1
+//   D13 同意者按送出：觀戰者 1 秒內回到牌桌（送出後的牌桌不露任何人的牌）；換人看到已送出的直接是牌桌；時間到、開牌照舊
 //   D12 畫面：墩上和手上的牌跟排列一致；送出後照三墩、加一色多的 3 張留在手上；另外三家只有牌背；沒有「自己」的金色名牌；沒有新的說明文字（選人畫面的舊句子拿掉）
 import { readFileSync } from "node:fs";
 import { createElement, useEffect } from "react";
@@ -160,7 +161,7 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   ok(!h16.includes('data-gp-thinking="0"') && h.includes('data-gp-thinking="0"') && h16.includes("th-wh-me-ok") && !h.includes("th-wh-me-ok"), "D12-10 被看的玩家送出後：思考中換成 ✓");
   const wp = read("app/thirteen/watch/page.tsx");
   ok(!wp.includes("理牌時看不到任何人的牌") && /hint="觀戰只能看，不能操作、聊天或發語音"/.test(wp), "D12-11 選人畫面的舊句子拿掉，不換新句子");
-  ok(/view\.phase === "arranging" \? view\.targetHand \?\? null : null/.test(wp) && /<ThWatchHand /.test(wp), "D12-12 只在理牌中、有 targetHand 時蓋上這層（亮牌照舊用牌桌）");
+  ok(/const th = arrangingHand\(view\);/.test(wp) && /\{th && \(\s*<ThWatchHand /.test(wp), "D12-12 只在理牌中、看的人還沒送出時蓋上這層（送出、亮牌用牌桌；條件見 D13）");
 }
 
 // ---------- R1、R3：真的把 useDraftSync、useThirteenWatch 掛起來（React 19＋最小假 DOM、假時鐘、假頻道、假 fetch） ----------
@@ -294,9 +295,11 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   }
 
   // ---- R3 觀戰端：沒完成的 sync 需求要留著 ----
-  const { useThirteenWatch } = await import("../components/thirteen/useThirteenWatch");
+  const { useThirteenWatch, arrangingHand } = await import("../components/thirteen/useThirteenWatch");
+  type ThWatchView = import("../components/thirteen/useThirteenWatch").ThWatchView;
   type T = { roomId: string; code: string; playerId: string; seat: number; name: string };
-  function WatchHarness(p: { target: T | null }) { useThirteenWatch(p.target, () => {}); return null; }
+  const gotW: { view: ThWatchView | null } = { view: null };
+  function WatchHarness(p: { target: T | null }) { const w = useThirteenWatch(p.target, () => {}); useEffect(() => { gotW.view = w.view; }); return null; }
   const T1: T = { roomId: "r1", code: "1234", playerId: "p1", seat: 1, name: "甲" }, T2: T = { ...T1, playerId: "p2", seat: 2, name: "乙" };
   const watchDraw = async (target: T | null) => { await act(async () => { root.render(createElement(WatchHarness, { target })); }); await step(0); };
   const fire = async (m: Map<string, Set<L>>, t: string) => { await act(async () => { for (const f of [...(m.get(t) ?? [])]) f(); }); await step(0); };
@@ -342,6 +345,39 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
     ok(views.length === before, "R3-7 等待中離開觀戰：時間到也不再讀舊目標");
     undo4(); await watchDraw(T2); await step(3000);
     ok(views.slice(before).length >= 1 && views.slice(before).every((u) => u.includes("target=p2")), "R3-8 換人看：只讀新目標，沒有替舊目標補讀");
+    await watchDraw(null);
+  }
+
+  // ---- D13 同意者按送出：觀戰者跟著回到牌桌（老闆 2026-12-06「跟著送出按鍵一起回到牌桌吧」） ----
+  {
+    const ThReveal = (await import("../components/thirteen/ThReveal")).default;
+    const sent = { front: hand13.slice(0, 3), middle: hand13.slice(3, 8), back: hand13.slice(8, 13) };
+    const players = (sub: number[]) => [0, 1, 2, 3].map((seat) => ({ id: `p${seat}`, name: `玩家${seat}`, seat, submitted: sub.includes(seat) }));
+    /** target 在座位 1；sub＝已送出的座位；送出的話伺服器的 targetHand 也帶三墩 */
+    const vw = (target: string, sub: number[], phase = "arranging") => { const v = okView(target); return { ...v, phase, players: players(sub), targetHand: phase === "arranging" ? { ...v.targetHand, arrangement: sub.includes(1) ? sent : null } : null } as unknown as ThWatchView; };
+    ok(arrangingHand(vw("p1", [])) !== null && arrangingHand(vw("p1", [0, 2, 3])) !== null, "D13-1 看的人還沒送出（別家送了也一樣）：留在理牌畫面");
+    ok(arrangingHand(vw("p1", [1])) === null, "D13-2 看的人送出（伺服器帶回三墩）：回到牌桌");
+    const half = vw("p1", [1]); half.targetHand = { ...half.targetHand!, arrangement: null };
+    ok(arrangingHand(half) === null, "D13-3 只知道他送出了（submitted）、三墩還沒到：也回到牌桌");
+    ok(arrangingHand(vw("p1", [0, 1, 2, 3], "revealing")) === null && arrangingHand(null) === null, "D13-4 時間到系統代排、開牌：牌桌（跟以前一樣）");
+    // 防外洩：已送出、回到牌桌時，牌桌上沒有任何一家的牌面（包括已送出的同意者）
+    const desk = renderToStaticMarkup(createElement(ThReveal, { view: vw("p1", [1]), rv: null, now: Date.now(), clockSkew: 0, watch: { seat: 1, onLeave: () => {} }, viewers: {} }));
+    const faces = [...desk.matchAll(/src="([^"]+)"/g)].map((m) => m[1]).filter((x) => !/card-back|felt/.test(x));
+    ok(desk.includes("card-back") && faces.length === 0 && !hand13.some((c) => desk.includes(`"${c.id}"`)), `D13-5 送出後的牌桌：只有牌背、牌面 0 張，同意者的牌 id 也沒出現（${faces.slice(0, 2).join("、") || "無"}）`);
+    ok((desk.match(/data-gp-thinking/g) ?? []).length === 3 && !desk.includes('data-gp-thinking="1"'), "D13-5 牌桌上同意者顯示已送出（沒有思考中），另外三家照舊思考中");
+    // 真的掛 useThirteenWatch：理牌中 → 他按送出（公開頻道 th_submitted）→ 多久回到牌桌
+    views.length = 0; viewAnswer = (u) => new Response(JSON.stringify(vw(new URL(u, "http://t").searchParams.get("target")!, [])), { status: 200 });
+    await watchDraw(T1);
+    ok(arrangingHand(gotW.view) !== null, "D13-6 理牌中：觀戰者看到理牌畫面");
+    viewAnswer = (u) => new Response(JSON.stringify(vw(new URL(u, "http://t").searchParams.get("target")!, [1])), { status: 200 });
+    await act(async () => { chan("th-1234")!.emit("th_submitted", { seat: 1 }); }); const t0 = passed;
+    while (arrangingHand(gotW.view) !== null && passed - t0 < 3000) await step(50);
+    ok(arrangingHand(gotW.view) === null && passed - t0 <= 1000, `D13-7 同意者按送出：觀戰者 ${passed - t0} ms 回到牌桌（要 1 秒內）`);
+    // 換人看：新的人已經送出 → 直接是牌桌，不先閃一下理牌畫面
+    const seen: boolean[] = [];
+    await watchDraw(null); gotW.view = null;
+    await act(async () => { root.render(createElement(WatchHarness, { target: T2 })); }); for (let i = 0; i < 5; i++) { await step(20); seen.push(arrangingHand(gotW.view) !== null); }
+    ok(gotW.view !== null && seen.every((x) => !x), "D13-8 換人看到已送出的玩家：直接顯示牌桌");
     await watchDraw(null);
   }
   await act(async () => { root.unmount(); });

@@ -37,6 +37,13 @@ export function acceptDraft(prev: ThDraft | null, payload: unknown, ctx: { playe
   return { playerId: ctx.playerId, handNo: p.handNo, at: p.at, rows: { front, middle, back }, snap: snap || !prev || prev.handNo !== p.handNo };
 }
 
+/** 觀戰者要不要蓋上理牌畫面：只在理牌中、看的人還沒送出時回傳他的牌；一送出就回 null，回到牌桌（老闆 2026-12-06「跟著送出按鍵一起回到牌桌」） */
+export function arrangingHand(view: ThWatchView | null) {
+  const th = view?.phase === "arranging" ? view.targetHand ?? null : null;
+  if (!th || th.arrangement || view!.players.find((p) => p.seat === th.seat)?.submitted) return null;
+  return th;
+}
+
 type ViewRes = { ok: true; data: ThWatchView } | { ok: false; status: number; body: Record<string, unknown> };
 async function fetchThView(roomId: string, playerId: string, sync: boolean): Promise<ViewRes> {
   try {

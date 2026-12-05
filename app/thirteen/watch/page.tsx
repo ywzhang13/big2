@@ -2,7 +2,7 @@
 // 十三支觀戰（老闆 2026-12-03：跟麻將一樣；小宜〈觀戰-麻將換風格與十三支觀戰〉B 部分）。
 //   大廳「加入房間」輸入已開局的房號 → 這一頁（?code=）：選玩家、申請 → 那位玩家同意 → 觀戰：理牌 → 亮牌 → 本局結算 → 下一局…… → 總結算 → 離開
 //   選玩家、申請、拒絕、被收回的畫面和麻將共用（SpectatePicker）；牌桌、亮牌、結算用打牌同一組元件，只傳「在看誰那一桌」，沒有任何操作
-//   理牌時只看得到同意的那位玩家的牌和他即時的排列（ThWatchHand；伺服器只給這一位，其他三家亮牌前一張都不給，見 useThirteenWatch）
+//   理牌時只看得到同意的那位玩家的牌和他即時的排列（ThWatchHand；伺服器只給這一位，其他三家亮牌前一張都不給，見 useThirteenWatch）；他一送出就回到牌桌
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildDeck, handRuleOf } from "@/lib/thirteen";
@@ -20,7 +20,7 @@ import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { revealClock, revealScreen, syncShow, type RevealShow } from "@/components/thirteen/roomScreen";
-import { useThirteenWatch, type ThWatchTarget } from "@/components/thirteen/useThirteenWatch";
+import { arrangingHand, useThirteenWatch, type ThWatchTarget } from "@/components/thirteen/useThirteenWatch";
 import type { ThGameView } from "@/components/thirteen/useThirteenRoom";
 import { cardSrc, deckSrcs } from "@/components/thirteen/cardArt";
 import { warmImages } from "@/lib/perf/tableFirst";
@@ -197,8 +197,8 @@ export default function ThirteenWatchPage() {
       );
     }
     if (!view) return <div className="th-room th-loading" data-th-watch-loading>進入觀戰中…</div>;
-    // 理牌中：同意者的牌和即時排列蓋在牌桌上面（牌桌留在底下，開牌時拿掉這層，牌桌不用重建）
-    const th = view.phase === "arranging" ? view.targetHand ?? null : null;
+    // 理牌中：同意者的牌和即時排列蓋在牌桌上面（牌桌留在底下，他一送出或開牌就拿掉這層，牌桌不用重建）
+    const th = arrangingHand(view);
     const plate = (seat: number) => {
       const p = view.players.find((x) => x.seat === seat);
       return { seat, name: p?.name ?? "", score: view.playerScores?.[seat] ?? 0, avatarUrl: p?.avatarUrl ?? null, submitted: !!p?.submitted };
