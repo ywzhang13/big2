@@ -20,7 +20,7 @@ const { buildDeck } = await import("../lib/thirteen");
 const { DraftSender, DRAFT_GAP_MS } = await import("../components/thirteen/useDraftSync");
 type Rows = { front: string[]; middle: string[]; back: string[] };
 const deck = buildDeck();
-const hand13 = deck.slice(0, 13), hand16 = deck.slice(13, 29);
+const hand13 = deck.slice(0, 13);
 const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Rows => ({ front, middle, back });
 
 // ---------- D10 玩家端 ----------
@@ -136,7 +136,7 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   const ThWatchHand = (await import("../components/thirteen/ThWatchHand")).default;
   const names = ["老闆", "小明", "阿明", "小華"];
   const others = [1, 2, 3].map((seat) => ({ seat, name: names[seat], score: seat * 100, avatarUrl: null, submitted: seat === 1 }));
-  const props = { hand: hand13, submitted: null, rows: null, snap: true, lucky: null, target: { seat: 0, name: "老闆", score: 400, avatarUrl: null }, others, left: 38 };
+  const props = { hand: hand13, rows: null, snap: true, lucky: null, target: { seat: 0, name: "老闆", score: 400, avatarUrl: null }, others, left: 38 };
   const at = (h: string, id: string) => new RegExp(`data-th-wh-card="${id}" data-th-wh-at="(\\w+)"`).exec(h)?.[1];
   const count = (h: string, where: string) => (h.match(new RegExp(`data-th-wh-at="${where}"`, "g")) ?? []).length;
   const rows = R(hand13.slice(0, 2).map((c) => c.id), hand13.slice(2, 5).map((c) => c.id), []);
@@ -154,11 +154,6 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   ok(text === "", `D12-7 沒有新的說明文字（除了墩名、名字和頭像字、分數、思考中、倒數，剩下：「${text}」）`);
   const unknown = html(createElement(ThWatchHand, { ...props, rows: R(["XX9", hand13[0].id, hand13[0].id], [deck[40].id]) }));
   ok(count(unknown, "front") === 1 && count(unknown, "middle") === 0 && !unknown.includes("XX9"), "D12-8 排列裡不是這手牌的 id、重複的：忽略");
-  const sub = { front: hand16.slice(0, 3), middle: hand16.slice(3, 8), back: hand16.slice(8, 13) };
-  const h16 = html(createElement(ThWatchHand, { ...props, hand: hand16, submitted: sub, rows: R(), snap: false }));
-  ok(count(h16, "front") === 3 && count(h16, "middle") === 5 && count(h16, "back") === 5 && count(h16, "hand") === 3 && hand16.slice(13).every((c) => at(h16, c.id) === "hand"),
-    "D12-9 加一色送出後：照最後的三墩（優先於即時排列），多的 3 張留在手牌區");
-  ok(!h16.includes('data-gp-thinking="0"') && h.includes('data-gp-thinking="0"') && h16.includes("th-wh-me-ok") && !h.includes("th-wh-me-ok"), "D12-10 被看的玩家送出後：思考中換成 ✓");
   const wp = read("app/thirteen/watch/page.tsx");
   ok(!wp.includes("理牌時看不到任何人的牌") && /hint="觀戰只能看，不能操作、聊天或發語音"/.test(wp), "D12-11 選人畫面的舊句子拿掉，不換新句子");
   ok(/const th = arrangingHand\(view\);/.test(wp) && /\{th && \(\s*<ThWatchHand /.test(wp), "D12-12 只在理牌中、看的人還沒送出時蓋上這層（送出、亮牌用牌桌；條件見 D13）");

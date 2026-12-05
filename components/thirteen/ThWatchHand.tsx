@@ -3,7 +3,7 @@
 //   畫面就是玩家的理牌畫面拿掉所有按鈕：三墩＋手牌＋彩金牌，右欄倒數和另外三家（牌背＋名牌＋思考中／✓）；不加任何說明文字。
 //   牌的位置照 844×390 基準座標算（小宜圖 5），所有牌放同一層、用 transform 擺：收到新排列時牌從目前位置滑到新位置（180ms），
 //   動畫還沒播完又來一筆就從當下位置接著滑；剛進來、重連補到的（snap）直接顯示；系統「減少動態效果」不播（CSS）。
-//   被看的玩家送出後（targetHand.arrangement）照最後的三墩擺，留在這個畫面到開牌；加一色多的 3 張留在手牌區，不變暗、不加字（同玩家畫面）
+//   被看的玩家一送出，觀戰頁就拿掉這層回到牌桌（arrangingHand，老闆 12-06）；加一色多的 3 張留在手牌區，不變暗、不加字（同玩家畫面）
 import { useState, type CSSProperties } from "react";
 import type { Card, HandRule, Row } from "@/lib/thirteen";
 import GamePlate from "../GamePlate";
@@ -40,8 +40,6 @@ export function watchLayout(hand: Card[], rows: Rows, rule?: HandRule) {
 export interface ThWatchHandProps {
   /** view.targetHand（理牌中才有） */
   hand: Card[];
-  /** 已送出的三墩（有就優先，不再用即時排列） */
-  submitted: { front: Card[]; middle: Card[]; back: Card[] } | null;
   /** 即時排列（th_draft）；還沒收到＝全部在手上 */
   rows: Rows | null;
   /** 剛進來、重連補到的排列：直接擺好，不滑 */
@@ -62,10 +60,10 @@ const Check = () => (
   </span>
 );
 
-export default function ThWatchHand({ hand, submitted, rows, snap, rule, lucky, target, others, left }: ThWatchHandProps) {
+export default function ThWatchHand({ hand, rows, snap, rule, lucky, target, others, left }: ThWatchHandProps) {
   useStageScale();
   const lr = lucky?.rank ?? null;
-  const shown: Rows = submitted ? { front: submitted.front.map((c) => c.id), middle: submitted.middle.map((c) => c.id), back: submitted.back.map((c) => c.id) } : rows ?? EMPTY_ROWS;
+  const shown: Rows = rows ?? EMPTY_ROWS;
   const { pose, arrangement, foulMB, foulFM, order } = watchLayout(hand, shown, rule);
   const foul = new Set<Row>([...(foulMB ? (["middle", "back"] as Row[]) : []), ...(foulFM ? (["front", "middle"] as Row[]) : [])]);
   // 上一次的位置：排列換了才更新（render 中依前一次結果推導，React 允許的寫法）；n 用來輪流換飛行動畫的 class，連續移動也會重播
@@ -115,8 +113,7 @@ export default function ThWatchHand({ hand, submitted, rows, snap, rule, lucky, 
               </div>
             );
           })}
-          <GamePlate inFlow seat="l" name={target.name} score={target.score} avatarUrl={target.avatarUrl} thinking={!submitted} plateId={target.seat} className="th-wh-me" />
-          {submitted && <span className="th-wh-me-ok"><Check /></span>}
+          <GamePlate inFlow seat="l" name={target.name} score={target.score} avatarUrl={target.avatarUrl} thinking plateId={target.seat} className="th-wh-me" />
           <div className="th-wh-side">
             <div className={`th-timer${left <= 10 ? " is-low" : ""}`}><b>{left}</b></div>
             {others.map((o) => (

@@ -208,7 +208,7 @@ export default function ThirteenWatchPage() {
         {/* 和亮牌同一個元件、同一個 key：開始比牌時牌桌不拆掉重建 */}
         <ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={clockSkew} watch={{ seat: target.seat, onLeave: leave }} viewers={view.spectatorCounts} />
         {th && (
-          <ThWatchHand hand={th.hand} submitted={th.arrangement} rows={draft?.rows ?? null} snap={draft?.snap ?? true}
+          <ThWatchHand hand={th.hand} rows={draft?.rows ?? null} snap={draft?.snap ?? true}
             rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null}
             target={plate(th.seat)} others={[1, 2, 3].map((k) => plate((th.seat + k) % 4))}
             left={view.arrangeDeadline !== null ? Math.max(0, Math.ceil((view.arrangeDeadline - (now + clockSkew)) / 1000)) : 0} />
