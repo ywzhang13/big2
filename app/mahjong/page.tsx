@@ -693,12 +693,14 @@ function RoomView({
   useEffect(() => { setBgWarmPaused(bgWarmPause); }, [bgWarmPause]);
   useEffect(() => () => setBgWarmPaused(false), []);
   // 大牌圖背景慢慢載（阿妍〈預先載入素材〉卡 E）：只在結算畫面（胡牌演出播完）載一種；開始打下一局、離房、換房就停（components/mahjong/BigWin8Fx.tsx）
+  //   每一局只挑一種：同一局離房再進來只補原本那一種，真的進下一局才換下一種（局別同胡牌演出的 handKey）
   const bigWinBgOk = state.status === "finished" && !bgWarmPause;
+  const bigWinBgRound = `${roomId}:${ws.handKey}`;
   useEffect(() => {
     if (!bigWinBgOk) return;
-    prefetchBigWin8Next();
+    prefetchBigWin8Next(bigWinBgRound);
     return stopBigWin8Prefetch;
-  }, [bigWinBgOk, roomId]);
+  }, [bigWinBgOk, bigWinBgRound]);
   const meteorInRoom = state.players.some((p) => p.winFx === "meteor") || showWinner?.winFx === "meteor";
   useEffect(() => { if (meteorInRoom) prefetchMeteorFx(); }, [meteorInRoom]);
   // 自摸特效庫的新特效：房間裡有人選了哪一種，就先載那一種（和隕石一樣；一般牌局沒人有，不下載）

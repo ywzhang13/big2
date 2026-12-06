@@ -64,16 +64,21 @@ export function preloadBigWin8(theme: BigWin8Theme): Promise<boolean> {
 // 每局結算時（app/mahjong/page.tsx）下載一種還沒載過的大牌：圖、專屬音效、牌型名字型，一次一個檔、低優先（八台 0.3～0.6MB、16 台最多約 1.3MB）。
 // 只 fetch 進瀏覽器的 HTTP 快取：不建 Image、不解碼、不放進 DOM 或 canvas（iPhone 曾因預熱閃退，見 FxBgWarmRoot.tsx），
 // 真的胡了那一種時 preloadBigWin8 再從快取解碼。打牌中、離房、換房（頁面呼叫 stopBigWin8Prefetch）、真的胡了（preloadBigWin8）就中止；
-// 載完的記下來不再載，中止的下次結算重新載那一種
+// 載完的記下來不再載，中止的下次結算重新載那一種。每一局（房號＋局別）只挑一種：同一局離房再進來只補原本那一種，不換下一種（審伯 R1）
 /** 背景載的順序：大牌（八台）比頂級（16 台）常見，先載；同一級照 BIG_WIN_ORDER */
 export const BIG_WIN8_BG_ORDER: BigWin8Theme[] = [...BIG_WIN_ORDER.filter((d) => d.tier === "big"), ...BIG_WIN_ORDER.filter((d) => d.tier === "top")].map((d) => d.theme);
 const bgDone = new Set<BigWin8Theme>();
 let bgRun: AbortController | null = null;
-/** 結算時叫：開始背景下載下一種（已經在載、全部載過就不動）。回傳這次開始載的那一種（測試用） */
-export function prefetchBigWin8Next(): BigWin8Theme | null {
+/** 每一局挑的那一種：key＝房號＋局別（頁面給），同一局重進只補這一種 */
+const roundPick = new Map<string, BigWin8Theme>();
+/** 結算時叫（round＝房號＋局別）：開始背景下載這一局的那一種（已經在載、這一局的已載完、全部載過就不動）。回傳這次開始載的那一種（測試用） */
+export function prefetchBigWin8Next(round: string): BigWin8Theme | null {
   if (bgRun) return null;
+  const picked = roundPick.get(round);
+  if (picked && (bgDone.has(picked) || ready.has(picked))) return null; // 這一局的已經載完：不再多載（沒載完的話下面照順序挑，挑到的就是同一種）
   const theme = BIG_WIN8_BG_ORDER.find((t) => !bgDone.has(t) && !ready.has(t));
   if (!theme) return null;
+  roundPick.set(round, theme);
   const f = bigWin8Files(theme, device());
   const urls = [...f.art, f.sfx, f.font, ...(f.font16 ? [f.font16] : []), ...(f.fontLigu ? [f.fontLigu] : [])];
   const ctl = new AbortController();
