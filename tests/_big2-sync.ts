@@ -7,6 +7,7 @@
 //   S5 沒帶 sv 的事件（入座、離開、被踢、開局確認）照舊重抓
 //   S6 輪到自己但手上沒牌：照樣每 4 秒補讀（不等 25 秒）
 //   S7 分頁在背景：不抓；回前景馬上抓
+//   S8 最後一手：同一 sv 的 play_cards（gameOver）和 game_over 正序、倒序、重送，四家剩牌都和伺服器 hands 一樣；下一局不殘留（審伯 M2a R1）
 import { register } from "node:module";
 // "@/lib/supabase" 換成假的：頻道物件放在 globalThis，測試能改訂閱狀態（SUBSCRIBED／CLOSED）
 register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => globalThis.__sb;"), shortCircuit: true } : n(s, c); }`));
@@ -186,6 +187,41 @@ eq([api.state.status, api.state.myHand.length, api.state.currentTurn], ["playing
   const before = stateCalls;
   await React.act(async () => { for (const fn of docListeners.get("visibilitychange") ?? []) fn(); }); await flush();
   eq(stateCalls - before, 1, "S7 回前景：馬上抓一次");
+}
+
+// S8 最後一手的兩個事件（同一個 sv）不論先後、重送，結算的四家剩牌都和伺服器一樣
+{
+  const { compareCardsDisplay } = await import("../lib/card");
+  const mine = [...H].sort(compareCardsDisplay);
+  let sv = 30;
+  const newGame = async () => {
+    sv += 10; srv.status = "playing"; srv.currentTurn = 1; srv.sv = sv; srv.hand = [...H];
+    await emit("game_start", { currentTurn: 1, roundStarter: 1, players: ids.map((id, seat) => ({ id, name: id, seat, cardCount: 13 })), sv });
+  };
+  /** winnerSeat 出最後一張；hands＝伺服器 game_over 帶的四家剩牌 */
+  const lastPlay = (winnerSeat: number) => () => emit("play_cards", { seat: winnerSeat, cards: ["2S"], combo: { type: "single" }, playerName: ids[winnerSeat], cardCount: 0, isFinished: true, finishOrder: 1, nextTurn: -1, gameOver: true, winner: ids[winnerSeat], sv: sv + 1 });
+  const handsFor = (winnerSeat: number) => Object.fromEntries(ids.map((id, seat) => [id, seat === winnerSeat ? [] : seat === 0 ? mine : [`${seat}H`, `${seat}D`]]));
+  const over = (winnerSeat: number) => () => emit("game_over", { winner: ids[winnerSeat], hands: handsFor(winnerSeat), sv: sv + 1 });
+  const fh = () => JSON.stringify(Object.fromEntries(Object.entries(api.state.finishedHands ?? {}).sort()));
+  const want = (winnerSeat: number) => JSON.stringify(Object.fromEntries(Object.entries(handsFor(winnerSeat)).sort()));
+  const cases: [string, number, (() => Promise<number>)[]][] = [];
+  for (const w of [1, 0]) {
+    const who = w === 0 ? "我是贏家" : "別人是贏家";
+    cases.push([`${who}、正序（play_cards → game_over）`, w, [lastPlay(w), over(w)]]);
+    cases.push([`${who}、倒序（game_over → play_cards）`, w, [over(w), lastPlay(w)]]);
+    cases.push([`${who}、倒序後 play_cards 重送`, w, [over(w), lastPlay(w), lastPlay(w)]]);
+    cases.push([`${who}、正序後 game_over 重送`, w, [lastPlay(w), over(w), over(w)]]);
+    cases.push([`${who}、正序後 play_cards 重送`, w, [lastPlay(w), over(w), lastPlay(w)]]);
+  }
+  for (const [name, w, steps] of cases) {
+    await newGame();
+    eq([api.state.status, api.state.myHand.length, api.state.finishedHands === undefined], ["playing", 13, true], `S8 ${name}：前提，新的一局、手上 13 張、沒有上一局的剩牌`);
+    let fetched = 0;
+    for (const step of steps) fetched += await step();
+    eq([api.state.status, api.state.winner, fh(), fetched], ["finished", ids[w], want(w), 0], `S8 ${name}：四家剩牌和伺服器一樣（含自己和贏家），不靠補抓`);
+  }
+  await newGame();
+  eq([api.state.status, api.state.finishedHands === undefined, api.state.winner === undefined], ["playing", true, true], "S8 下一局開始：不殘留上一局的剩牌和贏家");
 }
 
 await React.act(async () => { root.unmount(); });

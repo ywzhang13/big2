@@ -373,7 +373,10 @@ export function useGame(roomCode: string, playerName: string) {
               : p
           ),
           myHand: msg.seat === prev.mySeat ? [] : prev.myHand,
-          finishedHands: { [myId]: msg.seat === prev.mySeat ? [] : prev.myHand },
+          // 同一個 sv 的 game_over 可能先到：保留它帶來的四家剩牌，自己的牌只在還沒有時才補（審伯 M2a R1）
+          finishedHands: prev.finishedHands?.[myId]
+            ? prev.finishedHands
+            : { ...prev.finishedHands, [myId]: msg.seat === prev.mySeat ? [] : prev.myHand },
         }));
         return;
       }
@@ -412,7 +415,7 @@ export function useGame(roomCode: string, playerName: string) {
         ...prev,
         status: "finished",
         winner: msg.winner,
-        finishedHands: { ...msg.hands, [myId]: prev.myHand },
+        finishedHands: { ...msg.hands, [myId]: msg.hands?.[myId] ?? prev.myHand }, // 伺服器帶的四家剩牌為準（含自己）
         winnerLastPlay: msg.lastPlay,
       }));
     });
