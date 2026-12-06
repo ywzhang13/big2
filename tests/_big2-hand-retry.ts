@@ -9,7 +9,9 @@
 //   E 開局的請求帶版本標記 proto（伺服器擋舊版前端，R2）；按繼續帶入座憑證
 import { register } from "node:module";
 const FAKE_SB = new URL("./support/fake-big2-realtime.mjs", import.meta.url).href;
-register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? n(${JSON.stringify(FAKE_SB)}, c) : n(s, c); }`));
+// "@/lib/realtime/client"（方案 B 卡 M4 起 useGame 走這裡）換成假的：拿票直接回頻道名，頻道交給 fake-big2-realtime.mjs
+const FAKE_RT = "data:text/javascript," + encodeURIComponent(`import { getSupabase } from ${JSON.stringify(FAKE_SB)}; const sb = getSupabase(); export const getRealtimeClient = () => ({ joinRoom: async () => ["big2-1234"], channel: (t) => sb.channel(t), removeChannel: (ch) => sb.removeChannel(ch), leaveRoom: () => {} });`);
+register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/realtime/client" ? { url: ${JSON.stringify(FAKE_RT)}, shortCircuit: true } : n(s, c); }`));
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

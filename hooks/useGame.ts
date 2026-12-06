@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import { compareCardsDisplay } from "@/lib/card";
 import type { Card } from "@/lib/constants";
 import type { GameState, Player } from "@/lib/gameState";
@@ -209,20 +209,21 @@ export function useGame(roomCode: string, playerName: string) {
     if (roomId) fetchState(roomId);
   }, [roomId, fetchState]);
 
-  // Subscribe to Supabase Realtime
+  // Subscribe to Supabase Realtime（方案 B 卡 M4）：私人頻道＋通行票。拿到 roomId、有入座憑證才拿票訂閱；
+  // 拿不到票（沒憑證、403）就不訂閱，靠下面的保險輪詢（斷線時每 5 秒）。下面的 onEvent 先記下要掛的事件，build() 開頻道時才掛上
   useEffect(() => {
     if (!playerName || !roomCode || !myId) return;
 
-    const supabase = getSupabase();
-    const channel = supabase.channel(`big2-${roomCode}`, {
-      config: { broadcast: { self: true } },
-    });
+    const rt = getRealtimeClient();
+    const binds: [string, (msg: { payload?: unknown }) => void][] = [];
+    let channel: RealtimeChannel | null = null;
+    let disposed = false;
     const sync = syncRef.current;
     sync.resetVersion(); // 換房間：版本號從這間房重新算
     const refetch = () => { if (roomIdRef.current) void fetchStateRef.current?.(roomIdRef.current); };
     // 收到任何廣播＝牌局變了：先記下來，比這早送出的輪詢回應回來時就不會蓋回舊狀態
     const onEvent = (event: string, fn: (msg: { payload: Record<string, unknown> }) => void) =>
-      channel.on("broadcast", { event }, (msg) => {
+      binds.push([event, (msg) => {
         const payload = (msg.payload ?? {}) as Record<string, unknown>;
         const sv = payload.sv;
         const svKey = typeof sv === "number" ? `${event}|${JSON.stringify(payload)}` : "";
@@ -236,7 +237,7 @@ export function useGame(roomCode: string, playerName: string) {
         fn({ payload });
         // 版本跳號＝中間漏了事件：馬上補抓，不等保險輪詢
         if (sync.noteVersion(sv)) refetch();
-      });
+      }]);
 
     onEvent("player_joined", ({ payload }) => {
       const { playerId, name, seat } = payload as { playerId: string; name: string; seat: number };
@@ -425,24 +426,80 @@ export function useGame(roomCode: string, playerName: string) {
       markClosed(closedFromEvent(payload));
     });
 
-    channel.subscribe((status) => {
-      sync.setChannel("room", status === "SUBSCRIBED");
-      if (status === "SUBSCRIBED") {
-        console.log("[big2] connected to room", roomCode);
-        // If we already have a roomId, fetch state for reconnection
-        const rid = roomIdRef.current;
-        if (rid) {
-          fetchState(rid);
+    const build = (topic: string) => {
+      const ch = rt.channel(topic);
+      for (const [event, fn] of binds) ch.on("broadcast", { event }, fn);
+      channel = ch;
+      channelRef.current = ch;
+      ch.subscribe((status) => {
+        if (ch !== channel) return; // 已經換掉的舊頻道
+        sync.setChannel("room", status === "SUBSCRIBED");
+        if (status === "SUBSCRIBED") {
+          console.log("[big2] connected to room", roomCode);
+          // If we already have a roomId, fetch state for reconnection
+          const rid = roomIdRef.current;
+          if (rid) {
+            fetchState(rid);
+          }
         }
+      });
+    };
+    const drop = () => {
+      const ch = channel;
+      channel = null; // 先清掉：退訂回來的 CLOSED 不算這個頻道的狀態
+      channelRef.current = null;
+      sync.setChannel("room", false);
+      if (ch) rt.removeChannel(ch);
+    };
+    // 換票被拒後問一次伺服器這間房還在不在：確定還在（200、版本不比看過的舊）→ 照「被房主踢」回大廳；確定沒了（404／410）→「這場已結束」。
+    // 回舊版本（快取落後）、網路或 5xx 失敗都不算數，下一輪保險輪詢（2.5 秒）再問，不留在收不到推播的牌桌、也不把關房誤當成被踢
+    let revokePending = false;
+    let probing = false;
+    const probeRevoked = async () => {
+      const rid = roomIdRef.current;
+      if (probing || !revokePending || !rid) return;
+      probing = true;
+      try {
+        const data = await api<{ sv?: number }>("GET", `/api/game/state?roomId=${rid}&playerId=${myId}`, undefined, seatKeyHeader(rid));
+        if (disposed || !revokePending || closedRef.current || sync.isStale(data.sv)) return;
+        revokePending = false;
+        setKickEvent({ seq: ++kickSeqRef.current, self: true, name: "" });
+      } catch (err) {
+        const status = (err as { status?: number }).status;
+        if (disposed || !revokePending || (status !== 404 && status !== 410)) return;
+        revokePending = false;
+        let body: unknown = null;
+        try { body = JSON.parse((err as Error).message); } catch {}
+        markClosed(status === 410 ? closedFromResponse(body) : { players: [] });
+      } finally {
+        probing = false;
       }
-    });
-
-    channelRef.current = channel;
+    };
+    const seatKey = roomId ? loadSeatKey(roomId) : null;
+    if (roomId && seatKey) {
+      let topic = "";
+      rt.joinRoom({ game: "big2", roomId, playerId: myId, seatKey }, {
+        // 換票被拒（403／410：被踢、憑證不對、房間沒了）：頻道已退訂，接著用 probeRevoked 判斷去向
+        onRevoked: () => {
+          if (disposed) return;
+          drop();
+          revokePending = true;
+          void probeRevoked();
+        },
+        // 票過期或頻道被關掉、已換好新票：舊頻道物件不能再訂閱，重開一個
+        onResubscribe: () => { if (!disposed && topic) { drop(); build(topic); } },
+      }).then((topics) => {
+        if (disposed || !topics[0]) return;
+        topic = topics[0];
+        build(topic);
+      }).catch((err) => console.warn("[big2] realtime ticket failed:", err));
+    }
 
     // 保險輪詢：即時連線正常時 25 秒沒拿過完整狀態才補抓，斷線時每 5 秒；分頁在背景時不抓（見 syncPolicy）
     const pollTimer = setInterval(() => {
       const rid = roomIdRef.current;
       if (!rid || closedRef.current) return;
+      if (revokePending) void probeRevoked();
       if (sync.due(Date.now(), document.hidden)) fetchState(rid);
     }, POLL_TICK_MS);
     // 輪到自己但手上沒牌（開局拿牌的請求失敗了）：照舊每 4 秒補讀，不等保險輪詢，不然大家都在等他出牌（審伯 R1，2026-11-27）
@@ -463,11 +520,15 @@ export function useGame(roomCode: string, playerName: string) {
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(pollTimer);
       clearInterval(handTimer);
-      sync.removeChannel("room");
-      supabase.removeChannel(channel);
+      disposed = true;
+      const ch = channel;
+      channel = null;
       channelRef.current = null;
+      sync.removeChannel("room");
+      if (ch) rt.removeChannel(ch);
+      rt.leaveRoom(); // 不再換票
     };
-  }, [roomCode, playerName, myId, fetchState, markClosed]);
+  }, [roomCode, playerName, myId, roomId, fetchState, markClosed]);
 
   // Host = seat 0 player
   const isHost = state.hostId === myId || (state.hostId === "" && state.mySeat === 0);

@@ -9,8 +9,9 @@
 //   S7 分頁在背景：不抓；回前景馬上抓
 //   S8 最後一手：同一 sv 的 play_cards（gameOver）和 game_over 正序、倒序、重送，四家剩牌都和伺服器 hands 一樣；下一局不殘留（審伯 M2a R1）
 import { register } from "node:module";
-// "@/lib/supabase" 換成假的：頻道物件放在 globalThis，測試能改訂閱狀態（SUBSCRIBED／CLOSED）
-register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => globalThis.__sb;"), shortCircuit: true } : n(s, c); }`));
+// "@/lib/realtime/client"（方案 B 卡 M4 起 useGame 走這裡）換成假的：拿票直接回頻道名，頻道物件放在 globalThis.__sb，測試能改訂閱狀態（SUBSCRIBED／CLOSED）
+const FAKE_RT = "data:text/javascript," + encodeURIComponent(`export const getRealtimeClient = () => ({ joinRoom: async () => ["big2-1234"], channel: (t) => globalThis.__sb.channel(t), removeChannel: (ch) => globalThis.__sb.removeChannel(ch), leaveRoom: () => {} });`);
+register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/realtime/client" ? { url: ${JSON.stringify(FAKE_RT)}, shortCircuit: true } : n(s, c); }`));
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {
