@@ -11,7 +11,7 @@ import type { Card } from "@/lib/thirteen";
 import { CARD_BACK_SRC, cardSrc, isGold } from "./cardArt";
 import { badgeOf, plateScore, ROW_NAME, ROWS, rowDisplayOrder, type RevealFrame, type ThReveal } from "./revealTimeline";
 import type { ThGameView } from "./useThirteenRoom";
-import { preloadRevealFx } from "./ThRevealFx";
+import { holdRevealEarly, preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
 import GamePlate, { type PlateSeat } from "../GamePlate";
 import SpectateBadge from "../mahjong/spectate/SpectateBadge";
@@ -136,7 +136,7 @@ export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true
   const watching = watchSeat !== undefined;
   const revealed = !!reveal || view.phase === "revealed" || view.status === "finished";
   const left = view.arrangeDeadline !== null ? view.arrangeDeadline - (now + clockSkew) : 0;
-  useEffect(() => { void preloadRevealFx(); }, []); // 等其他人送出的時候先載特效圖
+  useEffect(() => { void preloadRevealFx(); return holdRevealEarly(); }, []); // 等其他人送出的時候先載特效圖；比牌要用的音效接著持有，離開牌桌才放手（審伯 R1）
   useStageScale();
 
   function rowsFor(seat: number): RowView[] {

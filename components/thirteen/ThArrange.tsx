@@ -9,7 +9,7 @@ import type { Arrangement, Card, HandRule, Row } from "@/lib/thirteen";
 import { cardSrc, isGold } from "./cardArt";
 import { findCombos, SHORTCUTS, type ShortcutKind } from "./shortcuts";
 import { arrangeReducer, derive, HAND, initArrange, ROW_NAME, ROW_SIZE, ROWS, rowLabel, type ArrangeAction, type Rows, type Zone } from "./arrangeState";
-import { preloadRevealFx } from "./ThRevealFx";
+import { holdRevealEarly, preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
 import { useStageScale } from "./stageScale";
 import "./thArrange.css";
@@ -62,7 +62,7 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = nul
   }, [submitted]);
   useEffect(() => { if (left === 0) dispatch({ type: "timeout" }); }, [left]);
   useArrangeRemind(left, submitted); // 最後 10 秒每秒嗶一聲＋手機短震（照麻將太久沒出牌），送出後就停
-  useEffect(() => { void preloadRevealFx(); }, []); // 理牌時先把亮牌要用的牌背、特效圖載好
+  useEffect(() => { void preloadRevealFx(); return holdRevealEarly(); }, []); // 理牌時先把亮牌要用的牌背、特效圖載好；提早抓的音效、彈孔接手持有，離開就放手（審伯 R1）
   useStageScale();
 
   // ---- 送出：submitted 從 null 變成排法的那一次才呼叫 onSubmit（reducer 保證只會變一次） ----

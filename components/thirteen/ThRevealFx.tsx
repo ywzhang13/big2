@@ -58,7 +58,7 @@ const loadImg = (src: string, signal?: AbortSignal) => new Promise<boolean>((don
 const onAbort = (signal: AbortSignal) => new Promise<void>((r) => { if (signal.aborted) r(); else signal.addEventListener("abort", () => r(), { once: true }); });
 /** 這一輪提早抓：ctl 只管這一輪（換房、重進是新的一輪，舊的中止不會動到新的） */
 let early: { ctl: AbortController; p: Promise<void> } | null = null;
-/** 還要提早抓的人數：等人房（holdRevealEarly）各算一個；理牌開始（preloadRevealFx）算一個、不放手 */
+/** 還要提早抓的人數：等人房、理牌、牌桌（ThWaiting／ThArrange／ThTable 經 holdRevealEarly）各算一個，卸載就放手（審伯 R1 第二輪：不再有永久持有者） */
 let earlyHolders = 0;
 /** 已經載成功的彈孔圖：中止後重進不重抓（音效、配音由 thAudio 的快取去重） */
 const earlyImgsOk = new Set<string>();
@@ -87,8 +87,8 @@ export function preloadRevealEarly(): Promise<void> {
   }
   return early.p;
 }
-/** 等人房持有提早抓（ThWaiting 的 effect）：回傳放手函式。最後一位放手、也沒有理牌接手時中止這一輪。
- *  放手後等一個 microtask 才判斷：同一次畫面更新裡等人房換成理牌（preloadRevealFx 接手）不會中止 */
+/** 畫面持有提早抓（等人房、理牌、牌桌的 effect）：回傳放手函式。最後一位放手時中止這一輪。
+ *  放手後等一個 microtask 才判斷：同一次畫面更新裡換畫面（等人房→理牌→牌桌、換房）由新畫面接手，不會中止 */
 export function holdRevealEarly(): () => void {
   earlyHolders++;
   void preloadRevealEarly();
@@ -110,9 +110,9 @@ export function preloadRevealFx(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   const srcs = [CARD_BACK_SRC, ...FX_NAMES.map((n) => fxSrc(n, isDesktop() ? "d" : "m"))]; // 牌背也先載：理牌時只看得到牌面
   // 牌優先（老馬 2026-11-21）：等理牌畫面的牌面載完才開始下載（手機約 2.8MB），4G 下手牌才不會一張張冒出來
-  // 理牌開始：提早抓還沒抓完的排到亮牌圖後面；理牌中才進來、沒經過等人房的人也在這裡補抓（第一批短音效和亮牌圖一起發，其他等亮牌圖好了）
-  if (!preloaded) earlyHolders++; // 理牌接手提早抓：之後等人房放手也不中止
-  preloaded ??= whenScreenImagesLoaded().then(() => { const imgs = Promise.all(srcs.map((src) => loadImg(src))); earlyGate = imgs; return Promise.all([imgs, preloadRevealEarly()]); }).then(() => undefined);
+  // 理牌開始：提早抓還沒抓完的排到亮牌圖後面；理牌中才進來、沒經過等人房的人由理牌畫面的 holdRevealEarly 補抓（第一批短音效和亮牌圖一起發，其他等亮牌圖好了）
+  // 提早抓只接上畫面持有中的那一輪、不自己開新的：離房後才跑到這裡也不會再開始下載（審伯 R1 第二輪）
+  preloaded ??= whenScreenImagesLoaded().then(() => { const imgs = Promise.all(srcs.map((src) => loadImg(src))); earlyGate = imgs; return Promise.all([imgs, early?.p]); }).then(() => undefined);
   return preloaded;
 }
 
