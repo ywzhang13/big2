@@ -3,7 +3,7 @@
 //   L2 旁觀、被丟的人各播一次，完整播完
 //   L3 真的排進音訊時鐘的聲音：9 聲 pluck 單調遞增、間隔一樣（±5ms）、音高遞增；第一聲在發射後 LOVE_FLY；
 //      chime 晚於最後一聲 pluck；發射聲都在第一聲 pluck 之前，不和到達聲疊在一起
-//   L4 砸錢照舊；L5 播到一半中止，還沒到點的 pluck、chime 都不響
+//   L4 砸錢換新動畫（2026-12-07）後照樣完整播完；L5 播到一半中止，還沒到點的 pluck、chime 都不響
 // 假 DOM、假 AudioContext 沿用 tests/_fx-clap.ts 的寫法，在 node 裡跑真的 engine.ts。
 import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
 import { el, installFakeDom } from "./support/fake-dom";
@@ -92,15 +92,16 @@ for (const [who, to] of [["旁觀", 2], ["被丟的人", 0]] as const) {
 /** 第一顆發射的時間：第一聲發射聲 */
 function t0Of(_pl: Played[], tk: Played[]) { return tk.length ? ms(tk[0]) : NaN; }
 
-// ---------- L4 砸錢不受影響：10 張鈔票、10 聲金幣、最後一聲 coin-stack ----------
+// ---------- L4 砸錢（2026-12-07 換新動畫）：7 張鈔票各一聲 swish、3 枚金幣各一聲叮、最後一聲 thud，不再有 coin-stack（細節見 _fx-egg-cash） ----------
 {
   played = [];
   const n0 = E.fxLog.length;
   E.enqueueFx(job("cash", 1, 2));
   await idle();
   const r = E.fxLog.slice(n0)[0];
-  const coins = played.filter((p) => /^coin-[123]$/.test(p.name)), swish = played.filter((p) => p.name === "bill-swish"), stack = played.filter((p) => p.name === "coin-stack");
-  ok(!!r && clean(r) && swish.length === 10 && coins.length === 10 && stack.length === 1, `L4 砸錢照舊：完整播完、10 聲鈔票、10 聲金幣、1 聲 coin-stack（${swish.length}／${coins.length}／${stack.length}）`);
+  const coins = played.filter((p) => /^coin-[123](\.v2)?$/.test(p.name)), swish = played.filter((p) => p.name === "bill-swish"), thud = played.filter((p) => p.name === "thud");
+  const stack = played.filter((p) => p.name === "coin-stack");
+  ok(!!r && clean(r) && swish.length === 7 && coins.length === 3 && thud.length === 1 && stack.length === 0, `L4 砸錢：完整播完、7 聲鈔票、3 聲金幣、1 聲 thud、沒有 coin-stack（${swish.length}／${coins.length}／${thud.length}／${stack.length}）`);
 }
 
 // ---------- L5 播到一半中止：還沒到點的 pluck、chime 都不會響 ----------

@@ -13,7 +13,7 @@ import { isGuestTab } from "@/lib/mahjong/clientAuth";
 const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "egg", "water", "punch"];
 
 const ICON: Record<FxKind, string> = {
-  love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/bill-classic.png", egg: "/mahjong-fx/egg-whole.webp",
+  love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/cash-bill-flat.webp", egg: "/mahjong-fx/egg-whole.webp",
   water: "/mahjong-fx/bucket-water.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
 };
 const MIN_HIT = 44; // 手機點擊範圍至少 44px

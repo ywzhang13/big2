@@ -22,7 +22,9 @@ export const FX_COOLDOWN: Record<FxKind, number> = { love: 5000, cash: 5000, egg
 
 const BASE = "/mahjong-fx/";
 const IMG = {
-  heart: "heart-glossy.png", billA: "bill-classic.png", billB: "bill-green.png", coins: "coins-stack-melle.png",
+  heart: "heart-glossy.png",
+  // 砸錢：老闆用 AI 生成、小宜去背的透明 WebP（2026-12-07）；舊的兩張鈔票、金幣堆不再使用
+  billFlat: "cash-bill-flat.webp", billCurl: "cash-bill-curl.webp", coin: "cash-coin.webp", coinBurst: "cash-coin-burst.webp", cashPile: "cash-pile.webp",
   // 別人丟我：老闆給的正面拳套（拳套.png 依透明邊界裁切後置中成正方形，2026-10-21）
   gloveFront: "glove-front.webp",
   // 發送者／旁觀者飛過去的拳套：以「拳頭朝右的側面圖」為準，程式依飛行方向轉向／左右翻（換成老闆的圖只要換這個檔）
@@ -42,16 +44,16 @@ type ImgKey = keyof typeof IMG;
 const BUCKET_AR = 652 / 640, CROWN_AR = 1109 / 1200, OVERLAY_AR = 806 / 1400;
 /** 圖的高寬比，從預載好的圖讀（換圖不用改程式） */
 const arOf = (k: ImgKey, fallback: number) => { const i = MASTER[k]?.[0]; return i && i.naturalWidth ? i.naturalHeight / i.naturalWidth : fallback; };
-// 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 10 顆、砸錢一則用鈔票各 5 張＋金幣 1 疊，所以備 4 則的量
+// 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 9 顆、砸錢一則用鈔票 7 張（平的 4、捲的 3）＋金幣 3 枚＋迸出 1＋鈔票堆 1，所以備 4 則的量
 // 丟雞蛋是重組、一次只播一則：被丟的人一次用 EGG_STREAKS 條長流痕
-const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billA: 22, billB: 22, coins: 5, clap: 4, dripLong: 4 };
-const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bill-swish", "coin-1", "coin-2", "coin-3", "coin-stack",
+const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 16, billCurl: 12, coin: 12, coinBurst: 4, cashPile: 4, clap: 4, dripLong: 4 };
+const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bill-swish", "coin-1", "coin-2", "coin-3",
   "egg-crack1", "thud", "splash1", "splash2", "punch1", "punch2", "shatter1", "glass-heavy",
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
   "tile", "turn-remind"] as const;
 type SoundKey = (typeof SOUNDS)[number];
-// 剪掉開頭靜音的版本（老闆 2026-12-07：聲音對上畫面；egg-crack1 約 0.08 秒）。長期快取不能同檔名換內容，所以用新檔名
-const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2" };
+// 剪掉開頭靜音的版本（老闆 2026-12-07：聲音對上畫面；egg-crack1 約 0.08 秒、coin-1 0.07、coin-3 0.11；coin-2 本來就幾乎沒有）。長期快取不能同檔名換內容，所以用新檔名
+const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2", "coin-1": "coin-1.v2", "coin-3": "coin-3.v2" };
 
 // ---------------- 預載 ----------------
 const URL_OF: Partial<Record<ImgKey, string>> = {};
@@ -754,67 +756,130 @@ export const LOVE_N = 9, LOVE_FLY = 500, LOVE_GAP = 80, LOVE_CHIME = 80;
 export const lovePluckAt = (i: number) => LOVE_FLY + i * LOVE_GAP;
 export const lovePluckRate = (i: number) => 1 + i * 0.07;
 
-async function stream(c: Ctx, love: boolean) {
+async function stream(c: Ctx) {
+  const { run, A, B } = c;
+  if (c.view === "victim") vignette(run, "rgba(255,80,150,.38)", 1700);
+  const n = LOVE_N, baseW = z(46);
+  const hits: Promise<unknown>[] = [];
+  const t0 = performance.now(); // 發射、叮聲都從這裡算絕對時間，計時器誤差不會一顆一顆累積
+  for (let i = 0; i < n; i++) {
+    if (i > 0) await run.wait(Math.max(0, t0 + i * LOVE_GAP - performance.now()));
+    if (run.aborted) return;
+    const w = baseW * rand(0.85, 1.15), h = w * 0.88;
+    const el = mk(run, "heart", w, h);
+    el.style.opacity = "1";
+    const a = { x: A.x + rand(-8, 8), y: A.y + rand(-6, 6) }, b = { x: B.x + rand(-14, 14), y: B.y + rand(-10, 10) };
+    if (i * LOVE_GAP < LOVE_FLY - LOVE_GAP / 2) snd(run, "heart-tick", 1.4 + i * 0.05, 0.18);
+    // 到達那一聲排在音訊時鐘上（同拍手）：不受計時器、動畫結束事件的延遲影響，間隔一樣、順序不會顛倒
+    snd(run, i % 2 ? "heart-pluck2" : "heart-pluck1", lovePluckRate(i), 0.55, Math.max(0, t0 + lovePluckAt(i) - performance.now()));
+    hits.push(flyPath(run, el, a, b, { dur: LOVE_FLY, bend: rand(-90, 90), spin: rand(-25, 25), s0: 0.45, s1: 1.05, w, h, ease: "cubic-bezier(.3,.1,.4,1)" }).then(() => {
+      if (run.aborted) return;
+      burst(run, "star6", b, 46, "radial-gradient(circle,#fff,#ff8fb8 55%,#ff3d7f)");
+      anim(run, el, [{ transform: T(b.x, b.y, 1.05, 0, w, h), opacity: 1 }, { transform: T(b.x, b.y - 18, 1.5, 0, w, h), opacity: 0 }], { duration: 320, easing: "ease-out" });
+      if (i === 0) glow(run, B.el, "mjfx-glow-love", 1500);
+    }));
+  }
+  await Promise.all(hits);
+  if (run.aborted) return;
+  snd(run, "heart-chime", 1, 0.6, Math.max(0, t0 + lovePluckAt(n - 1) + LOVE_CHIME - performance.now()));
+  const bw = z(96), bh = z(84), big = mk(run, "heart", bw);
+  anim(run, big, [
+    { transform: T(B.x, B.y - z(4), 0.2, 0, bw, bh), opacity: 0 }, { transform: T(B.x, B.y - z(8), 1.35, 0, bw, bh), opacity: 1, offset: 0.3 },
+    { transform: T(B.x, B.y - z(10), 1.1, 0, bw, bh), opacity: 1, offset: 0.55 }, { transform: T(B.x, B.y - z(30), 1.25, 0, bw, bh), opacity: 0 },
+  ], { duration: 900, easing: "ease-out" });
+  burst(run, "light1", B, 140, "radial-gradient(circle,rgba(255,220,235,.9),rgba(255,90,150,.4) 60%,transparent)", 700);
+}
+
+// ---------------- 砸錢（老闆 2026-12-07 新素材、新動畫） ----------------
+// 鈔票 7 張（平的、捲的輪流）和金幣 3 枚混著、轉著飛過去；鈔票打到名牌散開飄落，金幣彈開「叮」；
+// 最後金幣迸出「碰」，鈔票堆在名牌下方留約 1.5 秒再淡出。被丟的人多一圈名牌金光（加上金色暗角）。
+// 整段約 3.1 秒：動畫慢 1.2 倍（約 3.8 秒）也在播放的 4 秒保險內
+/** 飛出去的順序：b＝鈔票、c＝金幣 */
+/** CASH_PILE_MS：鈔票堆出現（200ms）後停多久才淡出，出現到開始淡出約 1.5 秒 */
+export const CASH_SEQ = "bbcbbcbbcb", CASH_GAP = 110, CASH_PILE_MS = 1300;
+async function cash(c: Ctx) {
   const { run, A, B } = c;
   const me = c.view === "victim";
-  if (me) vignette(run, love ? "rgba(255,80,150,.38)" : "rgba(255,200,60,.32)", 1700);
-  const n = love ? LOVE_N : 10, baseW = z(love ? 46 : 62);
+  if (me) vignette(run, "rgba(255,200,60,.32)", 1700);
   const hits: Promise<unknown>[] = [];
-  const t0 = performance.now(); // 愛心：發射、叮聲都從這裡算絕對時間，計時器誤差不會一顆一顆累積
-  for (let i = 0; i < n; i++) {
-    if (love && i > 0) await run.wait(Math.max(0, t0 + i * LOVE_GAP - performance.now()));
+  let bills = 0;
+  for (let i = 0; i < CASH_SEQ.length; i++) {
+    if (i > 0) await run.wait(CASH_GAP); // 間隔 110ms（老闆 2026-10-20：整段加長）
     if (run.aborted) return;
-    const k: ImgKey = love ? "heart" : i % 2 ? "billB" : "billA";
-    const w = baseW * rand(0.85, 1.15), h = love ? w * 0.88 : w * 0.45;
+    const coin = CASH_SEQ[i] === "c";
+    const k: ImgKey = coin ? "coin" : bills++ % 2 ? "billCurl" : "billFlat";
+    const w = coin ? z(30) * rand(0.9, 1.1) : z(62) * rand(0.85, 1.15), h = w * arOf(k, coin ? 256 / 235 : 216 / 440);
     const el = mk(run, k, w, h);
     el.style.opacity = "1";
     const a = { x: A.x + rand(-8, 8), y: A.y + rand(-6, 6) }, b = { x: B.x + rand(-14, 14), y: B.y + rand(-10, 10) };
-    const opt = love
-      ? { dur: LOVE_FLY, bend: rand(-90, 90), spin: rand(-25, 25), s0: 0.45, s1: 1.05, w, h, ease: "cubic-bezier(.3,.1,.4,1)" }
-      : { dur: rand(300, 360), bend: rand(-40, 40), spin: rand(-540, 540), s0: 0.6, s1: 1, w, h, ease: "cubic-bezier(.5,0,.7,1)" };
-    if (love) {
-      if (i * LOVE_GAP < LOVE_FLY - LOVE_GAP / 2) snd(run, "heart-tick", 1.4 + i * 0.05, 0.18);
-      // 到達那一聲排在音訊時鐘上（同拍手）：不受計時器、動畫結束事件的延遲影響，間隔一樣、順序不會顛倒
-      snd(run, i % 2 ? "heart-pluck2" : "heart-pluck1", lovePluckRate(i), 0.55, Math.max(0, t0 + lovePluckAt(i) - performance.now()));
-    } else snd(run, "bill-swish", rand(1.1, 1.4), 0.25);
-    hits.push(flyPath(run, el, a, b, opt).then(() => {
+    if (!coin) snd(run, "bill-swish", rand(1.1, 1.4), 0.25);
+    hits.push(flyPath(run, el, a, b, { dur: rand(300, 340), bend: rand(-40, 40), spin: rand(-540, 540), s0: 0.6, s1: 1, w, h, ease: "cubic-bezier(.5,0,.7,1)" }).then(() => {
       if (run.aborted) return;
-      if (love) {
-        burst(run, "star6", b, 46, "radial-gradient(circle,#fff,#ff8fb8 55%,#ff3d7f)");
-        anim(run, el, [{ transform: T(b.x, b.y, 1.05, 0, w, h), opacity: 1 }, { transform: T(b.x, b.y - 18, 1.5, 0, w, h), opacity: 0 }], { duration: 320, easing: "ease-out" });
-      } else {
-        snd(run, (["coin-1", "coin-2", "coin-3"] as const)[i % 3], rand(0.95, 1.35), 0.6);
+      const vx = z(rand(-70, 70)), r0 = rand(-30, 30);
+      if (coin) {
+        // 金幣：「叮」一聲彈開、轉著掉下去
+        snd(run, (["coin-1", "coin-2", "coin-3"] as const)[(i / 3) | 0], rand(0.95, 1.3), 0.6);
         burst(run, "spark5", b, 42, "radial-gradient(circle,#fff,#ffe27a 50%,#e0a100)", 300);
-        const vx = z(rand(-70, 70));
         anim(run, el, [
-          { transform: T(b.x, b.y, 1, 0, w, h), opacity: 1 },
-          { transform: T(b.x + vx * 0.5, b.y - z(rand(20, 36)), 0.9, rand(-90, 90), w, h), opacity: 1, offset: 0.35 },
-          { transform: T(b.x + vx, b.y + z(rand(40, 70)), 0.75, rand(-180, 180), w, h), opacity: 0 },
-        ], { duration: 520, easing: "cubic-bezier(.2,.6,.4,1)" });
+          { transform: T(b.x, b.y, 1, r0, w, h), opacity: 1, easing: "cubic-bezier(.2,.7,.4,1)" },
+          { transform: T(b.x + vx * 0.6, b.y - z(rand(30, 46)), 1, r0 + 240, w, h), opacity: 1, offset: 0.35, easing: "cubic-bezier(.5,0,.9,.6)" },
+          { transform: T(b.x + vx * 1.2, b.y + z(rand(50, 80)), 0.9, r0 + 600, w, h), opacity: 0 },
+        ], { duration: 620 });
+      } else {
+        // 鈔票：散開、左右飄著落下
+        const sway = z(rand(10, 18)) * (Math.random() < 0.5 ? -1 : 1);
+        anim(run, el, [
+          { transform: T(b.x, b.y, 1, r0, w, h), opacity: 1, easing: "ease-out" },
+          { transform: T(b.x + vx * 0.4, b.y - z(rand(12, 24)), 0.95, r0 + rand(-60, 60), w, h), opacity: 1, offset: 0.2 },
+          { transform: T(b.x + vx * 0.7 + sway, b.y + z(rand(20, 30)), 0.9, r0 + rand(-120, 120), w, h), opacity: 1, offset: 0.55 },
+          { transform: T(b.x + vx - sway, b.y + z(rand(55, 75)), 0.85, r0 + rand(-180, 180), w, h), opacity: 0 },
+        ], { duration: 950, easing: "linear" });
       }
-      if (i === 0) glow(run, B.el, love ? "mjfx-glow-love" : "mjfx-glow-cash", 1500);
-      if (!love && i % 3 === 0) shake(run, B.el, "mjfx-shk-s");
+      if (i === 0) {
+        glow(run, B.el, "mjfx-glow-cash", 1500);
+        if (me) cashRing(run, B);
+      }
+      if (i % 3 === 0) shake(run, B.el, "mjfx-shk-s");
     }));
-    if (!love) await run.wait(110); // 砸錢：鈔票間隔 55→110ms，整段加長約 0.5 秒（老闆 2026-10-20）
   }
-  if (love) await Promise.all(hits); else await hits[hits.length - 1];
+  await hits[hits.length - 1];
   if (run.aborted) return;
-  if (love) {
-    snd(run, "heart-chime", 1, 0.6, Math.max(0, t0 + lovePluckAt(n - 1) + LOVE_CHIME - performance.now()));
-    const bw = z(96), bh = z(84), big = mk(run, "heart", bw);
-    anim(run, big, [
-      { transform: T(B.x, B.y - z(4), 0.2, 0, bw, bh), opacity: 0 }, { transform: T(B.x, B.y - z(8), 1.35, 0, bw, bh), opacity: 1, offset: 0.3 },
-      { transform: T(B.x, B.y - z(10), 1.1, 0, bw, bh), opacity: 1, offset: 0.55 }, { transform: T(B.x, B.y - z(30), 1.25, 0, bw, bh), opacity: 0 },
-    ], { duration: 900, easing: "ease-out" });
-    burst(run, "light1", B, 140, "radial-gradient(circle,rgba(255,220,235,.9),rgba(255,90,150,.4) 60%,transparent)", 700);
-  } else {
-    snd(run, "coin-stack", 1, 0.7);
-    const cw = z(86), st = mk(run, "coins", cw);
-    anim(run, st, [
-      { transform: T(B.x, B.y - z(6), 0.2, 0, cw, cw), opacity: 0 }, { transform: T(B.x, B.y - z(12), 1.2, 0, cw, cw), opacity: 1, offset: 0.3 },
-      { transform: T(B.x, B.y - z(12), 1, 0, cw, cw), opacity: 1, offset: 0.7 }, { transform: T(B.x, B.y - z(26), 1, 0, cw, cw), opacity: 0 },
-    ], { duration: 900, easing: "ease-out" });
-    burst(run, "star7", B, 150, "radial-gradient(circle,#fff,#ffd34d 45%,rgba(224,161,0,.2))", 600);
+  // 金幣迸出「碰」
+  snd(run, "thud", 1, 0.8);
+  const bw = z(110), bh = bw * arOf("coinBurst", 430 / 512), bu = mk(run, "coinBurst", bw, bh);
+  anim(run, bu, [
+    { transform: T(B.x, B.y - z(6), 0.3, 0, bw, bh), opacity: 0, easing: "cubic-bezier(.2,.9,.3,1.2)" },
+    { transform: T(B.x, B.y - z(14), 1.15, 0, bw, bh), opacity: 1, offset: 0.25 },
+    { transform: T(B.x, B.y - z(20), 1, 0, bw, bh), opacity: 1, offset: 0.6 },
+    { transform: T(B.x, B.y - z(34), 1.05, 0, bw, bh), opacity: 0 },
+  ], { duration: 900, easing: "ease-out" });
+  burst(run, "star7", B, 150, "radial-gradient(circle,#fff,#ffd34d 45%,rgba(224,161,0,.2))", 600);
+  // 鈔票堆：名牌下方，出現到開始淡出約 1.5 秒
+  const r = B.el?.getBoundingClientRect(), pw = z(120), ph = pw * arOf("cashPile", 203 / 640);
+  const py = Math.min(innerHeight - ph * 0.5, B.y + (r && r.height ? r.height / 2 : z(14)) + ph * 0.3);
+  const pile = mk(run, "cashPile", pw, ph), total = 200 + CASH_PILE_MS + 300;
+  anim(run, pile, [
+    { transform: T(B.x, py - z(10), 0.6, 0, pw, ph), opacity: 0, easing: "cubic-bezier(.2,.9,.3,1.2)" },
+    { transform: T(B.x, py, 1, 0, pw, ph), opacity: 1, offset: 200 / total },
+    { transform: T(B.x, py, 1, 0, pw, ph), opacity: 1, offset: (200 + CASH_PILE_MS) / total },
+    { transform: T(B.x, py + z(4), 1, 0, pw, ph), opacity: 0 },
+  ], { duration: total });
+}
+
+/** 被丟的人：名牌外面一圈金光往外擴散兩次 */
+function cashRing(run: Run, B: Pt) {
+  const r = B.el?.getBoundingClientRect(), s = Math.max(r?.width ?? 0, r?.height ?? 0, z(60)) + z(24);
+  for (let n = 0; n < 2; n++) {
+    const d = document.createElement("div");
+    d.className = "p";
+    d.dataset.k = "cashRing";
+    d.style.cssText = `width:${s}px;height:${s}px;border-radius:50%;border:${z(3)}px solid #ffd34d;box-shadow:0 0 ${z(18)}px #ffc93c,inset 0 0 ${z(12)}px rgba(255,201,60,.6);opacity:0`;
+    run.layer.appendChild(d);
+    anim(run, d, [
+      { transform: T(B.x, B.y, 0.55, 0, s, s), opacity: 0 },
+      { transform: T(B.x, B.y, 0.9, 0, s, s), opacity: 1, offset: 0.3 },
+      { transform: T(B.x, B.y, 1.35, 0, s, s), opacity: 0 },
+    ], { duration: 1000, delay: n * 450, easing: "ease-out" });
   }
 }
 
@@ -1210,7 +1275,7 @@ async function play(job: FxJob, start: (r: Run) => void, end: (r: Run) => void) 
   const view = viewOf(job);
   SC = fxScale(); // 每次播放開始時照當下的畫面大小重算
   const c: Ctx = { run, A: plate(job.from), B: plate(job.to), view };
-  const work = job.kind === "love" || job.kind === "cash" ? stream(c, job.kind === "love")
+  const work = job.kind === "love" ? stream(c) : job.kind === "cash" ? cash(c)
     : job.kind === "egg" ? egg(c) : job.kind === "water" ? water(c) : job.kind === "clap" ? clap(c) : punch(c, job.crack);
   run.p.push(work.catch(() => {}));
   // 保險：任何情況 4 秒內一定收尾

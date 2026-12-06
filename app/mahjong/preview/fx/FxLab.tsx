@@ -12,7 +12,7 @@ const PAIR: Record<LabView, { from: number; to: number }> = { sender: { from: 0,
 const PLATES: { seat: number; name: string; style: React.CSSProperties }[] = [
   { seat: 0, name: "我（自己）", style: { left: "50%", bottom: "9%", transform: "translateX(-50%)" } },
   { seat: 1, name: "右家 阿明", style: { right: "4%", top: "46%", transform: "translateY(-50%)" } },
-  { seat: 2, name: "對家 小美", style: { left: "50%", top: "22%", transform: "translateX(-50%)" } },
+  { seat: 2, name: "對家 小美", style: { left: "50%", top: "max(22%, 124px)", transform: "translateX(-50%)" } }, // 手機橫向不要被上面的按鈕蓋住
   { seat: 3, name: "左家 大雄", style: { left: "4%", top: "46%", transform: "translateY(-50%)" } },
 ];
 

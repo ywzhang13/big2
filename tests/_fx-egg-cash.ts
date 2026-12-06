@@ -2,6 +2,9 @@
 //   G1 旁觀：蛋飛過去 → 砸中那一刻蛋液、蛋殼 6 片、短流痕、蛋黃；egg-crack1 一聲、排在砸中那一刻；流痕由上往下露出約 1.2 秒、整張 0.88 透明
 //   G2 被丟的人：蛋愈飛愈大 → 蛋液 → 長流痕好幾條（約 2 秒露出）、蛋黃；動畫慢 1.2 倍也在保險 4 秒內自己播完（沒被中止）
 //   G3 飛到一半中止：破蛋聲不響、動畫全部收掉；G4 不再載 Lottie，音效用剪掉開頭靜音的新檔
+//   C1 砸錢旁觀：鈔票 7 張（平、捲輪流）＋金幣 3 枚照 CASH_SEQ 混著飛；swish 7、叮 3（在金幣砸中時）、碰 1（金幣迸出那一刻）；鈔票堆出現到淡出約 1.5 秒
+//   C2 被丟的人：多一圈名牌金光（兩圈）和金色暗角；動畫慢 1.2 倍也在保險 4 秒內
+//   C3 飛到一半中止：之後一聲都不響、不會迸出；C4 載新的鈔票、金幣圖和剪過的 coin-1／coin-3，不再載舊鈔票、金幣堆、coin-stack
 // 假 DOM、假 AudioContext 沿用 tests/_fx-love-rhythm.ts 的寫法，在 node 裡跑真的 engine.ts。
 import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
 import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
@@ -132,6 +135,56 @@ E.setFxLayer(el() as unknown as HTMLElement);
   ok(played.filter(heard).length === 0 && liveAnims() === 0, `G3 蛋飛到一半中止：破蛋聲沒響（${played.length} 聲）、動畫全部收掉（剩 ${liveAnims()}）`);
   ok(count(shown, /^splat/) === 0, "G3 中止後不會再砸開");
 }
+
+// ---------- C1 砸錢旁觀 ----------
+{
+  const r = await playOne("cash", 2);
+  ok(!!r && clean(r) && r.ms * 1.2 < 3900, `C1 旁觀：完整播完、沒有殘留，動畫慢 1.2 倍也在 4 秒內、留 0.1 秒餘裕（${r?.ms}ms、動畫 ${r?.done}/${r?.anims}、殘留 ${r?.left}）`);
+  const fly = shown.filter((s) => /^(billFlat|billCurl|coin)$/.test(s.k));
+  ok(fly.map((s) => (s.k === "coin" ? "c" : "b")).join("") === E.CASH_SEQ && E.CASH_SEQ.length === 10, `C1 照順序飛出 ${fly.length} 個（${fly.map((s) => s.k).join("、")}）`);
+  ok(count(shown, "billFlat") === 4 && count(shown, "billCurl") === 3 && count(shown, "coin") === 3, "C1 鈔票平的 4、捲的 3（輪流）、金幣 3");
+  const bills = fly.filter((s) => s.k !== "coin").map((s) => s.k);
+  ok(bills.every((k, i) => k === (i % 2 ? "billCurl" : "billFlat")), "C1 鈔票平的、捲的輪流");
+  ok(count(shown, "coinBurst") === 1 && count(shown, "cashPile") === 1 && count(shown, "cashRing") === 0 && count(shown, "vignette") === 0, "C1 最後金幣迸出 1、鈔票堆 1；旁觀沒有金光圈、暗角");
+  const swish = played.filter((p) => p.name === "bill-swish"), coin = played.filter((p) => /^coin-[123]$/.test(p.name)), thud = played.filter((p) => p.name === "thud");
+  ok(swish.length === 7 && coin.length === 3 && thud.length === 1 && played.length === 11, `C1 聲音：swish ${swish.length}、叮 ${coin.length}、碰 ${thud.length}，沒有別的（共 ${played.length}）`);
+  // 叮：在金幣砸中那一刻（飛 300～340ms 之後）；碰：在金幣迸出那一刻
+  const coins = fly.filter((s) => s.k === "coin");
+  const dt = coin.map((p, i) => acMs(p) - coins[i].t);
+  ok(dt.every((d) => d >= 290 && d <= 380), `C1 叮聲在金幣砸中時（發射後 ${dt.map((d) => Math.round(d)).join("／")}ms）`);
+  const bu = shown.find((s) => s.k === "coinBurst")!;
+  ok(Math.abs(acMs(thud[0]) - bu.t) <= 30 && coin.every((p) => acMs(p) <= acMs(thud[0])), `C1 碰聲在金幣迸出那一刻（差 ${Math.round(acMs(thud[0]) - bu.t)}ms），在所有叮聲之後`);
+  const pile = shown.find((s) => s.k === "cashPile")!, pf = pile.frames[0], dur = Number(pile.opts[0].duration);
+  const hold = (Number(pf[2].offset) - Number(pf[1].offset)) * dur;
+  ok(Math.abs(hold - E.CASH_PILE_MS) <= 1 && Math.abs(Number(pf[2].offset) * dur - 1500) <= 1 && Number(pf[1].opacity) === 1 && Number(pf.at(-1)!.opacity) === 0 && Math.abs(pile.t - bu.t) <= 5, `C1 鈔票堆和迸出同時出現、停 ${Math.round(hold)}ms 再淡出`);
+  ok(shown.filter((s) => s.k !== "cashRing").every((s) => s.frames.length > 0 && lastOp(s) === 0), "C1 鈔票、金幣、迸出、鈔票堆最後都淡出");
+}
+
+// ---------- C2 被丟的人 ----------
+{
+  const r = await playOne("cash", 0);
+  ok(!!r && clean(r) && r.ms * 1.2 < 3900, `C2 被丟的人：完整播完，動畫慢 1.2 倍也在 4 秒內、留 0.1 秒餘裕（${r?.ms}ms）`);
+  ok(count(shown, "cashRing") === 2 && count(shown, "vignette") === 1, `C2 名牌金光圈 ${count(shown, "cashRing")} 圈、金色暗角 ${count(shown, "vignette")}`);
+  const swish = played.filter((p) => p.name === "bill-swish").length, coin = played.filter((p) => /^coin-[123]$/.test(p.name)).length, thud = played.filter((p) => p.name === "thud").length;
+  ok(swish === 7 && coin === 3 && thud === 1, `C2 聲音一樣：swish ${swish}、叮 ${coin}、碰 ${thud}`);
+}
+
+// ---------- C3 飛到一半中止 ----------
+{
+  played = []; shown = [];
+  E.enqueueFx(job("cash", 1, 2));
+  await sleep(400);
+  E.abortFx();
+  const n = played.length;
+  await idle();
+  await sleep(1500);
+  ok(played.length === n && played.filter((p) => p.name === "thud").length === 0 && liveAnims() === 0, `C3 發射 0.4 秒時中止：之後一聲都沒響（前 ${n}、後 ${played.length}）、動畫全部收掉（剩 ${liveAnims()}）`);
+  ok(count(shown, "coinBurst") === 0 && count(shown, "cashPile") === 0, "C3 中止後不會迸出、不出鈔票堆");
+}
+
+// ---------- C4 砸錢素材 ----------
+ok(["cash-bill-flat.webp", "cash-bill-curl.webp", "cash-coin.webp", "cash-coin-burst.webp", "cash-pile.webp", "s/coin-1.v2.mp3", "s/coin-3.v2.mp3", "s/coin-2.mp3"].every((f) => asked.some((u) => u.endsWith("/" + f))), "C4 載新的鈔票、金幣、迸出、鈔票堆，coin-1／coin-3 用剪過的 v2");
+ok(!asked.some((u) => /bill-classic|bill-green|coins-stack|coin-stack|\/s\/coin-[13]\.mp3$/.test(u)), "C4 不再載舊鈔票、金幣堆、coin-stack、沒剪過的 coin-1／coin-3");
 
 // ---------- G4 素材 ----------
 ok(!asked.some((u) => /lottie/.test(u)), "G4 不再載 Lottie（lottie_light、lottie-egg-broken）");

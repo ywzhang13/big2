@@ -12,7 +12,7 @@ import { enqueueFx, type FxKind } from "@/lib/mahjong/fx/engine";
 /** 互動選單上的順序（和麻將一樣）：愛心、砸錢、拍手、丟雞蛋、潑水桶、拳擊 */
 export const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "egg", "water", "punch"];
 export const FX_ICON: Record<FxKind, string> = {
-  love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/bill-classic.png", egg: "/mahjong-fx/egg-whole.webp",
+  love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/cash-bill-flat.webp", egg: "/mahjong-fx/egg-whole.webp",
   water: "/mahjong-fx/bucket-water.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
 };
 

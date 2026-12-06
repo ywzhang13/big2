@@ -1,0 +1,9 @@
+麻將互動特效素材：2026-12-07 砸錢補充的來源（長期快取的檔不能同檔名換內容，所以和丟雞蛋的 LICENSE-2026-12-07.txt 分開；舊素材的來源照樣看 LICENSE.txt）
+
+砸錢新素材（2026-12-07）
+- cash-bill-flat.webp、cash-bill-curl.webp、cash-coin.webp、cash-coin-burst.webp、cash-pile.webp：
+  老闆自行以 AI 生成（2026-12-07），不需標註；小宜去背、裁切、轉透明 WebP（2026-12-07）
+- s/coin-1.v2.mp3、s/coin-3.v2.mp3：s/coin-1.mp3、s/coin-3.mp3（Kenney Casino Audio，CC0，見 LICENSE.txt）剪掉開頭約 0.07、0.11 秒的靜音（老馬加工，2026-12-07）
+
+不再使用的舊素材（檔案先留著給還沒更新的玩家；退場滿 7 天再照 scripts/retired-assets.json 的流程刪）
+- bill-classic.png、bill-green.png、coins-stack-melle.png、s/coin-stack.mp3、s/coin-1.mp3、s/coin-3.mp3：2026-12-07 砸錢換新素材後不再使用

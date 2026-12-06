@@ -170,7 +170,7 @@ if (one === "fail") {
   mode = () => "ok";
   const m = E.preloadFx();
   ok(await settle(m, E.BATCH_MAX_MS + 3000) === true && E.isFxReady(), "F2 十三支那批卡住就進麻將：到上限後麻將照原本的方式重新載好");
-  ok(await g === true && asked.filter((u) => /bill-classic/.test(u)).length === 1, "F2 兩邊拿到同一個結果，已經載好的不重抓");
+  ok(await g === true && asked.filter((u) => /cash-bill-flat/.test(u)).length === 1, "F2 兩邊拿到同一個結果，已經載好的不重抓");
 } else if (one === "mj-before") { // 麻將載到一半卡住 → 進十三支
   mode = (u) => (/heart-glossy/.test(u) ? "hang" : "ok");
   const m = E.preloadFx();
@@ -354,11 +354,11 @@ results.push(...outs.flat());
   await step(5000);
   ok(a.note() === "", "E2 更正提示會自己收掉");
   // 中斷的第一次（到 BATCH_MAX_MS）已經放棄：再收到一則就重試，這次網路好了
-  const before = asked.filter((u) => /heart-glossy/.test(u)).length, again = asked.filter((u) => /bill-classic/.test(u)).length;
+  const before = asked.filter((u) => /heart-glossy/.test(u)).length, again = asked.filter((u) => /cash-bill-flat/.test(u)).length;
   mode = (u) => (/\/s\//.test(u) ? "hang" : "ok"); // 圖好了，音效全部卡住
   await recv("clap", 1, 0);
   await step(3000);
-  ok(asked.filter((u) => /heart-glossy/.test(u)).length === before + 1 && asked.filter((u) => /bill-classic/.test(u)).length === again, "E3 逾時後再呼叫會重新抓卡住的那張，已經載好的不重抓");
+  ok(asked.filter((u) => /heart-glossy/.test(u)).length === before + 1 && asked.filter((u) => /cash-bill-flat/.test(u)).length === again, "E3 逾時後再呼叫會重新抓卡住的那張，已經載好的不重抓");
   ok(!E.isFxReady(), "E4 音效卡住：先等一下");
   await step(E.SOUNDS_WAIT_MS + 1000);
   ok(E.isFxReady(), "E4 音效一直卡住：到上限就當好了，動畫照播");

@@ -269,7 +269,7 @@ for (const name of ["homerun", "insidehr"]) {
     a = await open(); await step(500); from();
     let opened = false;
     for (const k of ["r", "t", "l", "b"]) if (doc.querySelector(`[data-fx-seat="${k}"]`)) { await tapSeat(k); opened ||= !!menu(); }
-    await toss("cash", 1); await step(3000);
+    await toss("cash", 1); await step(4000); // 砸錢新動畫約 3.1 秒（2026-12-07），等它播完
     ok(!opened && note() === "" && posts.length === 0 && played() === "cash", `D2 ${what}：只收不送、沒有錯誤（${played()}、選單 ${opened}、送 ${posts.length}）`);
     await a.done();
   }
@@ -308,7 +308,7 @@ for (const name of ["homerun", "insidehr"]) {
   await old.emit("mj_effect", { playerId: "p0", effect: ev("money", 1, 0) }); // 舊頻道晚到的
   await step(6000);
   ok(E.fxLog.length === mark, `F2 馬上進新房：排著的、舊頻道晚到的都不出現（${played()}）`);
-  await toss("cash", 1, 0, "seat-B"); await step(3000);
+  await toss("cash", 1, 0, "seat-B"); await step(4000); // 砸錢新動畫約 3.1 秒（2026-12-07）
   ok(played() === "cash", "F2 新房的照播");
   await b.done();
 }
