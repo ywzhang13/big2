@@ -9,6 +9,7 @@ import type { Combo } from "@/lib/combo";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { closedFromEvent, closedFromResponse, type RoomClosedInfo } from "./roomClosed";
 import { StateRequestGate } from "@/lib/mahjong/stateSync";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import { BIG2_CLIENT_PROTO } from "@/lib/big2/clientProto";
 import { kickEventOf, kickOutcome, parseBody, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
 
@@ -110,11 +111,15 @@ export function useGame(roomCode: string, playerName: string) {
   // state 請求的先後與本機變更（和麻將同一套，老闆 2026-10-25「打出去畫面回朔」）：
   // 出牌、過，或收到任何廣播之後，比這早送出的輪詢回應不能整份蓋掉手牌、出的牌、輪到誰，改成馬上重抓一次
   const stateGateRef = useRef(new StateRequestGate());
+  // 即時推播為主、輪詢只當保險（和麻將共用 SyncPolicy，廣播改寫第 2 批卡 M2a）：出牌、過、開局、結束的事件和 GET state 帶房間版本 sv，
+  // 跳號＝漏了事件馬上補抓、比看過的還舊＝亂序晚到不套用；連線正常 25 秒沒拿過完整狀態才補抓，斷線時每 5 秒
+  const syncRef = useRef(new SyncPolicy());
   const fetchStateRef = useRef<((rid: string) => Promise<void>) | null>(null);
 
   // Fetch full state from API (for reconnection)
   const fetchState = useCallback(async (rid: string) => {
     if (closedRef.current) return;
+    syncRef.current.markSent(Date.now());
     const reqId = stateGateRef.current.begin();
     try {
       const data = await api<{
@@ -134,11 +139,17 @@ export function useGame(roomCode: string, playerName: string) {
         readyPlayers?: string[];
         startConfirm?: Big2StartConfirm | null;
         lastStartConfirm?: Big2LastStartConfirm | null;
+        sv?: number;
       }>("GET", `/api/game/state?roomId=${rid}&playerId=${myId}`, undefined, seatKeyHeader(rid)); // 手牌只給帶入座憑證的本人
       const recvAt = Date.now();
       const verdict = stateGateRef.current.settle(reqId, NO_HOLD.gen, NO_HOLD);
       if (verdict === "refetchNow") { fetchStateRef.current?.(rid); return; }
       if (verdict !== "apply") return;
+      // 回來的狀態比畫面上已經套用的版本還舊（例如伺服器快取落後）：不蓋畫面、再抓一次（連續幾次都舊就等保險輪詢，見 syncPolicy）
+      const svVerdict = syncRef.current.checkState(data.sv);
+      if (svVerdict === "refetch") { fetchStateRef.current?.(rid); return; }
+      if (svVerdict === "drop") return;
+      syncRef.current.noteVersion(data.sv, { fromState: true });
 
       const hand = [...(data.myHand || [])];
       hand.sort(compareCardsDisplay);
@@ -206,11 +217,25 @@ export function useGame(roomCode: string, playerName: string) {
     const channel = supabase.channel(`big2-${roomCode}`, {
       config: { broadcast: { self: true } },
     });
+    const sync = syncRef.current;
+    sync.resetVersion(); // 換房間：版本號從這間房重新算
+    const refetch = () => { if (roomIdRef.current) void fetchStateRef.current?.(roomIdRef.current); };
     // 收到任何廣播＝牌局變了：先記下來，比這早送出的輪詢回應回來時就不會蓋回舊狀態
     const onEvent = (event: string, fn: (msg: { payload: Record<string, unknown> }) => void) =>
       channel.on("broadcast", { event }, (msg) => {
+        const payload = (msg.payload ?? {}) as Record<string, unknown>;
+        const sv = payload.sv;
+        const svKey = typeof sv === "number" ? `${event}|${JSON.stringify(payload)}` : "";
+        // 亂序晚到、比看過的最新版本還舊：不套用，免得畫面被蓋回舊狀態；還沒被完整狀態涵蓋就補抓一次（同一個事件重送不用）
+        if (typeof sv === "number" && sync.isStale(sv)) {
+          if (!sync.wasApplied(svKey) && sync.needsRefetchAfterStale(sv, Date.now())) refetch();
+          return;
+        }
+        if (svKey) sync.markApplied(svKey);
         stateGateRef.current.noteLocalChange();
-        fn({ payload: (msg.payload ?? {}) as Record<string, unknown> });
+        fn({ payload });
+        // 版本跳號＝中間漏了事件：馬上補抓，不等保險輪詢
+        if (sync.noteVersion(sv)) refetch();
       });
 
     onEvent("player_joined", ({ payload }) => {
@@ -232,6 +257,7 @@ export function useGame(roomCode: string, playerName: string) {
         // 已知房主就照舊：房主退出、房主轉交後，新進來坐到座位 1 的人不是房主（老闆 2026-10-24）
         return { ...prev, players, mySeat, hostId: prev.hostId || hostPlayer?.id || "" };
       });
+      refetch(); // 入座事件不帶 sv：以伺服器為準重抓（輪詢改成 25 秒保險後，等人畫面靠這裡更新）
     });
 
     // 有人在等人時退出房間（POST /api/game/leave）：座位空出來、房主照伺服器給的；準備確認中有人走就回到等人
@@ -249,10 +275,10 @@ export function useGame(roomCode: string, playerName: string) {
           ...(readyCheckCancelled ? { readyCheck: false, readyPlayers: new Set<string>() } : {}),
         };
       });
+      refetch(); // 離開、被踢的事件不帶 sv：重抓
     });
 
     // 開局確認的三個廣播：先照廣播改畫面（快），再讀一次狀態（截止時間、上一次為什麼沒開成都以伺服器為準）
-    const refetch = () => { if (roomIdRef.current) void fetchStateRef.current?.(roomIdRef.current); };
     onEvent("ready_check", ({ payload }) => {
       try { navigator.vibrate?.(200); } catch {}
       const readyIds = (payload as { readyIds?: string[] }).readyIds ?? [];
@@ -397,6 +423,7 @@ export function useGame(roomCode: string, playerName: string) {
     });
 
     channel.subscribe((status) => {
+      sync.setChannel("room", status === "SUBSCRIBED");
       if (status === "SUBSCRIBED") {
         console.log("[big2] connected to room", roomCode);
         // If we already have a roomId, fetch state for reconnection
@@ -409,20 +436,18 @@ export function useGame(roomCode: string, playerName: string) {
 
     channelRef.current = channel;
 
-    // Periodic state poll to recover from missed broadcasts
+    // 保險輪詢：即時連線正常時 25 秒沒拿過完整狀態才補抓，斷線時每 5 秒；分頁在背景時不抓（見 syncPolicy）
     const pollTimer = setInterval(() => {
+      const rid = roomIdRef.current;
+      if (!rid || closedRef.current) return;
+      if (sync.due(Date.now(), document.hidden)) fetchState(rid);
+    }, POLL_TICK_MS);
+    // 輪到自己但手上沒牌（開局拿牌的請求失敗了）：照舊每 4 秒補讀，不等保險輪詢，不然大家都在等他出牌（審伯 R1，2026-11-27）
+    const handTimer = setInterval(() => {
       const s = stateRef.current;
       const rid = roomIdRef.current;
-      if (!rid || closedRef.current || document.hidden) return; // 分頁在背景時不抓（省量 2026-11-01）
-      // During gameplay, poll if it's NOT our turn (we might have missed a broadcast)
-      // 輪到自己但手上沒牌（開局拿牌的請求失敗了）也要補讀，不然大家都在等他出牌（審伯 R1，2026-11-27）
-      if (s.status === "playing" && (s.currentTurn !== s.mySeat || s.myHand.length === 0)) {
-        fetchState(rid);
-      }
-      // During lobby, poll to keep player list updated
-      if (s.status === "waiting") {
-        fetchState(rid);
-      }
+      if (!rid || closedRef.current || document.hidden) return;
+      if (s.status === "playing" && s.currentTurn === s.mySeat && s.myHand.length === 0) fetchState(rid);
     }, 4000);
     // 回前景馬上抓一次，不等下一輪（省量 2026-11-01）
     const onVisible = () => {
@@ -434,6 +459,8 @@ export function useGame(roomCode: string, playerName: string) {
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(pollTimer);
+      clearInterval(handTimer);
+      sync.removeChannel("room");
       supabase.removeChannel(channel);
       channelRef.current = null;
     };
