@@ -1,6 +1,8 @@
 "use client";
 // 十三支房間的資料同步（沿用麻將的做法：即時推播為主、輪詢只當保險，見 lib/mahjong/syncPolicy.ts）
-//   - 訂閱房間公開頻道 th-<房號> 和本人的座位頻道（join 回傳的 channel）；收到任何 th_ 事件就補抓一次完整狀態（短暫合併）
+//   - 訂閱房間公開頻道 th-<房號> 和本人的座位頻道（join 回傳的 channel）；收到 th_ 事件就補抓一次完整狀態（短暫合併）
+//   - 例外（Supabase 第 4 批 M4）：th_submitted、th_next_ready 的版本號剛好是畫面的下一號（沒漏事件）就直接改畫面、不重抓；
+//     跳號、舊號、沒帶版本號照舊重抓；完整狀態已涵蓋的不抓。th_spectators 直接套用人數、不重抓
 //   - 頻道訂閱上、斷線重連、回前景、網路恢復：都補抓一次；保險輪詢：連線正常 25 秒、斷線 5 秒
 //   - 狀態一律以 GET /api/thirteen/state 的完整快照為準（手牌、截止時間都來自伺服器）；後送先回的舊回應不套用
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -71,7 +73,7 @@ export interface ThFinalRecord {
 }
 export interface ThClosed { roomId: string; message: string; record: ThFinalRecord | null }
 
-/** 十三支會送的事件（lib/thirteen/server.ts、app/api/thirteen/*）。全部只當「該重抓了」的訊號 */
+/** 十三支會送的事件（lib/thirteen/server.ts、app/api/thirteen/*）。除了 applyThEvent 能直接套用的，都當「該重抓了」的訊號 */
 const EVENTS = ["th_player_joined", "th_player_left", "th_hand_start", "th_deal_hand", "th_submitted", "th_auto_arranged", "th_reveal",
   "th_next_ready", "th_leave_request", "th_leave_vote", "th_room_closed", "th_spectators", "th_spectate_request",
   "th_start_confirm", "th_start_ready", "th_start_cancelled"]; // 開局確認（同樣只當「該重抓了」：重新整理、漏收也照伺服器狀態）
@@ -82,6 +84,18 @@ export async function apiJson<T = Record<string, unknown>>(path: string, init?: 
   return { status: res.status, body, date: res.headers.get("date") };
 }
 const tabSkew = () => (typeof window === "undefined" ? null : loadSkew(window.sessionStorage));
+
+/** th_submitted／th_next_ready 直接套用（M4）：事件版本號剛好是畫面版本的下一號、階段對、座位在桌上才套用，回傳新的畫面；
+ *  其他情況回 null（呼叫端照舊重抓）。th_submitted { seat } → 那家 submitted；th_next_ready { seat } → 那家的 playerId 加進 nextReady */
+export function applyThEvent(view: ThView | null, viewSv: number | null, ev: string, payload: unknown): ThGameView | null {
+  const { sv, seat } = (payload ?? {}) as { sv?: unknown; seat?: unknown };
+  if (!view || view.status === "waiting" || viewSv === null || typeof sv !== "number" || sv !== viewSv + 1 || typeof seat !== "number") return null;
+  const p = view.players.find((x) => x.seat === seat);
+  if (!p) return null;
+  if (ev === "th_submitted" && view.phase === "arranging") return { ...view, sv, players: view.players.map((x) => (x.seat === seat ? { ...x, submitted: true } : x)) };
+  if (ev === "th_next_ready" && view.phase === "revealed") return { ...view, sv, nextReady: [...new Set([...(view.nextReady ?? []), p.id])] };
+  return null;
+}
 
 /** 現在這間房是不是已經關閉：只認目前所在房間的關閉訊息；沒有房間（回大廳）或換了房間都回 null */
 export function closedFor(closed: ThClosed | null, join: Pick<ThJoin, "roomId"> | null): ThClosed | null {
@@ -108,6 +122,9 @@ export function useThirteenRoom(join: ThJoin | null) {
   const syncRef = useRef(new SyncPolicy());
   const seqRef = useRef(0);
   const appliedSeqRef = useRef(0);
+  /** 畫面目前的版本（完整狀態或直接套用的事件）、最近套用的完整狀態版本（M4） */
+  const viewSvRef = useRef<number | null>(null);
+  const stateSvRef = useRef<number | null>(null);
   const joinRef = useRef(join);
   useEffect(() => { joinRef.current = join; }, [join]); // 要在下面訂閱的 effect 之前（同一輪 effect 依宣告順序跑）
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -137,6 +154,8 @@ export function useThirteenRoom(join: ThJoin | null) {
       if (verdict === "drop") return;
       appliedSeqRef.current = seq;
       syncRef.current.noteVersion(sv, { fromState: true });
+      viewSvRef.current = stateSvRef.current = typeof sv === "number" ? sv : null;
+      viewRef.current = r.body as ThView; // 同一輪接著到的事件要套在這份上
       // 伺服器時間：牌局狀態的 serverNow；等人時只有開局確認帶 serverNow（倒數 10 秒照伺服器的截止時間算）
       const now = r.body.status !== "waiting" ? (r.body as ThGameView).serverNow : (r.body as ThWaitingView).startConfirm?.serverNow;
       if (typeof now === "number") {
@@ -165,6 +184,7 @@ export function useThirteenRoom(join: ThJoin | null) {
     const sync = syncRef.current;
     sync.resetVersion();
     appliedSeqRef.current = 0;
+    viewSvRef.current = stateSvRef.current = null;
     setView(null);
     setSpectatorCounts({});
     const subscribe = (name: string, key: string): RealtimeChannel => {
@@ -184,6 +204,12 @@ export function useThirteenRoom(join: ThJoin | null) {
           const sv = (msg.payload as Record<string, unknown> | undefined)?.sv;
           // 比畫面舊的事件：完整狀態已涵蓋就不抓（見 syncPolicy）
           if (typeof sv === "number" && sync.isStale(sv) && !sync.needsRefetchAfterStale(sv, Date.now())) return;
+          if (ev === "th_spectators") return; // 人數上面已經套用（M4）
+          if (ev === "th_submitted" || ev === "th_next_ready") {
+            if (typeof sv === "number" && stateSvRef.current !== null && sv <= stateSvRef.current) return; // 完整狀態已涵蓋（例如自己送出後重抓的先回來）
+            const next = applyThEvent(viewRef.current, viewSvRef.current, ev, msg.payload);
+            if (next) { viewRef.current = next; viewSvRef.current = next.sv; sync.noteVersion(next.sv); setView(next); return; }
+          }
           kick();
         });
       }
@@ -298,8 +324,10 @@ export function useThirteenRoom(join: ThJoin | null) {
     if (!j) return { ok: false, message: "還沒入座" };
     try {
       const r = await apiJson("/api/thirteen/next-game", { method: "POST", body: JSON.stringify({ roomId: j.roomId, playerId: j.playerId }) });
-      return r.status === 200 ? { ok: true } : { ok: false, message: r.body.message ?? (r.status >= 500 ? "伺服器忙碌，請再按一次" : "確認失敗，請再按一次") };
-    } finally { kick(); }
+      if (r.status === 200) return { ok: true }; // 收下了：畫面由 th_next_ready 直接套用（M4），四家到齊開局有發牌事件重抓
+      kick();
+      return { ok: false, message: r.body.message ?? (r.status >= 500 ? "伺服器忙碌，請再按一次" : "確認失敗，請再按一次") };
+    } catch (e) { kick(); throw e; }
   }, [kick]);
 
   return { kickEvent, kickPlayer, spectateTick, spectatorCounts, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next };
