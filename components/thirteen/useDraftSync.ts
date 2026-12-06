@@ -9,7 +9,7 @@
 //   ・同步器跟著理牌畫面走（審伯 R1）：送出失敗、理牌畫面重建（arrangeKey 換了）就換一個新的同步器，目前和之後的排列照常送
 // 伺服器 POST /api/thirteen/draft 只轉給「已同意看這位玩家」的觀戰者（lib/thirteen/API.md）；這裡只決定送不送、多久送一次
 import { useCallback, useEffect, useRef } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import type { Rows } from "./arrangeState";
 import { apiJson, type ThJoin } from "./useThirteenRoom";
 
@@ -99,7 +99,7 @@ export class DraftSender {
 
 // 座位頻道由 useThirteenRoom 建立、訂閱；這裡只在同一個頻道物件上多掛 th_draft_sync（同 ThSocial 掛聊天的做法）。
 // 頻道監聽拿不掉：掛一次、呼叫目前的處理函式（同一個分頁同時只會有一個理牌畫面）
-type Ch = ReturnType<ReturnType<typeof getSupabase>["channel"]>;
+type Ch = ReturnType<ReturnType<typeof getRealtimeClient>["channel"]>;
 const hooked = new WeakSet<Ch>();
 let onSync: ((handNo: unknown) => void) | null = null;
 
@@ -123,7 +123,7 @@ export function useDraftSync(join: ThJoin | null, session: string | null, handNo
   useEffect(() => { watchersRef.current = watchers; sender.current?.count(watchers); }, [watchers]);
   useEffect(() => {
     if (!active || !channel) return;
-    const sb = getSupabase();
+    const sb = getRealtimeClient(); // 頻道在頻道專用連線上（方案 B 卡 M2），不在登入連線
     const hook = () => {
       const ch = sb.getChannels().find((c) => c.topic === `realtime:${channel}`);
       if (!ch || hooked.has(ch)) return;

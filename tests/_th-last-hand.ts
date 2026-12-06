@@ -138,7 +138,9 @@ const { getSupabase } = await import("../lib/supabase");
 const sb = getSupabase();
 const session = { access_token: "t", refresh_token: "r", user: { id: "acc", user_metadata: { name: "阿瑋" } } };
 Object.assign(sb.auth, { getSession: async () => ({ data: { session } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) });
-Object.assign(sb, { channel: (n: string) => { const t = `realtime:${n}`, old = chans.find((c) => c.topic === t); if (old) return old; const c = new Ch(t); chans.push(c); return c; }, getChannels: () => chans, removeChannel: async (c: Ch) => { chans = chans.filter((x) => x !== c); c.live = false; return "ok"; } });
+// 頻道在頻道專用連線上（方案 B 卡 M2）：假頻道換到 getRealtimeClient()，拿票直接成功
+const { getRealtimeClient } = await import("../lib/realtime/client");
+Object.assign(getRealtimeClient(), { joinRoom: async () => [], leaveRoom: () => {}, channel: (n: string) => { const t = `realtime:${n}`, old = chans.find((c) => c.topic === t); if (old) return old; const c = new Ch(t); chans.push(c); return c; }, getChannels: () => chans, removeChannel: (c: Ch) => { chans = chans.filter((x) => x !== c); c.live = false; } });
 const ch = (n: string) => chans.find((c) => c.topic === `realtime:${n}`);
 
 const E = await import("../lib/mahjong/fx/engine");

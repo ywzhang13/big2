@@ -7,11 +7,13 @@
 //     伺服器請同意者的手機馬上送一次目前排列（阿妍〈十三支觀戰理牌看牌〉⑦）
 // 被收回＝403；整場打完、中途解散＝410 附紀錄（末局亮牌、總結算靠它）；沒有紀錄的關房＝404
 import { useEffect, useRef, useState } from "react";
-import { getSupabase } from "@/lib/supabase";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 import type { Card } from "@/lib/thirteen";
 import type { Rows } from "./arrangeState";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { POLL_TICK_MS, SAFETY_POLL_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { NEXT_HAND_MAX_MS, SETTLE_WAIT_MS } from "@/lib/thirteen/flow";
 import { saveSkew } from "./roomScreen";
 import type { ThFinalRecord, ThGameView } from "./useThirteenRoom";
 
@@ -68,6 +70,9 @@ export function watchOutcome(status: number, body: Record<string, unknown>): { k
 
 /** 最後一局的互動：結算面板出現後，觀戰頻道再留多久 */
 export const WATCH_FX_TAIL_MS = 5000;
+/** 最後一局時觀戰票至少要剩多久（審伯 M2 R1）：亮牌就關房，關房後拿不到新票，手上這張要撐到比牌播完再加尾巴。
+ *  最長的比牌演出（NEXT_HAND_MAX_MS 扣掉等下一局的 30 秒）＋尾巴＋兩次讀畫面之間最久的間隔（保險輪詢）＋10 秒餘裕，約 85 秒（票是 180 秒） */
+export const LAST_HAND_TICKET_MS = NEXT_HAND_MAX_MS - SETTLE_WAIT_MS + WATCH_FX_TAIL_MS + SAFETY_POLL_MS + 10_000;
 
 export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "revoked" | "gone") => void) {
   const [view, setView] = useState<ThWatchView | null>(null);
@@ -76,6 +81,8 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
   const [draft, setDraft] = useState<ThDraft | null>(null);
   const pullSync = useRef<(() => void) | null>(null);
   const snapUntil = useRef(0); // 帶 sync=1 之後一小段時間內到的排列＝補到的，直接顯示
+  // 通行票（方案 B 卡 M2）：0＝還沒有票（或被收回），拿到票、換新票重開頻道就 +1，自己的觀戰頻道跟著重開
+  const [rtGen, setRtGen] = useState(0);
   const onExitRef = useRef(onExit);
   useEffect(() => { onExitRef.current = onExit; }, [onExit]);
 
@@ -85,6 +92,8 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
     // 下一次讀（含等待結束的那次）照樣帶 sync=1（審伯 R3）。換人看、離開＝這個 effect 結束，不會再為舊目標重試
     let alive = true, inFlight = false, again = false, syncWanted = 0, syncSent = 0, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0, subscribedOnce = false;
     const sync = new SyncPolicy();
+    const rt = getRealtimeClient();
+    const ticketReq = { game: "thirteen" as const, roomId: target.roomId, as: "spectator" as const, target: target.playerId };
     const later = (ms: number) => { if (!timer) timer = setTimeout(() => { timer = null; void pull(); }, ms); };
     const pull = async (wantSync = false) => {
       if (wantSync) syncWanted++; // 計數：送出途中又來一次（例如送出後才重連），回來時還沒滿足，要再帶一次
@@ -108,6 +117,8 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
           setClockSkew(skew);
           saveSkew(window.sessionStorage, skew);
           setView(r.data);
+          // 最後一局（還沒關房）：每次讀到畫面都確認票夠撐到比牌播完，不夠就先換（換票失敗下一次讀到再試）
+          if (r.data.handNo >= r.data.settings.totalHands && r.data.status === "playing") void rt.joinRoom(ticketReq, rtOpts, LAST_HAND_TICKET_MS).catch(() => {});
         } else if (verdict === "refetch") again = true;
       } else {
         const o = watchOutcome(r.status, r.body);
@@ -123,15 +134,33 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
       if (again) { again = false; void pull(); }
     };
     pullSync.current = () => void pull(true);
-    const supabase = getSupabase();
-    const ch = supabase.channel(`th-${target.code}`);
-    ch.on("broadcast", { event: "*" }, () => later(150)); // 連發只補抓一次
-    ch.subscribe((status) => {
-      sync.setChannel("room", status === "SUBSCRIBED");
-      if (status !== "SUBSCRIBED") return;
-      if (subscribedOnce) void pull(true); // 斷線重連：中間的事件收不到，補抓（排列也請同意者補送）
-      subscribedOnce = true;
-    });
+    // 先拿觀戰者的通行票（公開頻道＋自己的觀戰頻道，3 分鐘），拿到才訂閱私人頻道；拿不到就靠保險輪詢（斷線時每 5 秒）
+    let ch: RealtimeChannel | null = null;
+    const open = () => {
+      const c = rt.channel(`th-${target.code}`);
+      c.on("broadcast", { event: "*" }, () => later(150)); // 連發只補抓一次
+      ch = c;
+      c.subscribe((status) => {
+        if (c !== ch) return; // 已經換掉、退掉的舊頻道
+        sync.setChannel("room", status === "SUBSCRIBED");
+        if (status !== "SUBSCRIBED") return;
+        if (subscribedOnce) void pull(true); // 斷線重連：中間的事件收不到，補抓（排列也請同意者補送）
+        subscribedOnce = true;
+      });
+    };
+    const close = () => {
+      const c = ch;
+      ch = null; // 先清掉：退訂回來的 CLOSED 不算新頻道的狀態
+      sync.setChannel("room", false);
+      if (c) rt.removeChannel(c);
+    };
+    const rtOpts = {
+      // 換票被拒（403／410，例如被收回同意）：頻道已退訂、觀戰頻道也關；讀一次觀戰畫面，403 就照原本「被收回」離開，關房照原本的結束畫面
+      onRevoked: () => { if (!alive) return; close(); setRtGen(0); void pull(); },
+      // 票過期或頻道被關掉、已換好新票：舊頻道物件不能再訂閱，重開（觀戰頻道跟著 rtGen 重開）
+      onResubscribe: () => { if (!alive) return; close(); open(); setRtGen((n) => n + 1); },
+    };
+    rt.joinRoom(ticketReq, rtOpts).then(() => { if (alive) { open(); setRtGen((n) => n + 1); } }, (err) => console.warn("[thirteen] realtime ticket failed:", err));
     void pull();
     const poll = setInterval(() => { if (sync.due(Date.now(), document.hidden)) void pull(); }, POLL_TICK_MS);
     const back = () => { if (!document.hidden) void pull(true); };
@@ -146,10 +175,11 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("pageshow", back);
       window.removeEventListener("online", back);
-      void supabase.removeChannel(ch);
+      close();
+      rt.leaveRoom(); // 不再換票；觀戰頻道不在這裡關（關房後還要聽到比牌播完，見下面 listenUntil），票還有效到那時
       pullSync.current = null;
     }
-    return () => { stop(); setView(null); setClosed(null); setDraft(null); }; // 離開、換人看：不留上一次的牌桌、排列
+    return () => { stop(); setRtGen(0); setView(null); setClosed(null); setDraft(null); }; // 離開、換人看：不留上一次的牌桌、排列
   }, [target]);
 
   // 自己的觀戰頻道：只負責訂閱，聊天、互動的監聽由 ThSocial 掛。
@@ -166,16 +196,16 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
   const ctx = useRef<{ playerId: string; handNo: number | null }>({ playerId: "", handNo: null });
   useEffect(() => { ctx.current = { playerId: target?.playerId ?? "", handNo: view?.targetHand?.handNo ?? null }; }, [target, view]);
   useEffect(() => {
-    if (!spectator || done) return;
-    const supabase = getSupabase();
-    const ch = supabase.channel(spectator);
+    if (!spectator || done || rtGen === 0) return;
+    const rt = getRealtimeClient();
+    const ch = rt.channel(spectator);
     ch.on("broadcast", { event: "th_draft" }, ({ payload }) => {
       const snap = Date.now() < snapUntil.current;
       setDraft((prev) => acceptDraft(prev, payload, ctx.current, snap));
     });
     ch.subscribe((status) => { if (status === "SUBSCRIBED") pullSync.current?.(); }); // 訂閱好才請同意者送排列（之前送的收不到）
-    return () => { void supabase.removeChannel(ch); };
-  }, [spectator, done]);
+    return () => { rt.removeChannel(ch); };
+  }, [spectator, done, rtGen]);
 
   useEffect(() => { if (draft) snapUntil.current = 0; }, [draft]); // 補到的那一筆收下了：之後的照常播動畫
   // 只留現在看的人、這一局的排列（換人、換局、亮牌後自然不用）

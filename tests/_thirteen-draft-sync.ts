@@ -220,7 +220,9 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   const { getSupabase } = await import("../lib/supabase");
   const session = { access_token: "t", refresh_token: "r", user: { id: "00000000-0000-4000-8000-000000000009", user_metadata: { name: "x" }, app_metadata: { provider: "custom:line" } } };
   Object.assign(getSupabase().auth, { getSession: async () => ({ data: { session }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) });
-  Object.assign(getSupabase(), { channel: fakeChannel, getChannels: () => chans.filter((c) => !c.removed), removeChannel: async (c: FakeCh) => { c.removed = true; return "ok"; } });
+  // 頻道在頻道專用連線上（方案 B 卡 M2）：假頻道換到 getRealtimeClient()，拿票直接成功
+  const { getRealtimeClient } = await import("../lib/realtime/client");
+  Object.assign(getRealtimeClient(), { joinRoom: async () => [], leaveRoom: () => {}, channel: fakeChannel, getChannels: () => chans.filter((c) => !c.removed), removeChannel: (c: FakeCh) => { c.removed = true; } });
   // 假 fetch：排列 API 記下內容；觀戰 view 記下網址，回應照 viewAnswer（可以是延後回的）
   const drafts: { handNo: number; rows: Rows; at: number }[] = [];
   let draftStatus: number | "throw" = 200;

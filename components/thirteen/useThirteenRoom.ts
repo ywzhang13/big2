@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Arrangement, Card } from "@/lib/thirteen";
-import { getSupabase } from "@/lib/supabase";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import type { ThReveal } from "./revealTimeline";
@@ -178,17 +178,22 @@ export function useThirteenRoom(join: ThJoin | null) {
     timerRef.current = setTimeout(() => { timerRef.current = null; void fetchStateRef.current(); }, 120);
   }, []);
 
+  // 方案 B 卡 M2：先拿通行票（公開頻道＋自己的座位頻道），拿到才訂閱私人頻道；拿不到就靠保險輪詢（斷線時每 5 秒）。
+  // 頻道名照舊（th-<房號>、join 的 channel，跟票上的一樣）；ThSocial、useDraftSync 照頻道名到同一個連線找物件、多掛監聽
   useEffect(() => {
     if (!join) return;
-    const supabase = getSupabase();
+    const rt = getRealtimeClient();
     const sync = syncRef.current;
+    let disposed = false;
+    let pub: RealtimeChannel | null = null;
+    let priv: RealtimeChannel | null = null;
     sync.resetVersion();
     appliedSeqRef.current = 0;
     viewSvRef.current = stateSvRef.current = null;
     setView(null);
     setSpectatorCounts({});
-    const subscribe = (name: string, key: string): RealtimeChannel => {
-      const ch = supabase.channel(name, { config: { broadcast: { self: true } } });
+    const subscribe = (name: string, key: "room" | "private") => {
+      const ch = rt.channel(name);
       for (const ev of EVENTS) {
         ch.on("broadcast", { event: ev }, (msg) => {
           if (ev === "th_player_left") {
@@ -213,16 +218,56 @@ export function useThirteenRoom(join: ThJoin | null) {
           kick();
         });
       }
+      if (key === "room") pub = ch; else priv = ch;
       ch.subscribe((status) => {
+        if (ch !== pub && ch !== priv) return; // 已經換掉、退掉的舊頻道
         sync.setChannel(key, status === "SUBSCRIBED");
         if (status === "SUBSCRIBED") kick(); // 訂閱好之前的事件收不到：用完整狀態補（斷線重連後也一樣）
       });
       return ch;
     };
-    const pub = subscribe(`th-${join.code}`, "room");
-    const priv = join.channel ? subscribe(join.channel, "private") : null;
+    const open = () => {
+      subscribe(`th-${join.code}`, "room");
+      if (join.channel) subscribe(join.channel, "private");
+    };
+    const close = () => {
+      const a = pub, b = priv;
+      pub = priv = null; // 先清掉：退訂回來的 CLOSED 不算新頻道的狀態
+      sync.setChannel("room", false); sync.setChannel("private", false);
+      if (a) rt.removeChannel(a);
+      if (b) rt.removeChannel(b);
+    };
+    // 換票被拒（403／410）：頻道已退訂，問一次伺服器這間房還在不在。還在（200、版本不比看過的舊）或已經不在房裡（403）→ 照「被房主踢」回大廳；
+    // 房間沒了（404／410）→ 交給 fetchState 照原本的關房處理；回舊版本、5xx、網路斷不算數，下一輪保險輪詢（2.5 秒）再問
+    let revokePending = false, probing = false;
+    const probeRevoked = async () => {
+      const j = joinRef.current;
+      if (probing || !revokePending || !j || j.roomId !== join.roomId) return;
+      probing = true;
+      try {
+        const r = await apiJson<{ sv?: unknown }>(`/api/thirteen/state?roomId=${encodeURIComponent(j.roomId)}&playerId=${encodeURIComponent(j.playerId)}`);
+        if (disposed || !revokePending) return;
+        if (r.status === 404 || r.status === 410) { revokePending = false; void fetchStateRef.current(); return; }
+        if (r.status === 403 || (r.status === 200 && !sync.isStale(r.body.sv))) {
+          revokePending = false;
+          setKickEvent({ seq: ++kickSeqRef.current, self: true, name: "" });
+        }
+      } catch {
+        // 網路錯誤：下一輪再問
+      } finally {
+        probing = false;
+      }
+    };
+    rt.joinRoom({ game: "thirteen", roomId: join.roomId, playerId: join.playerId }, {
+      onRevoked: () => { if (disposed) return; close(); revokePending = true; void probeRevoked(); },
+      // 票過期或頻道被關掉、已換好新票：舊頻道物件不能再訂閱，重開（ThSocial、useDraftSync 每秒找一次，會掛上新的）
+      onResubscribe: () => { if (!disposed) { close(); open(); } },
+    }).then(() => { if (!disposed) open(); }, (err) => console.warn("[thirteen] realtime ticket failed:", err));
     void fetchState();
-    const poll = setInterval(() => { if (sync.due(Date.now(), document.hidden)) void fetchStateRef.current(); }, POLL_TICK_MS);
+    const poll = setInterval(() => {
+      if (revokePending) void probeRevoked();
+      if (sync.due(Date.now(), document.hidden)) void fetchStateRef.current();
+    }, POLL_TICK_MS);
     const resume = () => { if (!document.hidden) kick(); };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("pageshow", resume);
@@ -232,9 +277,13 @@ export function useThirteenRoom(join: ThJoin | null) {
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("online", resume);
+      disposed = true;
+      const a = pub, b = priv;
+      pub = priv = null;
       sync.removeChannel("room"); sync.removeChannel("private");
-      supabase.removeChannel(pub);
-      if (priv) supabase.removeChannel(priv);
+      if (a) rt.removeChannel(a);
+      if (b) rt.removeChannel(b);
+      rt.leaveRoom(); // 不再換票
       if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
     };
   }, [join, fetchState, kick]);

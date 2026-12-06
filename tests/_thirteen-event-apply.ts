@@ -9,7 +9,9 @@
 //   E7 th_spectators：人數直接套用，不打 state
 //   E8 一局 10 個公開事件（開局 1、送出 4、亮牌 1、下一局 4）全部連號，加上自己送出、自己按下一局：這一家 state 最多打 3 次
 import { register } from "node:module";
-register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => globalThis.__sb;"), shortCircuit: true } : n(s, c); }`));
+// "@/lib/realtime/client"（方案 B 卡 M2 起頻道走這裡）也換成假的：拿票直接成功，頻道交給同一個 globalThis.__sb
+const FAKE_RT = "data:text/javascript," + encodeURIComponent(`export const getRealtimeClient = () => ({ joinRoom: async () => [], channel: (t) => globalThis.__sb.channel(t), removeChannel: (ch) => globalThis.__sb.removeChannel(ch), leaveRoom: () => {}, getChannels: () => [] });`);
+register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => globalThis.__sb;"), shortCircuit: true } : s === "@/lib/realtime/client" ? { url: ${JSON.stringify(FAKE_RT)}, shortCircuit: true } : n(s, c); }`));
 
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);

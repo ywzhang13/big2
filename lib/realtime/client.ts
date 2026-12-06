@@ -9,9 +9,13 @@
 //   ・一次只持有一間房的票：新票一定要包含所有還在訂閱的頻道，少了的頻道會被伺服器立刻關掉。
 // 用法：頻道一律用 channel(topic) 開、用 removeChannel(ch) 關（不要直接 ch.unsubscribe()，不然會被當成意外 CLOSED）。
 import { createClient, REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
+import { mjFetch } from "@/lib/mahjong/clientAuth";
 
-/** 大老二（K2a）的票請求；麻將、十三支（K2b）之後加在這裡 */
-export type TicketRequest = { game: "big2"; roomId: string; playerId: string; seatKey: string };
+/** 票請求（老柯〈Realtime通行票API說明〉）：大老二用入座憑證；麻將、十三支靠登入 token（getRealtimeClient 的 mjFetch 會帶），roomId 是 uuid */
+export type TicketRequest =
+  | { game: "big2"; roomId: string; playerId: string; seatKey: string }
+  | { game: "mahjong" | "thirteen"; roomId: string; playerId: string }
+  | { game: "mahjong" | "thirteen"; roomId: string; as: "spectator"; target: string };
 
 /** 同一間房再呼叫 joinRoom 時，後傳的 options 會蓋掉前面的 */
 export type JoinOptions = {
@@ -39,7 +43,7 @@ export type RealtimeLike = {
 
 export type RealtimeDeps = {
   realtime: RealtimeLike;
-  fetch: typeof fetch;
+  fetch: (url: string, init: RequestInit) => Promise<Response>;
   now: () => number;
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (id: unknown) => void;
@@ -168,8 +172,8 @@ export function createRealtimeTicketClient(deps: RealtimeDeps) {
     if (ticket.expiresAt - deps.now() < WAKE_RENEW_MS) void renewInBackground();
   }
 
-  /** 進房（或同一間房再呼叫一次）：回傳這張票能收的 topics */
-  async function joinRoom(r: TicketRequest, o: JoinOptions = {}): Promise<string[]> {
+  /** 進房（或同一間房再呼叫一次）：回傳這張票能收的 topics。同一間房再呼叫時，票剩不到 minLeftMs 就先換（例如十三支觀戰最後一局要撐到比牌播完） */
+  async function joinRoom(r: TicketRequest, o: JoinOptions = {}, minLeftMs = WAKE_RENEW_MS): Promise<string[]> {
     const k = JSON.stringify(r);
     opts = o;
     if (k !== key) {
@@ -185,7 +189,7 @@ export function createRealtimeTicketClient(deps: RealtimeDeps) {
       req = r;
       if (!offWake) offWake = deps.onWake(onWake);
     }
-    if (ticket && ticket.expiresAt - deps.now() > WAKE_RENEW_MS) return ticket.topics;
+    if (ticket && ticket.expiresAt - deps.now() > minLeftMs) return ticket.topics;
     return (await renew()).topics;
   }
 
@@ -232,7 +236,10 @@ export function createRealtimeTicketClient(deps: RealtimeDeps) {
     void deps.realtime.removeChannel(ch);
   }
 
-  return { joinRoom, leaveRoom, channel, removeChannel };
+  /** 目前開著的頻道（ThSocial、useDraftSync 照頻道名找物件、多掛監聽用；票過期掉了的不算） */
+  const getChannels = (): RealtimeChannel[] => [...channels];
+
+  return { joinRoom, leaveRoom, channel, removeChannel, getChannels };
 }
 
 export type RealtimeTicketClient = ReturnType<typeof createRealtimeTicketClient>;
@@ -247,7 +254,7 @@ export function getRealtimeClient(): RealtimeTicketClient {
   });
   shared = createRealtimeTicketClient({
     realtime: sb.realtime,
-    fetch: (...a) => fetch(...a),
+    fetch: (url, init) => mjFetch(url, init), // 帶登入 token（麻將、十三支的票要；大老二的票不看，帶了也沒影響）
     now: () => Date.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),

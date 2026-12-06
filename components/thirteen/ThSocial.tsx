@@ -11,7 +11,7 @@
 //   useThirteenRoom 重建頻道（斷線、換房）時，下一輪檢查會在新的物件上再掛一次（每個物件只掛一次）
 // 換階段（理牌 → 牌桌 → 結算）時這個元件會換位置重掛：聊天狀態不清，離開房間（卸載後沒有再掛回來）才清空
 import { useCallback, useEffect, useState } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import { bindSocialChat, receiveSocialChat, socialChatSession, type SocialChatSession } from "@/lib/social/chatClient";
 import { receiveSocialFx } from "@/lib/social/fx/transport";
 import type { ChatMessage, EffectEvent } from "@/lib/social/events";
@@ -105,12 +105,12 @@ function useSession(s: SocialChatSession | null) {
 }
 
 // ---- 座位頻道上的 mj_chat、mj_effect ----
-type Ch = ReturnType<ReturnType<typeof getSupabase>["channel"]>;
+type Ch = ReturnType<ReturnType<typeof getRealtimeClient>["channel"]>;
 const hooked = new WeakSet<Ch>();
 function useSeatChannel(join: ThJoin) {
   useEffect(() => {
     if (!join.channel) return;
-    const sb = getSupabase();
+    const sb = getRealtimeClient(); // 頻道在頻道專用連線上（方案 B 卡 M2），不在登入連線
     const topic = `realtime:${join.channel}`;
     const hook = () => {
       // 頻道由 useThirteenRoom 建立和訂閱；還沒建立（子元件的 effect 比頁面的早跑）就等下一輪

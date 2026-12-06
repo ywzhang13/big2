@@ -15,6 +15,9 @@
 //   R14 失敗期間需求不遺失（500、500、200 → 1 次）；離房後不再通知
 //   R15 A 的恢復還沒回來就換到 B，B 頻道掉了：B 自己換票並通知，A 晚回來不干擾（審伯必修 2）
 //   R16 重建出的頻道馬上又 CLOSED：需求保留，10 秒後再換票、再通知
+//   R17 十三支、麻將的請求（玩家、觀戰者）原樣送出
+//   R18 getChannels 只回目前開著的頻道
+//   R19 同一間房再 joinRoom 帶 minLeftMs：票剩不到就先換，夠就不打 API（十三支最後一局用）
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createRealtimeTicketClient, RETRY_MS, type TicketRequest } from "../lib/realtime/client";
 
@@ -357,6 +360,43 @@ async function main() {
     ok(s.calls.length === 2, `R16 重建後馬上又掉：${RETRY_MS / 1000} 秒內不重打（${s.calls.length} 次）`);
     await s.advance(1);
     ok(s.calls.length === 3 && resub === 2, `R16 ${RETRY_MS / 1000} 秒後再換票、再通知（fetch ${s.calls.length}、onResubscribe ${resub}）`);
+  }
+
+  // R17 十三支、麻將的請求原樣送出（玩家、觀戰者）
+  {
+    const s = setup();
+    const th = { game: "thirteen" as const, roomId: "00000000-0000-4000-8000-000000000001", playerId: "p1" };
+    await s.client.joinRoom(th);
+    const sp = { game: "mahjong" as const, roomId: "00000000-0000-4000-8000-000000000002", as: "spectator" as const, target: "p2" };
+    await s.client.joinRoom(sp);
+    ok(JSON.stringify(s.calls.map((c) => c.body)) === JSON.stringify([th, sp]), `R17 十三支玩家、麻將觀戰者的請求原樣送出：${JSON.stringify(s.calls.map((c) => c.body))}`);
+  }
+
+  // R18 getChannels：只回目前開著的頻道（removeChannel 關的、票過期掉的都不算）
+  {
+    const s = setup();
+    await s.client.joinRoom(reqA);
+    const a = s.client.channel("big2-A"); a.subscribe();
+    const b = s.client.channel("big2-A-seat"); b.subscribe();
+    const c = s.client.channel("big2-A-x"); c.subscribe();
+    ok(s.client.getChannels().length === 3, `R18 開了 3 個：getChannels ${s.client.getChannels().length} 個`);
+    s.client.removeChannel(a);
+    await s.advance(5 * MIN);
+    s.expire(s.chans[1]);
+    await s.advance(0);
+    ok(s.client.getChannels().length === 1 && s.client.getChannels()[0] === c && b !== c, `R18 關掉一個、過期一個：只剩 1 個（${s.client.getChannels().length}）`);
+  }
+
+  // R19 joinRoom 的 minLeftMs：同一間房、票剩不到 minLeftMs 才換（十三支觀戰最後一局要撐到比牌播完）
+  {
+    const s = setup();
+    await s.client.joinRoom(reqA);
+    await s.advance(2 * MIN); // 票剩 8 分鐘，還沒到 80% 換票點
+    await s.client.joinRoom(reqA, {}, 5 * MIN);
+    await s.client.joinRoom(reqA);
+    const before = s.calls.length;
+    const topics = await s.client.joinRoom(reqA, {}, 9 * MIN);
+    ok(before === 1 && s.calls.length === 2 && topics.length === 1, `R19 票剩 8 分鐘：要 5 分鐘、預設都不打 API（${before} 次），要 9 分鐘就換（${s.calls.length} 次）`);
   }
 
   for (const r of results) console.log(r);
