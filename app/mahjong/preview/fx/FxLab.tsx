@@ -1,10 +1,13 @@
 "use client";
 // 互動特效測試頁本體（只在預覽站）：假的四家名牌（data-fx-seat 0 自己在下、1 右、2 對家、3 左），直接叫播放引擎，和牌桌上播的是同一支程式
 import { useEffect, useRef, useState } from "react";
-import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
+import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, setPreviewCashV1, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
 import { FX_ICON } from "@/lib/social/fx";
 
 export type LabView = "sender" | "bystander" | "victim";
+/** 砸錢的版本：old＝目前版（5bf3337）、new＝修改版（正式遊戲用的）。定案後連同引擎的 setPreviewCashV1 一起刪 */
+export type LabVer = "old" | "new";
+const VER_LABEL: Record<LabVer, string> = { old: "砸錢：目前版", new: "砸錢：修改版" };
 const KINDS: FxKind[] = ["love", "cash", "egg"];
 const VIEW_LABEL: Record<LabView, string> = { sender: "我丟別人（發送者）", bystander: "別人丟別人（旁觀）", victim: "別人丟我（被丟的人）" };
 // 誰丟誰：自己固定是 0（下方）
@@ -16,13 +19,15 @@ const PLATES: { seat: number; name: string; style: React.CSSProperties }[] = [
   { seat: 3, name: "左家 大雄", style: { left: "4%", top: "46%", transform: "translateY(-50%)" } },
 ];
 
-export default function FxLab({ initial }: { initial: { fx: FxKind | null; view: LabView; ui: boolean } }) {
+export default function FxLab({ initial }: { initial: { fx: FxKind | null; view: LabView; ui: boolean; v: LabVer } }) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<LabView>(initial.view);
+  const [ver, setVer] = useState<LabVer>(initial.v);
   const [ready, setReady] = useState(false);
   const [log, setLog] = useState("");
-  const play = (kind: FxKind, v = view) => {
+  const play = (kind: FxKind, v = view, cv = ver) => {
     unlockAudio();
+    setPreviewCashV1(cv === "old");
     const ok = enqueueFx({ kind, ...PAIR[v], mySeat: 0, crack: true, muted: false });
     if (!ok) setLog(`沒播：${fxLog.at(-1)?.dropped ?? "?"}`);
   };
@@ -32,17 +37,24 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
     void preloadFx().then(() => {
       if (!alive) return;
       setReady(isFxReady());
-      if (initial.fx) play(initial.fx, initial.view);
+      if (initial.fx) play(initial.fx, initial.view, initial.v);
     });
     // 每 0.5 秒看最後一則的紀錄（播多久、動畫數、聲音數），驗收用
     const t = setInterval(() => {
       const r = fxLog.at(-1);
       if (r) setLog(`${FX_LABEL[r.kind]}・${r.view}：${r.dropped ? `沒播 ${r.dropped}` : `${r.ms}ms、動畫 ${r.done}/${r.anims}、圖 ${r.imgs}、聲音 ${r.sounds}${r.aborted ? "、中止" : ""}`}`);
     }, 500);
-    return () => { alive = false; clearInterval(t); abortFx(); setFxLayer(null); };
+    return () => { alive = false; clearInterval(t); abortFx(); setFxLayer(null); setPreviewCashV1(false); };
     // 只在打開時跑一次（initial 不會變）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // 切換視角、版本時網址跟著改（複製網址就是同一個設定，方便開兩個分頁並排比）
+  useEffect(() => {
+    const u = new URL(location.href);
+    u.searchParams.set("view", view);
+    u.searchParams.set("v", ver);
+    history.replaceState(null, "", u);
+  }, [view, ver]);
   return (
     <main style={{ position: "fixed", inset: 0, background: "radial-gradient(ellipse at center,#1f6b4a,#0b3324 75%)", color: "#fff", overflow: "hidden", fontFamily: "system-ui,sans-serif" }}>
       {PLATES.map((p) => (
@@ -56,6 +68,13 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
             {(Object.keys(VIEW_LABEL) as LabView[]).map((v) => (
               <button key={v} data-view={v} onClick={() => setView(v)} style={{ padding: "6px 10px", borderRadius: 8, fontSize: 13, border: "1px solid #fff6", background: v === view ? "#f6d365" : "rgba(0,0,0,.4)", color: v === view ? "#222" : "#fff" }}>
                 {VIEW_LABEL[v]}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 6 }}>
+            {(Object.keys(VER_LABEL) as LabVer[]).map((v) => (
+              <button key={v} data-ver={v} onClick={() => setVer(v)} style={{ padding: "4px 10px", borderRadius: 8, fontSize: 13, border: "1px solid #fff6", background: v === ver ? (v === "old" ? "#9ca3af" : "#34d399") : "rgba(0,0,0,.4)", color: v === ver ? "#111" : "#fff" }}>
+                {VER_LABEL[v]}
               </button>
             ))}
           </div>

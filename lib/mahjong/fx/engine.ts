@@ -790,21 +790,25 @@ async function stream(c: Ctx) {
   burst(run, "light1", B, 140, "radial-gradient(circle,rgba(255,220,235,.9),rgba(255,90,150,.4) 60%,transparent)", 700);
 }
 
-// ---------------- 砸錢（老闆 2026-12-07 新素材、新動畫） ----------------
+// ===================== 預覽對照用：砸錢「目前版」（5bf3337 原樣，老闆 2026-12-07 要並排比） =====================
+// 只有預覽頁 /mahjong/preview/fx 會呼叫 setPreviewCashV1(true)，正式遊戲一律播下面的新版 cash()。
+// 定案後一刀刪：刪掉這兩條 ===== 線中間整段，和 play() 裡的 cashV1On 判斷、預覽頁的版本切換
+let cashV1On = false;
+/** 預覽頁專用：砸錢改播目前版（5bf3337）的動作 */
+export function setPreviewCashV1(on: boolean) { cashV1On = on; }
 // 鈔票 7 張（平的、捲的輪流）和金幣 3 枚混著、轉著飛過去；鈔票打到名牌散開飄落，金幣彈開「叮」；
 // 最後金幣迸出「碰」，鈔票堆在名牌下方留約 1.5 秒再淡出。被丟的人多一圈名牌金光（加上金色暗角）。
 // 整段約 3.1 秒：動畫慢 1.2 倍（約 3.8 秒）也在播放的 4 秒保險內
-/** 飛出去的順序：b＝鈔票、c＝金幣 */
-/** CASH_PILE_MS：鈔票堆出現（200ms）後停多久才淡出，出現到開始淡出約 1.5 秒 */
-export const CASH_SEQ = "bbcbbcbbcb", CASH_GAP = 110, CASH_PILE_MS = 1300;
-async function cash(c: Ctx) {
+/** CASH_V1_PILE_MS：鈔票堆出現（200ms）後停多久才淡出 */
+export const CASH_V1_GAP = 110, CASH_V1_PILE_MS = 1300;
+async function cashV1(c: Ctx) {
   const { run, A, B } = c;
   const me = c.view === "victim";
   if (me) vignette(run, "rgba(255,200,60,.32)", 1700);
   const hits: Promise<unknown>[] = [];
   let bills = 0;
   for (let i = 0; i < CASH_SEQ.length; i++) {
-    if (i > 0) await run.wait(CASH_GAP); // 間隔 110ms（老闆 2026-10-20：整段加長）
+    if (i > 0) await run.wait(CASH_V1_GAP); // 間隔 110ms（老闆 2026-10-20：整段加長）
     if (run.aborted) return;
     const coin = CASH_SEQ[i] === "c";
     const k: ImgKey = coin ? "coin" : bills++ % 2 ? "billCurl" : "billFlat";
@@ -857,13 +861,152 @@ async function cash(c: Ctx) {
   // 鈔票堆：名牌下方，出現到開始淡出約 1.5 秒
   const r = B.el?.getBoundingClientRect(), pw = z(120), ph = pw * arOf("cashPile", 203 / 640);
   const py = Math.min(innerHeight - ph * 0.5, B.y + (r && r.height ? r.height / 2 : z(14)) + ph * 0.3);
-  const pile = mk(run, "cashPile", pw, ph), total = 200 + CASH_PILE_MS + 300;
+  const pile = mk(run, "cashPile", pw, ph), total = 200 + CASH_V1_PILE_MS + 300;
   anim(run, pile, [
     { transform: T(B.x, py - z(10), 0.6, 0, pw, ph), opacity: 0, easing: "cubic-bezier(.2,.9,.3,1.2)" },
     { transform: T(B.x, py, 1, 0, pw, ph), opacity: 1, offset: 200 / total },
-    { transform: T(B.x, py, 1, 0, pw, ph), opacity: 1, offset: (200 + CASH_PILE_MS) / total },
+    { transform: T(B.x, py, 1, 0, pw, ph), opacity: 1, offset: (200 + CASH_V1_PILE_MS) / total },
     { transform: T(B.x, py + z(4), 1, 0, pw, ph), opacity: 0 },
   ], { duration: total });
+}
+// ===================== 預覽對照用：砸錢「目前版」到這裡為止 =====================
+
+// ---------------- 砸錢（老闆 2026-12-07 新素材；12-07 第二版重做動作曲線：原本「很生硬的跳動感」） ----------------
+// 每個物件的位置、角度都照物理逐格算（重力拋物線、空氣阻力、彈跳），每格約 1/30 秒、等速播放，不是幾個點之間補間：
+// ・鈔票：重力拋物線飛過去、邊飛邊翻面（3D 翻轉），打中名牌後減速，像紙一樣左右飄著落下，慢慢淡出
+// ・金幣：飛得快、弧度小、邊飛邊旋轉，打中名牌「叮」彈起再落下、彈一兩下
+// ・金幣迸出「碰」時名牌微震；鈔票堆在第一張鈔票落下後由下往上堆起來、微彈，最後慢慢淡出
+// 發射間隔、飛行時間、弧度、轉速、飄落都各自隨機。整段 CASH_END（3 秒）內播完：動畫慢 1.2 倍也在播放的 4 秒保險內
+/** 飛出去的順序：b＝鈔票、c＝金幣 */
+export const CASH_SEQ = "bbcbbcbbcb";
+/** CASH_SPAN：第一個到最後一個發射的總間隔（中間的間隔隨機）；CASH_END：整段結束（鈔票堆淡出完）；CASH_PILE_FADE：鈔票堆淡出多久 */
+export const CASH_SPAN = 820, CASH_END = 3000, CASH_PILE_FADE = 550;
+/** 每格多長：照這個間隔取樣成關鍵格、等速播放 */
+const FRAME_MS = 33;
+/** 照時間函式逐格取樣成關鍵格（t 是毫秒） */
+function sampled(dur: number, at: (t: number) => Keyframe): Keyframe[] {
+  const n = Math.max(2, Math.ceil(dur / FRAME_MS));
+  return Array.from({ length: n + 1 }, (_, i) => ({ ...at((i / n) * dur), offset: i / n }));
+}
+/** 平滑的 0→1（淡入淡出用，沒有突然開始、突然停住） */
+const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+/** 有 3D 翻轉的位置：rx 繞橫軸翻（鈔票翻面）、ry 繞直軸轉（金幣旋轉） */
+const T3 = (x: number, y: number, s: number, r: number, rx: number, ry: number, w: number, h: number) =>
+  `translate(${x - w / 2}px,${y - h / 2}px) perspective(${Math.round(w * 6)}px) rotate(${r}deg) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})`;
+/** 從 a 到 b、花 fly 毫秒、比直線高 arc 的重力拋物線：回傳某一刻的位置和到達時的速度（px/ms） */
+function arcPath(a: Pt, b: Pt, fly: number, arc: number) {
+  const g = (8 * arc) / (fly * fly), vx = (b.x - a.x) / fly, vy = (b.y - a.y) / fly - (g * fly) / 2;
+  return { at: (t: number) => ({ x: a.x + vx * t, y: a.y + vy * t + 0.5 * g * t * t }), vx, vy: vy + g * fly };
+}
+/** 角度收到 -180～180（落下時從飛行的翻轉角度接續，不會轉一大圈） */
+const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
+
+/** 一張鈔票：飛過去＋飄落是同一段動畫（打中那一刻不換動畫，不會頓一下）；回傳打中的時間 */
+function cashBill(run: Run, k: ImgKey, a: Pt, b: Pt, w: number, h: number) {
+  const fly = rand(360, 440), fall = rand(1100, 1500), path = arcPath(a, b, fly, z(rand(40, 70)));
+  const r0 = rand(-30, 30), spin = rand(0.2, 0.45) * (Math.random() < 0.5 ? -1 : 1), flip = rand(0.6, 1.1) * (Math.random() < 0.5 ? -1 : 1);
+  const rHit = r0 + spin * fly, rxHit = wrap(flip * fly);
+  // 打中後：水平速度大多被吃掉、往上彈一點，接著空氣阻力讓它慢慢落（接近終端速度），一邊左右飄、一邊搖
+  const vx0 = path.vx * 0.12 + z(rand(-0.05, 0.05)), vy0 = -z(rand(0.06, 0.1)), vt = z(rand(0.06, 0.085));
+  const swA = z(rand(10, 20)), swP = rand(650, 950), swF = rand(0, Math.PI * 2), flP = rand(420, 600), rotA = rand(15, 30);
+  const el = mk(run, k, w, h);
+  anim(run, el, sampled(fly + fall, (t) => {
+    if (t <= fly) {
+      const p = path.at(t);
+      return { transform: T3(p.x, p.y, 0.6 + 0.4 * (t / fly), r0 + spin * t, flip * t, 0, w, h), opacity: smooth(t / 120) };
+    }
+    const u = t - fly, e = 1 - Math.exp(-u / 220), ph = (2 * Math.PI * u) / swP + swF;
+    const x = b.x + vx0 * 350 * (1 - Math.exp(-u / 350)) + swA * (Math.sin(ph) - Math.sin(swF));
+    const y = b.y + vt * u + (vy0 - vt) * 200 * (1 - Math.exp(-u / 200));
+    const rx = rxHit * (1 - e) + 35 * Math.sin((2 * Math.PI * u) / flP) * e;
+    return { transform: T3(x, y, 1 - 0.12 * (u / fall), rHit + rotA * Math.cos(ph) * e, rx, 0, w, h), opacity: 1 - smooth((u / fall - 0.6) / 0.4) };
+  }), { duration: fly + fall, easing: "linear" });
+  return fly;
+}
+
+/** 一枚金幣：快、弧度小、邊飛邊旋轉；打中後彈起、落到名牌下方再彈一兩下；回傳打中的時間 */
+function cashCoin(run: Run, a: Pt, b: Pt, w: number, h: number) {
+  const fly = rand(250, 310), after = rand(850, 1050), path = arcPath(a, b, fly, z(rand(10, 22)));
+  const ry0 = rand(0, 360), spinY = rand(1.0, 1.6), r0 = rand(-20, 20);
+  // 打中後的彈跳：模擬重力和地面（名牌下方），每次彈起剩 4 成速度
+  const g = z(0.0016), floor = b.y + z(rand(40, 58)), dt = 4, pts: Pt[] = [];
+  let x = b.x, y = b.y, vx = -path.vx * 0.04 + z(rand(-0.06, 0.06)), vy = -z(rand(0.32, 0.42)), hits = 0; // 往回彈一點、左右散開，不會飛遠
+  for (let t = 0; t <= after + dt; t += dt) {
+    pts.push({ x, y });
+    vy += g * dt; x += vx * dt; y += vy * dt;
+    if (y > floor && vy > 0) { y = floor; vy = hits++ < 2 ? -vy * 0.4 : 0; vx *= 0.5; }
+    vx *= 0.998; // 空氣阻力
+  }
+  const el = mk(run, "coin", w, h);
+  anim(run, el, sampled(fly + after, (t) => {
+    if (t <= fly) {
+      const p = path.at(t);
+      return { transform: T3(p.x, p.y, 0.7 + 0.3 * (t / fly), r0, 0, ry0 + spinY * t, w, h), opacity: smooth(t / 100) };
+    }
+    const u = t - fly, p = pts[Math.min(pts.length - 1, Math.round(u / dt))];
+    return { transform: T3(p.x, p.y, 1, r0 + u * 0.05, 0, ry0 + spinY * fly + spinY * 0.6 * u, w, h), opacity: 1 - smooth((u / after - 0.7) / 0.3) };
+  }), { duration: fly + after, easing: "linear" });
+  return fly;
+}
+
+async function cash(c: Ctx) {
+  const { run, A, B } = c;
+  const me = c.view === "victim";
+  if (me) vignette(run, "rgba(255,200,60,.32)", 1700);
+  // 時間都照這一則自己的時間軸算（計時器的相對等待，和其他特效一樣），不用畫面時鐘：砸錢不需要對拍子
+  // 發射時間：間隔隨機（0.6～1.4 倍），總長固定 CASH_SPAN
+  const gaps = Array.from({ length: CASH_SEQ.length - 1 }, () => rand(0.6, 1.4)), sum = gaps.reduce((x, y) => x + y, 0);
+  let acc = 0;
+  const launch = [0, ...gaps.map((g) => (acc += (g / sum) * CASH_SPAN))];
+  let bills = 0, lastHit = 0;
+  for (let i = 0; i < CASH_SEQ.length; i++) {
+    if (i > 0) await run.wait(launch[i] - launch[i - 1]);
+    if (run.aborted) return;
+    const coin = CASH_SEQ[i] === "c";
+    const k: ImgKey = coin ? "coin" : bills++ % 2 ? "billCurl" : "billFlat";
+    const w = coin ? z(30) * rand(0.9, 1.1) : z(62) * rand(0.85, 1.15), h = w * arOf(k, coin ? 256 / 235 : 216 / 440);
+    const a = { x: A.x + rand(-8, 8), y: A.y + rand(-6, 6) }, b = { x: B.x + rand(-16, 16), y: B.y + rand(-10, 10) };
+    const fly = coin ? cashCoin(run, a, b, w, h) : cashBill(run, k, a, b, w, h);
+    lastHit = Math.max(lastHit, launch[i] + fly);
+    if (coin) {
+      // 「叮」排在音訊時鐘上、對準打中那一刻（中止時會被停掉）
+      snd(run, (["coin-1", "coin-2", "coin-3"] as const)[(i / 3) | 0], rand(0.95, 1.3), 0.6, fly);
+      run.later(fly, () => burst(run, "spark5", b, 42, "radial-gradient(circle,#fff,#ffe27a 50%,#e0a100)", 300));
+    } else snd(run, "bill-swish", rand(1.1, 1.4), 0.25);
+    if (i === 0) {
+      run.later(fly, () => { glow(run, B.el, "mjfx-glow-cash", 1500); if (me) cashRing(run, B); });
+      // 鈔票堆：第一張鈔票落下後由下往上堆起來
+      run.later(fly + 250, () => cashPile(run, B, CASH_END - fly - 250));
+    }
+  }
+  await run.wait(lastHit + 60 - launch[launch.length - 1]);
+  if (run.aborted) return;
+  // 金幣迸出「碰」、名牌微震
+  snd(run, "thud", 1, 0.8);
+  shake(run, B.el, "mjfx-shk-s");
+  const bw = z(110), bh = bw * arOf("coinBurst", 430 / 512), bu = mk(run, "coinBurst", bw, bh), bd = 1000;
+  anim(run, bu, sampled(bd, (t) => ({
+    transform: T(B.x, B.y - z(10) - z(14) * (1 - Math.exp(-t / 250)), 1 - 0.6 * Math.exp(-t / 90) * Math.cos((2 * Math.PI * t) / 260), 0, bw, bh),
+    opacity: smooth(t / 80) * (1 - smooth((t / bd - 0.55) / 0.45)),
+  })), { duration: bd, easing: "linear" });
+  burst(run, "star7", B, 150, "radial-gradient(circle,#fff,#ffd34d 45%,rgba(224,161,0,.2))", 600);
+}
+
+/** 鈔票堆：名牌下方由下往上長出來（600ms）、落定微彈，停住，最後 CASH_PILE_FADE 慢慢淡出、往下沉一點 */
+function cashPile(run: Run, B: Pt, total: number) {
+  const r = B.el?.getBoundingClientRect(), pw = z(120), ph = pw * arOf("cashPile", 203 / 640);
+  const py = Math.min(innerHeight - ph * 0.5, B.y + (r && r.height ? r.height / 2 : z(14)) + ph * 0.3);
+  const grow = 600, d = Math.max(grow + CASH_PILE_FADE, total);
+  const pile = mk(run, "cashPile", pw, ph);
+  anim(run, pile, sampled(d, (t) => {
+    const g = Math.min(1, t / grow), up = 1 - (1 - g) ** 3, v = Math.max(0, t - grow * 0.7);
+    const sy = t < grow * 0.7 ? 0.9 + 0.1 * up : 1 + 0.05 * Math.exp(-v / 120) * Math.sin((2 * Math.PI * v) / 240);
+    const f = smooth((t - (d - CASH_PILE_FADE)) / CASH_PILE_FADE);
+    return {
+      transform: `translate(${B.x - pw / 2}px,${py - ph / 2 + z(4) * (1 - up) + z(4) * f}px) scale(${2 - sy},${sy})`,
+      clipPath: `inset(${((1 - up) * 100).toFixed(1)}% 0 0 0)`, opacity: 1 - f,
+    };
+  }), { duration: d, easing: "linear" });
 }
 
 /** 被丟的人：名牌外面一圈金光往外擴散兩次 */
@@ -1275,7 +1418,7 @@ async function play(job: FxJob, start: (r: Run) => void, end: (r: Run) => void) 
   const view = viewOf(job);
   SC = fxScale(); // 每次播放開始時照當下的畫面大小重算
   const c: Ctx = { run, A: plate(job.from), B: plate(job.to), view };
-  const work = job.kind === "love" ? stream(c) : job.kind === "cash" ? cash(c)
+  const work = job.kind === "love" ? stream(c) : job.kind === "cash" ? (cashV1On ? cashV1(c) : cash(c))
     : job.kind === "egg" ? egg(c) : job.kind === "water" ? water(c) : job.kind === "clap" ? clap(c) : punch(c, job.crack);
   run.p.push(work.catch(() => {}));
   // 保險：任何情況 4 秒內一定收尾
