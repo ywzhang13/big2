@@ -336,17 +336,7 @@ export function useGame(roomCode: string, playerName: string) {
       };
 
       if (msg.gameOver && msg.winner) {
-        // Reveal own hand for game over screen
-        const myCurrentHand = stateRef.current.myHand;
-        if (myCurrentHand.length > 0) {
-          setTimeout(() => {
-            channel.send({
-              type: "broadcast",
-              event: "reveal_hand",
-              payload: { playerId: myId, hand: myCurrentHand },
-            });
-          }, 200);
-        }
+        // 四家剩下的牌由伺服器的 game_over 一起帶（app/api/game/play/route.ts），前端不再自己送 reveal_hand（廣播改寫第 2 批卡 M2b）
         setState((prev) => ({
           ...prev,
           status: "finished",
@@ -392,30 +382,12 @@ export function useGame(roomCode: string, playerName: string) {
 
     onEvent("game_over", ({ payload }) => {
       const msg = payload as { winner: string; hands: Record<string, Card[]>; lastPlay?: { cards: Card[]; comboType: string; playerName: string } };
-      const myCurrentHand = stateRef.current.myHand;
-      if (myCurrentHand.length > 0) {
-        setTimeout(() => {
-          channel.send({
-            type: "broadcast",
-            event: "reveal_hand",
-            payload: { playerId: myId, hand: myCurrentHand },
-          });
-        }, 200);
-      }
       setState((prev) => ({
         ...prev,
         status: "finished",
         winner: msg.winner,
         finishedHands: { ...msg.hands, [myId]: prev.myHand },
         winnerLastPlay: msg.lastPlay,
-      }));
-    });
-
-    onEvent("reveal_hand", ({ payload }) => {
-      const { playerId, hand } = payload as { playerId: string; hand: Card[] };
-      setState((prev) => ({
-        ...prev,
-        finishedHands: { ...prev.finishedHands, [playerId]: hand },
       }));
     });
 
