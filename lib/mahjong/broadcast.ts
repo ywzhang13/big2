@@ -1,5 +1,4 @@
-import { sendBroadcast } from "../broadcast";
-import { getSupabaseServer } from "../supabase-server";
+import { getBroadcastClient, PRIVATE_CHANNEL, sendBroadcast } from "../broadcast";
 import { routeEvents, withVersion } from "./access";
 
 /**
@@ -30,12 +29,13 @@ export async function mjBroadcastBatch(
   sv?: number
 ): Promise<void> {
   if (events.length === 0) return;
-  const supabase = getSupabaseServer();
+  const supabase = await getBroadcastClient(); // 私人頻道要用 service role 送（見 lib/broadcast.ts 的 PRIVATE_CHANNEL）
+  if (!supabase) return;
   const channels = new Map<string, ReturnType<typeof supabase.channel>>();
   for (const { channel: name, event, payload } of routeEvents(roomCode, withVersion(events, sv))) {
     let channel = channels.get(name);
     if (!channel) {
-      channel = supabase.channel(name);
+      channel = supabase.channel(name, PRIVATE_CHANNEL);
       channels.set(name, channel);
     }
     await sendBroadcast(channel, event, payload);

@@ -1,5 +1,35 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { getSupabaseServer } from "./supabase-server";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { getSupabaseAdmin } from "./supabase-admin";
+
+/**
+ * 私人頻道（Supabase 方案 B 卡 K3，老柯 2026-12-07）：伺服器送出的每一則即時事件都送到私人頻道，
+ *   前端要帶伺服器簽的通行票（/api/realtime/ticket）才訂閱得到。私人頻道和同名的公開頻道是兩個頻道，
+ *   所以這個改動要跟前端改訂閱私人頻道（M2～M4）同一批上線。
+ *   送出端用 service role（getSupabaseAdmin，略過 RLS）：K1 的規則只開放 SELECT、沒有 INSERT，
+ *   用 anon 金鑰送私人頻道，Realtime 照樣回 202 但事件會被丟掉（K0 實測）。
+ */
+export const PRIVATE_CHANNEL = { config: { private: true } } as const;
+
+let authedClient: SupabaseClient | null = null;
+/**
+ * 送廣播用的 client；少了 SUPABASE_SERVICE_ROLE_KEY 時跟送出失敗一樣只記 warn、回 null，不讓 API 因為廣播而 500。
+ * setAuth()：httpSend 預設只帶 apikey 標頭；這裡讓它也帶 Authorization: Bearer <service role>（admin client 沒有登入 session，
+ *   supabase-js 會拿 client 自己的金鑰）。本機沙盒只帶 apikey 會被 Realtime 回 500（K3 實測），明確帶 Bearer 兩邊都不靠閘道轉換。
+ */
+export async function getBroadcastClient(): Promise<SupabaseClient | null> {
+  let client: SupabaseClient;
+  try {
+    client = getSupabaseAdmin();
+  } catch (err) {
+    console.warn("[broadcast] 無法送出：", err instanceof Error ? err.message : err);
+    return null;
+  }
+  if (authedClient !== client) {
+    await client.realtime.setAuth();
+    authedClient = client;
+  }
+  return client;
+}
 
 /**
  * 伺服器送一則廣播（三款共用；麻將、十三支的 mjBroadcastBatch 也走這裡）。
@@ -27,8 +57,9 @@ export async function broadcast(
   payload: Record<string, unknown>,
   sv?: number
 ): Promise<void> {
-  const supabase = getSupabaseServer();
-  const channel = supabase.channel(`big2-${roomCode}`);
+  const supabase = await getBroadcastClient();
+  if (!supabase) return;
+  const channel = supabase.channel(`big2-${roomCode}`, PRIVATE_CHANNEL);
   await sendBroadcast(channel, event, sv === undefined ? payload : { ...payload, sv });
   supabase.removeChannel(channel);
 }
