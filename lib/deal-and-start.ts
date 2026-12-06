@@ -73,12 +73,14 @@ export async function dealAndStart(
     cardCount: 13,
   }));
 
+  // sv（廣播改寫第 2 批卡 K2）：上面是「row_version 還是 before.row_version 才寫」的條件寫入，寫成功後 trigger 一定是 +1
+  // （games_touch_room：new.row_version = old.row_version + 1），所以就是這次存檔的版本，不用另外查
   await broadcast(roomCode, "game_start", {
     currentTurn: starterSeat,
     roundStarter: starterSeat,
     players: publicPlayers,
     ...(existingScores !== undefined ? { scores: existingScores } : {}),
-  });
+  }, before.row_version + 1);
 
   // 手牌不廣播（2026-11-27）：big2-<房號> 是公開頻道，知道房號的人都收得到。
   // 前端收到 game_start 後自己讀 /api/game/state，帶入座憑證才拿得到「自己」的手牌

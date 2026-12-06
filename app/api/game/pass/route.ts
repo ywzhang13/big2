@@ -96,6 +96,7 @@ export async function POST(request: Request) {
     const clearRound = newPassCount >= activePlayers.length - 1;
 
     let nextTurn: number;
+    let sv: number | undefined; // 這次存檔後的 row_version（兩條分支各更新房間一次；廣播改寫第 2 批卡 K2）
 
     if (clearRound) {
       // Round clears: turn goes back to round_starter, last_play is cleared
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
         }
       }
 
-      await supabase
+      const { data: saved } = await supabase
         .from("big2_rooms")
         .update({
           current_turn: nextTurn,
@@ -124,7 +125,10 @@ export async function POST(request: Request) {
           pass_count: 0,
           round_starter: nextTurn,
         })
-        .eq("id", roomId);
+        .eq("id", roomId)
+        .select("row_version")
+        .single();
+      sv = saved?.row_version == null ? undefined : Number(saved.row_version);
     } else {
       // Advance to next active player
       nextTurn = player.seat;
@@ -137,13 +141,16 @@ export async function POST(request: Request) {
         }
       }
 
-      await supabase
+      const { data: saved } = await supabase
         .from("big2_rooms")
         .update({
           current_turn: nextTurn,
           pass_count: newPassCount,
         })
-        .eq("id", roomId);
+        .eq("id", roomId)
+        .select("row_version")
+        .single();
+      sv = saved?.row_version == null ? undefined : Number(saved.row_version);
     }
 
     await broadcast(typedRoom.code, "pass", {
@@ -152,7 +159,7 @@ export async function POST(request: Request) {
       passCount: clearRound ? 0 : newPassCount,
       nextTurn,
       clearRound,
-    });
+    }, sv);
 
     return Response.json({ success: true });
   } catch {

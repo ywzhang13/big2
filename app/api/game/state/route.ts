@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
     return Response.json({
       roomId: room.id,
       roomCode: room.code,
+      sv: room.row_version == null ? undefined : Number(room.row_version), // 房間版本（和出牌、過、開局、結束事件的 sv 比新舊；廣播改寫第 2 批卡 K2）
       status: room.status,
       hostId: room.host_id,
       currentTurn: room.current_turn,

@@ -19,14 +19,16 @@ export async function sendBroadcast(channel: RealtimeChannel, event: string, pay
 
 /**
  * Broadcast an event to a room's Realtime channel.
+ * sv（2026-12-06 廣播改寫第 2 批卡 K2）：有給才加進 payload，是那次房間存檔後的 row_version（前端拿來判斷有沒有漏事件、比新舊）。
  */
 export async function broadcast(
   roomCode: string,
   event: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  sv?: number
 ): Promise<void> {
   const supabase = getSupabaseServer();
   const channel = supabase.channel(`big2-${roomCode}`);
-  await sendBroadcast(channel, event, payload);
+  await sendBroadcast(channel, event, sv === undefined ? payload : { ...payload, sv });
   supabase.removeChannel(channel);
 }

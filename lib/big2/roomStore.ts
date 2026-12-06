@@ -26,7 +26,7 @@ export async function lobbyJoin(roomId: string, playerId: string, name: string, 
 export async function loadRoomState(roomId: string) {
   const { data, error } = await getSupabaseAdmin()
     .from("big2_rooms")
-    .select("id, code, status, host_id, current_turn, last_play, pass_count, round_starter, scores, ready_players, start_confirm, last_start_confirm")
+    .select("id, code, status, host_id, current_turn, last_play, pass_count, round_starter, scores, ready_players, start_confirm, last_start_confirm, row_version")
     .eq("id", roomId)
     .single();
   return error || !data ? null : data;

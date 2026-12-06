@@ -247,7 +247,9 @@ export async function POST(request: Request) {
       roomUpdate.status = "finished";
     }
 
-    await supabase.from("big2_rooms").update(roomUpdate).eq("id", roomId);
+    // sv＝這次存檔後的 row_version（trigger 每次更新 +1；從同一次寫入讀回來，不另外查，免得拿到別人更新後的號碼）
+    const { data: saved } = await supabase.from("big2_rooms").update(roomUpdate).eq("id", roomId).select("row_version").single();
+    const sv = saved?.row_version == null ? undefined : Number(saved.row_version);
 
     // Find winner name
     let winnerName: string | undefined;
@@ -274,7 +276,7 @@ export async function POST(request: Request) {
       winner: winnerName,
     };
 
-    await broadcast(typedRoom.code, "play_cards", broadcastPayload);
+    await broadcast(typedRoom.code, "play_cards", broadcastPayload, sv);
 
     // If game over, broadcast each player's remaining hand
     if (gameOver) {
@@ -291,7 +293,7 @@ export async function POST(request: Request) {
           comboType: combo.type,
           playerName: typedPlayer.name,
         },
-      });
+      }, sv); // 和 play_cards 同一次存檔、同一個 sv
     }
 
     return Response.json({ success: true, gameOver: gameOver ?? false });
