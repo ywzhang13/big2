@@ -189,7 +189,7 @@ const never = new Promise<never>(() => {});
 const THREE_MIN = 180_000; // 總上限照驗收寫死，不跟著引擎的常數走
 const LIMIT = 8_000 + 2 * E.BATCH_MAX_MS + E.SOUNDS_WAIT_MS + 2_000; // 等畫面的圖＋卡住那批＋再載一次＋等音效
 const [way, what] = (one ?? "").split(":");
-const STUCK: Record<string, RegExp> = { heart: /heart-glossy/, egg: /egg-broken/, clap: /clap-anim/, all: /./, sound: /\/s\// };
+const STUCK: Record<string, RegExp> = { heart: /heart-glossy/, egg: /egg-whole/, clap: /clap-anim/, all: /./, sound: /\/s\// };
 if (way === "x-before" || way === "x-batch" || way === "x-back") {
   // X 十三支、麻將互相切換，素材永遠不回應。x-before＝還在等亮牌素材時進麻將；x-batch＝下載互動圖（或音效）時進麻將；x-back＝麻將先載 → 十三支 → 又回麻將
   const name = `X ${{ "x-before": "等亮牌素材時進麻將", "x-batch": "下載到一半進麻將", "x-back": "麻將 → 十三支 → 麻將" }[way]}，${what} 卡住`;
@@ -226,7 +226,7 @@ if (way === "x-before" || way === "x-batch" || way === "x-back") {
 } else if (way === "slow") {
   // S 慢但有在前進：一個檔 50 秒，比上限久，不能被當成卡住
   mode = () => "slow";
-  if (what === "thirteen") ok(await settle(E.preloadFxGently(Promise.resolve()), 480_000) === true, "S1 十三支分批載、每批 50 秒：照樣載完，沒有被上限中斷");
+  if (what === "thirteen") ok(await settle(E.preloadFxGently(Promise.resolve()), 720_000) === true, "S1 十三支分批載、每批 50 秒：照樣載完，沒有被上限中斷");
   else if (what === "cross") { void E.preloadFxGently(never); await step(1000); ok(await settle(E.preloadFx(), 90_000) === true, "S2 十三支切麻將、一次載 50 秒：照樣載完"); }
   else { // 麻將那次一個檔一個檔慢慢好（全部要 2 分鐘），中間進十三支再回來
     let k = 0;
@@ -235,7 +235,7 @@ if (way === "x-before" || way === "x-batch" || way === "x-back") {
     mode = () => "ok";
     void E.preloadFx(); await step(2000);
     void E.preloadFxGently(Promise.resolve()); await step(1000);
-    ok(await settle(E.preloadFx(), 80_000) === true, "S3 麻將那次要載 2 分鐘、有在前進：不放棄，圖都好了就能播");
+    ok(await settle(E.preloadFx(), 120_000) === true, "S3 麻將那次要載 2 分鐘、有在前進：不放棄，圖都好了就能播");
     void E.preloadFx(); // 音效還在背景陸續好，這時再進一次牌桌
     await step(300_000);
   }
@@ -340,7 +340,7 @@ results.push(...outs.flat());
   await step(1500);
   ok(early === "" && /沒播出/.test(a.note()), `E0 亮牌圖還卡著就按：等到 ${ASSET_WAIT_MS / 1000} 秒就更正，不用等整段載入失敗`);
   await step(E.BEFORE_MAX_MS - ASSET_WAIT_MS - 1500);
-  ok(!asked.some((u) => /heart-glossy|egg-lottie|clap-anim/.test(u)), "E1 亮牌圖還沒好、還沒到上限：互動素材先不抓");
+  ok(!asked.some((u) => /heart-glossy|egg-whole|clap-anim/.test(u)), "E1 亮牌圖還沒好、還沒到上限：互動素材先不抓");
   await step(2500);
   ok(asked.filter((u) => /heart-glossy/.test(u)).length === 1, "E1 亮牌圖和音效一直卡住：等到上限就開始抓互動素材");
 

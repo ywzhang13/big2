@@ -1,0 +1,9 @@
+麻將互動特效素材：2026-12-07 補充的來源（LICENSE.txt 在長期快取清單裡、同檔名不能換內容，所以補在這個新檔；舊素材的來源照樣看 LICENSE.txt）
+
+丟雞蛋新素材（2026-12-07）
+- egg-whole.webp、egg-splat-a.webp、egg-splat-b.webp、egg-shell-1～6.webp、egg-drip-short.webp、egg-yolk-slide.webp、egg-drip-long.webp：
+  老闆自行以 AI 生成（2026-12-07），不需標註；小宜去背、裁切、轉透明 WebP（2026-12-07）
+- s/egg-crack1.v2.mp3：s/egg-crack1.mp3（OpenGameArt，CC0，見 LICENSE.txt）剪掉開頭約 0.08 秒的靜音（老馬加工，2026-12-07，聲音對上蛋砸開的畫面）
+
+不再使用的舊素材（檔案先留著給還沒更新的玩家；退場滿 7 天再照 scripts/retired-assets.json 的流程刪）
+- lottie-egg-broken.json、egg-lottie-whole.webp、lottie_light.min.js、s/egg-crack1.mp3：2026-12-07 丟雞蛋換新素材後不再使用

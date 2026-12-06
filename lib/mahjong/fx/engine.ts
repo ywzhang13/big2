@@ -1,6 +1,6 @@
 // 麻將互動特效的播放引擎（小宜〈互動特效-5種定案規格-2026-10-20〉、原型 _engine.js／_keep_stream.js／_egg_water.js／_keep_punch.js）。
 // 老闆遇過「只有聲音沒動畫、動畫只播一半」，所以照規格必做：
-//   1. 先預載、先解碼：圖片 fetch 成 blob 網址，每張預先建好幾份 <img> 並 decode() 完，播放時直接拿池子裡的節點；Lottie 先在畫面外跑一次
+//   1. 先預載、先解碼：圖片 fetch 成 blob 網址，每張預先建好幾份 <img> 並 decode() 完，播放時直接拿池子裡的節點
 //   2. 一次只播一個：其他的排隊，不疊加
 //   3. 每個動畫和計時器都登記在「這一次播放」底下，全部結束（含之後才加進來的）才算播完；每次播放各自一份，計時器不互相干擾
 //   4. 播完一定清乾淨：取消殘留動畫、清空特效層、拿掉名牌上的發光和抖動
@@ -27,7 +27,11 @@ const IMG = {
   gloveFront: "glove-front.webp",
   // 發送者／旁觀者飛過去的拳套：以「拳頭朝右的側面圖」為準，程式依飛行方向轉向／左右翻（換成老闆的圖只要換這個檔）
   gloveSide: "glove-side.png", crack: "glass-crack-thin.webp", star6: "star_06.png", star7: "star_07.png", spark5: "spark_05.png",
-  light1: "light_01.png", eggWhole: "egg-lottie-whole.webp",
+  light1: "light_01.png",
+  // 丟雞蛋：老闆用 AI 生成、小宜去背的透明 WebP（2026-12-07）；舊的 Lottie 破蛋不再使用
+  eggWhole: "egg-whole.webp", splatA: "egg-splat-a.webp", splatB: "egg-splat-b.webp",
+  shell1: "egg-shell-1.webp", shell2: "egg-shell-2.webp", shell3: "egg-shell-3.webp", shell4: "egg-shell-4.webp", shell5: "egg-shell-5.webp", shell6: "egg-shell-6.webp",
+  dripShort: "egg-drip-short.webp", yolk: "egg-yolk-slide.webp", dripLong: "egg-drip-long.webp",
   // 潑水：老闆用 AI 生成的 3 張（2026-10-20），砸中名牌的水花和被潑的人中間的皇冠是同一張冰藍水花皇冠
   bucket: "bucket-water.webp", burst: "splash-crown-ice.webp", overlay: "splash-overlay.webp",
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
@@ -39,12 +43,15 @@ const BUCKET_AR = 652 / 640, CROWN_AR = 1109 / 1200, OVERLAY_AR = 806 / 1400;
 /** 圖的高寬比，從預載好的圖讀（換圖不用改程式） */
 const arOf = (k: ImgKey, fallback: number) => { const i = MASTER[k]?.[0]; return i && i.naturalWidth ? i.naturalHeight / i.naturalWidth : fallback; };
 // 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 10 顆、砸錢一則用鈔票各 5 張＋金幣 1 疊，所以備 4 則的量
-const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billA: 22, billB: 22, coins: 5, clap: 4 };
+// 丟雞蛋是重組、一次只播一則：被丟的人一次用 EGG_STREAKS 條長流痕
+const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billA: 22, billB: 22, coins: 5, clap: 4, dripLong: 4 };
 const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bill-swish", "coin-1", "coin-2", "coin-3", "coin-stack",
   "egg-crack1", "thud", "splash1", "splash2", "punch1", "punch2", "shatter1", "glass-heavy",
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
   "tile", "turn-remind"] as const;
 type SoundKey = (typeof SOUNDS)[number];
+// 剪掉開頭靜音的版本（老闆 2026-12-07：聲音對上畫面；egg-crack1 約 0.08 秒）。長期快取不能同檔名換內容，所以用新檔名
+const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2" };
 
 // ---------------- 預載 ----------------
 const URL_OF: Partial<Record<ImgKey, string>> = {};
@@ -55,24 +62,10 @@ let AC: AudioContext | null = null;
 let MIX: AudioNode | null = null; // 所有特效音效的總出口：總音量 → 壓縮器 → 喇叭，疊在一起也不會爆音
 let FX_GAIN: GainNode | null = null; // 互動音效總音量（設定的「互動音效」拉霸、靜音；0＝不出聲，動畫照播）
 let masterGain = 1;
-let eggLottie: { txt: string; w: number; h: number; fr: number; op: number } | null = null;
 let clapAnim: Blob | null = null; // 拍手的動態 WebP（每次播用新的 blob 網址，動畫才會從第一格開始）
-type LottieAnim = { addEventListener: (e: string, f: () => void) => void; setSpeed: (n: number) => void; playSegments: (s: number[], f: boolean) => void; goToAndStop: (f: number, isFrame: boolean) => void; destroy: () => void };
-type LottieLib = { loadAnimation: (o: Record<string, unknown>) => LottieAnim };
-let lottie: LottieLib | null = null;
 let readyPromise: Promise<boolean> | null = null;
 let ready = false;
 export const isFxReady = () => ready;
-
-function loadScript(src: string): Promise<void> {
-  return new Promise((ok, bad) => {
-    const s = document.createElement("script");
-    s.src = src;
-    s.onload = () => ok();
-    s.onerror = () => bad(new Error(src));
-    document.head.appendChild(s);
-  });
-}
 
 /** 有上限的載入：signal＝放棄時中斷請求；moved＝有進展（收到資料、解碼好一張），重新計時 */
 type Watch = { signal: AbortSignal; moved: () => void };
@@ -111,27 +104,6 @@ async function loadImg(k: ImgKey, w?: Watch) {
   loaded(w);
 }
 
-async function loadEgg(w?: Watch) {
-  if (eggLottie) return;
-  if (!(window as unknown as { lottie?: LottieLib }).lottie) await loadScript(BASE + "lottie_light.min.js");
-  lottie = (window as unknown as { lottie: LottieLib }).lottie;
-  loaded(w);
-  const txt = await fetch(BASE + "lottie-egg-broken.json", { signal: w?.signal }).then((r) => received(r, w)).then((r) => r.text());
-  const j = JSON.parse(txt) as { w: number; h: number; fr: number; op: number };
-  // 先在畫面外跑一次，讓動畫裡內嵌的圖先解碼
-  const box = document.createElement("div");
-  box.style.cssText = "position:fixed;left:-9999px;top:0;width:40px;height:40px";
-  document.body.appendChild(box);
-  const a = lottie.loadAnimation({ container: box, renderer: "svg", loop: false, autoplay: false, animationData: JSON.parse(txt) });
-  await new Promise<void>((r) => { a.addEventListener("DOMLoaded", () => r()); setTimeout(r, 3000); });
-  a.goToAndStop(80, true);
-  await new Promise((r) => setTimeout(r, 200));
-  a.destroy();
-  box.remove();
-  eggLottie ??= { txt, w: j.w, h: j.h, fr: j.fr, op: j.op };
-  loaded(w);
-}
-
 async function loadClap(w?: Watch) {
   if (clapAnim) return;
   const blob = await fetch(BASE + "clap-anim.webp", { signal: w?.signal }).then((r) => { if (!r.ok) throw new Error("clap-anim.webp"); return received(r, w); }).then((r) => r.blob());
@@ -167,7 +139,7 @@ async function loadSounds(names: readonly SoundKey[] = SOUNDS, w?: Watch) {
   await Promise.all(names.map(async (n) => {
     if (BUF[n]) return;
     try {
-      const ab = await fetch(`${BASE}s/${n}.mp3`, { signal: w?.signal }).then((r) => received(r, w)).then((r) => r.arrayBuffer());
+      const ab = await fetch(`${BASE}s/${SOUND_FILE[n] ?? n}.mp3`, { signal: w?.signal }).then((r) => received(r, w)).then((r) => r.arrayBuffer());
       const buf = await AC!.decodeAudioData(ab);
       BUF[n] ??= buf;
       loaded(w);
@@ -435,7 +407,7 @@ export function playBigWin8Sound(url: string, zeroAt: number | null): () => void
   };
 }
 
-/** 進牌桌就呼叫：全部圖片解碼好、Lottie 跑過一次才算 ready（音效載不到不擋）。
+/** 進牌桌就呼叫：全部圖片解碼好才算 ready（音效載不到不擋）。
  *  牌優先（老馬 2026-11-21）：等牌桌上的牌面、大頭照載完才開始下載（約 1.4MB 圖＋24 個音效），4G 下手牌才不會空白好幾秒 */
 export function preloadFx(): Promise<boolean> {
   hurryGentle?.(); // 十三支的分批預載還沒跑完就進了麻將：剩下的照麻將的規則一次載完
@@ -447,7 +419,7 @@ export function preloadFx(): Promise<boolean> {
     try {
       await whenScreenReady();
       if (crossed) await loadAll(until);
-      else await Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadEgg(), loadClap(), loadSounds()]);
+      else await Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadClap(), loadSounds()]);
       ready = true;
       return true;
     } catch (e) {
@@ -530,11 +502,11 @@ async function waitSounds(run: Promise<unknown>, until: number) {
   cap.stop();
 }
 /** 圖和動畫都好了沒（不管音效） */
-const hasArt = () => !!eggLottie && !!clapAnim && (Object.keys(IMG) as ImgKey[]).every((k) => MASTER[k]);
+const hasArt = () => !!clapAnim && (Object.keys(IMG) as ImgKey[]).every((k) => MASTER[k]);
 /** 還沒有的一次全載，有上限 */
 async function loadAll(until: number) {
   const run = runSounds(() => loadBatch((w) => loadSounds(SOUNDS, w), until));
-  await loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadEgg(w), loadClap(w)]), until);
+  await loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadClap(w)]), until);
   await waitSounds(run, until);
 }
 let gentle: Promise<boolean> | null = null;
@@ -566,7 +538,7 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
       }
       const batches: ((w: Watch) => Promise<unknown>)[] = [
         ...chunk(Object.keys(IMG) as ImgKey[], GENTLE_IMGS).map((ks) => (w: Watch) => Promise.all(ks.map((k) => loadImg(k, w)))),
-        loadEgg, loadClap,
+        loadClap,
       ];
       while (batches.length) {
         if (!rush) await Promise.race([calm(), rushed]);
@@ -846,39 +818,101 @@ async function stream(c: Ctx, love: boolean) {
   }
 }
 
-function playEggLottie(run: Run, P: Pt, W: number, speed: number) {
-  const L = eggLottie!, H = (W * L.h) / L.w, ax = 366 / 700, ay = 240 / 525;
-  const d = document.createElement("div");
-  d.className = "p";
-  d.dataset.k = "eggLottie";
-  d.style.cssText = `left:${P.x - W * ax}px;top:${P.y - H * ay}px;width:${W}px;height:${H}px`;
-  run.layer.appendChild(d);
-  run.stats.anims++;
-  return run.track(new Promise<void>((res) => {
-    const an = lottie!.loadAnimation({ container: d, renderer: "svg", loop: false, autoplay: false, animationData: JSON.parse(L.txt) });
-    let done = false;
-    const fin = () => { if (done) return; done = true; an.destroy(); d.remove(); run.stats.done++; res(); };
-    an.addEventListener("complete", fin);
-    an.setSpeed(speed);
-    an.playSegments([54, 121], true); // 從蛋破開那一格播到最後
-    run.timer(((121 - 54) / L.fr / speed) * 1000 + 1500, fin); // 保險：事件沒來也一定收尾（中止時也會馬上收尾）
-  }));
+// ---------------- 丟雞蛋（老闆 2026-12-07 新素材、新動畫） ----------------
+// 蛋轉著飛過去 → 砸中「啪」出現蛋液 → 旁觀：蛋殼彈出落下、短流痕從蛋液下緣由上往下露出（約 1.2 秒）、蛋黃沿流痕往下滑一小段、愈滑愈慢；
+// 被丟的人：蛋朝鏡頭飛來愈飛愈大、蛋液放大貼在螢幕中間、好幾條長流痕由上往下露出到螢幕底部（約 2 秒）、蛋黃跟著往下滑。最後全部淡出。
+// 流痕的圖本身幾乎不透明，整張設 EGG_DRIP_OP（不用 screen 疊亮）。時間都從砸中那一刻算（毫秒）；加上飛行要在播放的保險 4 秒內播完（動畫慢 1.2 倍也要來得及，所以被丟的人整段約 3.2 秒）
+export const EGG_DRIP_OP = 0.88, EGG_STREAKS = 3;
+/** 旁觀／發送者：短流痕露出多久、整段多長；被丟的人：長流痕露出多久、整段多長；最後淡出多久 */
+export const EGG_REVEAL = 1200, EGG_END = 2600, EGG_ME_REVEAL = 2000, EGG_ME_END = 2700, EGG_FADE = 500;
+const SHELLS = ["shell1", "shell2", "shell3", "shell4", "shell5", "shell6"] as const;
+
+/** 由上往下露出的圖（流痕、蛋黃）：上緣在 top；露出時可以一起往下滑 slide（ease-out＝愈滑愈慢）；露完停住，end 前 EGG_FADE 淡出 */
+function eggDrip(run: Run, k: ImgKey, x: number, top: number, w: number, h: number, o: { delay: number; reveal: number; end: number; slide?: number; clip?: boolean }) {
+  const el = mk(run, k, w, h);
+  el.style.zIndex = "1"; // 壓在蛋液底下：上緣藏在蛋液裡
+  const total = o.end - o.delay, r = Math.min(1, o.reveal / total), f = Math.max(r, (o.end - EGG_FADE - o.delay) / total);
+  const at = (dy: number) => T(x, top + h / 2 + dy, 1, 0, w, h), s = o.slide ?? 0;
+  const clip = (p: number) => (o.clip === false ? {} : { clipPath: `inset(0 0 ${p}% 0)` });
+  return anim(run, el, [
+    { transform: at(0), opacity: EGG_DRIP_OP, ...clip(100), easing: "cubic-bezier(.25,.6,.35,1)" },
+    { transform: at(s), opacity: EGG_DRIP_OP, ...clip(0), offset: r },
+    { transform: at(s), opacity: EGG_DRIP_OP, ...clip(0), offset: f },
+    { transform: at(s), opacity: 0, ...clip(0) },
+  ], { duration: total, delay: o.delay });
+}
+
+/** 蛋液「啪」一下貼上：放大彈一下、停住、end 前淡出 */
+function eggSplat(run: Run, P: Pt, w: number, end: number) {
+  const k: ImgKey = Math.random() < 0.5 ? "splatA" : "splatB", h = w * arOf(k, 590 / 768), r = rand(-12, 12);
+  const el = mk(run, k, w, h);
+  el.style.zIndex = "2";
+  const f = (end - EGG_FADE) / end;
+  anim(run, el, [
+    { transform: T(P.x, P.y, 0.3, r, w, h), opacity: 1, easing: "cubic-bezier(.2,.9,.3,1.2)" },
+    { transform: T(P.x, P.y, 1, r, w, h), opacity: 1, offset: 160 / end },
+    { transform: T(P.x, P.y, 1, r, w, h), opacity: 1, offset: f },
+    { transform: T(P.x, P.y + z(4), 1.02, r, w, h), opacity: 0 },
+  ], { duration: end });
+  return h;
+}
+
+/** 蛋殼 1～6 往四周彈出、往下掉 */
+function eggShells(run: Run, P: Pt, px: number) {
+  SHELLS.forEach((k, i) => {
+    const w = z(px) * rand(0.8, 1.2), h = w * arOf(k, 1), side = i % 2 ? 1 : -1;
+    const vx = side * z(rand(25, 75)), up = z(rand(18, 42)), fall = z(rand(55, 90)), spin = side * rand(200, 480);
+    const el = mk(run, k, w, h);
+    el.style.zIndex = "3";
+    anim(run, el, [
+      { transform: T(P.x, P.y, 0.6, 0, w, h), opacity: 1, easing: "cubic-bezier(.2,.7,.4,1)" },
+      { transform: T(P.x + vx * 0.45, P.y - up, 1, spin * 0.35, w, h), opacity: 1, offset: 0.3, easing: "cubic-bezier(.5,0,.9,.6)" },
+      { transform: T(P.x + vx * 0.85, P.y + fall * 0.7, 1, spin * 0.8, w, h), opacity: 1, offset: 0.8 },
+      { transform: T(P.x + vx, P.y + fall, 1, spin, w, h), opacity: 0 },
+    ], { duration: rand(750, 950) });
+  });
 }
 
 async function egg(c: Ctx) {
   const { run, A, B } = c;
   const me = c.view === "victim";
-  const P = me ? { x: innerWidth / 2, y: innerHeight * 0.47 } : { x: B.x, y: B.y };
-  const W = z(me ? 440 * 3 : 340), k = W / 700; // 被丟的人 3 倍（老闆 2026-10-21）；發送者／旁觀者 2 倍
-  const ew = Math.round(63 * k * 1.15), eh = Math.round((ew * 329) / 247); // 飛到時的大小＝第 54 格那顆蛋，接上破蛋不會跳
+  const P = me ? { x: innerWidth / 2, y: innerHeight * 0.42 } : { x: B.x, y: B.y };
+  const ew = z(me ? 40 : 26), eh = ew * arOf("eggWhole", 360 / 277);
+  // 被丟的人：蛋液放大貼在螢幕中間（寬不超過畫面 62%、手機直向 90%；高不超過 80%）
+  const SW = me ? Math.min(innerWidth * (innerHeight > innerWidth ? 0.9 : 0.62), (innerHeight * 0.8) / (590 / 768)) : z(110);
   const e = mk(run, "eggWhole", ew, eh);
   e.style.opacity = "1";
-  await flyPath(run, e, A, P, { dur: me ? 520 : 480, bend: -60, spin: 540, s0: me ? 0.45 : 0.8, s1: 1, w: ew, h: eh, ease: "cubic-bezier(.3,0,.75,.9)" });
+  e.style.zIndex = "4";
+  await flyPath(run, e, A, P, me
+    ? { dur: 520, bend: -40, spin: 540, s0: 0.45, s1: (SW * 0.3) / ew, w: ew, h: eh, ease: "cubic-bezier(.55,0,.9,.6)" }
+    : { dur: 480, bend: -60, spin: 540, s0: 0.8, s1: 1, w: ew, h: eh, ease: "cubic-bezier(.3,0,.75,.9)" });
   e.remove();
   if (run.aborted) return;
-  snd(run, "egg-crack1", 1, 0.9);
-  if (!me) glow(run, B.el, "mjfx-glow-hit", 1500);
-  await playEggLottie(run, P, W, 1.5);
+  snd(run, "egg-crack1", 1, me ? 1 : 0.9);
+  if (me) {
+    const SH = eggSplat(run, P, SW, EGG_ME_END);
+    // 長流痕好幾條：上緣藏在蛋液下半，往下露出到螢幕底部（直向畫面很高：寬度不超過蛋液 4 成，往下拉長）
+    const ar = arOf("dripLong", 1280 / 645), xs = [-0.2, 0.01, 0.21];
+    let mid = { x: P.x, top: P.y, w: 0, h: 0 };
+    for (let i = 0; i < EGG_STREAKS; i++) {
+      const top = P.y + SH * rand(0.12, 0.24), h = (innerHeight - top) * rand(1.02, 1.12), w = Math.min(h / ar, SW * 0.4), x = P.x + SW * (xs[i] ?? 0) + rand(-8, 8);
+      eggDrip(run, "dripLong", x, top, w, h, { delay: i * 100, reveal: EGG_ME_REVEAL, end: EGG_ME_END });
+      if (i === 1) mid = { x, top, w, h };
+    }
+    // 蛋黃：從蛋液底下沿中間那條往下滑
+    // 起點：蛋黃（圖的下端）剛好在蛋液下緣裡面，往下滑出來
+    const yw = Math.min(mid.w * 0.6, SW * 0.22), yh = yw * arOf("yolk", 768 / 321);
+    eggDrip(run, "yolk", mid.x, P.y + SH * 0.32 - yh, yw, yh, { delay: 150, reveal: EGG_ME_REVEAL, end: EGG_ME_END, slide: mid.h * 0.45, clip: false });
+    return;
+  }
+  glow(run, B.el, "mjfx-glow-hit", 1500);
+  shake(run, B.el, "mjfx-shk-s");
+  const SH = eggSplat(run, P, SW, EGG_END);
+  eggShells(run, P, 18);
+  const dw = z(44), dh = dw * arOf("dripShort", 768 / 497), dx = P.x + rand(-0.1, 0.1) * SW;
+  eggDrip(run, "dripShort", dx, P.y + SH * 0.2, dw, dh, { delay: 120, reveal: EGG_REVEAL, end: EGG_END });
+  const yw = z(18), yh = yw * arOf("yolk", 768 / 321);
+  eggDrip(run, "yolk", dx + rand(-6, 6), P.y + SH * 0.4 - yh, yw, yh, { delay: 250, reveal: EGG_REVEAL + 200, end: EGG_END, slide: z(30), clip: false });
 }
 
 async function water(c: Ctx) {
