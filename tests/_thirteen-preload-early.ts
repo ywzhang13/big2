@@ -44,7 +44,7 @@ const F = await import("../components/thirteen/ThRevealFx");
 // ---- E2 等人房 ----
 {
   const wait = readFileSync("components/thirteen/ThWaiting.tsx", "utf8");
-  ok(/useEffect\(\(\) => \{ void preloadRevealEarly\(\); \}, \[\]\);/.test(wait), "E2 等人畫面一打開就叫 preloadRevealEarly");
+  ok(/useEffect\(\(\) => holdRevealEarly\(\), \[\]\);/.test(wait), "E2 等人畫面一打開就叫 holdRevealEarly（離房放手，見 tests/_thirteen-preload-leave.ts）");
   screen.push({ complete: false, loading: "eager" }); // 牌面還在載
   const p = F.preloadRevealEarly();
   await sleep(600);

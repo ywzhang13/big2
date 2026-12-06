@@ -9,7 +9,7 @@ import { KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import type { KickEvent, KickResult } from "@/components/gameLobby/kick";
 import StartConfirm, { type StartConfirmSeat } from "@/components/gameLobby/StartConfirm";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
-import { preloadRevealEarly } from "./ThRevealFx";
+import { holdRevealEarly } from "./ThRevealFx";
 import type { ThWaitingView } from "./useThirteenRoom";
 
 /** 設定摘要：舊房（伺服器補 baseScore 1）不顯示底分 */
@@ -63,7 +63,7 @@ export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, on
   const [busy, setBusy] = useState(false);
   const [errO, setErr] = useState<{ deadline: number | null; msg: string } | null>(null); // 錯誤記著是哪一次確認的：換一次確認就不再顯示
   const firedFor = useRef<number | null>(null); // 同一個截止時間只叫一次 tick
-  useEffect(() => { void preloadRevealEarly(); }, []); // 等人時先抓亮牌音效、牌型配音、彈孔圖（阿妍〈預先載入素材〉卡 C）
+  useEffect(() => holdRevealEarly(), []); // 等人時先抓亮牌音效、牌型配音、彈孔圖（阿妍〈預先載入素材〉卡 C）；離房就停（審伯 R1）
   useEffect(() => {
     if (!sc) return;
     const t = setInterval(() => setNow(Date.now()), 250);

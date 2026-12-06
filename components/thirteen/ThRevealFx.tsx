@@ -46,29 +46,63 @@ function Pic({ name, className, style }: { name: string; className?: string; sty
 export const FX_NAMES = ["start", "chongsan", "tiezhi", "tonghuashun", "wulong", "jpchongsan", "jphulu", "jptiezhi", "gun", "muzzle", "bullet", "hrready", "ball", "homerun", "burst", "fireworks", "hrfield", "hrbatter", "hrstar", "ihrfield", "ihrstand", "ihrkneel", "ihrword"];
 /** 牌桌上的彈孔（ThTable HOLE_SRC、HOLE_BIG_SRC）和結算的小彈孔（ThResult HOLE）：檔名要跟那兩個檔一樣（tests/_thirteen-preload-early.ts 比對） */
 export const EARLY_IMGS = ["/tiles/thirteen/fx/th-fx-hole.v2.d.webp", "/tiles/thirteen/fx/th-fx-hole.v2.m.webp", "/tiles/thirteen/fx/th-fx-hole1.v1.m.webp"];
-const loadImg = (src: string) => new Promise<void>((done) => {
+/** 載一張圖；signal 中止時清掉 src（瀏覽器會取消還沒下載完的請求）並馬上結束。回傳有沒有載成功 */
+const loadImg = (src: string, signal?: AbortSignal) => new Promise<boolean>((done) => {
   const img = new Image();
-  img.onload = () => { img.decode().catch(() => {}).finally(done); };
-  img.onerror = () => done(); // 載不到也不卡住牌局
+  const stop = () => { img.onload = img.onerror = null; img.src = ""; done(false); };
+  signal?.addEventListener("abort", stop, { once: true });
+  img.onload = () => { signal?.removeEventListener("abort", stop); img.decode().catch(() => {}).finally(() => done(true)); };
+  img.onerror = () => { signal?.removeEventListener("abort", stop); done(false); }; // 載不到也不卡住牌局
   img.src = src;
 });
-let early: Promise<void> | null = null;
+const onAbort = (signal: AbortSignal) => new Promise<void>((r) => { if (signal.aborted) r(); else signal.addEventListener("abort", () => r(), { once: true }); });
+/** 這一輪提早抓：ctl 只管這一輪（換房、重進是新的一輪，舊的中止不會動到新的） */
+let early: { ctl: AbortController; p: Promise<void> } | null = null;
+/** 還要提早抓的人數：等人房（holdRevealEarly）各算一個；理牌開始（preloadRevealFx）算一個、不放手 */
+let earlyHolders = 0;
+/** 已經載成功的彈孔圖：中止後重進不重抓（音效、配音由 thAudio 的快取去重） */
+const earlyImgsOk = new Set<string>();
 /** 理牌開始後換成「亮牌圖載完」：提早抓還沒抓完的，等亮牌圖好了才接著抓（慢速 4G 等人時間短時，不跟亮牌圖搶網路） */
 let earlyGate: Promise<unknown> = Promise.resolve();
 const EARLY_BATCH = 4;
 /** 提早抓（阿妍〈預先載入素材〉卡 C）：正式會播的亮牌音效、全部牌型配音、彈孔圖（約 0.7MB）。
- *  等人房一打開就叫（ThWaiting；一樣等牌面先載完），一次 4 個；第一批（開始比牌等短音效）馬上抓，之後每批先看 earlyGate：
- *  理牌開始了就等亮牌圖載完才繼續。理牌中才進來（重新整理、斷線回來）的人由 preloadRevealFx 補叫 */
+ *  等人房一打開就叫（ThWaiting 經 holdRevealEarly；一樣等牌面先載完），一次 4 個；第一批（開始比牌等短音效）馬上抓，之後每批先看 earlyGate：
+ *  理牌開始了就等亮牌圖載完才繼續。理牌中才進來（重新整理、斷線回來）的人由 preloadRevealFx 補叫。
+ *  中止（最後一位等人的人離房，審伯 R1）：不再開始下一批、取消還沒載完的彈孔圖，等的人馬上結束；下次再叫是新的一輪，只補沒載成功的 */
 export function preloadRevealEarly(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
-  early ??= whenScreenImagesLoaded().then(async () => { // 牌優先：大廳先載的牌面好了才開始
-    const jobs = [...preloadList().map((src) => () => loadBuffer(src)), ...voiceList().map((src) => () => loadBuffer(src)), ...EARLY_IMGS.map((src) => () => loadImg(src))];
-    for (let i = 0; i < jobs.length; i += EARLY_BATCH) {
-      if (i) await earlyGate;
-      await Promise.all(jobs.slice(i, i + EARLY_BATCH).map((j) => j()));
-    }
-  });
-  return early;
+  if (!early) {
+    const ctl = new AbortController(), signal = ctl.signal, stopped = onAbort(signal);
+    const run = async () => {
+      await Promise.race([whenScreenImagesLoaded(), stopped]); // 牌優先：大廳先載的牌面好了才開始
+      const jobs = [...preloadList().map((src) => () => loadBuffer(src)), ...voiceList().map((src) => () => loadBuffer(src)),
+        ...EARLY_IMGS.filter((src) => !earlyImgsOk.has(src)).map((src) => () => loadImg(src, signal).then((ok) => { if (ok) earlyImgsOk.add(src); }))];
+      for (let i = 0; i < jobs.length; i += EARLY_BATCH) {
+        if (i) await Promise.race([earlyGate, stopped]);
+        if (signal.aborted) return;
+        await Promise.race([Promise.all(jobs.slice(i, i + EARLY_BATCH).map((j) => j())), stopped]);
+      }
+    };
+    early = { ctl, p: run() };
+  }
+  return early.p;
+}
+/** 等人房持有提早抓（ThWaiting 的 effect）：回傳放手函式。最後一位放手、也沒有理牌接手時中止這一輪。
+ *  放手後等一個 microtask 才判斷：同一次畫面更新裡等人房換成理牌（preloadRevealFx 接手）不會中止 */
+export function holdRevealEarly(): () => void {
+  earlyHolders++;
+  void preloadRevealEarly();
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    earlyHolders--;
+    queueMicrotask(() => {
+      if (earlyHolders > 0 || !early) return;
+      early.ctl.abort();
+      early = null;
+    });
+  };
 }
 let preloaded: Promise<void> | null = null;
 /** 先把特效圖和牌背載好（理牌畫面一打開就呼叫）：第一次播的時候圖才不會還沒下載完、整段看不到。只載這台裝置那一套（手機 .m／桌機 .d） */
@@ -77,7 +111,8 @@ export function preloadRevealFx(): Promise<void> {
   const srcs = [CARD_BACK_SRC, ...FX_NAMES.map((n) => fxSrc(n, isDesktop() ? "d" : "m"))]; // 牌背也先載：理牌時只看得到牌面
   // 牌優先（老馬 2026-11-21）：等理牌畫面的牌面載完才開始下載（手機約 2.8MB），4G 下手牌才不會一張張冒出來
   // 理牌開始：提早抓還沒抓完的排到亮牌圖後面；理牌中才進來、沒經過等人房的人也在這裡補抓（第一批短音效和亮牌圖一起發，其他等亮牌圖好了）
-  preloaded ??= whenScreenImagesLoaded().then(() => { const imgs = Promise.all(srcs.map(loadImg)); earlyGate = imgs; return Promise.all([imgs, preloadRevealEarly()]); }).then(() => undefined);
+  if (!preloaded) earlyHolders++; // 理牌接手提早抓：之後等人房放手也不中止
+  preloaded ??= whenScreenImagesLoaded().then(() => { const imgs = Promise.all(srcs.map((src) => loadImg(src))); earlyGate = imgs; return Promise.all([imgs, preloadRevealEarly()]); }).then(() => undefined);
   return preloaded;
 }
 
