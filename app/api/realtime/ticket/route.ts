@@ -1,14 +1,62 @@
-// POST /api/realtime/ticket：發 Realtime 通行票（Supabase 方案 B，2026-12-07）。
-//   K2a 大老二：{ game: "big2", roomId, playerId, seatKey } → { token, topics, expiresAt }
+// POST /api/realtime/ticket：發 Realtime 通行票（Supabase 方案 B，2026-12-07）。回應一律 { token, topics, expiresAt(毫秒) }，前端照 topics 訂閱（private）。
+//   K2a 大老二：{ game: "big2", roomId, playerId, seatKey }
 //     ・驗座位本人（isSeatInPerson：入座憑證對得上這間房、這個玩家 id 的座位）；不通過一律 403（seatKey 錯、沒帶、別房的 roomId 都是）
-//     ・票上只有這間房的公開頻道 big2-<房號>（大老二沒有座位頻道），效期 10 分鐘，前端到期前再來換
-//     ・回應只有票、頻道名、到期時間（毫秒）；不回 seatKey、不回其他玩家的任何資料
-//   麻將、十三支（K2b）之後加在同一支路由。
+//     ・票上只有這間房的公開頻道 big2-<房號>（大老二沒有座位頻道），效期 10 分鐘
+//   K2b 麻將、十三支（要登入，沒登入 401）：
+//     ・玩家 { game, roomId, playerId }：登入帳號要是這個座位的主人（開局後看牌局狀態的座位，等人時看座位表）→
+//       公開頻道＋自己的座位頻道，效期 10 分鐘。頻道名跟 join／state 回的一樣（同一支名稱函式）。遊客也是玩家，照樣拿得到
+//     ・觀戰者 { game, roomId, as: "spectator", target }：這房有「他觀戰 target」的 approved 紀錄 → 公開頻道＋自己的觀戰頻道，效期 3 分鐘；
+//       沒被同意、被收回、遊客（不能申請觀戰）一律 403
+//     ・roomId 不是 uuid：400；別人的座位、不在這房：403；房間不在：404
+//   回應不回 seatKey、帳號 id，也不含其他人的資料。
+import { getAuthUser } from "@/lib/auth";
 import { isSeatInPerson } from "@/lib/big2/startConfirm";
 import { loadRoomState } from "@/lib/big2/roomStore";
+import { privateChannelName, spectatorChannelName } from "@/lib/mahjong/access";
+import { loadPlayers as loadMjPlayers, loadRoom as loadMjRoom } from "@/lib/mahjong/db";
+import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { loadPlayers as loadThPlayers, loadRoom as loadThRoom } from "@/lib/thirteen/db";
+import { privateChannel as thPrivateChannel, publicChannel as thPublicChannel } from "@/lib/thirteen/server";
 import { signTicket, TICKET_TTL_SEC } from "@/lib/realtime/ticket";
 
 const res = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const forbidden = () => res({ error: "forbidden" }, 403);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+
+type Room = { id: string; code: string; seatOwner: (playerId: string) => Promise<string | null>; seatChannel: (playerId: string, userId: string) => string; publicChannel: string };
+
+/** 麻將、十三支的房間：座位主人帳號怎麼查、頻道名怎麼算（都跟 join／state 用同一支函式） */
+async function loadGameRoom(game: "mahjong" | "thirteen", roomId: string): Promise<Room | null> {
+  if (game === "mahjong") {
+    const room = await loadMjRoom(roomId);
+    if (!room) return null;
+    const gsPlayers = room.game_state?.players;
+    return {
+      id: room.id, code: room.code, publicChannel: `mj-${room.code}`,
+      // 開局後看牌局狀態的座位，等人時看座位表（同 seatOwnerError、聊天紀錄的判斷）
+      seatOwner: async (pid) => gsPlayers?.length
+        ? gsPlayers.find((p) => p.id === pid)?.userId ?? null
+        : (await loadMjPlayers(roomId)).find((p) => p.player_id === pid)?.user_id ?? null,
+      seatChannel: (pid) => privateChannelName(room.code, pid),
+    };
+  }
+  const room = await loadThRoom(roomId);
+  if (!room) return null;
+  const gsPlayers = room.game_state?.players;
+  return {
+    id: room.id, code: room.code, publicChannel: thPublicChannel(room.code),
+    seatOwner: async (pid) => gsPlayers?.length
+      ? gsPlayers.find((p) => p.id === pid)?.userId ?? null
+      : (await loadThPlayers(roomId)).find((p) => p.player_id === pid)?.user_id ?? null,
+    seatChannel: (pid, uid) => thPrivateChannel(room.id, room.code, pid, uid),
+  };
+}
+
+function ticket(sub: string, topics: string[], ttlSec: number): Response {
+  const t = signTicket({ sub, topics, ttlSec });
+  return res({ token: t.token, topics, expiresAt: t.exp * 1000 });
+}
 
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
@@ -18,17 +66,38 @@ export async function POST(request: Request) {
     return res({ error: "bad_request" }, 400);
   }
   if (!body || typeof body !== "object") return res({ error: "bad_request" }, 400);
-  const { game, roomId, playerId, seatKey } = body;
-  if (game !== "big2") return res({ error: "unsupported_game" }, 400);
-  if (typeof roomId !== "string" || !roomId || typeof playerId !== "string" || !playerId) return res({ error: "bad_request" }, 400);
+  const { game, roomId, playerId } = body;
+  if (game !== "big2" && game !== "mahjong" && game !== "thirteen") return res({ error: "unsupported_game" }, 400);
+  if (!str(roomId)) return res({ error: "bad_request" }, 400);
+  // 麻將、十三支的房間 id 是 uuid：格式不對直接 400，不拿去查資料庫（真資料庫會因為轉型失敗變 500；同十三支觀戰路由）
+  if (game !== "big2" && !UUID.test(roomId)) return res({ error: "bad_request" }, 400);
+  const asSpectator = game !== "big2" && body.as === "spectator";
+  if (asSpectator ? !str(body.target) : !str(playerId)) return res({ error: "bad_request" }, 400);
 
   try {
-    if (!(await isSeatInPerson(roomId, playerId, seatKey))) return res({ error: "forbidden" }, 403);
-    const room = await loadRoomState(roomId);
-    if (!room) return res({ error: "room_not_found" }, 404); // 剛好在這時關房
-    const topics = [`big2-${room.code}`];
-    const t = signTicket({ sub: `big2:${playerId}`, topics, ttlSec: TICKET_TTL_SEC.player });
-    return res({ token: t.token, topics, expiresAt: t.exp * 1000 });
+    if (game === "big2") {
+      if (!(await isSeatInPerson(roomId, playerId as string, body.seatKey))) return forbidden();
+      const room = await loadRoomState(roomId);
+      if (!room) return res({ error: "room_not_found" }, 404); // 剛好在這時關房
+      return ticket(`big2:${playerId}`, [`big2-${room.code}`], TICKET_TTL_SEC.player);
+    }
+
+    const user = await getAuthUser(request);
+    if (!user) return res({ error: "not_logged_in" }, 401);
+    const room = await loadGameRoom(game, roomId);
+    if (!room) return res({ error: "room_not_found" }, 404);
+
+    if (asSpectator) {
+      if (user.isGuest) return forbidden(); // 遊客不能申請觀戰（spectatorUser），也不會有 approved
+      const target = body.target as string;
+      const ok = (await loadRoomSpectate(room.id)).some((r) => r.spectatorId === user.id && r.targetPlayerId === target && r.status === "approved");
+      if (!ok) return forbidden();
+      return ticket(user.id, [room.publicChannel, spectatorChannelName(room.code, room.id, user.id)], TICKET_TTL_SEC.spectator);
+    }
+
+    const pid = playerId as string;
+    if ((await room.seatOwner(pid)) !== user.id) return forbidden();
+    return ticket(user.id, [room.publicChannel, room.seatChannel(pid, user.id)], TICKET_TTL_SEC.player);
   } catch (err) {
     // 沒設密鑰、資料庫失敗：不簽票，只記原因（不含密鑰），回 500
     console.error("[realtime/ticket]", err instanceof Error ? err.message : err);
