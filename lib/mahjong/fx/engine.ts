@@ -775,13 +775,22 @@ function snd(run: Run, n: SoundKey, rate = 1, vol = 0.8, delay = 0) {
 // ---------------- 6 種特效（尺寸、秒數、音效照定案規格） ----------------
 type Ctx = { run: Run; A: Pt; B: Pt; view: FxView };
 
+/** 愛心的節奏（老闆 2026-12-07：叮聲要對上愛心到達）：每顆飛一樣久、照固定間隔發射，所以照順序、等間隔到達；
+ *  第 i 顆在 LOVE_FLY + i × LOVE_GAP 到達、響一聲 pluck（音高照順序往上爬），最後一顆之後 LOVE_CHIME 再接 chime。
+ *  發射聲只給第一顆到達前就發射的幾顆，前段發射聲和後段到達聲不疊在一起 */
+export const LOVE_N = 9, LOVE_FLY = 500, LOVE_GAP = 80, LOVE_CHIME = 80;
+export const lovePluckAt = (i: number) => LOVE_FLY + i * LOVE_GAP;
+export const lovePluckRate = (i: number) => 1 + i * 0.07;
+
 async function stream(c: Ctx, love: boolean) {
   const { run, A, B } = c;
   const me = c.view === "victim";
   if (me) vignette(run, love ? "rgba(255,80,150,.38)" : "rgba(255,200,60,.32)", 1700);
-  const n = love ? 9 : 10, baseW = z(love ? 46 : 62);
+  const n = love ? LOVE_N : 10, baseW = z(love ? 46 : 62);
   const hits: Promise<unknown>[] = [];
+  const t0 = performance.now(); // 愛心：發射、叮聲都從這裡算絕對時間，計時器誤差不會一顆一顆累積
   for (let i = 0; i < n; i++) {
+    if (love && i > 0) await run.wait(Math.max(0, t0 + i * LOVE_GAP - performance.now()));
     if (run.aborted) return;
     const k: ImgKey = love ? "heart" : i % 2 ? "billB" : "billA";
     const w = baseW * rand(0.85, 1.15), h = love ? w * 0.88 : w * 0.45;
@@ -789,13 +798,16 @@ async function stream(c: Ctx, love: boolean) {
     el.style.opacity = "1";
     const a = { x: A.x + rand(-8, 8), y: A.y + rand(-6, 6) }, b = { x: B.x + rand(-14, 14), y: B.y + rand(-10, 10) };
     const opt = love
-      ? { dur: rand(480, 560), bend: rand(-90, 90), spin: rand(-25, 25), s0: 0.45, s1: 1.05, w, h, ease: "cubic-bezier(.3,.1,.4,1)" }
+      ? { dur: LOVE_FLY, bend: rand(-90, 90), spin: rand(-25, 25), s0: 0.45, s1: 1.05, w, h, ease: "cubic-bezier(.3,.1,.4,1)" }
       : { dur: rand(300, 360), bend: rand(-40, 40), spin: rand(-540, 540), s0: 0.6, s1: 1, w, h, ease: "cubic-bezier(.5,0,.7,1)" };
-    snd(run, love ? "heart-tick" : "bill-swish", love ? 1.4 + i * 0.05 : rand(1.1, 1.4), love ? 0.18 : 0.25);
+    if (love) {
+      if (i * LOVE_GAP < LOVE_FLY - LOVE_GAP / 2) snd(run, "heart-tick", 1.4 + i * 0.05, 0.18);
+      // 到達那一聲排在音訊時鐘上（同拍手）：不受計時器、動畫結束事件的延遲影響，間隔一樣、順序不會顛倒
+      snd(run, i % 2 ? "heart-pluck2" : "heart-pluck1", lovePluckRate(i), 0.55, Math.max(0, t0 + lovePluckAt(i) - performance.now()));
+    } else snd(run, "bill-swish", rand(1.1, 1.4), 0.25);
     hits.push(flyPath(run, el, a, b, opt).then(() => {
       if (run.aborted) return;
       if (love) {
-        snd(run, i % 2 ? "heart-pluck2" : "heart-pluck1", 1 + i * 0.07, 0.55);
         burst(run, "star6", b, 46, "radial-gradient(circle,#fff,#ff8fb8 55%,#ff3d7f)");
         anim(run, el, [{ transform: T(b.x, b.y, 1.05, 0, w, h), opacity: 1 }, { transform: T(b.x, b.y - 18, 1.5, 0, w, h), opacity: 0 }], { duration: 320, easing: "ease-out" });
       } else {
@@ -811,12 +823,12 @@ async function stream(c: Ctx, love: boolean) {
       if (i === 0) glow(run, B.el, love ? "mjfx-glow-love" : "mjfx-glow-cash", 1500);
       if (!love && i % 3 === 0) shake(run, B.el, "mjfx-shk-s");
     }));
-    await run.wait(love ? 70 : 110); // 砸錢：鈔票間隔 55→110ms，整段加長約 0.5 秒（老闆 2026-10-20）
+    if (!love) await run.wait(110); // 砸錢：鈔票間隔 55→110ms，整段加長約 0.5 秒（老闆 2026-10-20）
   }
-  await hits[hits.length - 1];
+  if (love) await Promise.all(hits); else await hits[hits.length - 1];
   if (run.aborted) return;
   if (love) {
-    snd(run, "heart-chime", 1, 0.6);
+    snd(run, "heart-chime", 1, 0.6, Math.max(0, t0 + lovePluckAt(n - 1) + LOVE_CHIME - performance.now()));
     const bw = z(96), bh = z(84), big = mk(run, "heart", bw);
     anim(run, big, [
       { transform: T(B.x, B.y - z(4), 0.2, 0, bw, bh), opacity: 0 }, { transform: T(B.x, B.y - z(8), 1.35, 0, bw, bh), opacity: 1, offset: 0.3 },
