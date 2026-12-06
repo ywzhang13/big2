@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import { tileKey, sortTiles } from "@/lib/mahjong/tiles";
 import type { Tile } from "@/lib/mahjong/tiles";
 import { FlowerTracker, gameKeyOf } from "@/lib/mahjong/flowerTracker";
@@ -1001,11 +1001,55 @@ export function useMahjong(
       });
   }, [noteFlowers, holdFor, onHeld]);
 
+  // 方案 B 卡 M3：先拿通行票（房間公開頻道＋自己的座位頻道，10 分鐘），拿到才訂閱私人頻道；拿不到就靠保險輪詢（斷線時每 5 秒）。
+  // rtGen：0＝還沒有票（或被收回），拿到票、換新票要重開頻道就 +1，下面兩個訂閱 effect 跟著重開
+  const [rtGen, setRtGen] = useState(0);
+  useEffect(() => {
+    if (!roomId || !myId || !playerName) return;
+    const rt = getRealtimeClient();
+    const sync = syncRef.current;
+    let disposed = false;
+    // 換票被拒（403／410）：頻道已退訂，問一次伺服器這間房還在不在。還在（200、版本不比看過的舊）或已經不在房裡（403）→ 照「被房主踢」回大廳；
+    // 房間沒了（404／410）→ 交給 fetchState 照原本的關房處理；回舊版本、5xx、網路斷不算數，每次保險輪詢檢查（2.5 秒）再問
+    let revokePending = false, probing = false;
+    const probeRevoked = async () => {
+      if (probing || !revokePending || disposed) return;
+      probing = true;
+      try {
+        const r = await fetch(`/api/mahjong/state?roomId=${roomId}&playerId=${myId}`, { headers: await authHeaders() });
+        if (disposed || !revokePending) return;
+        if (r.status === 404 || r.status === 410) { revokePending = false; void fetchStateRef.current?.(roomId); return; }
+        const body = r.status === 200 ? ((await r.json()) as { gameState?: { stateVersion?: unknown } | null }) : null;
+        if (disposed || !revokePending) return;
+        if (r.status === 403 || (body && !sync.isStale(body.gameState?.stateVersion))) {
+          revokePending = false;
+          setKickEvent({ seq: ++kickSeqRef.current, self: true, name: "" });
+        }
+      } catch {
+        // 網路錯誤：下一輪再問
+      } finally {
+        probing = false;
+      }
+    };
+    rt.joinRoom({ game: "mahjong", roomId, playerId: myId }, {
+      onRevoked: () => { if (disposed) return; setRtGen(0); revokePending = true; void probeRevoked(); },
+      // 票過期或頻道被關掉、已換好新票：舊頻道物件不能再訂閱，重開
+      onResubscribe: () => { if (!disposed) setRtGen((n) => n + 1); },
+    }).then(() => { if (!disposed) setRtGen((n) => n + 1); }, (err) => console.warn("[mj] realtime ticket failed:", err));
+    const poll = setInterval(() => { if (revokePending) void probeRevoked(); }, POLL_TICK_MS);
+    return () => {
+      disposed = true;
+      clearInterval(poll);
+      rt.leaveRoom(); // 不再換票
+      setRtGen(0);
+    };
+  }, [roomId, myId, playerName]);
+
   // 登入房：另外訂閱本人的座位頻道（房間頻道照舊訂閱）
   useEffect(() => {
-    if (!privateChannel || !playerName) return;
-    const supabase = getSupabase();
-    const ch = supabase.channel(privateChannel);
+    if (!privateChannel || !playerName || rtGen === 0) return;
+    const rt = getRealtimeClient();
+    const ch = rt.channel(privateChannel);
     // 座位頻道名稱是 mj-<房號>-p-<雜湊>（lib/mahjong/access.ts privateChannelName）
     bindPrivateEvents(ch, myId, /^mj-(.+?)-p-/.exec(privateChannel)?.[1] ?? "");
     const sync = syncRef.current;
@@ -1016,18 +1060,54 @@ export function useMahjong(
     });
     return () => {
       sync.removeChannel("private");
-      supabase.removeChannel(ch);
+      rt.removeChannel(ch);
     };
-  }, [privateChannel, playerName, myId, bindPrivateEvents, fetchState]);
+  }, [privateChannel, playerName, myId, bindPrivateEvents, fetchState, rtGen]);
 
-  // Subscribe to Supabase Realtime
+  // 換房間：版本號從這間房重新算；保險輪詢、網路恢復、回前景補抓也在這裡（不等票：沒票時靠它每 5 秒補）。
+  // 審伯必修：座位編號不是跨房間的唯一值，換房後舊房間留下的揭露記號如果不清掉，新房間剛好同一個座位打牌時會被誤套用（見跨房測試）
   useEffect(() => {
     if (!playerName || !roomCode || !myId) return;
+    const sync = syncRef.current;
+    sync.resetVersion();
+    // 保險輪詢（省量 2026-11-01）：牌局靠即時推播更新。即時連線正常時，25 秒沒拿過完整狀態才補抓一次；
+    // 連線斷了、還沒重連上時照舊每 5 秒；分頁在背景時不抓（回前景由下面的 onResume 馬上抓）
+    const pollTimer = setInterval(() => {
+      const rid = roomIdRef.current;
+      if (!rid || closedRef.current) return;
+      if (sync.due(Date.now(), document.hidden)) fetchState(rid);
+    }, POLL_TICK_MS);
+    // 網路恢復：馬上補抓，不等即時連線重連或下一次輪詢
+    const onOnline = () => {
+      const rid = roomIdRef.current;
+      if (document.hidden || !rid || closedRef.current) return;
+      fetchState(rid);
+    };
+    window.addEventListener("online", onOnline);
+    // iPhone 主畫面 App／Safari 從背景回來：計時器和即時連線可能停過，馬上重抓一次，不等下一輪輪詢（最多 5 秒）
+    const onResume = () => {
+      const rid = roomIdRef.current;
+      if (document.hidden || !rid || closedRef.current) return;
+      if (!stateGateRef.current.allowResume(Date.now())) return; // visibilitychange＋pageshow 連發：只抓一次
+      fetchState(rid);
+    };
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("pageshow", onResume);
+    return () => {
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("pageshow", onResume);
+      window.removeEventListener("online", onOnline);
+      clearInterval(pollTimer);
+      pendingEyeRevealSeatRef.current = null;
+    };
+  }, [roomCode, playerName, myId, fetchState]);
 
-    const supabase = getSupabase();
-    const channel = supabase.channel(`mj-${roomCode}`, {
-      config: { broadcast: { self: true } },
-    });
+  // Subscribe to Supabase Realtime（方案 B 卡 M3：拿到票才訂閱，房間頻道一樣是 mj-<房號>）
+  useEffect(() => {
+    if (!playerName || !roomCode || !myId || rtGen === 0) return;
+
+    const rt = getRealtimeClient();
+    const channel = rt.channel(`mj-${roomCode}`);
 
     // --- mj_spectators (public)：有人同意、拒絕或收回觀戰（老柯對接格式 5.2）：名牌旁的人數、觀戰管理清單都要更新 ---
     channel.on("broadcast", { event: "mj_spectators" }, ({ payload }) => {
@@ -1648,7 +1728,6 @@ export function useMahjong(
     });
 
     const sync = syncRef.current;
-    sync.resetVersion(); // 換房間：版本號從這間房重新算
     channel.subscribe((status) => {
       sync.setChannel("room", status === "SUBSCRIBED");
       if (status === "SUBSCRIBED") {
@@ -1663,44 +1742,13 @@ export function useMahjong(
 
     channelRef.current = channel;
 
-    // 保險輪詢（省量 2026-11-01）：牌局靠即時推播更新。即時連線正常時，25 秒沒拿過完整狀態才補抓一次；
-    // 連線斷了、還沒重連上時照舊每 5 秒；分頁在背景時不抓（回前景由下面的 onResume 馬上抓）
-    const pollTimer = setInterval(() => {
-      const rid = roomIdRef.current;
-      if (!rid || closedRef.current) return;
-      if (sync.due(Date.now(), document.hidden)) fetchState(rid);
-    }, POLL_TICK_MS);
-    // 網路恢復：馬上補抓，不等即時連線重連或下一次輪詢
-    const onOnline = () => {
-      const rid = roomIdRef.current;
-      if (document.hidden || !rid || closedRef.current) return;
-      fetchState(rid);
-    };
-    window.addEventListener("online", onOnline);
-    // iPhone 主畫面 App／Safari 從背景回來：計時器和即時連線可能停過，馬上重抓一次，不等下一輪輪詢（最多 5 秒）
-    const onResume = () => {
-      const rid = roomIdRef.current;
-      if (document.hidden || !rid || closedRef.current) return;
-      if (!stateGateRef.current.allowResume(Date.now())) return; // visibilitychange＋pageshow 連發：只抓一次
-      fetchState(rid);
-    };
-    document.addEventListener("visibilitychange", onResume);
-    window.addEventListener("pageshow", onResume);
 
     return () => {
-      document.removeEventListener("visibilitychange", onResume);
-      window.removeEventListener("pageshow", onResume);
-      window.removeEventListener("online", onOnline);
       sync.removeChannel("room");
-      clearInterval(pollTimer);
-      supabase.removeChannel(channel);
+      rt.removeChannel(channel);
       channelRef.current = null;
-      // 審伯必修：這個 effect 在換房（roomCode 變了）時會重跑，不是整個元件卸載重建；座位編號不是跨房間
-      // 的唯一值，換房後舊房間留下的揭露記號如果不清掉，新房間剛好同一個座位打牌時會被誤套用（見下面
-      // 新增的跨房測試）
-      pendingEyeRevealSeatRef.current = null;
     };
-  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace]);
+  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace, rtGen]);
 
   const isHost = state.hostId === myId || (state.hostId === "" && state.mySeat === 0);
 

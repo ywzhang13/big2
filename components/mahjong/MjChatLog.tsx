@@ -7,7 +7,7 @@
 //     收到的 mj_chat、mj_effect 交給 chatClient／fx 模組（泡泡、動畫照常），清單由上面兩條自動補上
 // 牌局核心（hooks/useMahjong.ts）不用改。
 import { useEffect, useState } from "react";
-import { getSupabase } from "@/lib/supabase";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 import { receiveChat, setChatOpen, subscribeChat, subscribeChatRoomClosed, toggleLogVoice, useChatState, type ChatMessage as LiveChat } from "@/lib/mahjong/chatClient";
 import { FX_LABEL } from "@/lib/mahjong/fx/engine";
@@ -29,9 +29,10 @@ async function fetchHistory(roomId: string): Promise<Hist> {
 }
 
 /** 這一場的聊天清單：key＝帳號｜房間｜玩家（換了就清空），me＝自己的 playerId（觀戰 null）。
+ *  rtGen：觀戰頁的通行票世代（方案 B 卡 M3；0＝還沒有票，拿到、換新票就變），觀戰頻道等有票才訂閱、換票後重開。
  *  回傳 retry（讀不到歷史時「重試」） */
-export function useMjChatFeed({ account, roomId, roomCode, me, spectator }: {
-  account: string; roomId: string; roomCode: string; me: string | null; spectator?: boolean;
+export function useMjChatFeed({ account, roomId, roomCode, me, spectator, rtGen = 0 }: {
+  account: string; roomId: string; roomCode: string; me: string | null; spectator?: boolean; rtGen?: number;
 }): () => void {
   const key = account && roomId ? `${account}|${roomId}|${me ?? "*spectator"}` : null;
   const [tick, setTick] = useState(0);
@@ -63,14 +64,14 @@ export function useMjChatFeed({ account, roomId, roomCode, me, spectator }: {
 
   // 觀戰頻道：即時的聊天、互動（payload.playerId 是 "*spectators"，不用看）
   useEffect(() => {
-    if (!spectator || !spxChannel || !roomCode) return;
-    const supabase = getSupabase();
-    const ch = supabase.channel(spxChannel);
+    if (!spectator || !spxChannel || !roomCode || rtGen === 0) return;
+    const rt = getRealtimeClient();
+    const ch = rt.channel(spxChannel);
     ch.on("broadcast", { event: "mj_chat" }, ({ payload }) => onSpectatorEvent("mj_chat", payload, roomCode));
     ch.on("broadcast", { event: "mj_effect" }, ({ payload }) => onSpectatorEvent("mj_effect", payload, roomCode));
     ch.subscribe();
-    return () => { void supabase.removeChannel(ch); };
-  }, [spectator, spxChannel, roomCode]);
+    return () => { rt.removeChannel(ch); };
+  }, [spectator, spxChannel, roomCode, rtGen]);
 
   return () => setTick((t) => t + 1);
 }

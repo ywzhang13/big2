@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Tile } from "@/lib/mahjong/tiles";
 import type { MjHandReveal } from "@/hooks/useMahjong";
 import type { WinFx } from "@/lib/mahjong/gameState";
-import { getSupabase } from "@/lib/supabase";
+import { getRealtimeClient } from "@/lib/realtime/client";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
 import { useMjAuth } from "@/hooks/useMjAuth";
@@ -170,6 +170,8 @@ export default function MahjongWatchPage() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; assertive?: boolean } | null>(null);
   const [viewSeat, setViewSeat] = useState<number | null>(null);
+  // 通行票（方案 B 卡 M3）：0＝還沒有票（或被收回、房間已關），拿到票、換新票重開頻道就 +1；聊天紀錄的觀戰頻道跟著重開
+  const [rtGen, setRtGen] = useState(0);
   const [view, setView] = useState<SpectateView | null>(null);
   // 觀戰者畫面也要看到別家補花亮正面（老闆 2026-11-07：和玩家自己、別家視角一致）：記每家已經看過的花牌 id，
   // mj_draw 多出來的就是這次補到的，key 一樣用遞增序號（不用跟玩家那邊共用 flowerTrackerRef，觀戰是獨立的畫面）
@@ -219,7 +221,7 @@ export default function MahjongWatchPage() {
   // 本場聊天、互動：開始觀戰才讀歷史、訂閱觀戰頻道；離開觀戰清空
   const account = auth.status === "in" ? auth.user?.id ?? "" : "";
   const chatRoomId = viewSeat != null && room ? room.roomId : "";
-  const chatRetry = useMjChatFeed({ account, roomId: chatRoomId, roomCode: room?.code ?? "", me: null, spectator: true });
+  const chatRetry = useMjChatFeed({ account, roomId: chatRoomId, roomCode: room?.code ?? "", me: null, spectator: true, rtGen });
   const targets = room?.players ?? [];
   useTick(!!room);
 
@@ -327,6 +329,8 @@ export default function MahjongWatchPage() {
         }
         setView(v); setSlow(false); clearTimeout(slowT);
       } else if (r.status === 403 || r.status === 404 || r.status === 410) {
+        // 被收回、房間已關：不再換票、頻道退掉（關房後伺服器不收聊天和互動，也沒有事件要聽；最後一局不用像十三支那樣先補換票）
+        stopRt();
         // 審伯複審必修①：這裡是「不退出」的分支（最後一局已經看過結算），不能跟著把 alive 設成 false——
         // alive=false 會連帶讓 stagedEyeReveal 排的 1800ms 延後結算的 setView 也被擋下來，結算永遠不會出現。
         // 這個分支只代表「房間已刪、但畫面要留著」，effect 本身沒有要卸載，alive 維持 true
@@ -401,9 +405,16 @@ export default function MahjongWatchPage() {
     const onBack = () => { if (!document.hidden) void pull(); };
     document.addEventListener("visibilitychange", onBack);
     window.addEventListener("online", onBack);
-    const supabase = getSupabase();
-    const ch = supabase.channel(`mj-${room.code}`);
-    ch.on("broadcast", { event: "*" }, (msg) => {
+    // 先拿觀戰者的通行票（公開頻道＋自己的觀戰頻道，3 分鐘），拿到才訂閱私人頻道；拿不到就靠保險輪詢（斷線時每 5 秒）
+    const rt = getRealtimeClient();
+    let ch: ReturnType<typeof rt.channel> | null = null;
+    const close = () => { const c = ch; ch = null; sync.setChannel("room", false); if (c) rt.removeChannel(c); };
+    let rtStopped = false;
+    function stopRt() { if (rtStopped) return; rtStopped = true; close(); rt.leaveRoom(); setRtGen(0); }
+    const open = () => {
+    const c = rt.channel(`mj-${room.code}`);
+    ch = c;
+    c.on("broadcast", { event: "*" }, (msg) => {
       if (msg.event === "mj_draw") {
         // 和玩家自己畫面上同一條公式（hooks/useMahjong.ts 的 mj_draw 處理）：那家正在眼牌、或剛好補到花，
         // 就晚一點才去拿最新狀態，觀戰者才不會比本人還早看到摸牌結果
@@ -466,16 +477,24 @@ export default function MahjongWatchPage() {
       // 有人同意、拒絕、收回：抽屜裡四位的狀態也更新
       if (msg.event === "mj_spectators") void lookupRoom(room.code).then((rr) => { if (alive && rr.ok) setRoom(rr.data); });
     });
-    ch.subscribe((status) => {
+    c.subscribe((status) => {
+      if (c !== ch) return; // 已經換掉、退掉的舊頻道
       sync.setChannel("room", status === "SUBSCRIBED");
       if (status !== "SUBSCRIBED") return;
       if (subscribedOnce) void pull(); // 斷線重連後再訂閱上：中間的事件收不到，補拿一次（第一次訂閱上時已經拿過）
       subscribedOnce = true;
     });
+    };
+    rt.joinRoom({ game: "mahjong", roomId: room.roomId, as: "spectator", target: target.playerId }, {
+      // 換票被拒（403／410）：頻道已退訂，讀一次視角交給原本的判斷（403＝被收回；還看得到就留在畫面上、只靠輪詢）
+      onRevoked: () => { if (!alive) return; close(); setRtGen(0); void pull(); },
+      // 票過期或頻道被關掉、已換好新票：舊頻道物件不能再訂閱，重開（觀戰頻道跟著 rtGen 重開）
+      onResubscribe: () => { if (!alive || rtStopped) return; close(); open(); setRtGen((n) => n + 1); },
+    }).then(() => { if (alive && !rtStopped) { open(); setRtGen((n) => n + 1); } }, (err) => console.warn("[mj] realtime ticket failed:", err));
     return () => {
       alive = false; clearInterval(poll); clearTimeout(slowT); if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onBack); window.removeEventListener("online", onBack);
-      supabase.removeChannel(ch);
+      stopRt();
     };
     // 換視角才重訂（room 每次更新都是新物件，只看 roomId／code）
     // eslint-disable-next-line react-hooks/exhaustive-deps
