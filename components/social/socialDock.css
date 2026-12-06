@@ -21,7 +21,9 @@
 /* 理牌畫面：每則前面一個 22px 的頭像字（名字第一個字） */
 .mjc-b.who { display: flex; align-items: center; gap: 6px; padding-left: 6px; }
 .mjc-b.who i { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.12); border: 1px solid rgba(201,169,110,.6);
-  font: 700 11px/20px sans-serif; font-style: normal; text-align: center; color: #f0d68a; }
+  font: 700 11px/20px sans-serif; font-style: normal; text-align: center; color: #f0d68a;
+  position: relative; overflow: hidden; }
+.mjc-b.who i img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 50%; object-fit: cover; } /* LINE 大頭照蓋在字上面 */
 
 /* 輸入面板（放在聊天室下方那一格）：快捷短語一列平分、輸入框＋送出一列。內距 8/10、列間 6 */
 .scb .sc-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: rgba(8,27,47,.6); }

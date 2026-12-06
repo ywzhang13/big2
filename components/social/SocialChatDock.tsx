@@ -40,7 +40,7 @@ const ChatIcon = ({ size }: { size: number }) => (
   </svg>
 );
 
-export default function SocialChatDock({ canSend, guest = false, desk, layout, bubbles = true, oneStack = false, initials, mySeat, phase }: {
+export default function SocialChatDock({ canSend, guest = false, desk, layout, bubbles = true, oneStack = false, initials, avatars, mySeat, phase }: {
   /** LINE 登入、已入座才能發；訪客只看得到清單 */
   canSend: boolean;
   guest?: boolean;
@@ -52,6 +52,8 @@ export default function SocialChatDock({ canSend, guest = false, desk, layout, b
   oneStack?: boolean;
   /** 頭像字（座位 → 名字第一個字）；oneStack 時用 */
   initials?: Record<number, string>;
+  /** 理牌泡泡頭像的 LINE 大頭照（座位 → 網址；沒有就是 null，照舊顯示名字第一個字）。只有十三支理牌傳 */
+  avatars?: Record<number, string | null>;
   /** 自己的座位：聊天室開著時自己的泡泡不顯示 */
   mySeat: number;
   /** 測試、驗收用：data-social-phase */
@@ -134,7 +136,7 @@ export default function SocialChatDock({ canSend, guest = false, desk, layout, b
             const who = oneStack ? initials?.[b.seat] ?? Array.from(b.name)[0] ?? "" : null;
             return (
               <div key={b.id} className={`mjc-b t${who !== null ? " who" : ""}${out ? " out" : ""}`} data-chat-bubble="text" data-chat-seat={b.seat}>
-                {who !== null && <i aria-hidden>{who}</i>}{b.text}
+                {who !== null && <ChatWho who={who} avatar={avatars?.[b.seat] ?? null} />}{b.text}
               </div>
             );
           })}
@@ -154,6 +156,16 @@ export default function SocialChatDock({ canSend, guest = false, desk, layout, b
       />
       {open && canSend && slot?.isConnected && createPortal(<ChatPanel desk={desk} />, slot)}
     </>
+  );
+}
+
+/** 泡泡前面的頭像：名字第一個字墊底，有 LINE 大頭照就蓋在上面；載不到就藏起來露出字（同 GamePlate 名牌的做法，不出現破圖） */
+export function ChatWho({ who, avatar }: { who: string; avatar: string | null }) {
+  return (
+    <i aria-hidden>{who}{avatar && (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={avatar} alt="" draggable={false} referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+    )}</i>
   );
 }
 

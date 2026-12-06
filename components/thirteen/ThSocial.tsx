@@ -3,7 +3,7 @@
 //   phase：
 //   聊天鈕：三款共用的右下圓鈕（components/social/chatFab.css；小宜〈三款遊戲 iPhone UI 修正規格 v1〉P2、A3），三個階段同一個位置，這裡不再量
 //   ・table（等其他人、亮牌）：聊天室右緣貼右家牌列左緣 −8、下緣在聊天鈕上面 8、往上到 ≡ 鈕下方（規格 P3，不再蓋左家）；泡泡貼四家名牌（§3）；點名牌丟道具，還在理牌的人只出「理牌中」
-//   ・arrange（理牌）：聊天室右緣貼右欄；泡泡疊在聊天鈕上方、帶頭像字；不能丟、不播收到的特效
+//   ・arrange（理牌）：聊天室右緣貼右欄；泡泡疊在聊天鈕上方、帶頭像（LINE 大頭照，沒有就名字第一個字）；不能丟、不播收到的特效
 //   ・result（本局結算）：聊天室右緣對齊聊天鈕右緣；按「查看牌桌」時照牌桌的位置；不顯示泡泡、不能丟、特效層清空
 //   hold：全壘打、場內全壘打播放中，收到的互動先排著，播完照順序補播；牌型大字、打槍時不等
 // 即時事件：伺服器把 mj_chat、mj_effect 送到自己的座位頻道（join.channel，useThirteenRoom 已經訂閱那個頻道收 th_ 事件）。
@@ -155,7 +155,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   /** 觀戰者：看得到聊天、泡泡、互動特效，不能發、不能丟（join 的 playerId 是 "*spectators"、channel 是自己的觀戰頻道、seat 是被看那位的座位） */
   watching?: boolean;
   /** 四家（submitted＝已送出三墩；還在理牌的人不能丟） */
-  players: { id: string; name: string; seat: number; submitted: boolean }[];
+  players: { id: string; name: string; seat: number; submitted: boolean; avatarUrl?: string | null }[];
   /** 換局就收起選單（第幾局） */
   hand: number;
   /** 已經在亮牌：沒有人在理牌了 */
@@ -188,6 +188,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
     stackCeil: () => (phase === "arrange" ? rectOf(".th-btn-submit")?.bottom ?? null : null),
   };
   const initials = Object.fromEntries(players.map((p) => [p.seat, Array.from(p.name)[0] ?? ""]));
+  const avatars = Object.fromEntries(players.map((p) => [p.seat, p.avatarUrl ?? null])); // 理牌泡泡頭像用名牌同一張 LINE 大頭照（老闆 12-06）
 
   const keyOf = useCallback((seat: number) => plateKey(seat, mySeat), [mySeat]);
   const placement = useCallback((seat: number) => menuPlacement(plateKey(seat, mySeat)), [mySeat]);
@@ -200,7 +201,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   return (
     <>
       {chat && <SocialChatDock canSend={!guest && !watching} guest={guest} desk={desk} layout={layout} bubbles={phase !== "result"} oneStack={phase === "arrange"}
-        initials={initials} mySeat={mySeat} phase={phase} />}
+        initials={initials} avatars={avatars} mySeat={mySeat} phase={phase} />}
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
         <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && canToss && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
