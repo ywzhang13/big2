@@ -32,6 +32,7 @@ import { isZimoFxNew } from "@/lib/mahjong/winShow";
 import { notchSideOf, currentAngle } from "@/lib/mahjong/notchSide";
 import { setBgWarmPaused } from "@/components/mahjong/FxBgWarm";
 import { useWinShow, WinShowLayer } from "@/hooks/useWinShow";
+import { prefetchBigWin8Next, stopBigWin8Prefetch } from "@/components/mahjong/BigWin8Fx";
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import { useTableSounds, useTableVoice } from "@/hooks/useTableSounds";
@@ -691,6 +692,13 @@ function RoomView({
   const bgWarmPause = state.status === "playing" || !!winShowLive || (!!winShowKey && !bigWinPlayed(winShowKey));
   useEffect(() => { setBgWarmPaused(bgWarmPause); }, [bgWarmPause]);
   useEffect(() => () => setBgWarmPaused(false), []);
+  // 大牌圖背景慢慢載（阿妍〈預先載入素材〉卡 E）：只在結算畫面（胡牌演出播完）載一種；開始打下一局、離房、換房就停（components/mahjong/BigWin8Fx.tsx）
+  const bigWinBgOk = state.status === "finished" && !bgWarmPause;
+  useEffect(() => {
+    if (!bigWinBgOk) return;
+    prefetchBigWin8Next();
+    return stopBigWin8Prefetch;
+  }, [bigWinBgOk, roomId]);
   const meteorInRoom = state.players.some((p) => p.winFx === "meteor") || showWinner?.winFx === "meteor";
   useEffect(() => { if (meteorInRoom) prefetchMeteorFx(); }, [meteorInRoom]);
   // 自摸特效庫的新特效：房間裡有人選了哪一種，就先載那一種（和隕石一樣；一般牌局沒人有，不下載）

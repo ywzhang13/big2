@@ -27,7 +27,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 import MjTile from "@/components/mahjong/MjTile";
 import { disposeAnim, isTouchDevice } from "./fxParts";
 import { playBigWin8Sound, preloadBigWin8Sound } from "@/lib/mahjong/fx/engine";
-import { BIG_WIN16_FONT_RANGE, BIG_WIN_LIGU_FONT_RANGE, BIG_WIN8, BIG_WIN8_DIR, bigWin8Files, type BigWin8Theme } from "@/lib/mahjong/bigWin";
+import { BIG_WIN16_FONT_RANGE, BIG_WIN_LIGU_FONT_RANGE, BIG_WIN8, BIG_WIN8_DIR, BIG_WIN_ORDER, bigWin8Files, type BigWin8Theme } from "@/lib/mahjong/bigWin";
 import type { Tile, TileSuit } from "@/lib/mahjong/tiles";
 import { holdStageForSegment, stepPlay, warmImg, type WarmMode } from "./fxWarmUp";
 import "./bigWin8.css";
@@ -44,6 +44,7 @@ let font16Ready: Promise<boolean> | null = null; // 16 台多用到的「天胡�
 let fontLiguReady: Promise<boolean> | null = null; // 嚦咕嚦咕多用到的「嚦咕」兩個字，做法同上
 export function preloadBigWin8(theme: BigWin8Theme): Promise<boolean> {
   if (!ready.has(theme)) {
+    stopBigWin8Prefetch(); // 真的胡了這一種：背景慢慢載的讓路（阿妍〈預先載入素材〉卡 E）
     const f = bigWin8Files(theme, device());
     const imgs: HTMLImageElement[] = [];
     keep.set(theme, imgs);
@@ -57,6 +58,44 @@ export function preloadBigWin8(theme: BigWin8Theme): Promise<boolean> {
     ]).then((ok) => ok.every(Boolean)));
   }
   return ready.get(theme)!;
+}
+
+// ---------------- 背景慢慢載（阿妍〈預先載入素材〉卡 E，老馬 2026-12-06） ----------------
+// 每局結算時（app/mahjong/page.tsx）下載一種還沒載過的大牌：圖、專屬音效、牌型名字型，一次一個檔、低優先（八台 0.3～0.6MB、16 台最多約 1.3MB）。
+// 只 fetch 進瀏覽器的 HTTP 快取：不建 Image、不解碼、不放進 DOM 或 canvas（iPhone 曾因預熱閃退，見 FxBgWarmRoot.tsx），
+// 真的胡了那一種時 preloadBigWin8 再從快取解碼。打牌中、離房、換房（頁面呼叫 stopBigWin8Prefetch）、真的胡了（preloadBigWin8）就中止；
+// 載完的記下來不再載，中止的下次結算重新載那一種
+/** 背景載的順序：大牌（八台）比頂級（16 台）常見，先載；同一級照 BIG_WIN_ORDER */
+export const BIG_WIN8_BG_ORDER: BigWin8Theme[] = [...BIG_WIN_ORDER.filter((d) => d.tier === "big"), ...BIG_WIN_ORDER.filter((d) => d.tier === "top")].map((d) => d.theme);
+const bgDone = new Set<BigWin8Theme>();
+let bgRun: AbortController | null = null;
+/** 結算時叫：開始背景下載下一種（已經在載、全部載過就不動）。回傳這次開始載的那一種（測試用） */
+export function prefetchBigWin8Next(): BigWin8Theme | null {
+  if (bgRun) return null;
+  const theme = BIG_WIN8_BG_ORDER.find((t) => !bgDone.has(t) && !ready.has(t));
+  if (!theme) return null;
+  const f = bigWin8Files(theme, device());
+  const urls = [...f.art, f.sfx, f.font, ...(f.font16 ? [f.font16] : []), ...(f.fontLigu ? [f.fontLigu] : [])];
+  const ctl = new AbortController();
+  bgRun = ctl;
+  void (async () => {
+    try {
+      for (const url of urls) {
+        const r = await fetch(url, { signal: ctl.signal, priority: "low" });
+        if (!r.ok) return;
+        await r.arrayBuffer(); // 讀完才算進快取；只是位元組，不解碼
+      }
+      bgDone.add(theme);
+    } catch { /* 中止或網路錯誤：下次結算再載 */ } finally {
+      if (bgRun === ctl) bgRun = null;
+    }
+  })();
+  return theme;
+}
+/** 停掉背景下載（打牌開始、離房、換房、真的胡了）：還沒下載的檔不再下載，正在下載的取消 */
+export function stopBigWin8Prefetch(): void {
+  bgRun?.abort();
+  bgRun = null;
 }
 
 let nid = 7000;
