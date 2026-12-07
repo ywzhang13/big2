@@ -1,12 +1,15 @@
 {
  "/fonts/noto-sans-tc/zimo-black.woff2": "61c632fcd60aec52",
- "/mahjong-fx/LICENSE-2026-12-07-fx2.txt": "edfabd82021155ad",
  "/mahjong-fx/egg-v2-a-hevc.mov": "ab9544c191394455",
  "/mahjong-fx/egg-v2-a-last.webp": "3ad35143cca75d67",
  "/mahjong-fx/egg-v2-a.webm": "29d765cd2cd95ae3",
  "/mahjong-fx/egg-v2-b-hevc.mov": "67386062799c4c49",
  "/mahjong-fx/egg-v2-b-last.webp": "8e885c388419d635",
  "/mahjong-fx/egg-v2-b.webm": "5860ffa19226f706",
+ "/mahjong-fx/egg-v4-a-hevc.mov": "ddd413e3d023817e",
+ "/mahjong-fx/egg-v4-b-hevc.mov": "4d9c4f9b03cb3996",
+ "/mahjong-fx/LICENSE-2026-12-07-fx2.txt": "edfabd82021155ad",
+ "/mahjong-fx/LICENSE-2026-12-07-fx4.txt": "1f2203335471ecb7",
  "/mahjong-fx/s/bigwin-g3.mp3": "3893e7bacaf6b242",
  "/mahjong-fx/s/bigwin-t2.mp3": "0a2c8bc8cd49c083",
  "/mahjong-fx/s/zimo-sakura-mobile.mp3": "5b64e6d7cb7cbc86",
@@ -57,7 +60,6 @@
  "/tiles/Sou7.svg": "9afdfc3cef41b301",
  "/tiles/Sou8.svg": "dccec0736c9855c6",
  "/tiles/Sou9.svg": "5a3369477214b72d",
- "/tiles/Ton.svg": "955eba50b3de787f",
  "/tiles/thirteen/card-front-club-10.v2.webp": "0c85028f2f70ec5f",
  "/tiles/thirteen/card-front-club-2.v2.webp": "90a1f764d730aa83",
  "/tiles/thirteen/card-front-club-3.v2.webp": "52ed3983b71c2c7d",
@@ -226,5 +228,6 @@
  "/tiles/thirteen/sfx/th-sfx-tonghuashun-r2-2.v1.mp3": "86f8635121a0faaf",
  "/tiles/thirteen/sfx/th-sfx-tonghuashun-r2-3.v1.mp3": "002977e5788204ba",
  "/tiles/thirteen/sfx/th-sfx-wulong-a.v1.mp3": "516394985bd5f9d9",
- "/tiles/thirteen/th-felt-suits.v1.webp": "7d75ca96c64dd8c0"
+ "/tiles/thirteen/th-felt-suits.v1.webp": "7d75ca96c64dd8c0",
+ "/tiles/Ton.svg": "955eba50b3de787f"
 }
