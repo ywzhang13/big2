@@ -57,7 +57,7 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
     history.replaceState(null, "", u);
   }, [view, ver]);
   return (
-    <main style={{ position: "fixed", inset: 0, background: "radial-gradient(ellipse at center,#1f6b4a,#0b3324 75%)", color: "#fff", overflow: "hidden", fontFamily: "system-ui,sans-serif" }}>
+    <main data-mj-shake style={{ position: "fixed", inset: 0, background: "radial-gradient(ellipse at center,#1f6b4a,#0b3324 75%)", color: "#fff", overflow: "hidden", fontFamily: "system-ui,sans-serif" }}>
       {PLATES.map((p) => (
         <div key={p.seat} data-fx-seat={p.seat} style={{ position: "absolute", ...p.style, padding: "8px 14px", borderRadius: 10, background: "rgba(0,0,0,.55)", border: "1px solid rgba(255,255,255,.25)", fontSize: 14, whiteSpace: "nowrap" }}>
           {p.name}

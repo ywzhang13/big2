@@ -1,9 +1,10 @@
 麻將互動特效素材：2026-12-07 補充的來源（丟雞蛋、砸錢）。LICENSE.txt 在長期快取清單裡、同檔名不能換內容，所以補在這個新檔；舊素材的來源照樣看 LICENSE.txt。
-（取代分支上沒上線過的 LICENSE-2026-12-07.txt、LICENSE-2026-12-07-cash.txt）
+（取代分支上沒上線過的 LICENSE-2026-12-07.txt、LICENSE-2026-12-07-cash.txt、LICENSE-2026-12-07-fx.txt）
 
 丟雞蛋新素材（2026-12-07）
 - egg-whole.webp：老闆自行以 AI 生成（2026-12-07），不需標註；小宜去背、裁切、轉透明 WebP（2026-12-07）
-- egg-splat.webm、egg-splat-hevc.mov：老闆自行以 AI 生成的影片（Gemini，2026-12-07），不需標註；小宜去背、取 2.4 秒、轉成帶透明的 WebM（VP9）和 HEVC（2026-12-07）
+- egg-v2-a.webm、egg-v2-a-hevc.mov、egg-v2-a-last.webp（名牌用）、egg-v2-b.webm、egg-v2-b-hevc.mov、egg-v2-b-last.webp（被丟的人用）：
+  老闆自行以 AI 生成的影片（2026-12-07 第二版 A、B 兩支），不需標註；小宜去背、取原速 1.5 秒、轉成帶透明的 WebM（VP9）、HEVC 和最後一格靜止圖（2026-12-07）
 - s/egg-crack1.v2.mp3：s/egg-crack1.mp3（OpenGameArt，CC0，見 LICENSE.txt）剪掉開頭約 0.08 秒的靜音（老馬加工，2026-12-07，聲音對上蛋砸開的畫面）
 - 繼續使用：lottie-egg-broken.json、egg-lottie-whole.webp、lottie_light.min.js（影片播不起來時的退回版，來源見 LICENSE.txt）
 
