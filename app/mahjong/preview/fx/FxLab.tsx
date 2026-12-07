@@ -1,11 +1,11 @@
 "use client";
 // 互動特效測試頁本體（只在預覽站）：假的四家名牌（data-fx-seat 0 自己在下、1 右、2 對家、3 左），直接叫播放引擎，和牌桌上播的是同一支程式
 import { useEffect, useRef, useState } from "react";
-import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, setPreviewCashV1, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
+import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, preloadPreviewCashV0, setFxLayer, setPreviewCashV0, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
 import { FX_ICON } from "@/lib/social/fx";
 
 export type LabView = "sender" | "bystander" | "victim";
-/** 砸錢的版本：old＝目前版（5bf3337）、new＝修改版（正式遊戲用的）。定案後連同引擎的 setPreviewCashV1 一起刪 */
+/** 砸錢的版本：old＝正式站目前版（0b0fb65）、new＝修改版（正式遊戲用的）。定案後連同引擎的 setPreviewCashV0 一起刪 */
 export type LabVer = "old" | "new";
 const VER_LABEL: Record<LabVer, string> = { old: "砸錢：目前版", new: "砸錢：修改版" };
 const KINDS: FxKind[] = ["love", "cash", "egg"];
@@ -27,14 +27,14 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
   const [log, setLog] = useState("");
   const play = (kind: FxKind, v = view, cv = ver) => {
     unlockAudio();
-    setPreviewCashV1(cv === "old");
+    setPreviewCashV0(cv === "old");
     const ok = enqueueFx({ kind, ...PAIR[v], mySeat: 0, crack: true, muted: false });
     if (!ok) setLog(`沒播：${fxLog.at(-1)?.dropped ?? "?"}`);
   };
   useEffect(() => {
     setFxLayer(layerRef.current);
     let alive = true;
-    void preloadFx().then(() => {
+    void preloadFx().then(() => preloadPreviewCashV0()).then(() => {
       if (!alive) return;
       setReady(isFxReady());
       if (initial.fx) play(initial.fx, initial.view, initial.v);
@@ -44,7 +44,7 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
       const r = fxLog.at(-1);
       if (r) setLog(`${FX_LABEL[r.kind]}・${r.view}：${r.dropped ? `沒播 ${r.dropped}` : `${r.ms}ms、動畫 ${r.done}/${r.anims}、圖 ${r.imgs}、聲音 ${r.sounds}${r.aborted ? "、中止" : ""}`}`);
     }, 500);
-    return () => { alive = false; clearInterval(t); abortFx(); setFxLayer(null); setPreviewCashV1(false); };
+    return () => { alive = false; clearInterval(t); abortFx(); setFxLayer(null); setPreviewCashV0(false); };
     // 只在打開時跑一次（initial 不會變）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
