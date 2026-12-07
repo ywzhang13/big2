@@ -1,7 +1,8 @@
 // 互動特效「丟雞蛋」「砸錢」換新素材、新動畫（老闆 2026-12-07）：
-//   G1 旁觀：蛋飛過去 → 砸中那一刻蛋液、蛋殼 6 片、短流痕、蛋黃；egg-crack1 一聲、排在砸中那一刻；流痕由上往下露出約 1.2 秒、整張 0.88 透明
-//   G2 被丟的人：蛋愈飛愈大 → 蛋液 → 長流痕好幾條（約 2 秒露出）、蛋黃；動畫慢 1.2 倍也在保險 4 秒內自己播完（沒被中止）
-//   G3 飛到一半中止：破蛋聲不響、動畫全部收掉；G4 不再載 Lottie，音效用剪掉開頭靜音的新檔
+//   G1 旁觀：蛋飛過去、放大成影片第一格那顆蛋 → 砸中那一刻接透明影片（播一次、ended 後拿掉）；egg-crack1 一聲在砸中那一刻；整段 ≤3.3 秒
+//   G2 被丟的人：影片在畫面中間大尺寸播、不變形；慢 1.2 倍也在保險 4 秒內
+//   G3 飛到一半中止：破蛋聲不響、影片不播；影片播到一半中止：馬上暫停、拿掉、不改播 Lottie
+//   G4 素材：預載蛋圖、WebM 影片和退回版 Lottie，不再載 39de1c8 那批圖；G5 影片被擋或卡住：退回 Lottie 破蛋；G6 預覽目前版＝0b0fb65 的 Lottie 破蛋
 //   C1 砸錢旁觀（12-07 第三版：打中就貼在名牌上）：鈔票 14 張（平、捲輪流）＋金幣 3 枚照 CASH_SEQ 混著飛、走拋物線；
 //      打中後貼在名牌範圍附近、彈一下停住、不往下掉，位置隨機散開；全部丟完停約 1 秒，17 個在 CASH_END 一起淡出；
 //      聲音 swish 14、貼上的輕「叮」3、輕「啪」14，沒有「碰」；沒有金幣迸出、鈔票堆
@@ -20,6 +21,7 @@ installFakeDom({
     return {
       ok: true,
       blob: async () => new Blob(["x"]),
+      text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }),
       arrayBuffer: async () => { const ab = new ArrayBuffer(8); nameOf.set(ab, String(url).replace(/^.*\/s\/|\.mp3$/g, "")); return ab; },
     };
   },
@@ -27,9 +29,41 @@ installFakeDom({
 // 記下每一張放進特效層的圖（哪一張、什麼時候、動畫的關鍵格和長度）
 type Shown = { k: string; t: number; frames: Keyframe[][]; opts: KeyframeAnimationOptions[]; w?: string; h?: string };
 let shown: Shown[] = [];
-const doc = (globalThis as unknown as { document: { createElement: () => El } }).document;
-doc.createElement = () => {
+const doc = (globalThis as unknown as { document: { createElement: (tag?: string) => El } }).document;
+// 假 <video>：videoMode＝ok 正常播（EGG_VIDEO_MS 後 ended）、reject 被擋（play 被拒）、hang 叫了不播（play 一直沒回）
+type Vid = { el: El; plays: number; pauses: number; ended: number; readonly parent: El | null };
+const vids: Vid[] = [];
+let videoMode: "ok" | "reject" | "hang" = "ok";
+/** 影片只有一個（預載時建的、重複用）：每項測試前把計數歸零 */
+const resetVid = () => vids.forEach((v) => { v.plays = 0; v.pauses = 0; v.ended = 0; });
+function fakeVideo(e: El) {
+  const on = new Map<string, Set<() => void>>();
+  const fire = (t: string) => [...(on.get(t) ?? [])].forEach((f) => f());
+  let endT: ReturnType<typeof setTimeout> | undefined;
+  const rec: Vid = { el: e, plays: 0, pauses: 0, ended: 0, get parent() { return e.parent; } };
+  vids.push(rec);
+  Object.assign(e, {
+    currentTime: 0, setAttribute() {},
+    addEventListener(t: string, f: () => void, o?: { once?: boolean }) {
+      const g = o?.once ? () => { on.get(t)?.delete(g); f(); } : f;
+      if (!on.has(t)) on.set(t, new Set());
+      on.get(t)!.add(g);
+    },
+    removeEventListener(t: string, f: () => void) { on.get(t)?.delete(f); },
+    load() { setTimeout(() => fire("loadeddata"), 5); },
+    play() {
+      if (videoMode === "reject") return Promise.reject(new Error("NotAllowedError"));
+      if (videoMode === "hang") return new Promise(() => {});
+      rec.plays++;
+      endT = setTimeout(() => { rec.ended++; fire("ended"); }, E.EGG_VIDEO_MS);
+      return Promise.resolve();
+    },
+    pause() { clearTimeout(endT); rec.pauses++; },
+  });
+}
+doc.createElement = (tag?: string) => {
   const layer = el(), ap = layer.appendChild as (c: El) => El;
+  if (tag === "video") fakeVideo(layer);
   layer.appendChild = (c: El) => {
     const st = c.style as Record<string, string>;
     const rec: Shown = { k: String((c.dataset as Record<string, string>).k ?? "?"), t: performance.now(), frames: [], opts: [], w: st?.width, h: st?.height };
@@ -84,60 +118,77 @@ async function playOne(kind: FxKind, to: number) {
   await idle();
   return E.fxLog.slice(n0)[0];
 }
-/** 由上往下露出：clip-path 從 inset(0 0 100% 0) 到 inset(0 0 0% 0)，露完那一格在 reveal 毫秒；整張透明度 EGG_DRIP_OP */
-function revealOf(s: Shown) {
-  const f = s.frames[0] ?? [], o = s.opts[0] ?? {};
-  const full = f.findIndex((x) => x.clipPath === "inset(0 0 0% 0)");
-  return { from: f[0]?.clipPath, at: full > 0 ? Number(f[full].offset) * Number(o.duration) : NaN, op: f[0]?.opacity };
-}
 
 ok(await E.preloadFx(), "假 DOM 上預載完成");
 E.setFxLayer(el() as unknown as HTMLElement);
 
-// ---------- G1 旁觀 ----------
+const askedAtPreload = asked.slice(); // 預載時抓了哪些檔（C5 的預覽目前版會另外抓舊檔，G4 只看這份）
+
+// ---------- G1 旁觀（影片） ----------
+/** 最後一格的 scale */
+const lastScale = (s: Shown) => Number(/scale\(([\d.]+)\)/.exec(String(s.frames[0]?.at(-1)?.transform))?.[1]);
 {
+  resetVid();
   const r = await playOne("egg", 2);
-  ok(!!r && clean(r), `G1 旁觀：完整播完、沒有殘留（動畫 ${r?.done}/${r?.anims}、殘留 ${r?.left}、${r?.ms}ms）`);
-  const egg = shown.find((s) => s.k === "eggWhole"), splat = shown.find((s) => /^splat[AB]$/.test(s.k));
-  const after = shown.filter((s) => s !== egg);
-  ok(keys(shown)[0] === "eggWhole" && !!splat && after.every((s) => s.t >= splat.t - 5), `G1 先飛整顆蛋，砸中後才出現其他的（${keys(shown).join("、")}）`);
-  ok(!!egg && !!splat && splat.t - egg.t >= 470, `G1 蛋飛了 ${egg && splat ? Math.round(splat.t - egg.t) : "?"}ms 才砸開`);
-  ok(count(shown, /^splat[AB]$/) === 1 && count(shown, /^shell[1-6]$/) === 6 && new Set(keys(shown).filter((k) => k.startsWith("shell"))).size === 6, "G1 蛋液 1 張（a 或 b）、蛋殼 1～6 各一片");
-  ok(count(shown, "dripShort") === 1 && count(shown, "yolk") === 1 && count(shown, "dripLong") === 0, "G1 短流痕 1 條、蛋黃 1 顆，沒有長流痕");
-  const d = revealOf(shown.find((s) => s.k === "dripShort")!);
-  ok(d.from === "inset(0 0 100% 0)" && Math.abs(d.at - E.EGG_REVEAL) <= 1 && d.op === E.EGG_DRIP_OP, `G1 短流痕由上往下露出 ${Math.round(d.at)}ms、透明度 ${d.op}`);
-  const y = shown.find((s) => s.k === "yolk")!, yf = y.frames[0];
-  const ty = (i: number) => Number(/translate\([^,]+,([-\d.]+)px/.exec(String(yf[i].transform))?.[1]);
-  ok(ty(1) > ty(0) && ty(2) === ty(1) && String(yf[0].easing).startsWith("cubic-bezier(.25,.6"), `G1 蛋黃往下滑 ${(ty(1) - ty(0)).toFixed(1)}px、愈滑愈慢（ease-out），滑完停住`);
-  ok(after.every((s) => s.frames.length > 0 && lastOp(s) === 0), "G1 蛋液、蛋殼、流痕、蛋黃最後都淡出");
+  ok(!!r && clean(r) && r.ms <= 3300 && r.ms * 1.2 < 3900, `G1 旁觀：完整播完、沒有殘留，整段（飛行＋影片）≤3.3 秒、慢 1.2 倍也在 4 秒內（${r?.ms}ms、動畫 ${r?.done}/${r?.anims}、殘留 ${r?.left}）`);
+  const egg = shown.find((s) => s.k === "eggWhole"), vid = shown.find((s) => s.k === "eggVideo");
+  ok(keys(shown).join("、") === "eggWhole、eggVideo", `G1 先飛整顆蛋，砸中後接影片，沒有別的圖、沒有 Lottie（${keys(shown).join("、")}）`);
+  ok(!!egg && !!vid && vid.t - egg.t >= 470, `G1 蛋飛了 ${egg && vid ? Math.round(vid.t - egg.t) : "?"}ms 才接影片`);
+  ok(!!egg && Math.abs(lastScale(egg) - (140 * 0.33) / 26) < 0.02, `G1 蛋飛到時放大成影片第一格那顆蛋的大小（${egg ? lastScale(egg).toFixed(2) : "?"} 倍）`);
+  const v = vids[0];
+  ok(!!v && v.plays === 1 && v.parent === null && v.pauses >= 1 && v.ended === 1, `G1 影片播一次、播完自己結束（ended）、暫停並從畫面拿掉（播 ${v?.plays}、ended ${v?.ended}、還在畫面上 ${v?.parent !== null}）`);
   const crack = played.filter((p) => p.name === "egg-crack1");
-  ok(crack.length === 1 && played.length === 1 && Math.abs(acMs(crack[0]) - splat!.t) <= 30, `G1 egg-crack1 只響一聲、在砸中那一刻（差 ${crack[0] ? Math.round(acMs(crack[0]) - splat!.t) : "?"}ms），沒有別的聲音`);
+  ok(crack.length === 1 && played.length === 1 && Math.abs(acMs(crack[0]) - vid!.t) <= 30, `G1 egg-crack1 只響一聲、在砸中那一刻（差 ${crack[0] && vid ? Math.round(acMs(crack[0]) - vid.t) : "?"}ms）`);
 }
 
-// ---------- G2 被丟的人 ----------
+// ---------- G2 被丟的人（影片） ----------
 {
+  resetVid();
   const r = await playOne("egg", 0);
-  ok(!!r && clean(r) && r.ms * 1.2 < 4000, `G2 被丟的人：動畫慢 1.2 倍也在保險 4 秒內自己播完（${r?.ms}ms、動畫 ${r?.done}/${r?.anims}、中止 ${r?.aborted}）`);
-  ok(count(shown, "eggWhole") === 1 && count(shown, /^splat[AB]$/) === 1 && count(shown, "dripLong") === E.EGG_STREAKS && count(shown, "yolk") === 1, `G2 蛋、蛋液、長流痕 ${count(shown, "dripLong")} 條、蛋黃（${keys(shown).join("、")}）`);
-  ok(count(shown, /^shell/) === 0 && count(shown, "dripShort") === 0, "G2 沒有名牌上那套蛋殼、短流痕");
-  const fly = shown.find((s) => s.k === "eggWhole")!.frames[0], sc = (k: Keyframe) => Number(/scale\(([\d.]+)\)/.exec(String(k.transform))?.[1]);
-  ok(sc(fly.at(-1)!) > sc(fly[0]) * 3, `G2 蛋朝鏡頭飛來、愈飛愈大（${sc(fly[0]).toFixed(2)} → ${sc(fly.at(-1)!).toFixed(2)} 倍）`);
-  const ds = shown.filter((s) => s.k === "dripLong").map(revealOf);
-  ok(ds.every((d) => d.from === "inset(0 0 100% 0)" && Math.abs(d.at - E.EGG_ME_REVEAL) <= 1 && d.op === E.EGG_DRIP_OP), `G2 長流痕都由上往下露出約 2 秒（${ds.map((d) => Math.round(d.at)).join("／")}ms）`);
-  const crack = played.filter((p) => p.name === "egg-crack1");
-  ok(crack.length === 1 && played.length === 1, `G2 egg-crack1 一聲（${played.map((p) => p.name).join("、")}）`);
+  ok(!!r && clean(r) && r.ms <= 3300 && r.ms * 1.2 < 3900, `G2 被丟的人：整段 ≤3.3 秒、慢 1.2 倍也在 4 秒內自己播完（${r?.ms}ms、中止 ${r?.aborted}）`);
+  ok(keys(shown).join("、") === "eggWhole、eggVideo", `G2 蛋飛過來後接影片（${keys(shown).join("、")}）`);
+  const css = String((vids[0]?.el.style as Record<string, string>).cssText);
+  const m = /left:([-\d.]+)px;top:([-\d.]+)px;width:([\d.]+)px;height:([\d.]+)px/.exec(css);
+  const [l, t, w, h] = m ? m.slice(1).map(Number) : [NaN, NaN, NaN, NaN];
+  ok(Math.abs(l + w / 2 - 844 / 2) < 1 && Math.abs(t + h / 2 - 390 * 0.47) < 1 && w > 400, `G2 影片在畫面中間大尺寸播（${Math.round(w)}×${Math.round(h)}）`);
+  ok(Math.abs(h / w - 384 / 512) < 0.001, "G2 影片照 512×384 的比例，不拉變形");
 }
 
-// ---------- G3 飛到一半中止 ----------
+// ---------- G3 中止 ----------
 {
-  played = []; shown = [];
+  // 飛到一半中止：破蛋聲不響、不接影片
+  resetVid(); played = []; shown = [];
   E.enqueueFx(job("egg", 1, 2));
   await sleep(200);
   E.abortFx();
   await idle();
   await sleep(600);
-  ok(played.filter(heard).length === 0 && liveAnims() === 0, `G3 蛋飛到一半中止：破蛋聲沒響（${played.length} 聲）、動畫全部收掉（剩 ${liveAnims()}）`);
-  ok(count(shown, /^splat/) === 0, "G3 中止後不會再砸開");
+  ok(played.filter(heard).length === 0 && liveAnims() === 0 && vids.every((v) => v.plays === 0), `G3 蛋飛到一半中止：破蛋聲沒響、動畫全部收掉、影片沒開始播（剩 ${liveAnims()}）`);
+  // 影片播到一半中止：影片馬上暫停、拿掉，之後不再響、不退回 Lottie
+  resetVid(); played = []; shown = [];
+  E.enqueueFx(job("egg", 1, 0));
+  await sleep(1200);
+  const v = vids[0], playing = !!v && v.plays === 1 && v.parent !== null;
+  E.abortFx();
+  const n = played.length;
+  await idle();
+  await sleep(600);
+  ok(playing && v.parent === null && v.pauses >= 1 && v.ended === 0, `G3 影片播到一半中止：馬上暫停、從畫面拿掉（中止前在播 ${playing}、之後還在畫面上 ${v?.parent !== null}）`);
+  ok(played.length === n && liveAnims() === 0 && count(shown, "eggLottie") === 0, `G3 中止後不再響、沒有殘留動畫、不會改播 Lottie`);
+}
+
+// ---------- G5 影片播不起來：退回正式站原本的 Lottie 破蛋 ----------
+for (const mode of ["reject", "hang"] as const) {
+  resetVid();
+  videoMode = mode;
+  const r = await playOne("egg", 2);
+  videoMode = "ok";
+  const v = vids[0];
+  ok(!!r && clean(r) && count(shown, "eggLottie") === 1, `G5 影片${mode === "reject" ? "被擋（play 被拒）" : "叫了不播（卡住）"}：改播 Lottie 破蛋、完整播完沒有殘留（${keys(shown).join("、")}、${r?.ms}ms）`);
+  ok(!!v && v.parent === null && v.pauses >= 1, `G5 播不起來的影片暫停並從畫面拿掉（不會留空白或黑框）`);
+  const vi = shown.findIndex((s) => s.k === "eggVideo"), li = shown.findIndex((s) => s.k === "eggLottie");
+  const late = mode === "hang" && li >= 0 && vi >= 0 ? shown[li].t - shown[vi].t : 0;
+  ok(vi >= 0 && li > vi && (mode === "reject" ? shown[li]!.t - shown[vi]!.t < 30 : late >= E.EGG_VIDEO_START_MS - 5 && late < E.EGG_VIDEO_START_MS + 60), `G5 試過影片才退回${mode === "hang" ? `（等 ${Math.round(late)}ms）` : "（馬上）"}`);
 }
 
 // ---------- C1 砸錢旁觀 ----------
@@ -245,8 +296,22 @@ ok(!asked.some((u) => /bill-classic|bill-green|coins-stack|coin-stack|\/s\/coin-
 }
 
 // ---------- G4 素材 ----------
-ok(!asked.some((u) => /lottie/.test(u)), "G4 不再載 Lottie（lottie_light、lottie-egg-broken）");
-ok(asked.some((u) => /\/egg-whole\.webp$/.test(u)) && asked.some((u) => /\/s\/egg-crack1\.v2\.mp3$/.test(u)) && !asked.some((u) => /\/s\/egg-crack1\.mp3$/.test(u)), "G4 載新的蛋圖、剪掉開頭靜音的 egg-crack1.v2");
+ok(askedAtPreload.some((u) => /\/egg-whole\.webp$/.test(u)) && askedAtPreload.some((u) => /\/egg-splat\.webm$/.test(u)) && !askedAtPreload.some((u) => /egg-splat-hevc/.test(u)), "G4 載新的蛋圖和 WebM 影片（不是 Safari 不抓 HEVC）");
+ok(["lottie-egg-broken.json", "egg-lottie-whole.webp"].every((f) => askedAtPreload.some((u) => u.endsWith("/" + f))), "G4 退回版的 Lottie 破蛋也預載好（影片播不起來時接得上）");
+ok(!askedAtPreload.some((u) => /egg-(splat-[ab]|shell-|drip-|yolk-)/.test(u)), "G4 不再載 39de1c8 那批蛋液、蛋殼、流痕、蛋黃圖");
+ok(askedAtPreload.some((u) => /\/s\/egg-crack1\.v2\.mp3$/.test(u)) && !askedAtPreload.some((u) => /\/s\/egg-crack1\.mp3$/.test(u)), "G4 破蛋聲用剪掉開頭靜音的 egg-crack1.v2");
+
+// ---------- G6 預覽頁的目前版（正式站 0b0fb65 的 Lottie 破蛋） ----------
+{
+  resetVid();
+  E.setPreviewEggV0(true);
+  const r = await playOne("egg", 2);
+  E.setPreviewEggV0(false);
+  ok(!!r && clean(r) && keys(shown).join("、") === "eggLottieWhole、eggLottie" && vids.every((v) => v.plays === 0), `G6 目前版：飛 egg-lottie-whole、接 Lottie 破蛋，不播影片（${keys(shown).join("、")}）`);
+  ok(asked.some((u) => /\/s\/egg-crack1\.mp3$/.test(u)) && played.filter((p) => p.name === "egg-crack1").length === 1, "G6 目前版用正式站沒剪過的破蛋聲（預覽頁另外載）");
+  const r2 = await playOne("egg", 2);
+  ok(!!r2 && clean(r2) && keys(shown).join("、") === "eggWhole、eggVideo", "G6 關掉後回到修改版（影片）");
+}
 
 console.log(results.join("\n"));
 const failed = results.filter((r) => r.startsWith("❌")).length;
