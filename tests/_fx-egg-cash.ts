@@ -261,10 +261,23 @@ const PIECE = /^(billFlat|billCurl|coin)$/;
   const dense = fly.every((s) => { const f = s.frames[0], d = Number(s.opts[0].duration); return f.slice(1).every((k, i) => (Number(k.offset) - Number(f[i].offset)) * d <= 40); });
   ok(one && dense, `C1 每個物件一段等速動畫、逐格取樣每格 ≤ 40ms（${fly.map((s) => s.frames[0]?.length).join("／")} 格），飛過去和貼上之間不換動畫`);
   ok(fly.every((s) => Number(s.frames[0][0].opacity) === 0 && lastOp(s) === 0), "C1 每個物件從透明淡入、最後淡出（沒有瞬間出現、消失）");
-  // 重力拋物線：只看前 250ms（鈔票、金幣都還在飛、剛過最高點）。鈔票拱 40～70px、金幣 10～22px（照 844×390 的 1 倍）
-  const rise = fly.map((s) => { const f = s.frames[0].filter((k) => msOf(s, k) <= 250).map(xy); return f[0].y - Math.min(...f.map((p) => p.y)); });
-  const billRise = rise.filter((_, i) => fly[i].k !== "coin"), coinRise = rise.filter((_, i) => fly[i].k === "coin");
-  ok(billRise.every((d) => d > 20) && coinRise.every((d) => d > 3) && Math.min(...billRise) > Math.max(...coinRise), `C1 走重力拋物線：鈔票拱起 ${billRise.map((d) => d.toFixed(0)).join("／")}px、金幣比較直 ${coinRise.map((d) => d.toFixed(0)).join("／")}px`);
+  // 重力拋物線：量「比起點到落點那條直線高多少」（arc），不量「比起點高多少」（落點比起點低時會量不到，老柯 2026-12-07 抓到約 5% 會隨機失敗）。
+  // 飛行段＝位置還沒停在落點的那幾格；拋物線的重力加速度 g 用飛行段頭、中、尾三點算（取樣不等距也準），arc＝g·fly²／8。
+  // fly 只知道落在「最後一格飛行」和「第一格停住」之間（每格 ≤ 40ms），所以算出上下限：鈔票拱 40～70px、金幣 10～22px（844×390 的 1 倍）
+  const arcOf = (s: Shown) => {
+    const f = s.frames[0], p = f.map(xy), end = p[p.length - 1];
+    let last = p.length - 1;
+    while (last > 0 && Math.abs(p[last].x - end.x) < 1e-6 && Math.abs(p[last].y - end.y) < 1e-6) last--;
+    const t = (i: number) => msOf(s, f[i]), m = Math.floor(last / 2);
+    if (last < 2) return { lo: 0, hi: 0 };
+    const g = (2 * ((p[last].y - p[m].y) / (t(last) - t(m)) - (p[m].y - p[0].y) / (t(m) - t(0)))) / (t(last) - t(0));
+    const fly0 = t(last) - t(0), fly1 = t(last + 1) - t(0);
+    return { lo: (g * fly0 * fly0) / 8, hi: (g * fly1 * fly1) / 8 };
+  };
+  const arcs = fly.map(arcOf);
+  const billArc = arcs.filter((_, i) => fly[i].k !== "coin"), coinArc = arcs.filter((_, i) => fly[i].k === "coin");
+  const fmt = (a: { lo: number; hi: number }[]) => a.map((d) => `${d.lo.toFixed(0)}～${d.hi.toFixed(0)}`).join("／");
+  ok(billArc.every((d) => d.lo > 20) && coinArc.every((d) => d.lo > 4) && Math.min(...billArc.map((d) => d.lo)) > Math.max(...coinArc.map((d) => d.hi)), `C1 走重力拋物線（比起點到落點的直線高）：鈔票 ${fmt(billArc)}px、金幣比較直 ${fmt(coinArc)}px`);
   const gaps = fly.slice(1).map((s, i) => s.t - fly[i].t);
   ok(Math.max(...gaps) - Math.min(...gaps) > 15, `C1 發射間隔不一樣（${gaps.map((g) => g.toFixed(0)).join("／")}ms）`);
   // 貼上：淡出前的最後 0.6 秒，位置完全不動（不往下掉）、彈跳已停（大小 1 倍）；中心在名牌範圍附近（可略超出邊緣）
