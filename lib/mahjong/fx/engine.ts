@@ -1213,15 +1213,19 @@ async function slipper(c: Ctx) {
     return { transform: T(B.x + vx * u, y, 1 - 0.1 * u, spin + dir * 540 * u, w, h), opacity: u > 0.9 ? (1 - u) * 10 : 1 };
   }), { duration: all, easing: "linear" });
 }
-/** 名牌上星星繞一圈：SLIPPER_STARS 顆排成橢圓，一起轉約 1 圈；後面的小、淡一點，前面的大，看起來是立體的一圈 */
+/** 名牌上星星繞一圈（飛拖鞋、拳擊打中名牌共用） */
 function slipperStars(run: Run, B: Pt) {
-  const s = z(18), sh = s * STAR_AR, rx = z(40), ry = z(11), cy = B.y - z(22);
+  dizzyStars(run, B.x, B.y - z(22), z(18), z(40), z(11));
+}
+/** 星星繞一圈：SLIPPER_STARS 顆排成橢圓（中心 cx,cy、半徑 rx／ry、每顆寬 s），一起轉約 1 圈；後面的小、淡一點，前面的大，看起來是立體的一圈 */
+function dizzyStars(run: Run, cx: number, cy: number, s: number, rx: number, ry: number) {
+  const sh = s * STAR_AR;
   for (let i = 0; i < SLIPPER_STARS; i++) {
     const st = mk(run, "star", s, sh), a0 = (i / SLIPPER_STARS) * Math.PI * 2;
     anim(run, st, sampled(SLIPPER_STAR_MS, (t) => {
       const u = t / SLIPPER_STAR_MS, a = a0 + u * Math.PI * 2 * 1.1, depth = (Math.sin(a) + 1) / 2; // 1＝前面
       const fade = Math.min(1, u / 0.12, (1 - u) / 0.2);
-      return { transform: T(B.x + Math.cos(a) * rx, cy + Math.sin(a) * ry, 0.75 + 0.35 * depth, u * 200, s, sh), opacity: fade * (0.55 + 0.45 * depth) };
+      return { transform: T(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 0.75 + 0.35 * depth, u * 200, s, sh), opacity: fade * (0.55 + 0.45 * depth) };
     }), { duration: SLIPPER_STAR_MS, easing: "linear" });
   }
 }
@@ -1268,6 +1272,7 @@ async function punchFly(run: Run, A: Pt, B: Pt) {
     burst(run, "star6", B, 110, "radial-gradient(circle,#fff,#ffe066 45%,#ff7a00)", 420);
     glow(run, B.el, "mjfx-glow-hit", 1300);
     shake(run, B.el);
+    slipperStars(run, B); // 被打昏：名牌上星星繞圈（老闆 2026-12-07，和飛拖鞋同一圈）
   });
   await run.track(thrust.finished.then(() => { g.remove(); run.stats.done++; }, () => g.remove()));
 }
@@ -1294,7 +1299,7 @@ async function punch(c: Ctx, crackOn: boolean) {
     run.layer.appendChild(fl);
     anim(run, fl, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 260 });
     shake(run, document.querySelector("[data-mj-shake]"));
-    if (!crackOn) return;
+    if (!crackOn) { punchSeeStars(run, C); return; }
     snd(run, "shatter1", 1, 0.9, 40);
     snd(run, "glass-heavy", 0.9, 0.6, 20);
     const S = Math.max(innerWidth, innerHeight) * 1.05;
@@ -1307,10 +1312,17 @@ async function punch(c: Ctx, crackOn: boolean) {
     cr.appendChild(ci);
     run.layer.appendChild(cr);
     anim(run, cr, [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 2000 });
+    punchSeeStars(run, C); // 放在裂痕後面加：疊在裂痕上面才看得到
     return;
   }
   // 發送者／旁觀者：拳頭朝向目標名牌飛過去（左家、右家、對家都對），打中時往前出拳一下再收回
   await punchFly(run, A, B);
+}
+
+/** 被揍的人自己的畫面：眼冒金星。同一圈星星放大，繞在畫面中間偏上（頭的位置），和名牌上的一樣轉約 1.2 秒 */
+function punchSeeStars(run: Run, C: Pt) {
+  const m = Math.min(innerWidth, innerHeight), rx = Math.min(innerWidth * 0.3, innerHeight * 0.42);
+  dizzyStars(run, C.x, C.y - innerHeight * 0.12, m * 0.09, rx, rx * 0.3);
 }
 
 // 拍手（老闆 2026-10-22 定案預覽站的「D-五下」）：Fluent 靜態拍手圖飛到名牌 → 換成拍手動圖拍 5 下，一拍一聲 → 往上飄、淡出。

@@ -5,7 +5,7 @@ import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, 
 import { FX_ICON } from "@/lib/social/fx";
 
 export type LabView = "sender" | "bystander" | "victim";
-const KINDS: FxKind[] = ["love", "cash", "egg", "slipper"];
+const KINDS: FxKind[] = ["love", "cash", "egg", "slipper", "punch"];
 const VIEW_LABEL: Record<LabView, string> = { sender: "我丟別人（發送者）", bystander: "別人丟別人（旁觀）", victim: "別人丟我（被丟的人）" };
 // 誰丟誰：自己固定是 0（下方）
 const PAIR: Record<LabView, { from: number; to: number }> = { sender: { from: 0, to: 2 }, bystander: { from: 1, to: 3 }, victim: { from: 2, to: 0 } };
@@ -23,6 +23,16 @@ const PLATES: { seat: number; name: string; style: React.CSSProperties }[] = [
 
 export default function FxLab({ initial }: { initial: { fx: FxKind | null; view: LabView; from: Thrower; ui: boolean } }) {
   const layerRef = useRef<HTMLDivElement>(null);
+  // 對家名牌排在上方按鈕下面（手機直向按鈕會排成好幾行，固定位置會被蓋住）
+  const uiRef = useRef<HTMLDivElement>(null);
+  const [uiBottom, setUiBottom] = useState(0);
+  useEffect(() => {
+    const el = uiRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setUiBottom(el.getBoundingClientRect().bottom));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [view, setView] = useState<LabView>(initial.view);
   const [ready, setReady] = useState(false);
   const [log, setLog] = useState("");
@@ -60,12 +70,12 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
   return (
     <main data-mj-shake style={{ position: "fixed", inset: 0, background: "radial-gradient(ellipse at center,#1f6b4a,#0b3324 75%)", color: "#fff", overflow: "hidden", fontFamily: "system-ui,sans-serif" }}>
       {PLATES.map((p) => (
-        <div key={p.seat} data-fx-seat={p.seat} style={{ position: "absolute", ...p.style, padding: "8px 14px", borderRadius: 10, background: "rgba(0,0,0,.55)", border: "1px solid rgba(255,255,255,.25)", fontSize: 14, whiteSpace: "nowrap" }}>
+        <div key={p.seat} data-fx-seat={p.seat} style={{ position: "absolute", ...p.style, ...(p.seat === 2 && uiBottom ? { top: `max(22%, ${Math.round(uiBottom + 12)}px)` } : null), padding: "8px 14px", borderRadius: 10, background: "rgba(0,0,0,.55)", border: "1px solid rgba(255,255,255,.25)", fontSize: 14, whiteSpace: "nowrap" }}>
           {p.name}
         </div>
       ))}
       {initial.ui && (
-        <div style={{ position: "absolute", left: 0, right: 0, top: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, zIndex: 1000, padding: "0 8px" }}>
+        <div ref={uiRef} style={{ position: "absolute", left: 0, right: 0, top: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, zIndex: 1000, padding: "0 8px" }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
             {(Object.keys(VIEW_LABEL) as LabView[]).map((v) => (
               <button key={v} data-view={v} onClick={() => setView(v)} style={{ padding: "6px 10px", borderRadius: 8, fontSize: 13, border: "1px solid #fff6", background: v === view ? "#f6d365" : "rgba(0,0,0,.4)", color: v === view ? "#222" : "#fff" }}>
@@ -82,7 +92,7 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
               ))}
             </div>
           )}
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             {KINDS.map((k) => (
               <button key={k} data-fx={k} disabled={!ready} onClick={() => play(k)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 10, fontSize: 15, border: "1px solid #fff6", background: "rgba(0,0,0,.45)", color: "#fff", opacity: ready ? 1 : 0.5 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
