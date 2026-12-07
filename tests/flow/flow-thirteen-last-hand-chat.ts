@@ -1,13 +1,15 @@
-// 十三支整場最後一局比牌時的聊天（老柯 2026-12-07；老闆選 B）：最後一局亮牌就關房，POST /api/thirteen/chat、GET /chat/history
+// 十三支整場最後一局比牌時的聊天（老柯 2026-12-07；老闆選 B，阿哲核准丙案）：最後一局亮牌就關房，POST /api/thirteen/chat
 // 開放到比牌動畫播完（settleAt＋3 秒），規則同互動道具（flow-thirteen-last-hand-fx.ts）。PGlite 跑真的聊天 SQL。
-//   G1 寬限內送得出：四家座位頻道＋已同意的觀戰者各一份、格式和關房前一樣；不存進紀錄（房間不在，SQL 不寫）
-//   G2 寬限內讀得到：同桌玩家、已同意的觀戰者讀到關房前的紀錄；外人、沒同意的照舊 403
+// 丙案：關房時聊天紀錄照舊馬上刪；寬限內只保證送得出、廣播得到，GET /chat/history 照舊 404（不保證讀得到紀錄）
+//   G1 寬限內送得出：四家座位頻道＋已同意的觀戰者各一份、格式和關房前一樣；關房時紀錄已刪、寬限內送的也不存
+//   G2 寬限內讀紀錄：照舊 404（丙案）
 //   G3 擋人的規則和關房前一樣（沒登入、觀戰者、別桌、遊客、冒用 playerId）
 //   G4 冷卻跨過關房照算
-//   G5 寬限過了：送、讀都 404、不廣播
+//   G5 寬限過了：送出 404、不廣播
 //   G6 解散：聊天紀錄照舊馬上刪，送、讀都 404
 //   G7 送到一半房間剛好關掉：整場打完照送；解散照舊 410、不廣播
 //   G8 不是最後一局：照舊存進紀錄、讀得到
+//   G9 別桌聊天（會跑 mj_chat_append 的保底清除）不影響：寬限內照樣送得出、觀戰者照收、冷卻照算；別桌自己的紀錄照存
 import { setTotalHands, setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
@@ -118,14 +120,12 @@ function afterNextRoomRead(fn: () => Promise<unknown>) {
   const ok = await say(m, "g1", "比牌中", { playerId: "g1" });
   const shape = chats().map((e) => [Object.keys(e.payload), Object.keys(e.payload.message as object).sort()]);
   eq([closed, kept, ok.status, ok.body.message?.text, ok.body.message?.fromName, ok.body.message?.fromSeat, JSON.stringify(shape) === JSON.stringify(liveShape)],
-    [0, 1, 200, "比牌中", "玩家1", 1, true], "G1 最後一局關房後，寬限內送得出；回應和廣播格式和關房前一樣");
+    [0, 0, 200, "比牌中", "玩家1", 1, true], "G1 最後一局關房時聊天紀錄照舊馬上刪；寬限內送得出，回應和廣播格式和關房前一樣");
   eq(chans(), [...seatChans(m), spectatorChannelName(m.code, m.roomId, WATCH)].sort(), "G1 四家座位頻道和已同意的觀戰者各一份；沒同意的收不到");
-  eq(await chatRows(m.roomId), 1, "G1 寬限內送的不存進紀錄（房間不在，SQL 不寫）；關房前的紀錄留著");
+  eq(await chatRows(m.roomId), 0, "G1 寬限內送的不存進紀錄（房間不在，SQL 不寫）");
 
-  const pRead = await history(m, "g2"), wRead = await history(m, "watch"), w3 = await history(m, "watch3"), out = await history(m, "stranger");
-  eq([pRead.status, texts(pRead), pRead.body.role, wRead.status, texts(wRead), wRead.body.spectatorChannel, w3.status, out.status],
-    [200, ["關房前"], "player", 200, ["關房前"], spectatorChannelName(m.code, m.roomId, WATCH), 403, 403],
-    "G2 寬限內同桌玩家、已同意的觀戰者讀得到關房前的紀錄；沒同意的、外人照舊 403");
+  const reads = [await history(m, "g2"), await history(m, "watch"), await history(m, "watch3"), await history(m, "stranger")];
+  eq(reads.map((r) => [r.status, r.body.error]), Array(4).fill([404, "room_not_found"]), "G2 寬限內讀紀錄照舊 404（丙案：不保證讀得到）");
 
   sent.length = 0;
   const tries = [await say(m, undefined, "x"), await say(m, "watch", "x"), await say(m, "stranger", "x"), await say(m, "guest", "x"), await say(m, "g0", "x", { playerId: "g3" })];
@@ -138,13 +138,10 @@ function afterNextRoomRead(fn: () => Promise<unknown>) {
 
   tick((await settleAt(m)) + 3000 - NOW);
   const edge = await say(m, "g2", "最後 1 毫秒");
-  const edgeRead = await history(m, "g2");
   tick(1);
   sent.length = 0;
   const late = await say(m, "g3", "太晚");
-  const lateRead = await history(m, "g3");
-  eq([edge.status, edgeRead.status, late.status, late.body.error, lateRead.status, lateRead.body.error, chats().length],
-    [200, 200, 404, "room_not_found", 404, "room_not_found", 0], "G5 settleAt＋3 秒以內送、讀都可以；超過就 404、不廣播");
+  eq([edge.status, late.status, late.body.error, chats().length], [200, 404, "room_not_found", 0], "G5 settleAt＋3 秒以內送得出；超過就 404、不廣播");
 }
 
 // G6 解散（上一局已經亮牌）
@@ -178,6 +175,25 @@ function afterNextRoomRead(fn: () => Promise<unknown>) {
   sent.length = 0;
   const gone = await say(m2, "g0", "剛好解散");
   eq([gone.status, gone.body.error, await roomN(m2.roomId), chats().length], [410, "room_closed", 0, 0], "G7 送到一半房間剛好解散：照舊 410、不廣播");
+}
+
+// G9 別桌聊天不影響寬限內送出
+{
+  const a = await newMatch();
+  await approve(a, WATCH, "g1");
+  for (const p of PIDS) await submit(a, p); // A 桌最後一局亮牌 → 關房
+  tick(1_000);
+  const first = await say(a, "g0", "A 比牌中");
+  const b = await newMatch(2); // 同一批人在 B 桌開新的一場
+  const bSaid = await say(b, "g1", "B 桌");
+  tick(500);
+  sent.length = 0;
+  const ok = await say(a, "g2", "B 桌聊完之後");
+  const okChans = chans();
+  const again = await say(a, "g0", "太快");
+  eq([first.status, bSaid.status, await chatRows(b.roomId), await chatRows(a.roomId), ok.status, okChans, again.status],
+    [200, 200, 1, 0, 200, [...seatChans(a), spectatorChannelName(a.code, a.roomId, WATCH)].sort(), 429],
+    "G9 A 桌寬限內、B 桌送聊天之後：A 照樣送得出、四家和已同意的觀戰者都收到、冷卻照算；B 桌紀錄照存");
 }
 
 console.log(results.join("\n"));
