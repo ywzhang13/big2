@@ -413,7 +413,9 @@ results.push(...outs.flat());
   ok(played() === "clap,love,clap,love,clap,love" && lost() === "", `A3 沒有在等、同時湧進 6 則輕組：先播 4 則，其他等空位（${played()}${lost()}）`);
 
   from();
-  slowMo = 1.2; // 再慢就超過引擎 4 秒一定收尾的保險
+  // 動畫慢 1.1 倍（不是 1.2）：砸錢第三版整段 3 秒，在這個假時鐘下每次等待都被 50ms 一格往後推，原速就要 3.25～3.55 秒；
+  // 慢 1.2 倍會偶爾超過引擎 4 秒一定收尾的保險、被記成 aborted 不算播完（約 10 次錯 1 次）。慢 1.1 倍實測最多 3.75 秒
+  slowMo = 1.1;
   await a.draw({ hold: true });
   const mixed: FxKind[] = ["clap", "love", "egg", "cash", "clap", "clap", "clap", "clap", "slipper", "punch", "love"];
   for (const [i, k] of mixed.entries()) await recv(k, 1 + (i % 3), 0);
@@ -422,7 +424,7 @@ results.push(...outs.flat());
   await recv("cash", 1, 0); // 補播途中新來的排最後
   await step(60000);
   slowMo = 1;
-  ok(played() === [...mixed, "cash"].join() && lost() === "", `A4 輕重組混合、動畫比平常慢 1.2 倍、途中又來一則：照順序全部播完（${played()}${lost()}）`);
+  ok(played() === [...mixed, "cash"].join() && lost() === "", `A4 輕重組混合、動畫比平常慢 1.1 倍、途中又來一則：照順序全部播完（${played()}${lost()}）`);
 
   from();
   await recv("egg", 1, 0);
