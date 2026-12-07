@@ -3,13 +3,13 @@
 //      egg-crack1 一聲在砸中那一刻；整段（飛行＋影片＋停留＋淡出）≤3.3 秒
 //   G2 被丟的人：B 支在畫面中間大尺寸播、正方形不變形；砸中那一下畫面輕震、播完拿掉；慢 1.2 倍也在保險 4 秒內
 //   G3 飛到一半中止：破蛋聲不響、影片不播；影片播到一半、靜止圖停留中中止：影片、靜止圖、畫面輕震都停掉拿掉，不改播 Lottie
-//   G4 素材：預載蛋圖、A／B 兩支 WebM 和靜止圖、退回版 Lottie，不再載第一版影片和 39de1c8 那批圖；G5 影片被擋或卡住：退回 Lottie 破蛋；G6 預覽目前版＝0b0fb65 的 Lottie 破蛋
+//   G4 素材：預載蛋圖、A／B 兩支 WebM 和靜止圖、退回版 Lottie，不再載第一版影片和 39de1c8 那批圖；G5 影片被擋或卡住：退回 Lottie 破蛋
 //   C1 砸錢旁觀（12-07 第三版：打中就貼在名牌上）：鈔票 14 張（平、捲輪流）＋金幣 3 枚照 CASH_SEQ 混著飛、走拋物線；
 //      打中後貼在名牌範圍附近、彈一下停住、不往下掉，位置隨機散開；全部丟完停約 1 秒，17 個在 CASH_END 一起淡出；
 //      聲音 swish 14、貼上的輕「叮」3、輕「啪」14，沒有「碰」；沒有金幣迸出、鈔票堆
 //   C2 被丟的人：多一圈名牌金光（兩圈）和金色暗角；動畫慢 1.2 倍也在保險 4 秒內
 //   C3 飛到一半中止：之後一聲都不響（排好的聲音也停掉）、不再發射；C4 載新的鈔票、金幣圖和剪過的 coin-1／coin-3，不載迸出、鈔票堆和舊素材
-//   C5 預覽頁的「目前版」＝正式站 0b0fb65（setPreviewCashV0）：舊鈔票、金幣堆、舊音效照樣播；關掉後回到修改版
+//   C5 預覽對照用的「目前版」開關已拿掉（定案）
 // 假 DOM、假 AudioContext 沿用 tests/_fx-love-rhythm.ts 的寫法，在 node 裡跑真的 engine.ts。
 import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
 import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
@@ -324,20 +324,8 @@ ok(["cash-bill-flat.webp", "cash-bill-curl.webp", "cash-coin.webp", "s/coin-1.v2
 ok(!asked.some((u) => /cash-coin-burst|cash-pile/.test(u)), "C4 不載金幣迸出、鈔票堆（已拿掉）");
 ok(!asked.some((u) => /bill-classic|bill-green|coins-stack|coin-stack|\/s\/coin-[13]\.mp3$/.test(u)), "C4 正式遊戲不載舊鈔票、金幣堆、coin-stack、沒剪過的 coin-1／coin-3");
 
-// ---------- C5 預覽頁的目前版（正式站 0b0fb65） ----------
-{
-  await E.preloadPreviewCashV0();
-  ok(["s/coin-stack.mp3", "s/coin-1.mp3", "s/coin-3.mp3"].every((f) => asked.some((u) => u.endsWith("/" + f))), "C5 預覽頁另外載目前版的舊音效（coin-stack、沒剪過的 coin-1／coin-3）");
-  E.setPreviewCashV0(true);
-  const r = await playOne("cash", 2);
-  E.setPreviewCashV0(false);
-  const swish = played.filter((p) => p.name === "bill-swish").length, coin = played.filter((p) => /^coin-[123]$/.test(p.name)).length, stack = played.filter((p) => p.name === "coin-stack").length;
-  ok(!!r && clean(r) && swish === 10 && coin === 10 && stack === 1 && played.length === 21, `C5 目前版照正式站播完（${r?.ms}ms、swish ${swish}、叮 ${coin}、金幣堆 ${stack}）`);
-  ok(count(shown, "v0-billA") === 5 && count(shown, "v0-billB") === 5 && count(shown, "v0-coins") === 1 && count(shown, PIECE) === 0, "C5 目前版是舊鈔票兩種各 5 張、最後金幣堆 1，不用新素材");
-  ok(shown.filter((s) => /^v0-bill/.test(s.k)).every((s) => s.frames.length === 2), "C5 目前版每張鈔票兩段動畫（飛過去、打中後彈開落下）");
-  const r2 = await playOne("cash", 2);
-  ok(!!r2 && clean(r2) && count(shown, PIECE) === 17 && !shown.some((s) => s.k.startsWith("v0-")), "C5 關掉後回到修改版");
-}
+// ---------- C5 預覽對照版已拿掉（老闆 2026-12-07 定案） ----------
+ok(!("setPreviewCashV0" in E) && !("setPreviewEggV0" in E) && !("preloadPreviewCashV0" in E), "C5 引擎不再有預覽頁的「目前版」開關（定案後拿掉）");
 
 // ---------- G4 素材 ----------
 ok(["egg-whole.webp", "egg-v4-a.webm", "egg-v4-b.webm", "egg-v4-a-last.webp", "egg-v4-b-last.webp"].every((f) => askedAtPreload.some((u) => u.endsWith("/" + f))) && !askedAtPreload.some((u) => /hevc/.test(u)), "G4 載新的蛋圖、A／B 兩支 WebM 和最後一格靜止圖（不是 Safari 不抓 HEVC）");
@@ -345,18 +333,6 @@ ok(!askedAtPreload.some((u) => /\/egg-splat(-hevc)?\.(webm|mov)$/.test(u)), "G4 
 ok(["lottie-egg-broken.json", "egg-lottie-whole.webp"].every((f) => askedAtPreload.some((u) => u.endsWith("/" + f))), "G4 退回版的 Lottie 破蛋也預載好（影片播不起來時接得上）");
 ok(!askedAtPreload.some((u) => /egg-(splat-[ab]|shell-|drip-|yolk-)/.test(u)), "G4 不再載 39de1c8 那批蛋液、蛋殼、流痕、蛋黃圖");
 ok(askedAtPreload.some((u) => /\/s\/egg-crack1\.v2\.mp3$/.test(u)) && !askedAtPreload.some((u) => /\/s\/egg-crack1\.mp3$/.test(u)), "G4 破蛋聲用剪掉開頭靜音的 egg-crack1.v2");
-
-// ---------- G6 預覽頁的目前版（正式站 0b0fb65 的 Lottie 破蛋） ----------
-{
-  resetVid();
-  E.setPreviewEggV0(true);
-  const r = await playOne("egg", 2);
-  E.setPreviewEggV0(false);
-  ok(!!r && clean(r) && keys(shown).join("、") === "eggLottieWhole、eggLottie" && vids.every((v) => v.plays === 0), `G6 目前版：飛 egg-lottie-whole、接 Lottie 破蛋，不播影片（${keys(shown).join("、")}）`);
-  ok(asked.some((u) => /\/s\/egg-crack1\.mp3$/.test(u)) && played.filter((p) => p.name === "egg-crack1").length === 1, "G6 目前版用正式站沒剪過的破蛋聲（預覽頁另外載）");
-  const r2 = await playOne("egg", 2);
-  ok(!!r2 && clean(r2) && keys(shown).join("、") === "eggWhole、eggVideo、eggStill", "G6 關掉後回到修改版（影片）");
-}
 
 console.log(results.join("\n"));
 const failed = results.filter((r) => r.startsWith("❌")).length;

@@ -880,97 +880,6 @@ async function stream(c: Ctx) {
   burst(run, "light1", B, 140, "radial-gradient(circle,rgba(255,220,235,.9),rgba(255,90,150,.4) 60%,transparent)", 700);
 }
 
-// ===================== 預覽對照用：砸錢「目前版」＝正式站 0b0fb65 原樣（老闆 2026-12-07 要並排比） =====================
-// 只有預覽頁 /mahjong/preview/fx 會呼叫 setPreviewCashV0(true)，正式遊戲一律播下面的新版 cash()。
-// 用的是正式站的舊素材（舊鈔票兩張、金幣堆、coin-stack 和沒剪過的 coin-1／coin-3），只在預覽頁另外載，正式遊戲不會載。
-// 定案後一刀刪：刪掉這兩條 ===== 線中間整段，和 play() 裡的 cashV0On 判斷、egg() 的 eggV0On、eggLottieFx 的 v0Snd、預覽頁的版本切換
-let cashV0On = false;
-/** 預覽頁專用：砸錢改播正式站目前版（0b0fb65）的動作和素材 */
-export function setPreviewCashV0(on: boolean) { cashV0On = on; }
-let eggV0On = false;
-/** 預覽頁專用：丟雞蛋改播正式站目前版（0b0fb65 的 Lottie 破蛋，也就是影片播不起來時的退回版） */
-export function setPreviewEggV0(on: boolean) { eggV0On = on; }
-const V0_IMG = { billA: "bill-classic.png", billB: "bill-green.png", coins: "coins-stack-melle.png" } as const;
-const V0_SND = ["coin-1", "coin-2", "coin-3", "coin-stack", "egg-crack1"] as const;
-const V0_BUF: Partial<Record<string, AudioBuffer>> = {};
-/** 預覽頁專用：先載好目前版的舊圖（瀏覽器快取）和舊音效 */
-export async function preloadPreviewCashV0() {
-  await Promise.all([
-    ...Object.values(V0_IMG).map((f) => { const i = new Image(); i.src = BASE + f; return i.decode().catch(() => {}); }),
-    ...(ensureAudio() ? V0_SND.map(async (n) => {
-      if (V0_BUF[n]) return;
-      try { V0_BUF[n] = await AC!.decodeAudioData(await fetch(`${BASE}s/${n}.mp3`).then((r) => r.arrayBuffer())); } catch { /* 安靜 */ }
-    }) : []),
-  ]);
-}
-function v0Mk(run: Run, k: keyof typeof V0_IMG, w: number, h?: number) {
-  const i = new Image();
-  i.src = BASE + V0_IMG[k];
-  i.style.width = w + "px";
-  if (h) i.style.height = h + "px";
-  i.style.opacity = "0";
-  i.dataset.k = "v0-" + k;
-  run.layer.appendChild(i); // 子圖層收尾時整個拿掉
-  run.stats.imgs++;
-  return i;
-}
-/** 同 snd()，但舊音效從 V0_BUF 拿（沒有的才用正式的 BUF） */
-function v0Snd(run: Run, n: string, rate: number, vol: number) {
-  const b = V0_BUF[n] ?? BUF[n as SoundKey];
-  if (run.muted || run.aborted || !AC || !b || masterGain === 0) return;
-  try {
-    const s = AC.createBufferSource(), g = AC.createGain();
-    s.buffer = b;
-    s.playbackRate.value = rate;
-    g.gain.value = vol / Math.sqrt(Math.max(1, playing()));
-    s.connect(g).connect(MIX ?? AC.destination);
-    s.start(AC.currentTime);
-    run.srcs.push(s);
-    run.stats.sounds++;
-  } catch { /* 安靜 */ }
-}
-/** 0b0fb65 的 stream(c, false) 原樣：舊鈔票 10 張飛過去、彈開落下，最後金幣堆 */
-async function cashV0(c: Ctx) {
-  const { run, A, B } = c;
-  const me = c.view === "victim";
-  if (me) vignette(run, "rgba(255,200,60,.32)", 1700);
-  const n = 10, baseW = z(62);
-  const hits: Promise<unknown>[] = [];
-  for (let i = 0; i < n; i++) {
-    if (run.aborted) return;
-    const k = i % 2 ? "billB" : "billA";
-    const w = baseW * rand(0.85, 1.15), h = w * 0.45;
-    const el = v0Mk(run, k, w, h);
-    el.style.opacity = "1";
-    const a = { x: A.x + rand(-8, 8), y: A.y + rand(-6, 6) }, b = { x: B.x + rand(-14, 14), y: B.y + rand(-10, 10) };
-    v0Snd(run, "bill-swish", rand(1.1, 1.4), 0.25);
-    hits.push(flyPath(run, el, a, b, { dur: rand(300, 360), bend: rand(-40, 40), spin: rand(-540, 540), s0: 0.6, s1: 1, w, h, ease: "cubic-bezier(.5,0,.7,1)" }).then(() => {
-      if (run.aborted) return;
-      v0Snd(run, (["coin-1", "coin-2", "coin-3"] as const)[i % 3], rand(0.95, 1.35), 0.6);
-      burst(run, "spark5", b, 42, "radial-gradient(circle,#fff,#ffe27a 50%,#e0a100)", 300);
-      const vx = z(rand(-70, 70));
-      anim(run, el, [
-        { transform: T(b.x, b.y, 1, 0, w, h), opacity: 1 },
-        { transform: T(b.x + vx * 0.5, b.y - z(rand(20, 36)), 0.9, rand(-90, 90), w, h), opacity: 1, offset: 0.35 },
-        { transform: T(b.x + vx, b.y + z(rand(40, 70)), 0.75, rand(-180, 180), w, h), opacity: 0 },
-      ], { duration: 520, easing: "cubic-bezier(.2,.6,.4,1)" });
-      if (i === 0) glow(run, B.el, "mjfx-glow-cash", 1500);
-      if (i % 3 === 0) shake(run, B.el, "mjfx-shk-s");
-    }));
-    await run.wait(110);
-  }
-  await hits[hits.length - 1];
-  if (run.aborted) return;
-  v0Snd(run, "coin-stack", 1, 0.7);
-  const cw = z(86), st = v0Mk(run, "coins", cw);
-  anim(run, st, [
-    { transform: T(B.x, B.y - z(6), 0.2, 0, cw, cw), opacity: 0 }, { transform: T(B.x, B.y - z(12), 1.2, 0, cw, cw), opacity: 1, offset: 0.3 },
-    { transform: T(B.x, B.y - z(12), 1, 0, cw, cw), opacity: 1, offset: 0.7 }, { transform: T(B.x, B.y - z(26), 1, 0, cw, cw), opacity: 0 },
-  ], { duration: 900, easing: "ease-out" });
-  burst(run, "star7", B, 150, "radial-gradient(circle,#fff,#ffd34d 45%,rgba(224,161,0,.2))", 600);
-}
-// ===================== 預覽對照用：砸錢「目前版」到這裡為止 =====================
-
 // ---------------- 砸錢（老闆 2026-12-07 新素材；第三版：打中就貼在名牌上） ----------------
 // 鈔票 14 張（平的、捲的輪流）和金幣 3 枚混著飛過去：鈔票走重力拋物線、邊飛邊翻面，金幣快、弧度小、邊飛邊旋轉（第二版的飛行）。
 // 打中後不往下掉：貼在被丟者名牌上，彈一下才停住；每個的位置、角度隨機，可以互相疊、略超出名牌邊緣。
@@ -1154,7 +1063,7 @@ async function playEggVideo(run: Run, k: EggSet, P: Pt, W: number): Promise<bool
 
 async function egg(c: Ctx) {
   const me = c.view === "victim", set: EggSet = me ? "b" : "a";
-  if (eggV0On || EGG_V[set].state !== "ok") return eggLottieFx(c);
+  if (EGG_V[set].state !== "ok") return eggLottieFx(c);
   const { run, A, B } = c;
   const P = me ? { x: innerWidth / 2, y: innerHeight * 0.47 } : { x: B.x, y: B.y };
   // 被丟的人：B 支放在畫面中間（寬不超過畫面 95%、高約畫面 1.25 倍，影片四周本來就留邊）；旁觀／發送者：A 支縮小播在名牌上
@@ -1177,7 +1086,7 @@ async function egg(c: Ctx) {
   await playEggLottie(run, P, z(me ? 440 * 3 : 340), 1.5); // 影片播不起來：接正式站原本的破蛋（大小同 eggLottieFx）
 }
 
-// ---- 退回版＝正式站 0b0fb65 原本的丟雞蛋（Lottie 破蛋）。預覽頁的「目前版」也播這個 ----
+// ---- 退回版＝正式站 0b0fb65 原本的丟雞蛋（Lottie 破蛋） ----
 function playEggLottie(run: Run, P: Pt, W: number, speed: number) {
   const L = eggLottie!, H = (W * L.h) / L.w, ax = 366 / 700, ay = 240 / 525;
   const d = document.createElement("div");
@@ -1208,8 +1117,7 @@ async function eggLottieFx(c: Ctx) {
   await flyPath(run, e, A, P, { dur: me ? 520 : 480, bend: -60, spin: 540, s0: me ? 0.45 : 0.8, s1: 1, w: ew, h: eh, ease: "cubic-bezier(.3,0,.75,.9)" });
   e.remove();
   if (run.aborted) return;
-  if (eggV0On) v0Snd(run, "egg-crack1", 1, 0.9); // 預覽「目前版」：用正式站沒剪過的破蛋聲
-  else snd(run, "egg-crack1", 1, 0.9);
+  snd(run, "egg-crack1", 1, 0.9);
   if (!me) glow(run, B.el, "mjfx-glow-hit", 1500);
   await playEggLottie(run, P, W, 1.5);
 }
@@ -1509,7 +1417,7 @@ async function play(job: FxJob, start: (r: Run) => void, end: (r: Run) => void) 
   const view = viewOf(job);
   SC = fxScale(); // 每次播放開始時照當下的畫面大小重算
   const c: Ctx = { run, A: plate(job.from), B: plate(job.to), view };
-  const work = job.kind === "love" ? stream(c) : job.kind === "cash" ? (cashV0On ? cashV0(c) : cash(c))
+  const work = job.kind === "love" ? stream(c) : job.kind === "cash" ? cash(c)
     : job.kind === "egg" ? egg(c) : job.kind === "water" ? water(c) : job.kind === "clap" ? clap(c) : punch(c, job.crack);
   run.p.push(work.catch(() => {}));
   // 保險：任何情況 4 秒內一定收尾
