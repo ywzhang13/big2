@@ -60,7 +60,7 @@ function deliver() {
 }
 const seen: string[] = [];
 T.subscribeFx((m) => { seen.push(`${m.fromName}→${m.toName}:${m.kind}`); E.enqueueFx({ kind: m.kind, from: m.from, to: m.to, mySeat: ME, crack: true, muted: true }); });
-const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", water: "water", punch: "punch", clap: "clap" };
+const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
 // 別人送：直接打 API（他自己的分頁不在這個測試裡），送完把廣播送到我這裡
 async function other(from: string, kind: FxKind, to: string) {
   const r = await effectApi(new Request("http://x", { method: "POST", headers: { authorization: `Bearer as:${from}` }, body: JSON.stringify({ roomId: "R", effect: API[kind], to }) }));
@@ -100,7 +100,7 @@ async function settle(n0: number, expect: number, label: string) {
 // ---------- M2 三家同時用重組丟我：只收一則；這時我回丟輕組，疊在上面 ----------
 {
   clock.now += 60000; const n0 = E.fxLog.length;
-  const st = await Promise.all([other("p1", "egg", "p0"), other("p2", "water", "p0"), other("p3", "punch", "p0")]);
+  const st = await Promise.all([other("p1", "egg", "p0"), other("p2", "slipper", "p0"), other("p3", "punch", "p0")]);
   ok(st.filter((x) => x === "200").length === 1 && st.filter((x) => x === "429:target_protected").length === 2,
     `M2 三家同時用重組丟我：伺服器收一則，另外兩家「對方剛被打過」（${st.join("、")}）`);
   await sleep(300);
@@ -115,7 +115,7 @@ async function settle(n0: number, expect: number, label: string) {
 // ---------- M3 三家同時用重組丟 p3（我旁觀）；我也想打 p3 → 對方剛被打過 ----------
 {
   clock.now += 60000; const n0 = E.fxLog.length;
-  const st = await Promise.all([other("p1", "punch", "p3"), other("p2", "egg", "p3"), other("p3", "water", "p1")]);
+  const st = await Promise.all([other("p1", "punch", "p3"), other("p2", "egg", "p3"), other("p3", "slipper", "p1")]);
   // p3 丟 p1 不受影響（目標不同）；丟 p3 的兩則只收一則
   const toP3 = st.slice(0, 2);
   ok(toP3.filter((x) => x === "200").length === 1 && toP3.includes("429:target_protected") && st[2] === "200",
@@ -125,7 +125,7 @@ async function settle(n0: number, expect: number, label: string) {
   ok(T.fxCooldownLeft("egg") === 0 && T.fxCooldownLeft("punch") === 0, "M3 被 target_protected 擋下時，我的重組按鈕沒有開始倒數");
   const r2 = await mine("punch", 2);
   ok(r2.ok, "M3 改打 p2 照樣送得出去");
-  const L = [T.fxCooldownLeft("love"), T.fxCooldownLeft("cash")], H = [T.fxCooldownLeft("egg"), T.fxCooldownLeft("water"), T.fxCooldownLeft("punch")];
+  const L = [T.fxCooldownLeft("love"), T.fxCooldownLeft("cash")], H = [T.fxCooldownLeft("egg"), T.fxCooldownLeft("slipper"), T.fxCooldownLeft("punch")];
   ok(H.every((x) => x > 9000) && L[0] === L[1] && L[0] < 5000,
     `M3 送出拳擊後重組三顆按鈕一起倒數 10 秒（${H.map((x) => Math.ceil(x / 1000)).join("、")} 秒）；輕組不受影響，還是 M2 那次愛心剩下的 ${Math.ceil(L[0] / 1000)} 秒`);
   await settle(n0, 3, "M3");
@@ -141,8 +141,8 @@ async function settle(n0: number, expect: number, label: string) {
   ok(cross.join() === "200,200,429:cooldown", `M4 p2 跨組連按：愛心後馬上雞蛋照收，再砸錢才 429（${cross.join("、")}）`);
   // 我自己：M3 送的拳擊（重組）還在倒數，這時輕組照樣能送；砸錢送出後愛心馬上變成冷卻中
   clock.now += 60000; await until(() => T.fxCooldownLeft("love") === 0, 6000);
-  const heavyLeft = T.fxCooldownLeft("water");
-  const a = await mine("cash", 1), b = await mine("love", 2), c = await mine("water", 3);
+  const heavyLeft = T.fxCooldownLeft("slipper");
+  const a = await mine("cash", 1), b = await mine("love", 2), c = await mine("slipper", 3);
   ok(heavyLeft > 0 && a.ok && !b.ok && b.reason === "cooldown" && !c.ok && c.reason === "cooldown",
     `M4 我自己：重組還在冷卻時輕組照送；砸錢後愛心「冷卻中」（同組），潑水還是重組自己的冷卻（${[a, b, c].map((x) => (x.ok ? "ok" : x.reason)).join("、")}）`);
   await settle(n0, 2 + 2 + 1, "M4");

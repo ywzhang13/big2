@@ -7,8 +7,9 @@ import { mjFetch } from "../clientAuth";
 import { isFxReady, isLightFx, type FxKind } from "./engine";
 
 /** 伺服器的特效名稱 ↔ 前端的 */
-const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", water: "water", punch: "punch", clap: "clap" };
-const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "water", punch: "punch", clap: "clap" };
+// 飛拖鞋（2026-12-07 取代潑水）在伺服器上沿用 "water" 這個名字：後端、冷卻規則都不用改；還開著舊版的人收到 "water" 會播他那版的潑水，不會壞
+const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
+const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "slipper", slipper: "slipper", punch: "punch", clap: "clap" };
 
 /** 伺服器送來的特效（mj_effect 的 effect，也是 API 回應裡的 effect） */
 export interface FxEvent { id: string; effect: string; from: string; fromName: string; fromSeat: number; to: string; toName: string; toSeat: number; ts: number }

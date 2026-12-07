@@ -8,8 +8,9 @@ import { isLightFx, type FxKind } from "@/lib/mahjong/fx/engine";
 import type { EffectEvent } from "../events";
 
 /** 伺服器的特效名稱 ↔ 前端的 */
-export const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", water: "water", punch: "punch", clap: "clap" };
-const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "water", punch: "punch", clap: "clap" };
+// 飛拖鞋（2026-12-07 取代潑水）在伺服器上沿用 "water" 這個名字：後端、冷卻規則都不用改；還開著舊版的人收到 "water" 會播他那版的潑水，不會壞
+export const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
+const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "slipper", slipper: "slipper", punch: "punch", clap: "clap" };
 
 export interface SocialFxMessage { id: string; kind: FxKind; from: number; to: number; fromId: string; fromName: string; toName: string }
 export type SendFxResult = { ok: true }

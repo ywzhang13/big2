@@ -29,7 +29,7 @@ const cases: [FxKind, number, string][] = [
   ["love", 150, "愛心（run.wait 的間隔計時器）"],
   ["egg", 700, "丟雞蛋（Lottie 保險計時器）"],
   ["punch", 600, "拳擊（run.later 的名牌發光計時器）"],
-  ["water", 300, "潑水（run.wait）"],
+  ["slipper", 300, "飛拖鞋（飛行中）"],
 ];
 for (const [kind, at, label] of cases) {
   ok(E.enqueueFx(job(kind)), `${label}：排進去`);

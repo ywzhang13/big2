@@ -1,0 +1,7 @@
+麻將互動特效素材：2026-12-07 飛拖鞋（取代潑水）的來源。其他素材的來源照樣看 LICENSE.txt 和 LICENSE-2026-12-07-fx6.txt。
+
+- slipper-top.webp（俯視拖鞋）、slipper-sole.webp（鞋底）、slipper-print.webp（灰塵鞋印）、slipper-star.webp（單顆星星）：
+  老闆自行以 AI 生成（2026-12-07），不需標註；小宜綠幕去背、裁切、轉透明 WebP（2026-12-07）。鞋印另外調亮顏色、壓到 1024 高
+- 「啪」聲沿用 s/punch1.mp3、s/punch2.mp3（OpenGameArt，CC0，見 LICENSE.txt）
+- 潑水的舊素材（bucket-water.webp、splash-crown-ice.webp、splash-overlay.webp、s/thud.mp3、s/splash1.mp3、s/splash2.mp3）新版不再載入；
+  檔案先留著給上線時還開著舊版網頁的人用，過渡期後再退役

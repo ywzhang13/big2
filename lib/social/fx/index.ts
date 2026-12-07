@@ -9,11 +9,11 @@ export { bindFxBlockRoom, onFxBlock, setFxBlocked, shouldPlayFx, useFxBlocked } 
 export { createFxMenu, type FxMenu } from "@/lib/mahjong/fx/menu";
 import { enqueueFx, type FxKind } from "@/lib/mahjong/fx/engine";
 
-/** 互動選單上的順序（和麻將一樣）：愛心、砸錢、拍手、丟雞蛋、潑水桶、拳擊 */
-export const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "egg", "water", "punch"];
+/** 互動選單上的順序（和麻將一樣）：愛心、砸錢、拍手、丟雞蛋、飛拖鞋、拳擊 */
+export const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "egg", "slipper", "punch"];
 export const FX_ICON: Record<FxKind, string> = {
   love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/cash-bill-flat.webp", egg: "/mahjong-fx/egg-whole.webp",
-  water: "/mahjong-fx/bucket-water.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
+  slipper: "/mahjong-fx/slipper-top.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
 };
 
 /** 播一次特效。引擎用 `[data-fx-seat="<鍵>"]` 找名牌、用「to 是不是自己」決定三種視角；

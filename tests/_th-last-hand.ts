@@ -156,7 +156,7 @@ const viewOf = (over: Partial<ThGameView> = {}): ThGameView => ({ status: "playi
   players: NAMES.map((name, seat) => ({ id: `p${seat}`, name, seat, submitted: seat !== 3 })), me: { seat: 0, hand: [], arrangement: { front: [], middle: [], back: [] } as never }, reveal: null, ...over });
 const finalOf = (name: string, at = now) => { const rv = buildCase(name)!, end = buildTimeline(rv).end; return { ...rv, handNo: 8, over: true, playerScores: [1, 2, -1, -2], revealedAt: at, settleAt: at + end, nextHandAt: null }; };
 const closed = (rv: ReturnType<typeof finalOf> | null, endReason: ThFinalRecord["endReason"] = "completed"): Res => ({ status: 410, body: { error: "room_closed", record: { endReason, players: NAMES.map((playerName, seat) => ({ seat, playerName, totalScore: 0 })), finalHand: rv, stats: null, handsPlayed: 8 } } });
-const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", water: "water", punch: "punch", clap: "clap" };
+const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
 let evNo = 0;
 const ev = (k: string, from: number, to: number) => ({ id: `e${++evNo}`, effect: k, from: `p${from}`, fromName: NAMES[from], fromSeat: from, to: `p${to}`, toName: NAMES[to], toSeat: to, ts: now });
 const okSend = (b: { effect: string; to: string }): Res => ({ status: 200, body: { ok: true, effect: ev(b.effect, 0, Number(b.to.slice(1))), cooldownMs: 5000 } });
@@ -238,11 +238,11 @@ for (const name of ["homerun", "insidehr"]) {
   from();
   await tapSeat("r"); await click(kind("love"));
   ok(note() === "已送出" && posts.length === 1, `C1 ${name} 播放中按：馬上寫「已送出」`);
-  await toss("clap", 1); await toss("egg", 2); await toss("cash", 3); await toss("clap", 2); await toss("water", 1);
+  await toss("clap", 1); await toss("egg", 2); await toss("cash", 3); await toss("clap", 2); await toss("slipper", 1);
   await step(rv.revealedAt! + full.t0 + full.dur - 300 - now);
   ok(E.fxLog.length === mark && !E.isFxBusy(), `C1 ${name} 還在演：都先排著`);
   await step(25_000);
-  ok(played() === "love,clap,egg,cash,clap,water" && lost() === 0 && has("data-th-confirm"), `C2 ${name} 演完（中間進了結算面板）照順序補播，6 個都在（${played()}、丟掉 ${lost()}）`);
+  ok(played() === "love,clap,egg,cash,clap,slipper" && lost() === 0 && has("data-th-confirm"), `C2 ${name} 演完（中間進了結算面板）照順序補播，6 個都在（${played()}、丟掉 ${lost()}）`);
   await a.done();
 }
 

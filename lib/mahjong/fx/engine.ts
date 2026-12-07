@@ -10,15 +10,15 @@ import { ALL_VOICE_KEYS, voiceUrl, type VoiceKey, type VoicePlayback } from "@/l
 import { whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
 import { registerAudioContext } from "@/lib/gameAudioSession";
 
-export type FxKind = "love" | "cash" | "egg" | "water" | "punch" | "clap";
+export type FxKind = "love" | "cash" | "egg" | "slipper" | "punch" | "clap";
 export type FxView = "sender" | "victim" | "bystander";
-export const FX_KINDS: FxKind[] = ["love", "cash", "egg", "water", "punch", "clap"];
-export const FX_LABEL: Record<FxKind, string> = { love: "愛心", cash: "砸錢", egg: "丟雞蛋", water: "潑水桶", punch: "拳擊", clap: "拍手" };
-// 分兩組（老闆 2026-10-21）：輕組（愛心、砸錢、拍手）可以同時播、也能疊在重組上；重組（雞蛋、潑水、拳擊）一次只播一個、排隊。
+export const FX_KINDS: FxKind[] = ["love", "cash", "egg", "slipper", "punch", "clap"];
+export const FX_LABEL: Record<FxKind, string> = { love: "愛心", cash: "砸錢", egg: "丟雞蛋", slipper: "飛拖鞋", punch: "拳擊", clap: "拍手" };
+// 分兩組（老闆 2026-10-21）：輕組（愛心、砸錢、拍手）可以同時播、也能疊在重組上；重組（雞蛋、飛拖鞋（取代潑水，2026-12-07）、拳擊）一次只播一個、排隊。
 // 發送冷卻每組共用：輕組 5 秒、重組 10 秒（伺服器擋，畫面倒數只是提示）。拍手是第 6 種（老闆 2026-10-22 定案「D-五下」），歸輕組
 export const FX_LIGHT: readonly FxKind[] = ["love", "cash", "clap"];
 export const isLightFx = (k: FxKind) => FX_LIGHT.includes(k);
-export const FX_COOLDOWN: Record<FxKind, number> = { love: 5000, cash: 5000, egg: 10000, water: 10000, punch: 10000, clap: 5000 };
+export const FX_COOLDOWN: Record<FxKind, number> = { love: 5000, cash: 5000, egg: 10000, slipper: 10000, punch: 10000, clap: 5000 };
 
 const BASE = "/mahjong-fx/";
 const IMG = {
@@ -33,20 +33,23 @@ const IMG = {
   // 丟雞蛋：飛過去的蛋（老闆用 AI 生成、小宜去背，2026-12-07），砸中後播影片（EGG_VIDEO）；
   // 影片播不起來時退回正式站原本的 Lottie 破蛋，飛過去用 egg-lottie-whole
   eggWhole: "egg-whole.webp", eggLottieWhole: "egg-lottie-whole.webp",
-  // 潑水：老闆用 AI 生成的 3 張（2026-10-20），砸中名牌的水花和被潑的人中間的皇冠是同一張冰藍水花皇冠
-  bucket: "bucket-water.webp", burst: "splash-crown-ice.webp", overlay: "splash-overlay.webp",
+  // 飛拖鞋（取代潑水，老闆 2026-12-07）：老闆用 AI 生成、小宜去背的透明 WebP。俯視拖鞋（飛過去打名牌）、鞋底（拍向被打的人）、
+  // 灰塵鞋印（被打的人畫面上留一下）、單顆星星（名牌上排成一圈轉）。潑水的舊圖不再載，檔案先留著給還開著舊版的人（過渡期後再退役）
+  slipperTop: "slipper-top.webp", slipperSole: "slipper-sole.webp", slipperPrint: "slipper-print.webp", star: "slipper-star.webp",
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
   clap: "clap-fluent.png",
 } as const;
 type ImgKey = keyof typeof IMG;
 // 圖檔的高寬比（畫的時候照比例，不拉變形）
-const BUCKET_AR = 652 / 640, CROWN_AR = 1109 / 1200, OVERLAY_AR = 806 / 1400;
+const SLIPPER_TOP_AR = 384 / 172, SLIPPER_SOLE_AR = 1280 / 690, SLIPPER_PRINT_AR = 1024 / 683, STAR_AR = 121 / 128;
 /** 圖的高寬比，從預載好的圖讀（換圖不用改程式） */
 const arOf = (k: ImgKey, fallback: number) => { const i = MASTER[k]?.[0]; return i && i.naturalWidth ? i.naturalHeight / i.naturalWidth : fallback; };
+/** 飛拖鞋打中名牌時繞圈的星星數 */
+export const SLIPPER_STARS = 5;
 // 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 9 顆、砸錢一則用鈔票 14 張（平、捲各 7）＋金幣 3 枚，所以備 4 則的量
-const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 28, billCurl: 28, coin: 12, clap: 4 };
+const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 28, billCurl: 28, coin: 12, clap: 4, star: SLIPPER_STARS };
 const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bill-swish", "coin-1", "coin-2", "coin-3",
-  "egg-crack1", "thud", "splash1", "splash2", "punch1", "punch2", "shatter1", "glass-heavy",
+  "egg-crack1", "punch1", "punch2", "shatter1", "glass-heavy",
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
   "tile", "turn-remind"] as const;
 type SoundKey = (typeof SOUNDS)[number];
@@ -1130,56 +1133,77 @@ async function eggLottieFx(c: Ctx) {
   await playEggLottie(run, P, W, 1.5);
 }
 
-async function water(c: Ctx) {
+// ---------------- 飛拖鞋（取代潑水，老闆 2026-12-07） ----------------
+// 我丟別人、別人丟別人：俯視拖鞋旋轉著走拋物線飛到名牌（和雞蛋、潑水一樣 480ms）→「啪」、名牌發光震一下、星星在名牌上繞圈約 1 秒，
+//   拖鞋往回彈起再往下掉出畫面。
+// 別人丟我：鞋底從丟的人那一側的畫面外快速拍向畫面中間 →「啪」、整個畫面輕震 → 鞋底抬走，留下灰塵鞋印約 1 秒再淡出。
+const SLIPPER_FLY = 480, SLIPPER_STICK = 150, SLIPPER_STAR_MS = 1200, SLIPPER_DROP_MS = 1000, SLIPPER_GLOW = 1600;
+const SLAP_MS = 240, PRINT_HOLD = 1150, PRINT_FADE = 650;
+async function slipper(c: Ctx) {
   const { run, A, B } = c;
   if (c.view === "victim") {
-    const C = { x: innerWidth / 2, y: innerHeight * 0.48 };
-    const kk = 0.36, M = { x: A.x + (C.x - A.x) * kk, y: A.y + (C.y - A.y) * kk - z(30) }, bw = z(120), bh = bw * BUCKET_AR, dir = C.x >= A.x ? 1 : -1;
-    const bk = mk(run, "bucket", bw, bh);
-    bk.style.opacity = "1";
-    bk.style.filter = "drop-shadow(0 6px 8px rgba(0,0,0,.45))";
+    const C = { x: innerWidth / 2, y: innerHeight * 0.5 };
+    const sh = Math.min(innerHeight * 0.82, innerWidth * 0.9 * SLIPPER_SOLE_AR), sw = sh / SLIPPER_SOLE_AR;
+    // 從丟的人那一側的畫面外進來（方向照名牌位置；丟的人就在正中間時從上方）
+    const dx = A.x - C.x, dy = A.y - C.y, len = Math.hypot(dx, dy), far = Math.hypot(innerWidth, innerHeight);
+    const ux = len < 1 ? 0 : dx / len, uy = len < 1 ? -1 : dy / len, S0 = { x: C.x + ux * far, y: C.y + uy * far };
+    const tilt = ux * 18;
+    const so = mk(run, "slipperSole", sw, sh);
+    so.style.opacity = "1";
+    so.style.filter = "drop-shadow(0 12px 18px rgba(0,0,0,.5))";
     run.stats.anims++;
-    await run.track(bk.animate([{ transform: T(A.x, A.y, 0.3, 0, bw, bh) }, { transform: T(M.x, M.y, 1, -dir * 12, bw, bh) }], { duration: 280, easing: "ease-out", fill: "forwards" }).finished.then(() => { run.stats.done++; }, () => {}));
+    await run.track(so.animate([
+      { transform: T(S0.x, S0.y, 1.5, tilt * 2, sw, sh) }, { transform: T(C.x, C.y, 1, tilt, sw, sh) },
+    ], { duration: SLAP_MS, easing: "cubic-bezier(.55,0,1,.6)", fill: "forwards" }).finished.then(() => { run.stats.done++; }, () => {}));
     if (run.aborted) return;
-    snd(run, "splash2", 1, 0.85);
-    anim(run, bk, [
-      { transform: T(M.x, M.y, 1, -dir * 12, bw, bh), opacity: 1 }, { transform: T(M.x, M.y, 1, dir * 112, bw, bh), opacity: 1, offset: 0.3 },
-      { transform: T(M.x - dir * z(12), M.y + z(8), 0.95, dir * 124, bw, bh), opacity: 0 },
-    ], { duration: 900 });
-    await run.wait(160);
-    if (run.aborted) return;
-    snd(run, "splash1", 0.9, 0.95);
-    // 鋪滿畫面的寫實水花飛濺（中間的冰藍水花皇冠拿掉了，老闆 2026-10-21）
-    const OW = Math.max(innerWidth, innerHeight / OVERLAY_AR) * 1.08, OH = OW * OVERLAY_AR;
-    const ov = mk(run, "overlay", OW, OH);
-    anim(run, ov, [
-      { transform: T(C.x, C.y, 0.6, 0, OW, OH), opacity: 0 }, { transform: T(C.x, C.y, 1, 0, OW, OH), opacity: 0.9, offset: 0.16 },
-      { transform: T(C.x, C.y + 20, 1.04, 0, OW, OH), opacity: 0.8, offset: 0.6 }, { transform: T(C.x, C.y + 50, 1.08, 0, OW, OH), opacity: 0 },
-    ], { duration: 1700, easing: "cubic-bezier(.2,.6,.4,1)" });
+    snd(run, "punch2", 1.1, 1);
+    shake(run, document.querySelector("[data-mj-shake]"), "mjfx-shk-s");
+    // 鞋印先放（同一個位置、在鞋底下面），鞋底再抬走：中間不會空一格
+    const ph = sh * 0.96, pw = ph / SLIPPER_PRINT_AR;
+    const pr = mk(run, "slipperPrint", pw, ph);
+    run.layer.appendChild(so); // 鞋底移回最上層
+    anim(run, pr, [
+      { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0.95 },
+      { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0.95, offset: PRINT_HOLD / (PRINT_HOLD + PRINT_FADE) },
+      { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0 },
+    ], { duration: PRINT_HOLD + PRINT_FADE, easing: "linear" });
+    anim(run, so, [
+      { transform: T(C.x, C.y, 1, tilt, sw, sh), opacity: 1 }, { transform: T(C.x, C.y, 0.96, tilt, sw, sh), opacity: 1, offset: 0.25 },
+      { transform: T(C.x + ux * z(40), C.y + uy * z(40) - z(30), 1.12, tilt * 1.5, sw, sh), opacity: 0 },
+    ], { duration: 260, easing: "ease-in" });
     return;
   }
-  // 發送者、旁觀者：W3 整桶砸過去（木桶 67px＝縮小 20%）
-  // 木桶和砸中名牌的水花都縮小 50%（老闆 2026-10-21）
-  const Tg = { x: B.x, y: B.y }, dir = Tg.x >= A.x ? 1 : -1, bw = z(67 * 0.5), bh = bw * BUCKET_AR;
-  const bk = mk(run, "bucket", bw, bh);
-  bk.style.opacity = "1";
-  bk.style.filter = "drop-shadow(0 6px 8px rgba(0,0,0,.45))";
-  await flyPath(run, bk, A, Tg, { dur: 480, bend: -70, spin: dir * 720, s0: 0.5, s1: 1, w: bw, h: bh, ease: "cubic-bezier(.3,0,.75,.9)" });
+  const dir = B.x >= A.x ? 1 : -1, w = z(26), h = w * SLIPPER_TOP_AR;
+  const sl = mk(run, "slipperTop", w, h);
+  sl.style.opacity = "1";
+  sl.style.filter = "drop-shadow(0 6px 8px rgba(0,0,0,.45))";
+  const spin = dir * 900;
+  await flyPath(run, sl, A, B, { dur: SLIPPER_FLY, bend: -70, spin, s0: 0.6, s1: 1, w, h, ease: "cubic-bezier(.3,0,.75,.9)" });
   if (run.aborted) return;
-  snd(run, "thud", 0.8, 0.9);
-  snd(run, "splash1", 1, 0.8);
-  const S = z(200 * 0.5), SH = S * CROWN_AR;
-  const sp = mk(run, "burst", S, SH);
-  anim(run, sp, [
-    { transform: T(Tg.x, Tg.y, 0.3, -20 * dir, S, SH), opacity: 0.95 }, { transform: T(Tg.x, Tg.y, 1, -20 * dir, S, SH), opacity: 0.92, offset: 0.25 },
-    { transform: T(Tg.x, Tg.y + z(8), 1.1, -20 * dir, S, SH), opacity: 0.75, offset: 0.65 }, { transform: T(Tg.x, Tg.y + z(14), 1.15, -20 * dir, S, SH), opacity: 0 },
-  ], { duration: 1100, easing: "ease-out" });
-  glow(run, B.el, "mjfx-glow-hit", 1400);
+  snd(run, "punch1", 1.15, 0.95);
+  glow(run, B.el, "mjfx-glow-hit", SLIPPER_GLOW);
   shake(run, B.el, "mjfx-shk-s");
-  anim(run, bk, [
-    { transform: T(Tg.x, Tg.y, 1, dir * 720, bw, bh), opacity: 1 }, { transform: T(Tg.x - dir * z(40), Tg.y - z(50), 0.95, dir * 800, bw, bh), opacity: 1, offset: 0.35 },
-    { transform: T(Tg.x - dir * z(70), Tg.y + z(60), 0.9, dir * 900, bw, bh), opacity: 0 },
-  ], { duration: 800, easing: "cubic-bezier(.2,.6,.5,1)" });
+  burst(run, "star", B, 70, "radial-gradient(circle,#fff,#fff1a0 50%,rgba(255,200,40,.2))", 320);
+  slipperStars(run, B);
+  // 貼在名牌上壓扁一下（SLIPPER_STICK），再彈開：往回、往上彈起，照重力往下掉出畫面（一路繼續轉）
+  const vx = -dir * z(140), up = z(70), bottom = innerHeight + h, fall = bottom - B.y, all = SLIPPER_STICK + SLIPPER_DROP_MS;
+  anim(run, sl, sampled(all, (t) => {
+    if (t <= SLIPPER_STICK) { const q = Math.sin((t / SLIPPER_STICK) * Math.PI); return { transform: T(B.x, B.y, 1 - 0.12 * q, spin, w, h), opacity: 1 }; }
+    const u = (t - SLIPPER_STICK) / SLIPPER_DROP_MS, y = B.y - up * 4 * u * (1 - u) * 0.5 + (fall + up) * u * u;
+    return { transform: T(B.x + vx * u, y, 1 - 0.1 * u, spin + dir * 540 * u, w, h), opacity: u > 0.9 ? (1 - u) * 10 : 1 };
+  }), { duration: all, easing: "linear" });
+}
+/** 名牌上星星繞一圈：SLIPPER_STARS 顆排成橢圓，一起轉約 1 圈；後面的小、淡一點，前面的大，看起來是立體的一圈 */
+function slipperStars(run: Run, B: Pt) {
+  const s = z(18), sh = s * STAR_AR, rx = z(40), ry = z(11), cy = B.y - z(22);
+  for (let i = 0; i < SLIPPER_STARS; i++) {
+    const st = mk(run, "star", s, sh), a0 = (i / SLIPPER_STARS) * Math.PI * 2;
+    anim(run, st, sampled(SLIPPER_STAR_MS, (t) => {
+      const u = t / SLIPPER_STAR_MS, a = a0 + u * Math.PI * 2 * 1.1, depth = (Math.sin(a) + 1) / 2; // 1＝前面
+      const fade = Math.min(1, u / 0.12, (1 - u) / 0.2);
+      return { transform: T(B.x + Math.cos(a) * rx, cy + Math.sin(a) * ry, 0.75 + 0.35 * depth, u * 200, s, sh), opacity: fade * (0.55 + 0.45 * depth) };
+    }), { duration: SLIPPER_STAR_MS, easing: "linear" });
+  }
 }
 
 /** 拳頭朝右的側面拳套：轉到飛行方向；整趟往左打時左右翻（拳頭朝左、不會上下顛倒）。
@@ -1426,7 +1450,7 @@ async function play(job: FxJob, start: (r: Run) => void, end: (r: Run) => void) 
   SC = fxScale(); // 每次播放開始時照當下的畫面大小重算
   const c: Ctx = { run, A: plate(job.from), B: plate(job.to), view };
   const work = job.kind === "love" ? stream(c) : job.kind === "cash" ? cash(c)
-    : job.kind === "egg" ? egg(c) : job.kind === "water" ? water(c) : job.kind === "clap" ? clap(c) : punch(c, job.crack);
+    : job.kind === "egg" ? egg(c) : job.kind === "slipper" ? slipper(c) : job.kind === "clap" ? clap(c) : punch(c, job.crack);
   run.p.push(work.catch(() => {}));
   // 保險：任何情況 4 秒內一定收尾
   const guard = setTimeout(() => run.stop(), 4000);

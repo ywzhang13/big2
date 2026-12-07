@@ -54,12 +54,12 @@ E.setFxLayer(layer as unknown as HTMLElement);
 // ---------- L3 兩則重組＋中間插輕組 ----------
 {
   const n0 = E.fxLog.length;
-  E.enqueueFx(job("punch", 1)); E.enqueueFx(job("water", 2));
+  E.enqueueFx(job("punch", 1)); E.enqueueFx(job("slipper", 2));
   await sleep(200);
   E.enqueueFx(job("cash", 3));
   await idle();
   const log = E.fxLog.slice(n0);
-  const p = log.find((r) => r.kind === "punch")!, w = log.find((r) => r.kind === "water")!, c = log.find((r) => r.kind === "cash")!;
+  const p = log.find((r) => r.kind === "punch")!, w = log.find((r) => r.kind === "slipper")!, c = log.find((r) => r.kind === "cash")!;
   ok(log.length === 3 && log.every(clean), "L3 三則都完整播完");
   ok(w.at >= p.at + p.ms - 2, `L3 兩則重組照順序：拳擊播完（${p.at + p.ms}）潑水才開始（${w.at}）`);
   ok(c.at < p.at + p.ms, `L3 砸錢不用排隊，拳擊還在播就開始（${c.at}）`);

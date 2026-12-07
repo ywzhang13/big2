@@ -110,11 +110,11 @@ const ev = (over: Partial<EffectEvent>): EffectEvent => ({ id: crypto.randomUUID
 ok((await F.sendSocialFx("love", 1)).ok === false, "F1 還沒綁桌：不送");
 F.bindSocialFxTable({ effectUrl: "/api/thirteen/effect", roomId: "room-1", players: [0, 1, 2, 3].map((s) => ({ id: `p${s}`, seat: s })), mySeat: 0 });
 ok((await F.sendSocialFx("love", 0)).ok === false && fx.length === 0, "F2 不能丟自己");
-const f1 = F.sendSocialFx("water", 1);
+const f1 = F.sendSocialFx("slipper", 1);
 ok(fx[0].url === "/api/thirteen/effect" && fx[0].body.effect === "water" && fx[0].body.to === "p1" && fx[0].body.roomId === "room-1", "F3 送到遊戲給的網址（/api/thirteen/effect），帶 roomId、伺服器名稱、對方 playerId");
 const e1 = ev({});
 fx[0].resolve({ status: 200, body: { ok: true, effect: e1, cooldownMs: 10000 } });
-ok((await f1).ok && got.join() === "water:0>1", "F4 成功：自己馬上播（API 回應當成收到）");
+ok((await f1).ok && got.join() === "slipper:0>1", "F4 成功：自己馬上播（API 回應當成收到）");
 F.receiveSocialFx(e1);
 ok(got.length === 1, "F5 廣播回來同一則：只播一次");
 ok(F.socialFxCooldownLeft("egg") === 10000 && F.socialFxCooldownLeft("love") === 0, "F6 重組冷卻 10 秒（雞蛋也要等）、輕組不受影響");
@@ -151,27 +151,27 @@ offFx();
 
   // 交錯：A 送出 → 切 B → B 送出 → A 結束 → 再點 B（仍被 B 自己的 pending 擋）→ B 結束：只有 B 的事件、只套 B 的冷卻
   F.bindSocialFxTable(A);
-  const a1 = F.sendSocialFx("water", 1);
+  const a1 = F.sendSocialFx("slipper", 1);
   F.bindSocialFxTable(B);
   const b1 = F.sendSocialFx("love", 1);
   ok(q.length === 2 && q[1].body.roomId === "room-B", "R1-1 舊房請求還沒回來：新房照常送出（不被擋成 busy）");
   q[0].resolve({ status: 200, body: { ok: true, effect: fev("old-A"), cooldownMs: 10000 } });
   const ra1 = await a1;
-  ok(why(ra1) === "stale" && !seen.includes("old-A") && F.socialFxCooldownLeft("water") === 0, "R1-2 舊房 200 晚到：不播、不進事件、不改新房冷卻，回 stale（畫面不出提示）");
+  ok(why(ra1) === "stale" && !seen.includes("old-A") && F.socialFxCooldownLeft("slipper") === 0, "R1-2 舊房 200 晚到：不播、不進事件、不改新房冷卻，回 stale（畫面不出提示）");
   const b2 = await F.sendSocialFx("clap", 2);
   ok(why(b2) === "busy" && q.length === 2, "R1-3 舊房請求結束不會清掉新房的送出鎖：再點仍被 B 自己的 pending 擋");
   q[1].resolve({ status: 200, body: { ok: true, effect: fev("new-B"), cooldownMs: 4000 } });
-  ok((await b1).ok && seen.join() === "new-B" && F.socialFxCooldownLeft("love") === 4000 && F.socialFxCooldownLeft("water") === 0, "R1-4 B 結束：只有 B 的事件、只套 B 的輕組冷卻");
+  ok((await b1).ok && seen.join() === "new-B" && F.socialFxCooldownLeft("love") === 4000 && F.socialFxCooldownLeft("slipper") === 0, "R1-4 B 結束：只有 B 的事件、只套 B 的輕組冷卻");
 
   // 舊房 429：不影響新房冷卻
   F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })) });
   q.length = 0;
   F.bindSocialFxTable(A);
-  const a2 = F.sendSocialFx("water", 1);
+  const a2 = F.sendSocialFx("slipper", 1);
   F.bindSocialFxTable(B);
   q[0].resolve({ status: 429, body: { reason: "cooldown", retryAfterMs: 9000 } });
   const ra2 = await a2;
-  ok(why(ra2) === "stale" && F.socialFxCooldownLeft("water") === 0, "R1-5 舊房 429（retryAfterMs 9000）：新房冷卻不變");
+  ok(why(ra2) === "stale" && F.socialFxCooldownLeft("slipper") === 0, "R1-5 舊房 429（retryAfterMs 9000）：新房冷卻不變");
 
   // 舊房失敗／例外：不清新房的送出鎖
   F.bindSocialFxTable(A);
@@ -188,10 +188,10 @@ offFx();
   q.length = 0;
   F.__testSocialFx({ now: () => t, post: (_u, body) => new Promise((resolve, reject) => q.push({ body: body as Record<string, unknown>, resolve, reject })) });
   F.bindSocialFxTable(A);
-  const a4 = F.sendSocialFx("water", 1);
+  const a4 = F.sendSocialFx("slipper", 1);
   F.bindSocialFxTable({ ...A, players: A.players.map((p) => ({ ...p })) });
   q[0].resolve({ status: 200, body: { ok: true, effect: fev("same-A"), cooldownMs: 10000 } });
-  ok((await a4).ok && F.socialFxCooldownLeft("water") === 10000, "R1-9 同身分重讀 players：送出中的照常生效、冷卻保留");
+  ok((await a4).ok && F.socialFxCooldownLeft("slipper") === 10000, "R1-9 同身分重讀 players：送出中的照常生效、冷卻保留");
   F.bindSocialFxTable({ ...A, players: A.players.map((p) => ({ ...p })) });
   ok(F.socialFxCooldownLeft("egg") === 10000, "R1-10 同身分再綁一次（換階段）：冷卻不被清");
 
@@ -207,7 +207,7 @@ offFx();
   const a6 = F.sendSocialFx("clap", 1);
   F.bindSocialFxTable({ ...A, players: A.players.map((p) => (p.seat === 0 ? { ...p, id: "z0" } : p)) });
   q[2].resolve({ status: 200, body: { ok: true, effect: fev("acct-A"), cooldownMs: 4000 } });
-  ok(why(await a6) === "stale" && !seen.includes("acct-A") && F.socialFxCooldownLeft("clap") === 0 && F.socialFxCooldownLeft("water") === 0, "R1-13 同房換帳號：舊帳號的請求作廢，冷卻清掉");
+  ok(why(await a6) === "stale" && !seen.includes("acct-A") && F.socialFxCooldownLeft("clap") === 0 && F.socialFxCooldownLeft("slipper") === 0, "R1-13 同房換帳號：舊帳號的請求作廢，冷卻清掉");
   const a7 = F.sendSocialFx("cash", 1);
   F.bindSocialFxTable({ ...A, players: A.players.map((p) => (p.seat === 0 ? { ...p, id: "z0" } : p)), effectUrl: "/api/big2/effect" });
   q[3].resolve({ status: 429, body: { reason: "cooldown", retryAfterMs: 7000 } });

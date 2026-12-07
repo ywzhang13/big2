@@ -1,0 +1,195 @@
+// 飛拖鞋（取代潑水，老闆 2026-12-07）：
+//   S1 旁觀／發送者：俯視拖鞋旋轉著走拋物線飛到名牌（480ms，和雞蛋一樣）→「啪」(punch1) 在打中那一刻、名牌發光震一下、
+//      星星 SLIPPER_STARS 顆在名牌上繞圈、拖鞋彈開往下掉出畫面；整段 2～2.5 秒內、慢 1.2 倍也在保險 4 秒內；完整收尾
+//   S2 被丟的人：鞋底從畫面外拍向畫面中間 →「啪」(punch2)、整個畫面輕震 → 鞋印先放在同一位置、鞋底再抬走（不會空一格），鞋印停約 1 秒（0.9～1.2 秒）再淡出
+//   S3 中途取消（飛行中、鞋印停留中）：之後不響、不留圖、震動 class 拿掉
+//   S4 上線過渡：伺服器上沿用 "water"。收到 "water"（舊版或新版送的）都播飛拖鞋；送出飛拖鞋時帶 "water"（舊版收到播它的潑水，不會壞）
+//   S5 素材：預載拖鞋 4 張，不再載潑水的圖和音效
+import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
+import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
+
+process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://localhost:54321"; // 麻將送出走 mjFetch（沒有登入 session 也會送）
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "test-anon-key";
+const nameOf = new WeakMap<ArrayBuffer, string>();
+const asked: string[] = [];
+const posts: { url: string; body: Record<string, unknown> }[] = [];
+let postReply: Record<string, unknown> = {};
+installFakeDom({
+  fetch: async (url: string, o?: { method?: string; body?: string }) => {
+    asked.push(String(url));
+    if (o?.method === "POST") { posts.push({ url: String(url), body: JSON.parse(String(o.body)) }); return { ok: true, status: 200, json: async () => postReply }; }
+    return {
+      ok: true,
+      blob: async () => new Blob(["x"]),
+      text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }),
+      arrayBuffer: async () => { const ab = new ArrayBuffer(8); nameOf.set(ab, String(url).replace(/^.*\/s\/|\.mp3$/g, "")); return ab; },
+    };
+  },
+});
+const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
+Object.assign(globalThis, { localStorage: mem(), sessionStorage: mem(), location: new URL("http://t/mahjong") });
+
+type Shown = { k: string; t: number; frames: Keyframe[][]; opts: KeyframeAnimationOptions[]; w?: string; h?: string; above: string[] };
+let shown: Shown[] = [];
+const doc = (globalThis as unknown as { document: { createElement: (tag?: string) => El; querySelector: (q: string) => unknown } }).document;
+doc.createElement = () => {
+  const layer = el(), ap = layer.appendChild as (c: El) => El;
+  layer.appendChild = (c: El) => {
+    const st = c.style as Record<string, string>, k = String((c.dataset as Record<string, string>).k ?? "?");
+    const old = shown.find((s) => s.k === k && layer.children.includes(c));
+    if (!old) {
+      const rec: Shown = { k, t: performance.now(), frames: [], opts: [], w: st?.width, h: st?.height, above: [] };
+      shown.push(rec);
+      const an = c.animate as (f: Keyframe[], o: KeyframeAnimationOptions) => unknown;
+      c.animate = (f: Keyframe[], o: KeyframeAnimationOptions) => { rec.frames.push(f); rec.opts.push(o); return an(f, o); };
+    }
+    const r = ap(c);
+    // 每次有東西放上來，記下這一刻由下往上的順序
+    shown.forEach((s) => { if (s.k === "slipperPrint") s.above = layer.children.slice(layer.children.findIndex((x) => (x.dataset as Record<string, string>).k === "slipperPrint") + 1).map((x) => String((x.dataset as Record<string, string>).k)); });
+    return r;
+  };
+  return layer;
+};
+// 名牌和畫面（震動看 class）
+const PLATE = { left: 372, top: 177, width: 100, height: 36 }, PCX = PLATE.left + PLATE.width / 2, PCY = PLATE.top + PLATE.height / 2;
+const cls = (name: string) => { const now = new Set<string>(), added: string[] = []; return { name, now, added, el: { ...el(), getBoundingClientRect: () => PLATE, classList: { add: (c: string) => { now.add(c); added.push(c); }, remove: (c: string) => now.delete(c) } } }; };
+const plateEl = cls("plate"), stage = cls("stage");
+doc.querySelector = (q: string) => (/data-fx-seat/.test(q) ? plateEl.el : /data-mj-shake/.test(q) ? stage.el : null);
+
+type Played = { name: string; when: number; stoppedAt: number | null };
+let played: Played[] = [];
+const T0 = performance.now();
+const acNow = () => (performance.now() - T0) / 1000;
+const param = (value = 0) => ({ value, setTargetAtTime(v: number) { this.value = v; } });
+const node = () => ({ connect: (x: unknown) => x });
+(globalThis as unknown as { AudioContext: unknown }).AudioContext = class {
+  get currentTime() { return acNow(); }
+  state = "running"; destination = node();
+  resume() { return Promise.resolve(); }
+  createDynamicsCompressor() { return { ...node(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }; }
+  createGain() { return { ...node(), gain: param(1) }; }
+  async decodeAudioData(ab: ArrayBuffer) { return { name: (nameOf.get(ab) ?? "?").replace(/\.v\d+$/, "") }; }
+  createBufferSource() {
+    let rec: Played | null = null;
+    const s = { buffer: null as { name: string } | null, playbackRate: param(1), connect(g: unknown) { return g; },
+      start(when: number) { rec = { name: s.buffer?.name ?? "?", when, stoppedAt: null }; played.push(rec); },
+      stop() { if (!rec) throw new Error("InvalidStateError"); rec.stoppedAt ??= acNow(); } };
+    return s;
+  }
+};
+
+const E = await import("../lib/mahjong/fx/engine");
+const MT = await import("../lib/mahjong/fx/transport");
+const ST = await import("../lib/social/fx/transport");
+const results: string[] = [];
+const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(f: () => boolean, ms: number) { const t0 = Date.now(); while (!f()) { if (Date.now() - t0 > ms) return false; await sleep(20); } return true; }
+const clean = (r?: FxRunLog) => !!r && !r.dropped && !r.aborted && r.done === r.anims && r.left === 0 && r.notReady === 0;
+const keys = () => [...new Set(shown.map((s) => s.k))].join("、");
+const count = (k: string) => shown.filter((s) => s.k === k).length;
+const xy = (k: Keyframe) => { const m = /translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(String(k.transform)); return m ? { x: +m[1], y: +m[2] } : { x: NaN, y: NaN }; };
+const lastOp = (s: Shown) => Number(s.frames.at(-1)?.at(-1)?.opacity ?? 1);
+async function playOne(kind: FxKind, to: number, from = 1) {
+  played = []; shown = []; plateEl.added.length = 0; stage.added.length = 0;
+  const n0 = E.fxLog.length;
+  ok(E.enqueueFx({ kind, from, to, mySeat: 0, crack: true, muted: false }), `收下${E.FX_LABEL[kind]}`);
+  await until(() => !E.isFxBusy(), 8000);
+  return E.fxLog.slice(n0)[0];
+}
+
+ok(await E.preloadFx(), "假 DOM 上預載完成");
+E.setFxLayer(el() as unknown as HTMLElement);
+
+// ---------- S5 素材 ----------
+ok(["slipper-top.webp", "slipper-sole.webp", "slipper-print.webp", "slipper-star.webp"].every((f) => asked.some((u) => u.endsWith("/mahjong-fx/" + f))), "S5 預載拖鞋 4 張（俯視、鞋底、鞋印、星星）");
+ok(!asked.some((u) => /bucket-water|splash-crown-ice|splash-overlay|\/s\/(thud|splash1|splash2)\.mp3$/.test(u)), "S5 不再載潑水的圖和音效");
+ok(E.FX_LABEL.slipper === "飛拖鞋" && !(E.FX_KINDS as string[]).includes("water") && E.FX_COOLDOWN.slipper === 10000 && !E.isLightFx("slipper"), "S5 選單上叫「飛拖鞋」、取代潑水、歸重組（冷卻 10 秒）");
+
+// ---------- S1 旁觀（發送者同一套） ----------
+for (const [to, from, name] of [[2, 1, "旁觀"], [2, 0, "發送者"]] as const) {
+  const r = await playOne("slipper", to, from);
+  ok(clean(r) && r!.ms >= 2000 && r!.ms <= 2500 && r!.ms * 1.2 < 3900, `S1 ${name}：完整播完、沒有殘留，整段 2～2.5 秒、慢 1.2 倍也在 4 秒內（${r?.ms}ms、動畫 ${r?.done}/${r?.anims}）`);
+  ok(keys() === "slipperTop、star", `S1 ${name}：俯視拖鞋飛過去、名牌上星星（${keys()}）`);
+  const top = shown.find((s) => s.k === "slipperTop")!;
+  const flyF = top.frames[0], fly = Number(top.opts[0].duration);
+  const end = xy(flyF.at(-1)!), w = parseFloat(top.w!), h = parseFloat(top.h!);
+  ok(fly === 480 && Math.abs(end.x + w / 2 - PCX) < 1 && Math.abs(end.y + h / 2 - PCY) < 1, `S1 ${name}：飛 480ms（同雞蛋）落在名牌正中間`);
+  const rot = (k: Keyframe) => Number(/rotate\(([-\d.]+)deg\)/.exec(String(k.transform))?.[1]);
+  ok(Math.abs(rot(flyF.at(-1)!) - rot(flyF[0])) >= 360, `S1 ${name}：飛行中旋轉（轉了 ${Math.abs(rot(flyF.at(-1)!) - rot(flyF[0]))} 度）`);
+  const hitAt = top.t + fly, punch1 = played.filter((p) => p.name === "punch1");
+  ok(punch1.length === 1 && Math.abs(punch1[0].when * 1000 + T0 - hitAt) < 60 && played.length === 1, `S1 ${name}：「啪」一聲（punch1）在打中那一刻（差 ${punch1[0] ? Math.round(punch1[0].when * 1000 + T0 - hitAt) : "?"}ms），沒有其他聲音`);
+  ok(plateEl.added.includes("mjfx-glow-hit") && plateEl.added.includes("mjfx-shk-s") && plateEl.now.size === 0 && stage.added.length === 0, "S1 名牌發光、震一下，播完拿掉；整個畫面不震");
+  const drop = top.frames[1], dropEnd = xy(drop.at(-1)!);
+  ok(top.frames.length === 2 && dropEnd.y > innerHeight && lastOp(top) === 0, `S1 ${name}：打中後彈開、往下掉出畫面（最後 y=${Math.round(dropEnd.y)}，畫面高 ${innerHeight}）`);
+  const stars = shown.filter((s) => s.k === "star" && s.frames[0].length > 3);
+  const ang = (s: Shown) => { const p = s.frames[0].map(xy); const c = p.map((q) => Math.atan2(q.y - p[0].y, q.x - p[0].x)); return c.length; };
+  ok(stars.length === E.SLIPPER_STARS && stars.every((s) => ang(s) > 10 && Number(s.frames[0][0].opacity) === 0 && lastOp(s) === 0), `S1 ${name}：星星 ${stars.length} 顆在名牌上繞圈、淡入淡出`);
+  const xs = stars.flatMap((s) => s.frames[0].map(xy).map((p) => p.x)), ys = stars.flatMap((s) => s.frames[0].map(xy).map((p) => p.y));
+  ok(Math.max(...xs) - Math.min(...xs) > 50 && Math.max(...ys) - Math.min(...ys) < Math.max(...xs) - Math.min(...xs), "S1 星星排成扁的一圈（左右寬、上下窄）");
+}
+
+// ---------- S2 被丟的人 ----------
+{
+  const r = await playOne("slipper", 0, 2);
+  ok(clean(r) && r!.ms >= 2000 && r!.ms <= 2500 && r!.ms * 1.2 < 3900, `S2 被丟的人：完整播完，整段 2～2.5 秒、慢 1.2 倍也在 4 秒內（${r?.ms}ms）`);
+  ok(keys() === "slipperSole、slipperPrint", `S2 鞋底拍下來、留鞋印（${keys()}）`);
+  const sole = shown.find((s) => s.k === "slipperSole")!, pr = shown.find((s) => s.k === "slipperPrint")!;
+  const C = { x: innerWidth / 2, y: innerHeight * 0.5 }, sw = parseFloat(sole.w!), sh = parseFloat(sole.h!);
+  const s0 = xy(sole.frames[0][0]), s1 = xy(sole.frames[0].at(-1)!);
+  const off = s0.x + sw < 0 || s0.x > innerWidth || s0.y + sh < 0 || s0.y > innerHeight; // 整張都在畫面外（xy 是左上角）
+  ok(off && Math.abs(s1.x + sw / 2 - C.x) < 1 && Math.abs(s1.y + sh / 2 - C.y) < 1 && Number(sole.opts[0].duration) <= 300, `S2 鞋底從畫面外 ${Number(sole.opts[0].duration)}ms 拍到畫面中間`);
+  ok(sh <= innerHeight * 0.85 && Math.abs(sh / sw - 1280 / 690) < 0.01, "S2 鞋底不超出畫面高、比例不變形");
+  const hit = sole.t + Number(sole.opts[0].duration), p2 = played.filter((p) => p.name === "punch2");
+  ok(p2.length === 1 && Math.abs(p2[0].when * 1000 + T0 - hit) < 60 && played.length === 1, "S2「啪」一聲（punch2）在拍到那一刻");
+  ok(stage.added.includes("mjfx-shk-s") && stage.now.size === 0 && plateEl.added.length === 0, "S2 整個畫面輕震、播完拿掉；名牌不動");
+  ok(pr.t - hit < 30 && pr.above.includes("slipperSole"), "S2 鞋印先放在鞋底下面、鞋底再抬走（中間不會空一格）");
+  const pf = pr.frames[0], dur = Number(pr.opts[0].duration), hold = Number(pf[1].offset) * dur;
+  ok(Number(pf[0].opacity) > 0.9 && hold >= 900 && hold <= 1200 && dur - hold >= 300 && dur - hold <= 700 && lastOp(pr) === 0, `S2 鞋印停 ${hold}ms 再淡出 ${dur - hold}ms`);
+  const p0 = xy(pf[0]), pw = parseFloat(pr.w!), ph = parseFloat(pr.h!);
+  ok(Math.abs(p0.x + pw / 2 - C.x) < 1 && Math.abs(p0.y + ph / 2 - C.y) < 1, "S2 鞋印在鞋底拍下的同一位置");
+  ok(lastOp(sole) === 0 && sole.frames.length === 2, "S2 鞋底抬走、淡掉");
+}
+
+// ---------- S3 中途取消 ----------
+for (const [to, at, name] of [[2, 250, "飛行中"], [2, 900, "星星繞圈中"], [0, 120, "鞋底拍下來途中"], [0, 800, "鞋印停留中"]] as const) {
+  played = []; shown = []; plateEl.added.length = 0; stage.added.length = 0;
+  E.enqueueFx({ kind: "slipper", from: 1, to, mySeat: 0, crack: true, muted: false });
+  await sleep(at);
+  const n = played.length;
+  E.abortFx();
+  await until(() => !E.isFxBusy(), 3000);
+  await sleep(700);
+  const r = E.fxLog.at(-1)!;
+  ok(r.aborted && r.left === 0 && liveAnims() === 0 && played.length === n && played.every((p) => p.stoppedAt !== null || p.when * 1000 + T0 <= performance.now()) && plateEl.now.size === 0 && stage.now.size === 0,
+    `S3 ${name}取消：圖和動畫都清掉、之後不再響、名牌和畫面的震動拿掉（殘留 ${r.left}、動畫 ${liveAnims()}）`);
+}
+
+// ---------- S4 上線過渡：伺服器名稱沿用 "water" ----------
+{
+  const ev = (id: string, effect: string) => ({ id, effect, from: "p1", fromName: "阿明", fromSeat: 1, to: "p0", toName: "我", toSeat: 0, ts: 0 });
+  const mj: string[] = [], so: string[] = [];
+  const off1 = MT.subscribeFx((m) => mj.push(m.kind)), off2 = ST.subscribeSocialFx((m) => so.push(m.kind));
+  MT.receiveFx(ev("w1", "water")); ST.receiveSocialFx(ev("w2", "water"));
+  ok(mj.join() === "slipper" && so.join() === "slipper", `S4 收到舊的「潑水」（water）：麻將、十三支都當成飛拖鞋播（${mj.join()}／${so.join()}）`);
+  MT.receiveFx(ev("w3", "bucket")); ok(mj.length === 1, "S4 不認得的名稱照樣略過，不報錯");
+  // 收到之後真的播得完
+  const r = await playOne(mj[0] as FxKind, 0, 1);
+  ok(clean(r) && r!.kind === "slipper", "S4 舊的潑水事件：完整播成飛拖鞋、收尾乾淨");
+  // 送出：伺服器名稱用 water（後端、冷卻規則、舊版都認得）
+  MT.setFxRoom("room-1"); MT.setFxTable([0, 1, 2, 3].map((s) => ({ id: `p${s}`, seat: s })), 0);
+  postReply = { effect: ev("s1", "water"), cooldownMs: 10000 };
+  const sent = await MT.sendFx("slipper", 2);
+  ok(sent.ok && posts.at(-1)!.url === "/api/mahjong/effect" && posts.at(-1)!.body.effect === "water" && mj.at(-1) === "slipper", "S4 麻將送出飛拖鞋：伺服器名稱帶 water，自己這邊播飛拖鞋");
+  ST.__testSocialFx({ now: () => 0, post: async (url, body) => { posts.push({ url, body: body as Record<string, unknown> }); return { status: 200, body: { ok: true, effect: ev("s2", "water"), cooldownMs: 10000 } }; } });
+  ST.bindSocialFxTable({ effectUrl: "/api/thirteen/effect", roomId: "room-2", players: [0, 1, 2, 3].map((s) => ({ id: `p${s}`, seat: s })), mySeat: 0 });
+  const s2 = await ST.sendSocialFx("slipper", 1);
+  ok(s2.ok && posts.at(-1)!.url === "/api/thirteen/effect" && posts.at(-1)!.body.effect === "water", "S4 十三支送出飛拖鞋：伺服器名稱也帶 water");
+  off1(); off2();
+  await until(() => !E.isFxBusy(), 8000);
+}
+
+console.log(results.join("\n"));
+const failed = results.filter((r) => r.startsWith("❌")).length;
+console.log(`合計：通過 ${results.length - failed}、失敗 ${failed}`);
+process.exit(failed ? 1 : 0);

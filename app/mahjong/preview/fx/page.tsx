@@ -1,5 +1,5 @@
 // 互動特效測試頁（老闆 2026-12-07：愛心、砸錢、丟雞蛋換新素材，先做在預覽站看效果）：不用開房、不接 API、不碰資料庫。
-//   /mahjong/preview/fx?fx=egg&view=victim&ui=0　fx（love／cash／egg）、view（sender 發送者／bystander 旁觀／victim 被丟的人）一打開就播；ui=0 收起按鈕（截圖用）
+//   /mahjong/preview/fx?fx=egg&view=victim&ui=0　fx（love／cash／egg／slipper）、view（sender 發送者／bystander 旁觀／victim 被丟的人）一打開就播；ui=0 收起按鈕（截圖用）
 //   只在本機開發或 THIRTEEN_PREVIEW=1 的預覽站開得到（見 app/thirteen/preview/gate.ts），正式站一律 404
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -9,7 +9,7 @@ import type { FxKind } from "@/lib/mahjong/fx/engine";
 
 export const metadata: Metadata = { title: "互動特效測試", robots: { index: false } };
 
-const KINDS: FxKind[] = ["love", "cash", "egg"];
+const KINDS: FxKind[] = ["love", "cash", "egg", "slipper"];
 const VIEWS: LabView[] = ["sender", "bystander", "victim"];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

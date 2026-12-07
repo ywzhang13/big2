@@ -5,7 +5,7 @@ import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, 
 import { FX_ICON } from "@/lib/social/fx";
 
 export type LabView = "sender" | "bystander" | "victim";
-const KINDS: FxKind[] = ["love", "cash", "egg"];
+const KINDS: FxKind[] = ["love", "cash", "egg", "slipper"];
 const VIEW_LABEL: Record<LabView, string> = { sender: "我丟別人（發送者）", bystander: "別人丟別人（旁觀）", victim: "別人丟我（被丟的人）" };
 // 誰丟誰：自己固定是 0（下方）
 const PAIR: Record<LabView, { from: number; to: number }> = { sender: { from: 0, to: 2 }, bystander: { from: 1, to: 3 }, victim: { from: 2, to: 0 } };

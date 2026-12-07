@@ -123,7 +123,7 @@ const { ASSET_WAIT_MS } = await import("../lib/social/fx/replay");
 type Res = { status: number; body: Record<string, unknown> };
 const posts: { body: Record<string, unknown>; resolve: (r: Res) => void }[] = [];
 F.__testSocialFx({ now: () => now, post: (_u, b) => new Promise((resolve) => posts.push({ body: b as Record<string, unknown>, resolve })) });
-const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", water: "water", punch: "punch", clap: "clap" };
+const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
 let evNo = 0;
 const ev = (kind: FxKind, from = 1, to = 0): EffectEvent => ({ id: `e${++evNo}`, effect: API[kind], from: `p${from}`, fromName: "", fromSeat: from, to: `p${to}`, toName: "", toSeat: to, ts: now }) as EffectEvent;
 const recv = (kind: FxKind, from = 1, to = 0) => act(async () => { F.receiveSocialFx(ev(kind, from, to)); await flush(); });
@@ -415,7 +415,7 @@ results.push(...outs.flat());
   from();
   slowMo = 1.2; // 再慢就超過引擎 4 秒一定收尾的保險
   await a.draw({ hold: true });
-  const mixed: FxKind[] = ["clap", "love", "egg", "cash", "clap", "clap", "clap", "clap", "water", "punch", "love"];
+  const mixed: FxKind[] = ["clap", "love", "egg", "cash", "clap", "clap", "clap", "clap", "slipper", "punch", "love"];
   for (const [i, k] of mixed.entries()) await recv(k, 1 + (i % 3), 0);
   await a.draw({ hold: false });
   await step(3000);
@@ -457,7 +457,7 @@ for (const [name, go] of [
 {
   const a = await mount();
   from();
-  for (const k of ["egg", "water", "punch"] as const) await recv(k, 1, 0);
+  for (const k of ["egg", "slipper", "punch"] as const) await recv(k, 1, 0);
   await step(300);
   await a.draw({ hand: "2" });
   await step(12000);
@@ -475,14 +475,14 @@ for (const [name, go] of [
 {
   const a = await mount({ hold: true });
   from();
-  await recv("love", 1, 0); await recv("cash", 2, 0); await recv("clap", 1, 3); await recv("egg", 1, 0); await recv("water", 3, 0);
+  await recv("love", 1, 0); await recv("cash", 2, 0); await recv("clap", 1, 3); await recv("egg", 1, 0); await recv("slipper", 3, 0);
   await act(async () => { B.setFxBlocked("p1", true); await flush(); });
   await act(async () => { B.setFxBlocked("p1", false); await flush(); });
   await a.draw({ hold: false });
   await step(14000);
-  ok(played() === "cash,clap,water", `C1 關掉再打開 1 號：他丟給我的兩則拿掉不補播，他丟別人的、別人丟我的照播（${played()}）`);
+  ok(played() === "cash,clap,slipper", `C1 關掉再打開 1 號：他丟給我的兩則拿掉不補播，他丟別人的、別人丟我的照播（${played()}）`);
   from();
-  await recv("egg", 2, 0); await recv("water", 1, 0); await recv("punch", 3, 0);
+  await recv("egg", 2, 0); await recv("slipper", 1, 0); await recv("punch", 3, 0);
   await step(200);
   await act(async () => { B.setFxBlocked("p1", true); await flush(); });
   await act(async () => { B.setFxBlocked("p1", false); await flush(); });

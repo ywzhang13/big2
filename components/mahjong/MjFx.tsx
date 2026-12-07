@@ -8,13 +8,13 @@ import { fxCooldownLeft, sendFx, setFxTable, subscribeFx, type FxMessage } from 
 import { canUseFx, createFxMenu, isColumn, placeFxMenu, relOf, type FxMenuPlace } from "@/lib/mahjong/fx/menu";
 import { isGuestTab } from "@/lib/mahjong/clientAuth";
 
-// 選單上的顯示順序（老闆 2026-10-23）：愛心、砸錢、拍手、丟雞蛋、潑水桶、拳擊。只排一行（對家橫排、桌機左右家直排）照這個順序；
-// 手機左右家 2 欄×3 列時一欄排一組：第一欄愛心、砸錢、拍手，第二欄丟雞蛋、潑水桶、拳擊（直向排滿再換欄，見 globals.css）
-const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "egg", "water", "punch"];
+// 選單上的顯示順序（老闆 2026-10-23）：愛心、砸錢、拍手、丟雞蛋、飛拖鞋、拳擊。只排一行（對家橫排、桌機左右家直排）照這個順序；
+// 手機左右家 2 欄×3 列時一欄排一組：第一欄愛心、砸錢、拍手，第二欄丟雞蛋、飛拖鞋、拳擊（直向排滿再換欄，見 globals.css）
+const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "egg", "slipper", "punch"];
 
 const ICON: Record<FxKind, string> = {
   love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/cash-bill-flat.webp", egg: "/mahjong-fx/egg-whole.webp",
-  water: "/mahjong-fx/bucket-water.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
+  slipper: "/mahjong-fx/slipper-top.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
 };
 const MIN_HIT = 44; // 手機點擊範圍至少 44px
 
