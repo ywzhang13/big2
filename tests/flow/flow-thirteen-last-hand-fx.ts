@@ -6,7 +6,7 @@
 //   L5 解散（上一局已經亮牌）、等人時關房 → 404
 //   L6 已同意的觀戰者照樣收到；沒同意、已收回的收不到；觀戰 API 關房後照樣拿不到；留下的觀戰列之後會清掉
 //   L7 送到一半房間剛好關掉：整場打完照送、解散 404 不廣播
-//   L8 聊天沒有跟著開放（現況：關房後 404）
+//   L8 聊天也跟著開放（老闆 2026-12-07 選 B；細項見 flow-thirteen-last-hand-chat.ts）
 import { setTotalHands, setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
@@ -137,7 +137,7 @@ function afterNextRoomRead(fn: () => Promise<unknown>) {
 
   sent.length = 0;
   const chat = await post(chatRoute, { roomId: m.roomId, text: "最後一局" }, "e0");
-  eq([chat.status, chat.body.error, sent.length], [404, "room_not_found", 0], "L8 聊天沒有跟著開放：關房後照樣 404");
+  eq([chat.status, sent.filter((e) => e.event === "mj_chat").length], [200, 5], "L8 聊天也開放：關房後照樣送到四家和已同意的觀戰者");
 
   // L2
   tick(5_000);
