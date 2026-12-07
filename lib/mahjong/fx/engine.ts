@@ -70,8 +70,8 @@ let lottie: LottieLib | null = null;
 /** 丟雞蛋的影片兩組：a＝名牌用（旁觀、發送者）、b＝被丟的人全螢幕用。各一個 <video> 重複用（丟雞蛋是重組、一次只播一則），
  *  still＝最後一格靜止圖（播完換上去停留、淡出）；ok＝載好了，fail＝這台播不了（走 Lottie 退回版） */
 type EggSet = "a" | "b";
-const EGG_V: Record<EggSet, { v: HTMLVideoElement | null; still: HTMLImageElement | null; state: "pending" | "ok" | "fail" }> = {
-  a: { v: null, still: null, state: "pending" }, b: { v: null, still: null, state: "pending" },
+const EGG_V: Record<EggSet, { v: HTMLVideoElement | null; still: HTMLImageElement | null; state: "pending" | "ok" | "fail"; busy: boolean }> = {
+  a: { v: null, still: null, state: "pending", busy: false }, b: { v: null, still: null, state: "pending", busy: false },
 };
 let clapAnim: Blob | null = null; // 拍手的動態 WebP（每次播用新的 blob 網址，動畫才會從第一格開始）
 let readyPromise: Promise<boolean> | null = null;
@@ -154,25 +154,30 @@ function eggUsesHevc(): boolean | null {
   const safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua);
   return ios || safari;
 }
-/** 雞蛋影片 a、b 兩組：影片和最後一格靜止圖整檔抓成 blob（播的時候不用再等網路），影片掛到 <video>、靜止圖先解碼。
- *  瀏覽器說解不開就記成 fail（走 Lottie 退回版）；不等 loadeddata（iPhone 不會先解碼，等不到），真的播不起來在播放時退回 Lottie。
- *  影片比較大：「準備好了沒」不等它（hasArt 不算影片），還沒載好的那幾則先播 Lottie 退回版；網路錯誤留著下次預載再抓 */
-function loadEggVideo(w?: Watch) {
-  return Promise.all((["a", "b"] as const).map((k) => loadEggSet(k, w)));
+/** 雞蛋影片 a、b 兩組在背景下載：不等它、不算進「準備好了沒」（審伯 R1：影片卡住不能擋住其他特效，也不能擋住雞蛋的 Lottie 退回版）。
+ *  還沒載好的那幾則先播 Lottie 退回版；正在抓的不重抓（不中斷，晚到照樣用）；失敗留著 pending，下次預載、下次丟雞蛋再抓 */
+function kickEggVideo() {
+  for (const k of ["a", "b"] as const) {
+    const S = EGG_V[k];
+    if (S.state !== "pending" || S.busy) continue;
+    S.busy = true;
+    void loadEggSet(k).catch(() => {}).finally(() => { S.busy = false; });
+  }
 }
-async function loadEggSet(k: EggSet, w?: Watch) {
+/** 一組影片和最後一格靜止圖整檔抓成 blob（播的時候不用再等網路），影片掛到 <video>、靜止圖先解碼。
+ *  瀏覽器說解不開就記成 fail（走 Lottie 退回版）；不等 loadeddata（iPhone 不會先解碼，等不到），真的播不起來在播放時退回 Lottie */
+async function loadEggSet(k: EggSet) {
   const S = EGG_V[k];
   if (S.state !== "pending") return;
   const hevc = eggUsesHevc();
   if (hevc === null) { S.state = "fail"; return; }
   const f = EGG_VIDEO[k][hevc ? "hevc" : "webm"];
-  const get = (name: string) => fetch(BASE + name, { signal: w?.signal }).then((r) => { if (!r.ok) throw new Error(name); return received(r, w); }).then((r) => r.blob());
+  const get = (name: string) => fetch(BASE + name).then((r) => { if (!r.ok) throw new Error(name); return r.blob(); });
   let blobs: Blob[];
   try {
     blobs = await Promise.all([get(f), get(EGG_VIDEO[k].still)]);
-  } catch (e) {
-    if (w?.signal.aborted) throw e; // 分批預載逾時：和圖片一樣之後重試
-    return;
+  } catch {
+    return; // 網路錯誤：留著 pending，之後再抓
   }
   if (S.state !== "pending") return; // 同時有另一次先載好了（逾時重試、舊的那次晚到）：不蓋掉
   try {
@@ -193,7 +198,6 @@ async function loadEggSet(k: EggSet, w?: Watch) {
     if (S.state !== "pending") return;
     Object.assign(S, { v, still, state: "ok" });
   } catch { S.state = "fail"; }
-  loaded(w);
 }
 
 async function loadClap(w?: Watch) {
@@ -503,15 +507,16 @@ export function playBigWin8Sound(url: string, zeroAt: number | null): () => void
  *  牌優先（老馬 2026-11-21）：等牌桌上的牌面、大頭照載完才開始下載（約 1.4MB 圖＋24 個音效），4G 下手牌才不會空白好幾秒 */
 export function preloadFx(): Promise<boolean> {
   hurryGentle?.(); // 十三支的分批預載還沒跑完就進了麻將：剩下的照麻將的規則一次載完
-  if (ready) retrySounds();
+  if (ready) { retrySounds(); kickEggVideo(); } // 上次影片沒抓到：再抓一次（背景、不等）
   if (readyPromise) return readyPromise;
   let mine: Promise<boolean> | null = null;
   mine = (async () => {
     const until = loadUntil();
     try {
       await whenScreenReady();
-      if (crossed) await loadAll(until);
-      else await Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadEgg(), loadEggVideo(), loadClap(), loadSounds()]);
+      const art = crossed ? loadAll(until) : Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadEgg(), loadClap(), loadSounds()]);
+      kickEggVideo(); // 圖先開始抓，雞蛋影片接在後面背景下載，不等
+      await art;
       ready = true;
       return true;
     } catch (e) {
@@ -598,13 +603,15 @@ const hasArt = () => !!eggLottie && !!clapAnim && (Object.keys(IMG) as ImgKey[])
 /** 還沒有的一次全載，有上限 */
 async function loadAll(until: number) {
   const run = runSounds(() => loadBatch((w) => loadSounds(SOUNDS, w), until));
-  await loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadEgg(w), loadEggVideo(w), loadClap(w)]), until);
+  const art = loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadEgg(w), loadClap(w)]), until);
+  kickEggVideo(); // 雞蛋影片在背景抓，不等、不算進上限
+  await art;
   await waitSounds(run, until);
 }
 let gentle: Promise<boolean> | null = null;
 export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
   crossed = true;
-  if (ready) { retrySounds(); return Promise.resolve(true); }
+  if (ready) { retrySounds(); kickEggVideo(); return Promise.resolve(true); }
   if (gentle) return gentle;
   const theirs = readyPromise; // 麻將那次還沒載完就進了十三支：先等它，太久沒進展就自己載
   const mine: Promise<boolean> = (async () => {
@@ -630,7 +637,7 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
       }
       const batches: ((w: Watch) => Promise<unknown>)[] = [
         ...chunk(Object.keys(IMG) as ImgKey[], GENTLE_IMGS).map((ks) => (w: Watch) => Promise.all(ks.map((k) => loadImg(k, w)))),
-        loadEgg, loadEggVideo, loadClap,
+        loadEgg, loadClap,
       ];
       while (batches.length) {
         if (!rush) await Promise.race([calm(), rushed]);
@@ -638,6 +645,7 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
         await loadBatch(batches.shift()!, until);
         if (!rush) until = loadUntil(); // 整批載完才重新算；切進麻將後不再延長
       }
+      kickEggVideo(); // 圖都載好了才開始在背景抓雞蛋影片，不等（切進麻將的話 preloadFx 已經抓了，不會重抓）
       if (rush) await loadAll(until);
       else await waitSounds(runSounds(async () => {
         for (const ns of chunk(SOUNDS, GENTLE_SOUNDS)) {
@@ -1063,7 +1071,7 @@ async function playEggVideo(run: Run, k: EggSet, P: Pt, W: number): Promise<bool
 
 async function egg(c: Ctx) {
   const me = c.view === "victim", set: EggSet = me ? "b" : "a";
-  if (EGG_V[set].state !== "ok") return eggLottieFx(c);
+  if (EGG_V[set].state !== "ok") { kickEggVideo(); return eggLottieFx(c); } // 還沒載好：這則播退回版，順便在背景再抓
   const { run, A, B } = c;
   const P = me ? { x: innerWidth / 2, y: innerHeight * 0.47 } : { x: B.x, y: B.y };
   // 被丟的人：B 支放在畫面中間（寬不超過畫面 95%、高約畫面 1.25 倍，影片四周本來就留邊）；旁觀／發送者：A 支縮小播在名牌上
