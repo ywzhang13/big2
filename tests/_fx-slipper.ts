@@ -1,7 +1,8 @@
 // 飛拖鞋（取代潑水，老闆 2026-12-07）：
 //   S1 旁觀／發送者：俯視拖鞋旋轉著走拋物線飛到名牌（480ms，和雞蛋一樣）→「啪」(punch1) 在打中那一刻、名牌發光震一下、
 //      星星 SLIPPER_STARS 顆在名牌上繞圈、拖鞋彈開往下掉出畫面；整段 2～2.5 秒內、慢 1.2 倍也在保險 4 秒內；完整收尾
-//   S2 被丟的人：鞋底從畫面外拍向畫面中間 →「啪」(punch2)、整個畫面輕震 → 鞋印先放在同一位置、鞋底再抬走（不會空一格），鞋印停約 1 秒（0.9～1.2 秒）再淡出
+//   S2 被丟的人（第二版）：鞋底從丟的人的名牌（右家、對家、左家）飛出、一路旋轉越飛越大，拍到畫面中間 →「啪」(punch2)、整個畫面輕震 → 鞋印先放在同一位置、鞋底再抬走（不會空一格），鞋印停約 1 秒（0.9～1.2 秒）再淡出
+//   S6 鞋印角度：＝鞋底拍到那一刻的角度；連播 5 次至少 3 種明顯不同的角度、左歪右歪都有（nextPrintTilt 抽 2000 次，每 5 次一窗都成立）
 //   S3 中途取消（飛行中、鞋印停留中）：之後不響、不留圖、震動 class 拿掉
 //   S4 上線過渡：伺服器上沿用 "water"。收到 "water"（舊版或新版送的）都播飛拖鞋；送出飛拖鞋時帶 "water"（舊版收到播它的潑水，不會壞）
 //   S5 素材：預載拖鞋 4 張，不再載潑水的圖和音效
@@ -54,7 +55,13 @@ doc.createElement = () => {
 const PLATE = { left: 372, top: 177, width: 100, height: 36 }, PCX = PLATE.left + PLATE.width / 2, PCY = PLATE.top + PLATE.height / 2;
 const cls = (name: string) => { const now = new Set<string>(), added: string[] = []; return { name, now, added, el: { ...el(), getBoundingClientRect: () => PLATE, classList: { add: (c: string) => { now.add(c); added.push(c); }, remove: (c: string) => now.delete(c) } } }; };
 const plateEl = cls("plate"), stage = cls("stage");
-doc.querySelector = (q: string) => (/data-fx-seat/.test(q) ? plateEl.el : /data-mj-shake/.test(q) ? stage.el : null);
+// S2 用：各家名牌放在不同位置（右家、對家、左家），量起點是不是丟的人的名牌；其他段落所有名牌都是 PLATE
+let seatRects: Record<string, typeof PLATE> | null = null;
+doc.querySelector = (q: string) => {
+  const seat = /data-fx-seat="(\d)"/.exec(q)?.[1];
+  if (seat !== undefined && seatRects?.[seat]) return { ...plateEl.el, getBoundingClientRect: () => seatRects![seat] };
+  return /data-fx-seat/.test(q) ? plateEl.el : /data-mj-shake/.test(q) ? stage.el : null;
+};
 
 type Played = { name: string; when: number; stoppedAt: number | null };
 let played: Played[] = [];
@@ -130,25 +137,52 @@ for (const [to, from, name] of [[2, 1, "旁觀"], [2, 0, "發送者"]] as const)
 }
 
 // ---------- S2 被丟的人 ----------
-{
-  const r = await playOne("slipper", 0, 2);
-  ok(clean(r) && r!.ms >= 2000 && r!.ms <= 2500 && r!.ms * 1.2 < 3900, `S2 被丟的人：完整播完，整段 2～2.5 秒、慢 1.2 倍也在 4 秒內（${r?.ms}ms）`);
-  ok(keys() === "slipperSole、slipperPrint", `S2 鞋底拍下來、留鞋印（${keys()}）`);
+const rot = (k: Keyframe) => Number(/rotate\(([-\d.]+)deg\)/.exec(String(k.transform))?.[1]);
+const scl = (k: Keyframe) => Number(/scale\(([-\d.]+)\)/.exec(String(k.transform))?.[1]);
+const tilts: number[] = [];
+seatRects = { 0: { left: 590, top: 620, width: 100, height: 36 }, 1: { left: 740, top: 170, width: 90, height: 36 }, 2: { left: 372, top: 40, width: 100, height: 36 }, 3: { left: 14, top: 170, width: 90, height: 36 } };
+for (const [from, name] of [[1, "右家丟"], [2, "對家丟"], [3, "左家丟"], [2, "再一次"], [1, "再一次"]] as const) {
+  const r = await playOne("slipper", 0, from);
   const sole = shown.find((s) => s.k === "slipperSole")!, pr = shown.find((s) => s.k === "slipperPrint")!;
+  const pf = pr.frames[0], tilt = rot(pf[0]);
+  tilts.push(tilt);
+  const sf = sole.frames[0];
+  ok(Math.abs(rot(sf.at(-1)!) - tilt) < 0.01 && pf.every((k) => rot(k) === tilt), `S6 ${name}：鞋印角度 ${tilt.toFixed(1)}° ＝ 鞋底拍到那一刻的角度`);
+  if (name === "再一次") continue;
+  ok(clean(r) && r!.ms >= 2000 && r!.ms <= 2500 && r!.ms * 1.2 < 3900, `S2 ${name}：完整播完，整段 2～2.5 秒、慢 1.2 倍也在 4 秒內（${r?.ms}ms）`);
+  ok(keys() === "slipperSole、slipperPrint", `S2 ${name}：鞋底飛過來拍下、留鞋印（${keys()}）`);
+  const R = seatRects[from], AX = R.left + R.width / 2, AY = R.top + R.height / 2;
   const C = { x: innerWidth / 2, y: innerHeight * 0.5 }, sw = parseFloat(sole.w!), sh = parseFloat(sole.h!);
-  const s0 = xy(sole.frames[0][0]), s1 = xy(sole.frames[0].at(-1)!);
-  const off = s0.x + sw < 0 || s0.x > innerWidth || s0.y + sh < 0 || s0.y > innerHeight; // 整張都在畫面外（xy 是左上角）
-  ok(off && Math.abs(s1.x + sw / 2 - C.x) < 1 && Math.abs(s1.y + sh / 2 - C.y) < 1 && Number(sole.opts[0].duration) <= 300, `S2 鞋底從畫面外 ${Number(sole.opts[0].duration)}ms 拍到畫面中間`);
-  ok(sh <= innerHeight * 0.85 && Math.abs(sh / sw - 1280 / 690) < 0.01, "S2 鞋底不超出畫面高、比例不變形");
+  const st = xy(sf[0]), en = xy(sf.at(-1)!);
+  ok(Math.abs(st.x + sw / 2 - AX) < 1 && Math.abs(st.y + sh / 2 - AY) < 1, `S2 ${name}：起點在丟的人名牌正中間（${Math.round(st.x + sw / 2)},${Math.round(st.y + sh / 2)}）`);
+  ok(scl(sf[0]) * sh < 80 && scl(sf[0]) * sh > 30, `S2 ${name}：起點和名牌上的拖鞋差不多大（${Math.round(scl(sf[0]) * sh)}px 高）`);
+  const ss = sf.map(scl), step = ss.slice(1).map((v, i) => v - ss[i]);
+  ok(step.every((d) => d > 0) && step.at(-1)! > step[0] * 3 && Math.abs(ss.at(-1)! - 1) < 1e-6, `S2 ${name}：越飛越大、越近長越快（第一格 +${step[0].toFixed(3)}、最後一格 +${step.at(-1)!.toFixed(3)}）`);
+  const rs = sf.map(rot), turn = Math.abs(rs.at(-1)! - rs[0]), mono = rs.slice(1).every((v, i) => Math.sign(v - rs[i]) === Math.sign(rs.at(-1)! - rs[0]));
+  ok(turn >= 360 && mono, `S2 ${name}：一路旋轉（轉了 ${Math.round(turn)} 度，方向不變）`);
+  ok(Math.abs(en.x + sw / 2 - C.x) < 1 && Math.abs(en.y + sh / 2 - C.y) < 1 && Number(sole.opts[0].duration) >= 350 && Number(sole.opts[0].duration) <= 500, `S2 ${name}：${Number(sole.opts[0].duration)}ms 拍到畫面中間`);
+  ok(sh <= innerHeight * 0.85 && Math.abs(sh / sw - 1280 / 690) < 0.01, `S2 ${name}：鞋底不超出畫面高、比例不變形`);
   const hit = sole.t + Number(sole.opts[0].duration), p2 = played.filter((p) => p.name === "punch2");
-  ok(p2.length === 1 && Math.abs(p2[0].when * 1000 + T0 - hit) < 60 && played.length === 1, "S2「啪」一聲（punch2）在拍到那一刻");
-  ok(stage.added.includes("mjfx-shk-s") && stage.now.size === 0 && plateEl.added.length === 0, "S2 整個畫面輕震、播完拿掉；名牌不動");
-  ok(pr.t - hit < 30 && pr.above.includes("slipperSole"), "S2 鞋印先放在鞋底下面、鞋底再抬走（中間不會空一格）");
-  const pf = pr.frames[0], dur = Number(pr.opts[0].duration), hold = Number(pf[1].offset) * dur;
-  ok(Number(pf[0].opacity) > 0.9 && hold >= 900 && hold <= 1200 && dur - hold >= 300 && dur - hold <= 700 && lastOp(pr) === 0, `S2 鞋印停 ${hold}ms 再淡出 ${dur - hold}ms`);
+  ok(p2.length === 1 && Math.abs(p2[0].when * 1000 + T0 - hit) < 60 && played.length === 1, `S2 ${name}：「啪」一聲（punch2）在拍到那一刻`);
+  ok(stage.added.includes("mjfx-shk-s") && stage.now.size === 0 && plateEl.added.length === 0, `S2 ${name}：整個畫面輕震、播完拿掉；名牌不動`);
+  ok(pr.t - hit < 30 && pr.above.includes("slipperSole"), `S2 ${name}：鞋印先放在鞋底下面、鞋底再抬走（中間不會空一格）`);
+  const dur = Number(pr.opts[0].duration), hold = Number(pf[1].offset) * dur;
+  ok(Number(pf[0].opacity) > 0.9 && hold >= 900 && hold <= 1200 && dur - hold >= 300 && dur - hold <= 700 && lastOp(pr) === 0, `S2 ${name}：鞋印停 ${hold}ms 再淡出 ${dur - hold}ms`);
   const p0 = xy(pf[0]), pw = parseFloat(pr.w!), ph = parseFloat(pr.h!);
-  ok(Math.abs(p0.x + pw / 2 - C.x) < 1 && Math.abs(p0.y + ph / 2 - C.y) < 1, "S2 鞋印在鞋底拍下的同一位置");
-  ok(lastOp(sole) === 0 && sole.frames.length === 2, "S2 鞋底抬走、淡掉");
+  ok(Math.abs(p0.x + pw / 2 - C.x) < 1 && Math.abs(p0.y + ph / 2 - C.y) < 1, `S2 ${name}：鞋印在鞋底拍下的同一位置`);
+  ok(lastOp(sole) === 0 && sole.frames.length === 2, `S2 ${name}：鞋底抬走、淡掉`);
+}
+seatRects = null;
+// ---------- S6 鞋印角度隨機 ----------
+{
+  const distinct = (xs: number[]) => xs.filter((v, i) => xs.slice(0, i).every((u) => Math.abs(u - v) >= 5)).length; // 差 5 度以上才算不同
+  ok(distinct(tilts) >= 3 && tilts.some((t) => t < -4) && tilts.some((t) => t > 4), `S6 連播 5 次：鞋印角度 ${tilts.map((t) => t.toFixed(0)).join("、")}，${distinct(tilts)} 種明顯不同、左右都有`);
+  const seq = Array.from({ length: 2000 }, () => E.nextPrintTilt());
+  let bad = 0;
+  for (let i = 0; i + 5 <= seq.length; i++) { const w = seq.slice(i, i + 5); if (distinct(w) < 3 || !w.some((t) => t < 0) || !w.some((t) => t > 0)) bad++; }
+  ok(bad === 0 && seq.every((t) => Math.abs(t) >= 5 && Math.abs(t) <= 35), `S6 抽 2000 次：每連續 5 次都有 3 種以上、左右都有（不合格 ${bad} 窗），角度都在 5～35 度`);
+  const left = seq.filter((t) => t < 0).length / seq.length;
+  ok(left > 0.4 && left < 0.6, `S6 左右各半（往左 ${(left * 100).toFixed(0)}%）`);
 }
 
 // ---------- S3 中途取消 ----------

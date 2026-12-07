@@ -9,6 +9,11 @@ const KINDS: FxKind[] = ["love", "cash", "egg", "slipper"];
 const VIEW_LABEL: Record<LabView, string> = { sender: "我丟別人（發送者）", bystander: "別人丟別人（旁觀）", victim: "別人丟我（被丟的人）" };
 // 誰丟誰：自己固定是 0（下方）
 const PAIR: Record<LabView, { from: number; to: number }> = { sender: { from: 0, to: 2 }, bystander: { from: 1, to: 3 }, victim: { from: 2, to: 0 } };
+// 被丟的人視角可以換丟的人（網址 from=1 右家／2 對家／3 左家）
+export const THROWERS = [1, 2, 3] as const;
+export type Thrower = (typeof THROWERS)[number];
+const THROWER_LABEL: Record<Thrower, string> = { 1: "右家丟", 2: "對家丟", 3: "左家丟" };
+const pairOf = (v: LabView, from: Thrower) => (v === "victim" ? { from, to: 0 } : PAIR[v]);
 const PLATES: { seat: number; name: string; style: React.CSSProperties }[] = [
   { seat: 0, name: "我（自己）", style: { left: "50%", bottom: "9%", transform: "translateX(-50%)" } },
   { seat: 1, name: "右家 阿明", style: { right: "4%", top: "46%", transform: "translateY(-50%)" } },
@@ -16,14 +21,15 @@ const PLATES: { seat: number; name: string; style: React.CSSProperties }[] = [
   { seat: 3, name: "左家 大雄", style: { left: "4%", top: "46%", transform: "translateY(-50%)" } },
 ];
 
-export default function FxLab({ initial }: { initial: { fx: FxKind | null; view: LabView; ui: boolean } }) {
+export default function FxLab({ initial }: { initial: { fx: FxKind | null; view: LabView; from: Thrower; ui: boolean } }) {
   const layerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<LabView>(initial.view);
   const [ready, setReady] = useState(false);
   const [log, setLog] = useState("");
-  const play = (kind: FxKind, v = view) => {
+  const [from, setFrom] = useState<Thrower>(initial.from);
+  const play = (kind: FxKind, v = view, f = from) => {
     unlockAudio();
-    const ok = enqueueFx({ kind, ...PAIR[v], mySeat: 0, crack: true, muted: false });
+    const ok = enqueueFx({ kind, ...pairOf(v, f), mySeat: 0, crack: true, muted: false });
     if (!ok) setLog(`沒播：${fxLog.at(-1)?.dropped ?? "?"}`);
   };
   useEffect(() => {
@@ -32,7 +38,7 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
     void preloadFx().then(() => {
       if (!alive) return;
       setReady(isFxReady());
-      if (initial.fx) play(initial.fx, initial.view);
+      if (initial.fx) play(initial.fx, initial.view, initial.from);
     });
     // 每 0.5 秒看最後一則的紀錄（播多久、動畫數、聲音數），驗收用
     const t = setInterval(() => {
@@ -47,8 +53,10 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
   useEffect(() => {
     const u = new URL(location.href);
     u.searchParams.set("view", view);
+    if (view === "victim") u.searchParams.set("from", String(from));
+    else u.searchParams.delete("from");
     history.replaceState(null, "", u);
-  }, [view]);
+  }, [view, from]);
   return (
     <main data-mj-shake style={{ position: "fixed", inset: 0, background: "radial-gradient(ellipse at center,#1f6b4a,#0b3324 75%)", color: "#fff", overflow: "hidden", fontFamily: "system-ui,sans-serif" }}>
       {PLATES.map((p) => (
@@ -65,6 +73,15 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
               </button>
             ))}
           </div>
+          {view === "victim" && (
+            <div style={{ display: "flex", gap: 6 }}>
+              {THROWERS.map((f) => (
+                <button key={f} data-from={f} onClick={() => setFrom(f)} style={{ padding: "4px 10px", borderRadius: 8, fontSize: 12, border: "1px solid #fff6", background: f === from ? "#9fd8ff" : "rgba(0,0,0,.4)", color: f === from ? "#222" : "#fff" }}>
+                  {THROWER_LABEL[f]}
+                </button>
+              ))}
+            </div>
+          )}
           <div style={{ display: "flex", gap: 8 }}>
             {KINDS.map((k) => (
               <button key={k} data-fx={k} disabled={!ready} onClick={() => play(k)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 10, fontSize: 15, border: "1px solid #fff6", background: "rgba(0,0,0,.45)", color: "#fff", opacity: ready ? 1 : 0.5 }}>

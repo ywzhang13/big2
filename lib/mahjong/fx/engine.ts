@@ -1136,29 +1136,47 @@ async function eggLottieFx(c: Ctx) {
 // ---------------- 飛拖鞋（取代潑水，老闆 2026-12-07） ----------------
 // 我丟別人、別人丟別人：俯視拖鞋旋轉著走拋物線飛到名牌（和雞蛋、潑水一樣 480ms）→「啪」、名牌發光震一下、星星在名牌上繞圈約 1 秒，
 //   拖鞋往回彈起再往下掉出畫面。
-// 別人丟我：鞋底從丟的人那一側的畫面外快速拍向畫面中間 →「啪」、整個畫面輕震 → 鞋底抬走，留下灰塵鞋印約 1 秒再淡出。
+// 別人丟我（老闆 12-07 第二版）：鞋底從丟的人的名牌飛出來，一路旋轉、越飛越大（朝鏡頭丟過來）→ 拍在畫面中間「啪」、整個畫面輕震
+//   → 鞋底抬走，留下灰塵鞋印約 1 秒再淡出。鞋印角度＝拍到那一刻的角度，每次隨機（見 nextPrintTilt）。
 const SLIPPER_FLY = 480, SLIPPER_STICK = 150, SLIPPER_STAR_MS = 1200, SLIPPER_DROP_MS = 1000, SLIPPER_GLOW = 1600;
-const SLAP_MS = 240, PRINT_HOLD = 1150, PRINT_FADE = 650;
+const SLAP_MS = 420, PRINT_HOLD = 1150, PRINT_FADE = 650, SLAP_SPIN = 720;
+/** 鞋印歪的角度分三段（小、中、大），每段裡再隨機；三段用洗過的一輪抽，所以連續 5 次一定三段都有 */
+const TILT_BANDS: [number, number][] = [[5, 10], [16, 22], [28, 35]]; // 段和段之間至少差 6 度，才看得出不同
+const tiltState = { bag: [] as number[], sides: [] as number[] };
+/** 下一次鞋印的角度（度，負的往左歪、正的往右歪）。左右隨機，但同一邊最多連 2 次：連續 5 次一定左右都有 */
+export function nextPrintTilt(rnd: () => number = Math.random): number {
+  if (!tiltState.bag.length) {
+    const b = [0, 1, 2];
+    for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+    tiltState.bag = b;
+  }
+  const [lo, hi] = TILT_BANDS[tiltState.bag.shift()!];
+  const sd = tiltState.sides, forced = sd.length >= 2 && sd[sd.length - 1] === sd[sd.length - 2];
+  const side = forced ? -sd[sd.length - 1] : rnd() < 0.5 ? -1 : 1;
+  tiltState.sides = [...sd.slice(-1), side];
+  return side * (lo + rnd() * (hi - lo));
+}
 async function slipper(c: Ctx) {
   const { run, A, B } = c;
   if (c.view === "victim") {
     const C = { x: innerWidth / 2, y: innerHeight * 0.5 };
     const sh = Math.min(innerHeight * 0.82, innerWidth * 0.9 * SLIPPER_SOLE_AR), sw = sh / SLIPPER_SOLE_AR;
-    // 從丟的人那一側的畫面外進來（方向照名牌位置；丟的人就在正中間時從上方）
-    const dx = A.x - C.x, dy = A.y - C.y, len = Math.hypot(dx, dy), far = Math.hypot(innerWidth, innerHeight);
-    const ux = len < 1 ? 0 : dx / len, uy = len < 1 ? -1 : dy / len, S0 = { x: C.x + ux * far, y: C.y + uy * far };
-    const tilt = ux * 18;
+    const tilt = nextPrintTilt();
+    // 起點：丟的人的名牌，大小和名牌上那隻拖鞋差不多；越接近越大（1/距離），一路轉 SLAP_SPIN 度，停在 tilt
+    const s0 = Math.min(1, (z(26) * SLIPPER_TOP_AR) / sh), spin = (tilt >= 0 ? 1 : -1) * SLAP_SPIN;
     const so = mk(run, "slipperSole", sw, sh);
     so.style.opacity = "1";
     so.style.filter = "drop-shadow(0 12px 18px rgba(0,0,0,.5))";
     run.stats.anims++;
-    await run.track(so.animate([
-      { transform: T(S0.x, S0.y, 1.5, tilt * 2, sw, sh) }, { transform: T(C.x, C.y, 1, tilt, sw, sh) },
-    ], { duration: SLAP_MS, easing: "cubic-bezier(.55,0,1,.6)", fill: "forwards" }).finished.then(() => { run.stats.done++; }, () => {}));
+    await run.track(so.animate(sampled(SLAP_MS, (t) => {
+      const e = t / SLAP_MS, s = s0 / (1 - (1 - s0) * e);
+      const p = (s - s0) / (1 - s0 || 1); // 位置跟著大小走：遠的時候慢、靠近時快
+      return { transform: T(A.x + (C.x - A.x) * p, A.y + (C.y - A.y) * p, s, tilt - spin * (1 - e), sw, sh) };
+    }), { duration: SLAP_MS, easing: "linear", fill: "forwards" }).finished.then(() => { run.stats.done++; }, () => {}));
     if (run.aborted) return;
     snd(run, "punch2", 1.1, 1);
     shake(run, document.querySelector("[data-mj-shake]"), "mjfx-shk-s");
-    // 鞋印先放（同一個位置、在鞋底下面），鞋底再抬走：中間不會空一格
+    // 鞋印先放（同一個位置、同一個角度、在鞋底下面），鞋底再抬走：中間不會空一格
     const ph = sh * 0.96, pw = ph / SLIPPER_PRINT_AR;
     const pr = mk(run, "slipperPrint", pw, ph);
     run.layer.appendChild(so); // 鞋底移回最上層
@@ -1167,9 +1185,11 @@ async function slipper(c: Ctx) {
       { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0.95, offset: PRINT_HOLD / (PRINT_HOLD + PRINT_FADE) },
       { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0 },
     ], { duration: PRINT_HOLD + PRINT_FADE, easing: "linear" });
+    // 抬走：往丟的人那邊、往上
+    const dx = A.x - C.x, dy = A.y - C.y, len = Math.hypot(dx, dy), ux = len < 1 ? 0 : dx / len, uy = len < 1 ? -1 : dy / len;
     anim(run, so, [
       { transform: T(C.x, C.y, 1, tilt, sw, sh), opacity: 1 }, { transform: T(C.x, C.y, 0.96, tilt, sw, sh), opacity: 1, offset: 0.25 },
-      { transform: T(C.x + ux * z(40), C.y + uy * z(40) - z(30), 1.12, tilt * 1.5, sw, sh), opacity: 0 },
+      { transform: T(C.x + ux * z(40), C.y + uy * z(40) - z(30), 1.12, tilt * 1.15, sw, sh), opacity: 0 },
     ], { duration: 260, easing: "ease-in" });
     return;
   }
