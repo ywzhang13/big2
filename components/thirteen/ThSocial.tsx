@@ -12,7 +12,7 @@
 // 換階段（理牌 → 牌桌 → 結算）時這個元件會換位置重掛：聊天狀態不清，離開房間（卸載後沒有再掛回來）才清空
 import { useCallback, useEffect, useState } from "react";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { bindSocialChat, receiveSocialChat, socialChatSession, type SocialChatSession } from "@/lib/social/chatClient";
+import { bindSocialChat, receiveSocialChat, socialChatSession, subscribeSocialChatClosed, type SocialChatSession } from "@/lib/social/chatClient";
 import { receiveSocialFx } from "@/lib/social/fx/transport";
 import type { ChatMessage, EffectEvent } from "@/lib/social/events";
 import { isDesk, rectOf, type Box } from "@/lib/social/anchors";
@@ -145,7 +145,12 @@ function useDesk(): boolean {
   return desk;
 }
 
-export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, chat = true, canToss = true }: {
+/** 最後一局送聊天被伺服器拒絕、或寬限時間到了之後，玩家聊天室標題列的字 */
+export const LAST_READONLY = "本場已結束，僅能觀看";
+/** 最後一局關房後伺服器還收聊天的時間：settleAt 之後這麼久（同 lib/thirteen/server.ts LAST_HAND_FX_GRACE_MS，那支只在伺服器） */
+export const LAST_CHAT_GRACE_MS = 3000;
+
+export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true }: {
   phase: ThSocialPhase;
   join: ThJoin;
   /** 登入帳號 id */
@@ -162,8 +167,11 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   revealed?: boolean;
   /** 全壘打、場內全壘打播放中 */
   hold?: boolean;
-  /** false＝整場最後一局的比牌：房間已經關了、聊天不能送，不掛聊天鈕和聊天室（和原本一樣），只有互動 */
-  chat?: boolean;
+  /** true＝整場最後一局的比牌（老闆 12-07 選 B）：房間亮牌就關，聊天鈕、聊天室照樣掛，已收到的訊息留著、不讀聊天紀錄（已經刪了）；
+   *  伺服器還收（比牌後寬限，老柯 feat/th-chat-grace）就照常送；一被拒（410 room_closed）或過了 sendUntil 就改成只能看 */
+  last?: boolean;
+  /** 最後一局：伺服器收聊天到什麼時候（本機時間；寬限過了伺服器回 404，前端分不出來，所以照時間收起輸入） */
+  sendUntil?: number | null;
   /** false＝拿不到四家的 playerId（最後一局重新整理）：只收不送 */
   canToss?: boolean;
 }) {
@@ -172,8 +180,17 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   useSession(account ? { account, roomId: join.roomId, roomCode: join.code, myId: join.playerId, mySeat, chatUrl: CHAT_URL } : null);
   useSeatChannel(join);
   useEffect(() => { void preloadToss(); }, []);
-  useEffect(() => { if (!chat) setChatLogOpen(false); }, [chat]);
-  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: chat ? historyUrl(join.roomId) : null });
+  // 最後一局送出被拒的那一房（換房就不算）
+  const [refused, setRefused] = useState<string | null>(null);
+  useEffect(() => (last ? subscribeSocialChatClosed(() => setRefused(join.roomId)) : undefined), [last, join.roomId]);
+  const [expired, setExpired] = useState<number | null>(null); // 已經過了的 sendUntil
+  useEffect(() => {
+    if (!last || sendUntil === null) return;
+    const t = setTimeout(() => setExpired(sendUntil), Math.max(0, sendUntil - Date.now()));
+    return () => clearTimeout(t);
+  }, [last, sendUntil]);
+  const sendClosed = last && (refused === join.roomId || (sendUntil !== null && expired === sendUntil));
+  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: last ? null : historyUrl(join.roomId), keepOnClose: last });
 
   const layout: SocialDockLayout = {
     dock: (btn, width) => phaseDock(phase, measure(), btn, width),
@@ -200,8 +217,8 @@ export default function ThSocial({ phase, join, account, guest, watching = false
 
   return (
     <>
-      {chat && <SocialChatDock canSend={!guest && !watching} guest={guest} desk={desk} layout={layout} bubbles={phase !== "result"} oneStack={phase === "arrange"}
-        initials={initials} avatars={avatars} mySeat={mySeat} phase={phase} />}
+      <SocialChatDock canSend={!guest && !watching && !sendClosed} guest={guest} desk={desk} layout={layout} bubbles={phase !== "result"} oneStack={phase === "arrange"}
+        initials={initials} avatars={avatars} mySeat={mySeat} phase={phase} readOnlyText={sendClosed && !guest && !watching ? LAST_READONLY : undefined} />
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
         <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && canToss && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}

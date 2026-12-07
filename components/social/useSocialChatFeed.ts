@@ -21,14 +21,15 @@ export async function fetchChatHistory(url: string): Promise<HistoryResult> {
   return { ok: true, messages: b.messages };
 }
 
-export function useSocialChatFeed({ account, roomId, me, historyUrl }: {
+export function useSocialChatFeed({ account, roomId, me, historyUrl, keepOnClose = false }: {
   account: string; roomId: string; me: string; /** 例：/api/thirteen/chat/history?roomId=…；null＝不讀紀錄（沒有聊天的畫面） */ historyUrl: string | null;
+  /** true＝送出回 410 時不清掉清單（十三支最後一局：房間本來就關了，已收到的留著看） */ keepOnClose?: boolean;
 }): () => void {
   const key = account && roomId && me ? `${account}|${roomId}|${me}` : null;
   const [tick, setTick] = useState(0);
   useEffect(() => { bindChatLog(key, me); }, [key, me]);
   useEffect(() => subscribeSocialChat(addChatMessage), []);
-  useEffect(() => subscribeSocialChatClosed(markChatLogClosed), []);
+  useEffect(() => (keepOnClose ? undefined : subscribeSocialChatClosed(markChatLogClosed)), [keepOnClose]);
   useEffect(() => subscribeSocialFx((m) => addChatEffect({ id: m.id, ts: Date.now(), fromName: m.fromName, toName: m.toName, label: FX_LABEL[m.kind] })), []);
   useEffect(() => {
     if (!key || !historyUrl) return;

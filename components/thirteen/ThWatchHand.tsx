@@ -11,6 +11,7 @@ import { CARD_BACK_SRC, cardSrc, isGold } from "./cardArt";
 import { byRank, derive, EMPTY_ROWS, initArrange, ROW_NAME, ROW_SIZE, ROWS, rowLabel, type Rows } from "./arrangeState";
 import ThFeltMenu from "./ThFeltMenu";
 import { useStageScale } from "./stageScale";
+import { PickPlate } from "./ThTable";
 import "./thArrange.css";
 import "./thWatch.css";
 
@@ -52,6 +53,8 @@ export interface ThWatchHandProps {
   others: { seat: number; name: string; score: number; avatarUrl: string | null; submitted: boolean }[];
   /** 倒數秒數 */
   left: number;
+  /** 點另外三家的名牌換人看 */
+  onPick?: (seat: number) => void;
 }
 
 const Check = () => (
@@ -60,7 +63,7 @@ const Check = () => (
   </span>
 );
 
-export default function ThWatchHand({ hand, rows, snap, rule, lucky, target, others, left }: ThWatchHandProps) {
+export default function ThWatchHand({ hand, rows, snap, rule, lucky, target, others, left, onPick }: ThWatchHandProps) {
   useStageScale();
   const lr = lucky?.rank ?? null;
   const shown: Rows = rows ?? EMPTY_ROWS;
@@ -123,7 +126,9 @@ export default function ThWatchHand({ hand, rows, snap, rule, lucky, target, oth
                   {[0, 1, 2].map((i) => <img key={i} src={CARD_BACK_SRC} alt="" draggable={false} />)}
                   {o.submitted && <Check />}
                 </span>
-                <GamePlate inFlow seat="t" name={o.name} score={o.score} avatarUrl={o.avatarUrl} thinking={!o.submitted} plateId={o.seat} />
+                <PickPlate seat={o.seat} name={o.name} onPick={onPick}>
+                  <GamePlate inFlow seat="t" name={o.name} score={o.score} avatarUrl={o.avatarUrl} thinking={!o.submitted} plateId={o.seat} />
+                </PickPlate>
               </div>
             ))}
           </div>

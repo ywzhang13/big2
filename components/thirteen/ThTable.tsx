@@ -6,7 +6,7 @@
 //   還在理牌的人頭上一個「思考中…」對話泡泡（參考老闆圖五），送出後泡泡消失
 //   亮牌（小宜 v5 §2）：傳 reveal 進來就照時間軸的那一刻畫——四家先都是牌背，翻開的墩換成牌面、正在翻的那排金色光暈、
 //   那排正中央蓋牌型徽章（永遠是正的，不跟著牌轉）、這墩翻完在旁邊跳得失分；被打槍的人名字旁小彈孔＋「−N」
-import { memo, useEffect } from "react";
+import { memo, useEffect, type ReactNode } from "react";
 import type { Card } from "@/lib/thirteen";
 import { CARD_BACK_SRC, cardSrc, isGold } from "./cardArt";
 import { badgeOf, plateScore, ROW_NAME, ROWS, rowDisplayOrder, type RevealFrame, type ThReveal } from "./revealTimeline";
@@ -116,15 +116,23 @@ function Board({ rv, frame, mySeat }: { rv: ThReveal; frame: RevealFrame; mySeat
   );
 }
 
+/** 觀戰者可以點的名牌：外面包一層 display:contents 的按鈕（版面不變）；沒有 onPick 就原樣 */
+export function PickPlate({ seat, name, onPick, children }: { seat: number; name: string; onPick?: (seat: number) => void; children: ReactNode }) {
+  if (!onPick) return <>{children}</>;
+  return <button type="button" className="th-pick" data-th-pick={seat} aria-label={`看${name}的視角`} onClick={() => onPick(seat)}>{children}</button>;
+}
+
 const fmt = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 /** memo：內容（view、reveal、人數）沒變就不重畫；亮牌時 ThReveal 內容沒變會傳同一個 reveal 物件（now 亮牌時用不到，倒數已經收起來） */
-export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true, watchSeat, spectate, viewers }: {
+export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true, watchSeat, onPick, spectate, viewers }: {
   view: ThGameView; now: number; clockSkew: number;
   /** 左上角設定（換牌桌）；特效測試頁有自己的按鈕就不放 */
   menu?: boolean;
   /** 觀戰者：被看的那位玩家的座位，畫在下方；沒有「自己」（名牌不是金色、沒有第一人稱彈孔） */
   watchSeat?: number;
+  /** 觀戰者點另外三家的名牌換人看（包一層按鈕，不改共用名牌） */
+  onPick?: (seat: number) => void;
   /** 被觀戰的玩家：☰ 裡的觀戰管理 */
   spectate?: { count: number; onOpen: () => void };
   /** 四家各有幾個人在觀戰（玩家 id → 人數），掛在名牌旁；0 人不顯示 */
@@ -167,9 +175,11 @@ export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true
             <Seat rows={rowsFor(p.seat)} pos={pos} played={playedOf(p.seat)} holes={shot} lucky={reveal?.rv.luckyCard?.rank ?? null} />
             {/* 共用名牌（小宜〈共用名牌-設計說明〉）：四家同一個 88×38，頭像＋名字＋這一場的累計分數；
                 思考中泡泡貼在朝牌桌中心那一邊、彈孔掛右下角（§5 錨點），都不改變名牌大小 */}
-            <GamePlate seat={PLATE_SEAT[pos]} name={p.name} score={score} me={isMe} plateId={p.seat} avatarUrl={p.avatarUrl ?? null} className={`th-gp th-gp-${pos}`}
-              thinking={!p.submitted && !revealed} shot={shot}
-              viewers={viewers?.[p.id] ? <SpectateBadge count={viewers[p.id]} /> : undefined} />
+            <PickPlate seat={p.seat} name={p.name} onPick={watching && p.seat !== watchSeat ? onPick : undefined}>
+              <GamePlate seat={PLATE_SEAT[pos]} name={p.name} score={score} me={isMe} plateId={p.seat} avatarUrl={p.avatarUrl ?? null} className={`th-gp th-gp-${pos}`}
+                thinking={!p.submitted && !revealed} shot={shot}
+                viewers={viewers?.[p.id] ? <SpectateBadge count={viewers[p.id]} /> : undefined} />
+            </PickPlate>
           </div>
         );
       })}

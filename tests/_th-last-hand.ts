@@ -8,7 +8,8 @@
 //   F 回大廳、進新房：舊房的不再出現（舊頻道晚到的也不收）
 //   G 解散：不開放；前面幾局照舊（聊天在、理牌中不能丟）
 //   H 觀戰：最後一局播完才退訂；解散、收回同意、換人看、離開馬上清掉
-//   I 最後一局比牌沒有聊天：不讀聊天紀錄
+//   I 最後一局比牌不讀聊天紀錄（關房時已經刪了）
+//   K 最後一局比牌聊天框留著（老闆 12-07 B 案）：伺服器還收就送得出去；被拒（410 room_closed）後只能看、已收到的留著
 import * as nodeModule from "node:module";
 import { act, createElement as h, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -110,6 +111,8 @@ let state: (roomId: string) => Res = () => ({ status: 404, body: {} });
 let effect: (b: { roomId: string; effect: string; to: string }) => Res = () => ({ status: 500, body: {} });
 const joinRoom: Res = { status: 404, body: {} };
 let reads = 0; // 讀聊天紀錄幾次
+let chatRes: (b: { roomId: string; text?: string }) => Res = () => ({ status: 404, body: {} });
+const chatPosts: { roomId: string; text?: string }[] = [];
 const posts: { roomId: string; effect: string; to: string }[] = [];
 /** 音訊節點、參數：讀什麼都有、呼叫什麼都沒事 */
 const audioNode = (): object => new Proxy({}, { get: (_, k) => (k === "connect" ? (x: unknown) => x : k === "value" ? 1 : /^(gain|playbackRate|threshold|knee|ratio|attack|release|detune)$/.test(String(k)) ? audioNode() : typeof k === "symbol" || k === "then" ? undefined : () => {}), set: () => true });
@@ -124,6 +127,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, 
     const url = new URL(String(u), "http://t"), b = o?.body ? JSON.parse(o.body) : {};
     if (!url.pathname.startsWith("/api/")) return asset;
     if (url.pathname === "/api/thirteen/chat/history") { reads++; return new Response(JSON.stringify({ messages: [] })); }
+    if (url.pathname === "/api/thirteen/chat") { chatPosts.push(b); const r = chatRes(b); return new Response(JSON.stringify(r.body), { status: r.status }); }
     const r: Res = url.pathname === "/api/thirteen/state" ? state(url.searchParams.get("roomId")!) : url.pathname === "/api/thirteen/effect" ? (posts.push(b), effect(b))
       : url.pathname === "/api/thirteen/join" ? joinRoom : url.pathname === "/api/thirteen/spectate/view" ? state(url.searchParams.get("roomId")!) : { status: 404, body: {} };
     return new Response(JSON.stringify(r.body), { status: r.status });
@@ -148,6 +152,9 @@ const { buildCase } = await import("../app/thirteen/preview/reveal/cases");
 const { buildTimeline } = await import("../components/thirteen/revealTimeline");
 const { useThirteenWatch } = await import("../components/thirteen/useThirteenWatch");
 const { socialFxCooldownLeft } = await import("../lib/social/fx/transport");
+const { sendSocialText } = await import("../lib/social/chatClient");
+const { __peekChatLog } = await import("../components/social/chatLog");
+const { LAST_CHAT_GRACE_MS, LAST_READONLY } = await import("../components/thirteen/ThSocial");
 const Page = (await import("../app/thirteen/page")).default;
 
 const NAMES = ["阿瑋", "小明", "小華", "小美"];
@@ -206,7 +213,7 @@ async function toLast(rvName: string) {
   ok(reads === r1 && r1 === r0 + 1, `I2 最後一局比牌沒有聊天：關房、切回前景都不再讀聊天紀錄（多 ${reads - r0 - 1} 次）`);
   ok(!!menu(), "A1 等人時開好的選單，關房進比牌還在");
   ok(socialFxCooldownLeft("egg") === cd - 400 && kind("egg").all("data-fx-cd").length === 1, "B1 關房後冷卻照算、不重設");
-  ok(!has("data-chat-btn") && !has("data-chat-input"), "A2 最後一局比牌沒有聊天鈕、沒有輸入框（和原本一樣）");
+
   await step(5000); from(); // 等前面那個雞蛋播完
   await tapSeat("r"); if (!menu()) await tapSeat("r");
   await click(kind("love")); await step(100);
@@ -243,6 +250,44 @@ for (const name of ["homerun", "insidehr"]) {
   ok(E.fxLog.length === mark && !E.isFxBusy(), `C1 ${name} 還在演：都先排著`);
   await step(25_000);
   ok(played() === "love,clap,egg,cash,clap,slipper" && lost() === 0 && has("data-th-confirm"), `C2 ${name} 演完（中間進了結算面板）照順序補播，6 個都在（${played()}、丟掉 ${lost()}）`);
+  await a.done();
+}
+
+// ---------- K 最後一局聊天 ----------
+{
+  const a = await toLast("gun");
+  await a.reveal();
+  await click(doc.querySelector("[data-chat-btn]")!);
+  ok(has("data-chat-btn") && has("data-chat-log") && !has("data-chat-log-readonly"), "K1 最後一局比牌聊天鈕留著、還能送（標題列沒有「只能看」）");
+  {
+    const msg = (id: string, seat: number, text: string) => ({ id, kind: "text", from: `p${seat}`, fromName: NAMES[seat], fromSeat: seat, text, ts: now });
+    await ch("seat-A")!.emit("mj_chat", { playerId: "p0", message: msg("m1", 1, "最後一把") });
+    chatRes = (b) => ({ status: 200, body: { message: msg("m2", 0, b.text ?? "") } });
+    let r: unknown; await act(async () => { r = await sendSocialText("好牌"); await flush(); });
+    const ids = () => __peekChatLog().entries.map((e) => e.id).join();
+    ok(r === null && chatPosts.at(-1)?.roomId === "A" && ids() === "m1,m2" && !has("data-chat-log-readonly"), `K2 寬限內送出：伺服器收下、清單有別人和自己的（${String(r)}、${ids()}）`);
+    await step(2500);
+    chatRes = () => ({ status: 410, body: { error: "room_closed" } });
+    await act(async () => { r = await sendSocialText("再一句"); await flush(); });
+    const ro = doc.querySelector("[data-chat-log-readonly]");
+    ok(r === "room_closed" && ro?.textContent === LAST_READONLY && has("data-chat-btn"), `K3 被拒後改成只能看（${String(r)}、${ro?.textContent ?? "沒有標示"}）`);
+    ok(ids() === "m1,m2" && __peekChatLog().status !== "closed", `K4 被拒後已收到的訊息留著，不顯示「本場聊天已清除」（${ids()}、${__peekChatLog().status}）`);
+    await ch("seat-A")!.emit("mj_chat", { playerId: "p0", message: msg("m3", 2, "辛苦了") });
+    ok(ids() === "m1,m2,m3", `K5 被拒後別人晚到的訊息照樣收得到（${ids()}）`);
+  }  await a.done();
+}
+
+// K6 沒送過也一樣：過了伺服器的寬限（settleAt＋3 秒，之後伺服器回 404、前端分不出來）就收起輸入，訊息留著
+{
+  const a = await toLast("gun");
+  const rv = await a.reveal();
+  await click(doc.querySelector("[data-chat-btn]")!);
+  await ch("seat-A")!.emit("mj_chat", { playerId: "p0", message: { id: "k6", kind: "text", from: "p1", fromName: NAMES[1], fromSeat: 1, text: "掰", ts: now } });
+  await step(rv.settleAt! + LAST_CHAT_GRACE_MS - 1000 - now);
+  const before = doc.querySelector("[data-chat-log-readonly]")?.textContent ?? "";
+  await step(1500);
+  const after = doc.querySelector("[data-chat-log-readonly]")?.textContent ?? "";
+  ok(before === "" && after === LAST_READONLY && __peekChatLog().entries.some((e) => e.id === "k6"), `K6 寬限內還能送、過了就只能看，訊息留著（${before || "可送"} → ${after || "可送"}）`);
   await a.done();
 }
 

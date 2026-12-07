@@ -19,7 +19,7 @@ export const CONFIRM_MS = 30_000; // 老柯 4b25124：結算面板出現後 30 �
 type Desk = {
   view: ThGameView;
   /** 觀戰者：看誰那一桌、離開觀戰。本局結算的「確認」換成「離開觀戰」，不替任何人確認；最後一局照舊是「看總結算」（只換自己的畫面） */
-  watch?: { seat: number; onLeave: () => void };
+  watch?: { seat: number; onLeave: () => void; /** 點名牌換人看（整場結束後不給） */ onPick?: (seat: number) => void };
   /** 觀戰管理、四家觀戰人數：轉給 ThTable */
   spectate?: { count: number; onOpen: () => void };
   viewers?: Record<string, number>;
@@ -98,7 +98,7 @@ export default function ThReveal({ view, rv, now: waitNow = 0, clockSkew = 0, st
   });
   return (
     <>
-      <ThTable view={view} now={rv ? 0 : waitNow} clockSkew={clockSkew} reveal={table?.reveal} watchSeat={watch?.seat} spectate={spectate} viewers={viewers} />
+      <ThTable view={view} now={rv ? 0 : waitNow} clockSkew={clockSkew} reveal={table?.reveal} watchSeat={watch?.seat} onPick={watch?.onPick} spectate={spectate} viewers={viewers} />
       {/* 起點到了（t ≥ 0）才掛特效：伺服器把起點排在決定亮牌之後 1.2 秒（REVEAL_TIMING.LEAD_MS，老柯 2026-11-19），收到時 t 通常是負的；
           提早掛，「開始比牌」大字會比開頭音效（t＝0 才播）早出現、四家也不同步。t＜0 時牌桌照第 0 秒（牌蓋著、看板隱藏） */}
       {rv && !showPanel && t >= 0 && <ThRevealFx key={hand} active={frame.active} t={t} mySeat={bottomSeat} names={names} />}

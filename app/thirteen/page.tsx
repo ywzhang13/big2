@@ -22,7 +22,7 @@ import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
 import ThWaiting from "@/components/thirteen/ThWaiting";
 import ThSpectateHost from "@/components/thirteen/ThSpectateHost";
 import { useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
-import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
+import ThSocial, { LAST_CHAT_GRACE_MS, type ThSocialPhase } from "@/components/thirteen/ThSocial";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { clearLastJoin, confirmView, finalSeen, loadLastJoin, loadSeatIds, markFinalSeen, revealClock, revealScreen, saveLastJoin, saveSeatIds, sendConfirm, syncShow, type ConfirmState, type RevealShow } from "@/components/thirteen/roomScreen";
 import { toServerArrangeSec } from "@/components/thirteen/arrangeTime";
@@ -326,10 +326,11 @@ function ThirteenScreens() {
   /** 聊天與互動（小宜〈十三支共用聊天互動 v1〉）：理牌、牌桌、本局結算三個階段都掛，位置由 ThSocial 照階段量。
    *  key 固定（阿妍〈十三支丟道具沒反應〉2026-11-27）：理牌、牌桌、亮牌、結算各畫面都回傳「<>畫面 + 這一個</>」，React 靠 key 認出是同一個，
    *  換畫面不重裝——原本重裝會清掉正在播的特效、收起打開的選單、丟掉亮牌中排隊的特效。
-   *  整場最後一局亮牌就關房（老闆 2026-12-04）：照樣掛著、規則一樣，只是沒有聊天；view 可能停在理牌中，所以 revealed、第幾局照紀錄 */
+   *  整場最後一局亮牌就關房（老闆 2026-12-04）：照樣掛著、規則一樣；聊天室留著，伺服器拒收後只能看（老闆 12-07 B 案）；view 可能停在理牌中，所以 revealed、第幾局照紀錄 */
   const social = (phase: ThSocialPhase, hold = false) => (join && social4 && auth.user ? (
     <ThSocial key="th-social" phase={phase} hold={hold} join={join} account={auth.user.id} guest={!!auth.user.isGuest} players={social4.players} canToss={social4.canToss}
-      hand={show?.final ? show.rv.handNo : social4.hand} revealed={!!show?.final || social4.revealed} chat={!show?.final} />
+      hand={show?.final ? show.rv.handNo : social4.hand} revealed={!!show?.final || social4.revealed} last={!!show?.final}
+      sendUntil={show?.final && show.rv.settleAt != null ? show.rv.settleAt - room.clockSkew + LAST_CHAT_GRACE_MS : null} />
   ) : null);
 
   if (show && join && (screen === "reveal" || screen === "final")) {

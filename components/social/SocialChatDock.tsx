@@ -40,7 +40,7 @@ const ChatIcon = ({ size }: { size: number }) => (
   </svg>
 );
 
-export default function SocialChatDock({ canSend, guest = false, desk, layout, bubbles = true, oneStack = false, initials, avatars, mySeat, phase }: {
+export default function SocialChatDock({ canSend, guest = false, desk, layout, bubbles = true, oneStack = false, initials, avatars, mySeat, phase, readOnlyText }: {
   /** LINE 登入、已入座才能發；訪客只看得到清單 */
   canSend: boolean;
   guest?: boolean;
@@ -58,6 +58,8 @@ export default function SocialChatDock({ canSend, guest = false, desk, layout, b
   mySeat: number;
   /** 測試、驗收用：data-social-phase */
   phase?: string;
+  /** 不能發時標題列的字；沒給＝觀戰者的「觀戰中，僅能觀看」（十三支最後一局被拒的玩家另外給） */
+  readOnlyText?: string;
 }) {
   const st = useSocialChat();
   const log = useChatLog();
@@ -147,7 +149,7 @@ export default function SocialChatDock({ canSend, guest = false, desk, layout, b
         variant="dock"
         open={open}
         onClose={() => setChatLogOpen(false)}
-        readOnlyText={canSend ? undefined : guest ? undefined : "觀戰中，僅能觀看"}
+        readOnlyText={canSend ? undefined : guest ? undefined : readOnlyText ?? "觀戰中，僅能觀看"}
         emptyHint={canSend ? "說句話，和大家聊聊吧" : "玩家的聊天會顯示在這裡"}
         slot={canSend}
         place={place}

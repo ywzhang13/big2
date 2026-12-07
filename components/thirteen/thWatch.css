@@ -92,3 +92,11 @@ body:has(.th-req.is-result) .gr-l::after { content: ""; flex: 1 1 0; }
 .th-wh-backs .th-wh-ok { position: absolute; right: -6px; bottom: -6px; }
 /* 「觀戰中」小標在這個畫面往左到 60（原位置會壓到頭墩的標籤） */
 .th-watch-tag.is-arr { left: max(calc(50% - 362px * var(--th-s2, 1)), calc(var(--sa-l) + 52px)); top: calc(50% - 184px * var(--th-s2, 1)); }
+
+/* ---------- 觀戰者點名牌換人看（ThTable／ThWatchHand 的 PickPlate）：按鈕不佔版面，名牌照原位；不加說明文字（老闆） ---------- */
+.th-pick { display: contents; }
+.th-pick > .gp { cursor: pointer; transition: filter .12s; }
+.th-pick:active > .gp { filter: brightness(1.25); }
+.th-pick:focus-visible > .gp { outline: 2px solid #FFE18A; outline-offset: 2px; }
+/* 觀戰中的提示（點到還沒同意的人）：共用的提示外層沒有 z-index，會被理牌層、牌桌蓋住，這裡墊一層拉到最上面 */
+.th-watch-toast { position: fixed; z-index: 73; left: 0; top: 0; width: 0; height: 0; }
