@@ -1090,18 +1090,20 @@ function cashRing(run: Run, B: Pt) {
 // ---------------- 丟雞蛋（老闆 2026-12-07：砸中後改播 AI 影片，第二版 A／B 兩支） ----------------
 // 蛋（egg-whole.webp）由程式從丟的人那邊轉著飛過去，飛到時的大小對上影片第一格；砸中那一刻接上小宜去背的透明影片
 // （原速 1.5 秒：碎殼噴開、蛋液往下滴到停住），播完換成同一支的最後一格靜止圖（和最後一格一模一樣，不會跳），停 EGG_HOLD 再淡出 EGG_FADE。
-// 被丟的人在畫面中間播 B 支（1024，噴得滿），砸中那一下畫面輕震；旁觀／發送者在被丟的人名牌上播 A 支（512）。
+// 被丟的人在畫面中間播 B 支（1280，噴得滿，蛋白半透明），砸中那一下畫面輕震；旁觀／發送者在被丟的人名牌上播 A 支（512）。
 // 蘋果的 WebKit（iPhone／iPad 上所有瀏覽器、Mac Safari）播 HEVC＋alpha，Chrome 系播 WebM（VP9＋alpha）；Firefox 的 VP9 透明不可靠，直接用退回版。
 // 影片播不起來（載入失敗、解不開、被擋自動播放）就退回正式站原本的 Lottie 破蛋（eggLottieFx），不會空白、黑底或卡住。
 // 整段＝飛行約 0.5 秒＋影片 1.5 秒＋停 0.7 秒＋淡出 0.4 秒，約 3.1 秒：動畫慢 1.2 倍也在播放的 4 秒保險內
 export const EGG_VIDEO = {
-  a: { webm: "egg-v2-a.webm", hevc: "egg-v2-a-hevc.mov", still: "egg-v2-a-last.webp" },
-  b: { webm: "egg-v2-b.webm", hevc: "egg-v2-b-hevc.mov", still: "egg-v2-b-last.webp" },
+  a: { webm: "egg-v4-a.webm", hevc: "egg-v4-a-hevc.mov", still: "egg-v4-a-last.webp" },
+  b: { webm: "egg-v4-b.webm", hevc: "egg-v4-b-hevc.mov", still: "egg-v4-b-last.webp" },
 } as const;
 /** EGG_VIDEO_MS：影片長度；EGG_VIDEO_START_MS：叫播放後等多久還沒開始就當成播不起來，改走退回版；EGG_HOLD／EGG_FADE：靜止圖停多久、淡出多久 */
 export const EGG_VIDEO_MS = 1500, EGG_VIDEO_START_MS = 400, EGG_HOLD = 700, EGG_FADE = 400;
 /** 影片是正方形；第一格那顆蛋約佔寬度 45%、在正中間 */
 const EGG_VIDEO_EGG = 0.45;
+/** B 支（被丟的人用）原圖邊長：畫在畫面上的寬度不超過這個（CSS px），大螢幕也只縮不放 */
+const EGG_B_PX = 1280;
 
 /** 播一次蛋液影片，播完換最後一格靜止圖停留、淡出；播不起來回傳 false（呼叫端改播 Lottie）。中止時馬上停、拿掉，回傳 true（不再退回） */
 async function playEggVideo(run: Run, k: EggSet, P: Pt, W: number): Promise<boolean> {
@@ -1156,7 +1158,7 @@ async function egg(c: Ctx) {
   const { run, A, B } = c;
   const P = me ? { x: innerWidth / 2, y: innerHeight * 0.47 } : { x: B.x, y: B.y };
   // 被丟的人：B 支放在畫面中間（寬不超過畫面 95%、高約畫面 1.25 倍，影片四周本來就留邊）；旁觀／發送者：A 支縮小播在名牌上
-  const W = me ? Math.min(innerWidth * 0.95, innerHeight * 1.25) : z(150);
+  const W = me ? Math.min(innerWidth * 0.95, innerHeight * 1.25, EGG_B_PX) : z(150); // 不超過 B 支原圖 1280：只縮不放，不會再被拉糊
   const ew = z(me ? 40 : 26), eh = ew * arOf("eggWhole", 360 / 277);
   const e = mk(run, "eggWhole", ew, eh);
   e.style.opacity = "1";

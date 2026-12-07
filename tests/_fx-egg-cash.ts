@@ -168,6 +168,20 @@ docQ.querySelector = (q: string) => (q === "[data-mj-shake]" ? stageEl : qsEgg(q
   const [l, t, w, h] = m ? m.slice(1).map(Number) : [NaN, NaN, NaN, NaN];
   ok(Math.abs(l + w / 2 - 844 / 2) < 1 && Math.abs(t + h / 2 - 390 * 0.47) < 1 && w > 400, `G2 影片在畫面中間大尺寸播（${Math.round(w)}×${Math.round(h)}）`);
   ok(w === h, "G2 影片是正方形，不拉變形");
+  // 只縮不放：B 支原圖 1280，畫在畫面上的寬度（CSS px）不超過 1280；小螢幕照畫面縮小
+  const g = globalThis as unknown as { innerWidth: number; innerHeight: number };
+  const [w0, h0] = [g.innerWidth, g.innerHeight], shook0 = stage.added.slice();
+  const widths: number[] = [];
+  for (const [iw, ih] of [[3840, 2160], [1280, 720], [390, 844]]) {
+    g.innerWidth = iw; g.innerHeight = ih;
+    resetVid(); shown = [];
+    await playOne("egg", 0);
+    const mm = /width:([\d.]+)px/.exec(String(shown.find((x) => x.k === "eggVideo")?.css));
+    widths.push(mm ? +mm[1] : NaN);
+  }
+  g.innerWidth = w0; g.innerHeight = h0;
+  ok(widths[0] === 1280 && widths[1] > 800 && widths[1] <= 1280 && widths[2] <= 390 * 0.95 + 0.01, `G2 被丟的人影片寬度只縮不放：4K 螢幕 ${widths[0]}（上限 1280）、1280×720 ${Math.round(widths[1])}、手機直向 390 寬 ${Math.round(widths[2])}`);
+  stage.added = shook0; // 上面為了量尺寸多播了幾次，輕震的紀錄還原成第一次那一則的
   ok(stage.added.join() === "mjfx-shk-s" && stage.now.size === 0, `G2 砸中那一下畫面輕震一次、播完拿掉（${stage.added.join("、")}）`);
   stage.added.length = 0;
 }
@@ -326,7 +340,7 @@ ok(!asked.some((u) => /bill-classic|bill-green|coins-stack|coin-stack|\/s\/coin-
 }
 
 // ---------- G4 素材 ----------
-ok(["egg-whole.webp", "egg-v2-a.webm", "egg-v2-b.webm", "egg-v2-a-last.webp", "egg-v2-b-last.webp"].every((f) => askedAtPreload.some((u) => u.endsWith("/" + f))) && !askedAtPreload.some((u) => /hevc/.test(u)), "G4 載新的蛋圖、A／B 兩支 WebM 和最後一格靜止圖（不是 Safari 不抓 HEVC）");
+ok(["egg-whole.webp", "egg-v4-a.webm", "egg-v4-b.webm", "egg-v4-a-last.webp", "egg-v4-b-last.webp"].every((f) => askedAtPreload.some((u) => u.endsWith("/" + f))) && !askedAtPreload.some((u) => /hevc/.test(u)), "G4 載新的蛋圖、A／B 兩支 WebM 和最後一格靜止圖（不是 Safari 不抓 HEVC）");
 ok(!askedAtPreload.some((u) => /\/egg-splat(-hevc)?\.(webm|mov)$/.test(u)), "G4 不再載第一版影片（egg-splat.webm／egg-splat-hevc.mov）");
 ok(["lottie-egg-broken.json", "egg-lottie-whole.webp"].every((f) => askedAtPreload.some((u) => u.endsWith("/" + f))), "G4 退回版的 Lottie 破蛋也預載好（影片播不起來時接得上）");
 ok(!askedAtPreload.some((u) => /egg-(splat-[ab]|shell-|drip-|yolk-)/.test(u)), "G4 不再載 39de1c8 那批蛋液、蛋殼、流痕、蛋黃圖");
