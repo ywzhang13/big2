@@ -4,7 +4,7 @@
 //   ・互動：lib/social/fx/transport 收到的每一次 → addChatEffect（互動不存伺服器，只有在場時收到的）
 //   ・送出時房間剛好關掉（410）→ 聊天室顯示「房間已關閉」
 // 回傳 retry（讀不到歷史時「重試」）。觀戰（第二階段、十三支目前沒有觀戰頁）不在這裡
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 import { subscribeSocialChat, subscribeSocialChatClosed } from "@/lib/social/chatClient";
 import { FX_LABEL } from "@/lib/social/fx";
@@ -23,17 +23,23 @@ export async function fetchChatHistory(url: string): Promise<HistoryResult> {
 
 export function useSocialChatFeed({ account, roomId, me, historyUrl, keepOnClose = false }: {
   account: string; roomId: string; me: string; /** 例：/api/thirteen/chat/history?roomId=…；null＝不讀紀錄（沒有聊天的畫面） */ historyUrl: string | null;
-  /** true＝送出回 410 時不清掉清單（十三支最後一局：房間本來就關了，已收到的留著看） */ keepOnClose?: boolean;
+  /** true＝房間關了也不清掉清單（十三支最後一局：房間本來就關了，已收到的留著看）：送出回 410、讀歷史回 404（含切進來之前就送出、晚回來的請求）都不清 */ keepOnClose?: boolean;
 }): () => void {
   const key = account && roomId && me ? `${account}|${roomId}|${me}` : null;
   const [tick, setTick] = useState(0);
+  // 讀歷史回來時看「現在」的 keepOnClose（審伯 12-07 R2：切進最後一局之前送出的請求晚回 404，不能清掉清單）
+  const keep = useRef(keepOnClose);
+  useEffect(() => { keep.current = keepOnClose; }, [keepOnClose]);
   useEffect(() => { bindChatLog(key, me); }, [key, me]);
   useEffect(() => subscribeSocialChat(addChatMessage), []);
   useEffect(() => (keepOnClose ? undefined : subscribeSocialChatClosed(markChatLogClosed)), [keepOnClose]);
   useEffect(() => subscribeSocialFx((m) => addChatEffect({ id: m.id, ts: Date.now(), fromName: m.fromName, toName: m.toName, label: FX_LABEL[m.kind] })), []);
   useEffect(() => {
     if (!key || !historyUrl) return;
-    const load = () => void loadChatHistory(() => fetchChatHistory(historyUrl));
+    const load = () => void loadChatHistory(async () => {
+      const r = await fetchChatHistory(historyUrl);
+      return !r.ok && r.reason === "closed" && keep.current ? { ok: true, messages: [] } : r;
+    });
     load();
     const onBack = () => { if (!document.hidden) load(); };
     document.addEventListener("visibilitychange", onBack);
