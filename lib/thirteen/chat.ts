@@ -22,6 +22,21 @@ export async function postThirteenText(roomId: string, userId: string, message: 
   return Number(data) || 0;
 }
 
+/**
+ * 只檢查冷卻＋記下，不存紀錄（最後一局關房後的寬限用：房間已經不在，mj_chat_post 會回 ROOM_CLOSED、不寫）。
+ * 冷卻表和關房前同一份，關房前後連著算。回 0＝可以送、> 0＝冷卻中還要等幾毫秒
+ */
+export async function takeThirteenTextRate(roomId: string, userId: string): Promise<number> {
+  const r = RATE.text;
+  const { data, error } = await getSupabaseAdmin().rpc("mj_chat_take", {
+    p_room_id: roomId, p_user_id: userId, p_kind: "text",
+    p_cooldown_ms: r.cooldownMs, p_burst_count: r.burstCount, p_burst_window_ms: r.burstWindowMs, p_burst_cooldown_ms: r.burstCooldownMs,
+    p_commit: true,
+  });
+  if (error) throw new Error(`聊天冷卻檢查失敗：${error.message}`);
+  return Number(data) || 0;
+}
+
 /** 這房保存的聊天（舊到新，最多 CHAT_HISTORY_LIMIT 則） */
 export async function loadThirteenHistory(roomId: string): Promise<ChatMessage[]> {
   const { data, error } = await getSupabaseAdmin().rpc("mj_chat_history", { p_room: roomId });

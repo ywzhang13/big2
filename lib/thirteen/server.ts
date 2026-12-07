@@ -134,15 +134,16 @@ export async function finishMatch(room: ThRoom, s: ThirteenGameState, sv: number
 
 /**
  * 房間剛關掉之後：清這房的聊天紀錄和觀戰申請／同意（和麻將關房一樣只保存在這一場），再廣播房間關了。
- * 例外：整場打完、最後一局還在比牌時，這房的觀戰列先留著（互動道具還要送給已同意的觀戰者；房間不在，觀戰 API 本來就拿不到資料），
- * 房間關閉後，超過 7 天的會在之後有房間關閉時由 deleteOldSpectate 清掉。
+ * 例外：整場打完、最後一局還在比牌時，這房的觀戰列和聊天紀錄先留著（互動道具、聊天還要送給已同意的觀戰者，比牌時還能讀聊天紀錄；
+ * 房間不在，觀戰 API 本來就拿不到資料）。觀戰列超過 7 天的會在之後有房間關閉時由 deleteOldSpectate 清掉；
+ * 聊天紀錄由之後任何一則聊天寫入時的保底清除（mj_chat_append）清掉，冷卻紀錄由 mj_chat_take 清掉 1 天前的。
  * 清除失敗只記 log（房間已經關了；聊天孤兒由 mj_chat_append 清，觀戰列由 mj_spectate_request／麻將關房清舊的）
  */
 async function afterClosed(room: Pick<ThRoom, "id" | "code">, endReason: "completed" | "dissolved",
   rec: ReturnType<typeof buildThirteenRecord>, before: Ev[] = []): Promise<void> {
   const last = (rec?.settings as { finalHand?: { settleAt?: number | null } } | undefined)?.finalHand;
-  const keepSpectate = endReason === "completed" && lastHandFxOpen(last?.settleAt);
-  for (const [what, fn] of [["聊天", deleteThirteenChat], ...(keepSpectate ? [] : [["觀戰", deleteRoomSpectate] as const]), ["舊觀戰", deleteOldSpectate]] as const) {
+  const keepLast = endReason === "completed" && lastHandFxOpen(last?.settleAt);
+  for (const [what, fn] of [...(keepLast ? [] : [["聊天", deleteThirteenChat], ["觀戰", deleteRoomSpectate]] as const), ["舊觀戰", deleteOldSpectate]] as const) {
     try { await fn(room.id); } catch (err) { console.error(`[th-close] 房 ${room.id} 刪除${what}資料失敗：`, err instanceof Error ? err.message : err); }
   }
   await send(room, [...before, { event: "th_room_closed", payload: { endReason, recorded: !!rec,
@@ -220,8 +221,8 @@ const LAST_HAND_FX_GRACE_MS = 3000;
 const lastHandFxOpen = (settleAt: number | null | undefined) => settleAt != null && clock.now() <= settleAt + LAST_HAND_FX_GRACE_MS;
 
 /**
- * 互動道具用：整場最後一局亮牌就關房，比牌動畫播完前同桌還可以丟（老闆 2026-12-04）。座位、帳號、時間都從這場的紀錄拿；
- * 解散、沒有紀錄、時間過了都回 null。聊天不用這個（關房後照樣不能送）
+ * 互動道具和聊天用：整場最後一局亮牌就關房，比牌動畫播完前同桌還可以丟（老闆 2026-12-04）、還可以聊天（老闆 2026-12-07 選 B）。
+ * 座位、帳號、時間都從這場的紀錄拿；解散、沒有紀錄、時間過了都回 null
  */
 export async function lastHandMembers(roomId: string): Promise<(Pick<ThRoom, "id" | "code"> & { members: Member[] }) | null> {
   const t = await findCompletedTable(roomId);
