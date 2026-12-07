@@ -1095,8 +1095,8 @@ function cashRing(run: Run, B: Pt) {
 // 影片播不起來（載入失敗、解不開、被擋自動播放）就退回正式站原本的 Lottie 破蛋（eggLottieFx），不會空白、黑底或卡住。
 // 整段＝飛行約 0.5 秒＋影片 1.5 秒＋停 0.7 秒＋淡出 0.4 秒，約 3.1 秒：動畫慢 1.2 倍也在播放的 4 秒保險內
 export const EGG_VIDEO = {
-  a: { webm: "egg-v4-a.webm", hevc: "egg-v4b-a-hevc.mov", still: "egg-v4-a-last.webp" },
-  b: { webm: "egg-v4-b.webm", hevc: "egg-v4b-b-hevc.mov", still: "egg-v4-b-last.webp" },
+  a: { webm: "egg-v4-a.webm", hevc: "egg-v4c-a-hevc.mov", still: "egg-v4-a-last.webp" },
+  b: { webm: "egg-v4-b.webm", hevc: "egg-v4c-b-hevc.mov", still: "egg-v4-b-last.webp" },
 } as const;
 /** EGG_VIDEO_MS：影片長度；EGG_VIDEO_START_MS：叫播放後等多久還沒開始就當成播不起來，改走退回版；EGG_HOLD／EGG_FADE：靜止圖停多久、淡出多久 */
 export const EGG_VIDEO_MS = 1500, EGG_VIDEO_START_MS = 400, EGG_HOLD = 700, EGG_FADE = 400;
