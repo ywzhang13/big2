@@ -92,7 +92,7 @@ for (const [who, to] of [["旁觀", 2], ["被丟的人", 0]] as const) {
 /** 第一顆發射的時間：第一聲發射聲 */
 function t0Of(_pl: Played[], tk: Played[]) { return tk.length ? ms(tk[0]) : NaN; }
 
-// ---------- L4 砸錢（2026-12-07 第三版：貼在名牌上）：7 張鈔票各一聲 swish＋貼上的輕「啪」、3 枚金幣各一聲貼上的叮，沒有 thud、coin-stack（細節見 _fx-egg-cash） ----------
+// ---------- L4 砸錢（2026-12-07 第三版：貼在名牌上）：14 張鈔票各一聲 swish＋貼上的輕「啪」、3 枚金幣各一聲貼上的叮，沒有 thud、coin-stack（細節見 _fx-egg-cash） ----------
 {
   played = [];
   const n0 = E.fxLog.length;
@@ -101,7 +101,7 @@ function t0Of(_pl: Played[], tk: Played[]) { return tk.length ? ms(tk[0]) : NaN;
   const r = E.fxLog.slice(n0)[0];
   const coins = played.filter((p) => /^coin-[123](\.v2)?$/.test(p.name)), swish = played.filter((p) => p.name === "bill-swish"), thud = played.filter((p) => p.name === "thud");
   const stack = played.filter((p) => p.name === "coin-stack"), tile = played.filter((p) => p.name === "tile");
-  ok(!!r && clean(r) && swish.length === 7 && coins.length === 3 && tile.length === 7 && thud.length === 0 && stack.length === 0, `L4 砸錢：完整播完、7 聲鈔票、3 聲金幣、7 聲貼上、沒有 thud、coin-stack（${swish.length}／${coins.length}／${tile.length}／${thud.length}／${stack.length}）`);
+  ok(!!r && clean(r) && swish.length === 14 && coins.length === 3 && tile.length === 14 && thud.length === 0 && stack.length === 0, `L4 砸錢：完整播完、14 聲鈔票、3 聲金幣、14 聲貼上、沒有 thud、coin-stack（${swish.length}／${coins.length}／${tile.length}／${thud.length}／${stack.length}）`);
 }
 
 // ---------- L5 播到一半中止：還沒到點的 pluck、chime 都不會響 ----------

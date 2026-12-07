@@ -44,9 +44,9 @@ type ImgKey = keyof typeof IMG;
 const BUCKET_AR = 652 / 640, CROWN_AR = 1109 / 1200, OVERLAY_AR = 806 / 1400;
 /** 圖的高寬比，從預載好的圖讀（換圖不用改程式） */
 const arOf = (k: ImgKey, fallback: number) => { const i = MASTER[k]?.[0]; return i && i.naturalWidth ? i.naturalHeight / i.naturalWidth : fallback; };
-// 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 9 顆、砸錢一則用鈔票 7 張（平的 4、捲的 3）＋金幣 3 枚，所以備 4 則的量
+// 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 9 顆、砸錢一則用鈔票 14 張（平、捲各 7）＋金幣 3 枚，所以備 4 則的量
 // 丟雞蛋是重組、一次只播一則：被丟的人一次用 EGG_STREAKS 條長流痕
-const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 16, billCurl: 12, coin: 12, clap: 4, dripLong: 4 };
+const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 28, billCurl: 28, coin: 12, clap: 4, dripLong: 4 };
 const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bill-swish", "coin-1", "coin-2", "coin-3",
   "egg-crack1", "thud", "splash1", "splash2", "punch1", "punch2", "shatter1", "glass-heavy",
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
@@ -879,13 +879,13 @@ async function cashV0(c: Ctx) {
 // ===================== 預覽對照用：砸錢「目前版」到這裡為止 =====================
 
 // ---------------- 砸錢（老闆 2026-12-07 新素材；第三版：打中就貼在名牌上） ----------------
-// 鈔票 7 張（平的、捲的輪流）和金幣 3 枚混著飛過去：鈔票走重力拋物線、邊飛邊翻面，金幣快、弧度小、邊飛邊旋轉（第二版的飛行）。
+// 鈔票 14 張（平的、捲的輪流）和金幣 3 枚混著飛過去：鈔票走重力拋物線、邊飛邊翻面，金幣快、弧度小、邊飛邊旋轉（第二版的飛行）。
 // 打中後不往下掉：貼在被丟者名牌上，彈一下才停住；每個的位置、角度隨機，可以互相疊、略超出名牌邊緣。
-// 全部丟完後名牌上留著 10 樣東西，停約 1 秒再一起淡出。被丟的人多一圈名牌金光（加上金色暗角）。
+// 全部丟完後名牌上留著 17 樣東西，停約 1 秒再一起淡出。被丟的人多一圈名牌金光（加上金色暗角）。
 // 聲音：鈔票發射 swish；貼上時鈔票是輕的「啪」（麻將牌聲調高、調小）、金幣是輕的「叮」，沒有「碰」。
 // 每個物件從發射到整段結束是同一段逐格取樣、等速播放的動畫。整段 CASH_END（3 秒）內播完：動畫慢 1.2 倍也在播放的 4 秒保險內
 /** 飛出去的順序：b＝鈔票、c＝金幣 */
-export const CASH_SEQ = "bbcbbcbbcb";
+export const CASH_SEQ = "bbbbcbbbbcbbbbcbb";
 /** CASH_SPAN：第一個到最後一個發射的總間隔（中間的間隔隨機）；CASH_END：整段結束（淡出完）；CASH_FADE：最後一起淡出多久 */
 export const CASH_SPAN = 820, CASH_END = 3000, CASH_FADE = 450;
 /** 每格多長：照這個間隔取樣成關鍵格、等速播放 */
@@ -955,7 +955,7 @@ async function cash(c: Ctx) {
   const gaps = Array.from({ length: CASH_SEQ.length - 1 }, () => rand(0.6, 1.4)), sum = gaps.reduce((x, y) => x + y, 0);
   let acc = 0;
   const launch = [0, ...gaps.map((g) => (acc += (g / sum) * CASH_SPAN))];
-  let bills = 0;
+  let bills = 0, coins = 0;
   for (let i = 0; i < CASH_SEQ.length; i++) {
     if (i > 0) await run.wait(launch[i] - launch[i - 1]);
     if (run.aborted) return;
@@ -966,10 +966,10 @@ async function cash(c: Ctx) {
     // 每個都在同一刻（CASH_END）收完，所以最後是一起淡出
     const fly = cashPiece(run, k, a, b, w, h, CASH_END - launch[i]);
     // 貼上的聲音排在音訊時鐘上、對準打中那一刻（中止時會被停掉）；都是輕的
-    if (coin) snd(run, (["coin-1", "coin-2", "coin-3"] as const)[(i / 3) | 0], rand(1.1, 1.35), 0.35, fly);
+    if (coin) snd(run, (["coin-1", "coin-2", "coin-3"] as const)[coins++ % 3], rand(1.1, 1.35), 0.35, fly);
     else {
-      snd(run, "bill-swish", rand(1.1, 1.4), 0.25);
-      snd(run, "tile", rand(1.5, 1.8), 0.18, fly);
+      snd(run, "bill-swish", rand(1.1, 1.4), 0.16); // 鈔票加倍到 14 張：每聲再小一點，整體不會變吵
+      snd(run, "tile", rand(1.5, 1.8), 0.11, fly);
     }
     if (coin) run.later(fly, () => burst(run, "spark5", b, 30, "radial-gradient(circle,#fff,#ffe27a 50%,#e0a100)", 260));
     if (i === 0) run.later(fly, () => { glow(run, B.el, "mjfx-glow-cash", 1500); if (me) cashRing(run, B); });
