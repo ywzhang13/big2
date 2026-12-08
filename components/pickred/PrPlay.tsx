@@ -9,25 +9,36 @@ import {
   type Card, type HandResult, type HandState, type MatchState, type PrEvent, type RedealReason, type Seat,
 } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
+import { makeCard } from "@/lib/thirteen";
 import type { Card as ThCard } from "@/lib/thirteen";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import PrTable, { EASE_BOUNCE, EASE_IO, EASE_OUT, type Motion } from "./PrTable";
-import { dispFromView, emptyDisp, liftCard, type Disp, type Float } from "./disp";
+import { dispFromView, emptyDisp, liftCard, sortHand, type Disp, type Float } from "./disp";
+import { PrFinalResult, PrRoundResult } from "./PrResult";
+import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import {
   GEO, backsPose, capPose, flipPose, handPose, pilePose, seaPose, seaPut, seaTake, spotOf,
   tipPose, TIMING, type Orient, type Pose,
 } from "./layout";
-import { actor, apply, beginHand, botAct, eventsFor, redealWaiting, SEAT_NAMES, type Act, type Rig } from "./previewGame";
+import { actor, apply, beginHand, botAct, eventsFor, redealWaiting, type Act, type Rig } from "./previewGame";
 import "./pickred.css";
 
 export type ViewMode = "dealer" | "other" | "hot";
 declare global { interface Window { __prDebug?: () => { cut: string | null; turn: number; phase: string | null; viewer: Seat; dealer: Seat | null } } }
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
 const ABORT = Symbol("abort");
+/** 52 張牌面＋牌背先下載並解碼（決策 17：出牌那一瞬間牌是白的＝圖還沒解碼）；最多等 2.5 秒，逾時照樣開局 */
+let preloaded: Promise<void> | null = null;
+const preloadFaces = () => (preloaded ??= Promise.race([
+  Promise.all([...(["S", "H", "D", "C"] as const).flatMap((su) => Array.from({ length: 13 }, (_, i) => cardSrc(makeCard(su, i + 2, 1)))), CARD_BACK_SRC].map((u) => {
+    const im = new Image(); im.src = u; return im.decode().catch(() => undefined);
+  })).then(() => undefined),
+  new Promise<void>((r) => setTimeout(r, 2500)),
+]));
 const REASON: Record<RedealReason, string> = { allBlank: "起手無分", fourKind: "起手鐵支", dealerFour: "莊家四同" };
 const FORCED: Record<string, string> = { seaRedFives: "海底雙紅五", seaBlackFives: "海底雙黑五" };
 
-// ── 舞台縮放：橫式 852×393、直式 393×852 等比放到安全區裡置中 ──
+// ── 舞台縮放：852×393 等比放到安全區裡置中（只有橫式；直拿時蓋轉向提示，舞台照樣算，不影響牌局） ──
 function useStage(): { orient: Orient; s: number; x: number; y: number } {
   const [st, set] = useState<{ orient: Orient; s: number; x: number; y: number }>({ orient: "land", s: 1, x: 0, y: 0 });
   useLayoutEffect(() => {
@@ -37,7 +48,7 @@ function useStage(): { orient: Orient; s: number; x: number; y: number } {
     const calc = () => {
       const cs = getComputedStyle(probe), n = (v: string) => parseFloat(v) || 0;
       const t = n(cs.paddingTop), r = n(cs.paddingRight), b = n(cs.paddingBottom), l = n(cs.paddingLeft);
-      const w = window.innerWidth, h = window.innerHeight, orient: Orient = h > w ? "port" : "land";
+      const w = window.innerWidth, h = window.innerHeight, orient: Orient = "land";
       const { W, H } = GEO[orient], aw = w - l - r, ah = h - t - b;
       const s = Math.min(aw / W, ah / H);
       set({ orient, s, x: l + (aw - W * s) / 2, y: t + (ah - H * s) / 2 });
@@ -148,6 +159,8 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     const firstDealer = 3 as Seat; // 試玩固定：首局莊家是左上那家（阿國師），視角另外選
     matchRef.current = createMatch({ rounds: 1, baseScore: 1, double130: false }, firstDealer);
     setMatchView(matchRef.current);
+    await preloadFaces();
+    if (tok !== tokRef.current) return;
     try { await startHand(tok); } catch (e) { if (e !== ABORT) throw e; }
   };
 
@@ -180,7 +193,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       if (bot !== undefined) schedule(tok, bot, ms(900));
       return;
     }
-    if ((h.phase === "play" || h.phase === "choose") && !human(h.current)) schedule(tok, h.current, ms(h.phase === "choose" ? 700 : 550));
+    if ((h.phase === "play" || h.phase === "choose") && !human(h.current)) schedule(tok, h.current, ms(h.phase === "choose" ? TIMING.botChoose : TIMING.bot));
   };
   /** 莊家四同：那四張牌（手牌＋切到的牌＋海底），從這個視角拿得到的資料裡找 */
   const fourOf = (h: HandState, seat: Seat, reasons: RedealReason[]): Card[] => {
@@ -265,11 +278,11 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
           delay[id] = ms(50 * k); spawn[id] = pilePose(o());
         }
         await show({ ...D(), floats, pileCount: 24 }, { dur: ms(180), ease: EASE_OUT, delay, spawn }, tok);
-        const sea = e.sea.map((c) => c);
+        const sea = e.sea.map((c) => c), myHand = sortHand(e.hand); // 決策 20：手牌 A→K、同點照花色
         const sp2: Record<string, Pose> = {}, dl2: Record<string, number> = {};
-        e.hand.forEach((c, i) => { sp2[c.id] = { ...handPose(o(), i, 6), up: false }; });
+        myHand.forEach((c, i) => { sp2[c.id] = { ...handPose(o(), i, 6), up: false }; });
         sea.forEach((c, i) => { sp2[c.id] = pilePose(o()); dl2[c.id] = ms(80 * i); });
-        await show({ ...D(), floats: {}, hand: e.hand, handCounts: [0, 1, 2, 3].map((s) => (s === me ? 0 : 6)), sea, pileCount: e.pileCount, boardOn: true },
+        await show({ ...D(), floats: {}, hand: myHand, handCounts: [0, 1, 2, 3].map((s) => (s === me ? 0 : 6)), sea, pileCount: e.pileCount, boardOn: true },
           { dur: ms(200), ease: EASE_OUT, spawn: sp2, delay: dl2 }, tok, ms(50));
         return;
       }
@@ -319,7 +332,8 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       d.floats = { ...d.floats, [c.id]: { card: c, at: flipPose, z: 30, gold: true } };
       await show(d, { dur: ms(TIMING.flip), ease: EASE_IO, spawn }, tok);
       d = D();
-      if (e.pending) { await sleep(ms(80), tok); return; } // 多張可吃：停在牌堆上等選
+      if (e.pending) { await sleep(ms(80), tok); return; } // 多張可吃：停在牌堆上等選（選完才飛）
+      await sleep(ms(TIMING.flipHold), tok); // 先翻開停 0.5 秒，再飛（決策 17）
     }
     if (e.type === "play" && e.pending) {
       // 不會發生（自己和電腦都會先挑好再送）；保險：先放到翻牌位等選
@@ -332,22 +346,17 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       // 沒吃到：落到海底順序最前面的空位，最後轉到那格的角度
       const { slots } = seaPut(d.sea, c);
       const f = { ...d.floats }; delete f[c.id];
-      await show({ ...d, sea: slots, floats: f }, { dur: ms(TIMING.toSea), ease: EASE_OUT, spawn }, tok);
+      await show({ ...d, sea: slots, floats: f }, { dur: ms(TIMING.toSea), ease: EASE_OUT, spawn }, tok, ms(120));
       return;
     }
     const j = d.sea.findIndex((x) => x?.id === t.id);
     const tp = (oo: Orient) => seaPose(oo, Math.max(0, j));
     const onTop = (dx: number, dy: number) => (oo: Orient): Pose => { const p = tp(oo); return { ...p, x: p.x + dx, y: p.y - dy, a: p.a + 6 }; };
-    // 2) 出牌：飛到被吃那張旁邊（0.22）。翻牌／選完沒有這一段，直接 3)（小宜 §8-2 第 5 段：飛過去疊上合計 0.18）
-    if (e.type === "play") {
-      d.floats = { ...d.floats, [c.id]: { card: c, at: onTop(18, 18), z: 32 } };
-      await show(d, { dur: ms(TIMING.play), ease: EASE_OUT, spawn }, tok);
-      d = D();
-    }
-    // 3) 疊到被吃那張的右上角（錯開 12px、轉 6°），兩張一起閃金光（0.18，彈一下）
+    // 2) 飛過去疊到被吃那張的右上角（錯開 12px、轉 6°），兩張一起閃金光；停 0.5 秒再收（決策 17）
+    //    出牌 0.44（原本 0.22 的兩倍）；翻牌／選完從牌堆飛過去 0.44
     d.sea = seaTake(d.sea, t.id);
     d.floats = { ...d.floats, [t.id]: { card: t, at: tp, z: 31, flash: true }, [c.id]: { card: c, at: onTop(12, 12), z: 32, flash: true } };
-    await show(d, { dur: ms(TIMING.snap), ease: e.type === "play" ? EASE_BOUNCE : EASE_OUT, spawn: e.type === "play" ? undefined : spawn }, tok);
+    await show(d, { dur: ms(e.type === "play" ? TIMING.play : TIMING.flipFly), ease: EASE_OUT, spawn }, tok, ms(TIMING.hold));
     const red5 = [c.id, t.id].includes("H5") && [c.id, t.id].includes("D5");
     if (red5) {
       // 雙紅五：兩張放大到 1.6 倍停在桌面中央、背後金光轉一圈、蓋下「雙紅五」，再收（1.2 秒）
@@ -355,9 +364,9 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       d = D();
       d.floats = { ...d.floats, [t.id]: { card: t, at: mid(-22, -6), z: 85 }, [c.id]: { card: c, at: mid(22, 6), z: 86 } };
       setUi({ show: "r5" });
-      await show(d, { dur: ms(250), ease: EASE_BOUNCE }, tok, ms(700));
+      await show(d, { dur: ms(250), ease: EASE_BOUNCE }, tok, ms(450));
     }
-    // 4) 兩張一起縮到 40% 飛進得分區，張數 +2，看板那家跳分（0.24，快出）
+    // 4) 兩張一起縮到 40% 飛進那家的名牌，看板那家跳分（0.36，快出）
     d = D();
     const gain = points(c) + points(t);
     d.floats = { ...d.floats, [t.id]: { card: t, at: (oo) => capPose(oo, sp), z: 31 }, [c.id]: { card: c, at: (oo) => capPose(oo, sp), z: 32 } };
@@ -389,6 +398,13 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     const lifted = liftCard({ ...d, lift: null, cand: null }, c);
     if (lifted) { put(lifted); return; } // 多張可吃：浮起來，等點海底那張（可以改點別張手牌）
     void act(seat, { kind: "play", cardId: c.id });
+  };
+  /** 手牌拖到海底那張放開＝直接吃那張；拖到桌面空白（只有一種吃法或吃不到）＝照點擊出牌（決策 16） */
+  const onDrop = (c: Card, targetId: string | null) => {
+    if (busyRef.current) return;
+    const h = handRef.current!, seat = viewerRef.current;
+    if (h.phase !== "play" || h.current !== seat || !human(seat)) return;
+    void act(seat, targetId ? { kind: "play", cardId: c.id, targetId } : { kind: "play", cardId: c.id });
   };
   const onSea = (c: Card) => {
     if (busyRef.current) return;
@@ -461,13 +477,13 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     <div className="pr-root" data-pr-phase={hand?.phase} data-pr-viewer={viewerRef.current} data-pr-dealer={hand?.dealer} data-pr-busy={busyRef.current ? 1 : 0}>
       <div className={`pr-stage is-${orient}`} style={{ width: g.W, height: g.H, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
         <PrTable disp={d} orient={orient} motion={frame.motion} totals={m?.totals ?? [0, 0, 0, 0]} info={info} note={ui.note} pops={pops} tongsha={ts} pileFx={pileFx}
-          onHand={onHand} onSea={onSea} onMenu={() => setUi({ menu: !uiRef.current.menu })}>
+          onHand={onHand} onSea={onSea} onDrop={onDrop} onDev={() => setUi({ menu: !uiRef.current.menu })}>
           {ui.cutMask && <div className="pr-cutmask" onClick={() => holdRef.current?.()} data-pr="cutshow" />}
           {ui.cutPick && <CutPicker orient={orient} scale={stage.s} onCut={onCut} />}
           {ui.redeal && (
             <>
               <div className="pr-rsmask" />
-              <div className="pr-dlg" style={{ top: orient === "land" ? 196 : 600 }} data-pr="redeal">
+              <div className="pr-dlg" style={{ top: 196 }} data-pr="redeal">
                 <div className="pr-why">
                   {ui.redeal.reasons.map((r) => <i key={r}>{REASON[r]}</i>)}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -482,8 +498,6 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
           )}
           {ui.show === "r5" && <div className="pr-show is-r5" data-pr="show-r5"><div className="pr-rays" /><div className="pr-bigword">雙紅五</div></div>}
           {ui.show === "ts" && <div className="pr-show is-ts" data-pr="show-ts"><div className="pr-ring" /><div className="pr-bigword">通殺</div></div>}
-          {ui.result && m && hand && <HandResultView r={ui.result} me={viewerRef.current} dealer={hand.dealer} handNo={handNo} last={handNo >= m.totalHands} onNext={onNext} />}
-          {ui.final && m && <FinalView m={m} results={resultsRef.current} me={viewerRef.current} onAgain={() => void newMatch()} />}
           {ui.menu && (
             <div className="pr-dev" data-pr="menu">
               <div className="pr-dev-row"><span>視角</span>
@@ -506,6 +520,12 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
           )}
         </PrTable>
       </div>
+      {ui.result && m && hand && (
+        <PrRoundResult r={ui.result} captured={viewFor(hand, viewerRef.current).captured} me={viewerRef.current} dealer={hand.dealer} handNo={handNo}
+          totals={m.totals} last={handNo >= m.totalHands} zoom={stage.s} onNext={onNext} />
+      )}
+      {ui.final && m && <PrFinalResult m={m} results={resultsRef.current} me={viewerRef.current} zoom={stage.s} onLobby={() => void newMatch()} />}
+      <PortraitHint label="返回首頁" onClick={() => { location.href = "/"; }} />
     </div>
   );
 }
@@ -533,106 +553,6 @@ function CutPicker({ orient, scale, onCut }: { orient: Orient; scale: number; on
         <div className="pr-arrow" style={{ left: pick * step + cw / 2 - 7, top: -10 }} />
       </div>
       <button className="pr-btn" style={{ minWidth: 160 }} onClick={() => onCut(pick)}>切牌</button>
-    </div>
-  );
-}
-
-const sg = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "0");
-const cl = (v: number) => (v > 0 ? "pr-up" : v < 0 ? "pr-down" : "pr-eq");
-const ORDER = (me: Seat): Seat[] => [0, 1, 2, 3].map((k) => ((me + k) % 4) as Seat);
-
-/** 結算最後輸贏：0 跳到定值（0.6 秒，快出） */
-function CountUp({ to }: { to: number }) {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / 600), e = 1 - Math.pow(1 - k, 3);
-      setV(Math.round(to * e));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [to]);
-  return <b className={cl(to)}>{sg(v)}</b>;
-}
-
-// ── 每局結算（小宜 §6-1）：只列有觸發的項目 ──
-function HandResultView({ r, me, dealer, handNo, last, onNext }: { r: HandResult; me: Seat; dealer: Seat; handNo: number; last: boolean; onNext: () => void }) {
-  const KN = { tongsha: "通殺", zero: "拚零分", doubleZero: "雙零分" } as const;
-  const winners = new Set<number>();
-  for (const it of r.items) {
-    if (it.key === "tongsha" || it.key === "zero") winners.add(it.seat);
-    if (it.key === "doubleZero") it.seats.forEach((s) => winners.add(s));
-  }
-  const bigs: string[] = [];
-  for (const it of r.items) {
-    if (it.key === "double130") bigs.push("130 分加倍");
-    else if (it.key === "redFive") bigs.push("雙紅五");
-    else bigs.push(KN[it.key]);
-  }
-  return (
-    <div className="pr-gr" data-pr="result">
-      <div className="pr-gr-l">
-        <div className="pr-gr-title">本局結算</div>
-        <div className="pr-gr-sub">第 {Math.ceil(handNo / 4)} 輪・第 {((handNo - 1) % 4) + 1}／4 局・底分 {r.baseScore}</div>
-        {bigs.length > 0 && <div className="pr-bigs">{bigs.map((b) => <div key={b} className="pr-big">{b}</div>)}</div>}
-      </div>
-      <div className="pr-gr-r">
-        {ORDER(me).map((s, i) => (
-          <div key={s} className={`pr-gr-row ${s === me ? "is-me" : ""}`} style={{ animationDelay: `${i * 80}ms` }}>
-            <div className="pr-gr-who"><span className="nm">{SEAT_NAMES[s]}</span>
-              {s === dealer && <span className="pr-mk z">莊</span>}
-              {r.kind !== "normal" && winners.has(s) && <span className="pr-mk hr">{KN[r.kind]}</span>}
-            </div>
-            <div className="pr-gr-body">
-              <span className="pr-st">吃到<b>{r.raw[s]}</b></span>
-              {r.doubled && <span className="pr-mk x2">×2</span>}
-              {r.redFive !== null && <span className="pr-mk r5">雙紅五 {sg(r.bonus[s])}</span>}
-            </div>
-            <div className="pr-gr-delta"><CountUp to={r.final[s]} /><small>{sg(r.main[s] + r.bonus[s])} × 底分 {r.baseScore}</small></div>
-          </div>
-        ))}
-        <div className="pr-gr-foot"><button className="pr-gr-btn" onClick={onNext}>{last ? "看整場結算" : "下一局"}</button></div>
-      </div>
-    </div>
-  );
-}
-
-// ── 整場結算（小宜 §6-2） ──
-function FinalView({ m, results, me, onAgain }: { m: MatchState; results: HandResult[]; me: Seat; onAgain: () => void }) {
-  const rows = ([0, 1, 2, 3] as Seat[]).map((s) => ({
-    s, total: m.totals[s],
-    win: results.filter((r) => r.final[s] > 0).length,
-    ts: results.filter((r) => r.items.some((it) => it.key === "tongsha" && it.seat === s)).length,
-    zero: results.filter((r) => r.items.some((it) => (it.key === "zero" && it.seat === s) || (it.key === "doubleZero" && it.seats.includes(s)))).length,
-    r5: results.filter((r) => r.redFive === s).length,
-  })).sort((a, b) => b.total - a.total);
-  return (
-    <div className="pr-gr" data-pr="final">
-      <div className="pr-gr-l">
-        <div className="pr-gr-title">整場結算</div>
-        <div className="pr-gr-sub">共 {m.settings.rounds} 輪・{m.totalHands} 局　底分 {m.settings.baseScore}</div>
-        <div className="pr-gr-items">
-          <div><span className="n">130 分加倍</span><span className="v">{m.settings.double130 ? "開啟" : "關閉"}</span></div>
-          <div><span className="n">房卡</span><span className="v">每人 {m.totalHands} 張</span></div>
-        </div>
-      </div>
-      <div className="pr-gr-r">
-        {rows.map((f, i) => (
-          <div key={f.s} className={`pr-gr-row fin ${f.s === me ? "is-me" : ""}`} style={{ minHeight: 52, animationDelay: `${i * 80}ms` }}>
-            <span className={`pr-rank r${i}`}>{i + 1}</span>
-            <span className="pr-fname">{SEAT_NAMES[f.s]}</span>
-            <span className="pr-stat">贏<b>{f.win}</b></span>
-            <span className="pr-stat">通殺<b>{f.ts}</b></span>
-            <span className="pr-stat">拚零<b>{f.zero}</b></span>
-            <span className="pr-stat">雙紅五<b>{f.r5}</b></span>
-            <div className="pr-gr-delta"><CountUp to={f.total} /></div>
-          </div>
-        ))}
-        <div className="pr-gr-foot"><button className="pr-gr-btn" onClick={onAgain}>回大廳</button></div>
-      </div>
     </div>
   );
 }

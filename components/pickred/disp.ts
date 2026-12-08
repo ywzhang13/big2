@@ -27,6 +27,11 @@ export interface Disp {
   handTap: boolean;          // 手牌可以點
 }
 
+/** 手牌排序（決策 19）：A、2、3…J、Q、K；同點數照黑桃、紅心、方塊、梅花（同十三支的顯示順序） */
+const SUIT_ORDER = "SHDC";
+export const sortHand = (cards: readonly Card[]): Card[] =>
+  [...cards].sort((a, b) => ((a.rank === 14 ? 1 : a.rank) - (b.rank === 14 ? 1 : b.rank)) || SUIT_ORDER.indexOf(a.suit) - SUIT_ORDER.indexOf(b.suit));
+
 export const emptyDisp = (me: Seat, dealer: Seat): Disp => ({
   me, dealer, current: null, hand: [], handCounts: [0, 0, 0, 0], sea: [], floats: {}, pileCount: 52, scores: [0, 0, 0, 0], capCounts: [0, 0, 0, 0],
   boardOn: false, cutTip: null, lift: null, cand: null, gains: {}, handDim: false, handTap: false,
@@ -37,7 +42,7 @@ export function dispFromView(v: PrView, prev: Disp | null, human: boolean): Disp
   const d: Disp = {
     ...emptyDisp(v.me, v.dealer),
     current: v.phase === "play" || v.phase === "choose" ? v.current : null,
-    hand: v.hand,
+    hand: sortHand(v.hand),
     handCounts: v.handCounts,
     sea: seaSync(prev && prev.me === v.me ? prev.sea : [], v.sea),
     pileCount: v.pileCount,
@@ -66,4 +71,12 @@ export function liftCard(d: Disp, card: Card): Disp | null {
   const opts = matchesIn(card, sea);
   if (opts.length < 2) return null;
   return { ...d, lift: card.id, cand: opts.map((c) => c.id), gains: Object.fromEntries(opts.map((c) => [c.id, points(card) + points(c)])) };
+}
+
+/** 吃到的牌兩張一組（引擎照「打出的牌、被吃的牌」成對放進 captured）；有分的組在前（分數高的先），沒分的在後 */
+export function captureGroups(cards: readonly Card[]): { scored: Card[][]; blank: Card[][] } {
+  const groups: Card[][] = [];
+  for (let i = 0; i + 1 < cards.length; i += 2) groups.push([cards[i], cards[i + 1]]);
+  const pts = (g: Card[]) => points(g[0]) + points(g[1]);
+  return { scored: groups.filter((g) => pts(g) > 0).sort((a, b) => pts(b) - pts(a)), blank: groups.filter((g) => pts(g) === 0) };
 }

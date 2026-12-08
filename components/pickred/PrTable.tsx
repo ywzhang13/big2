@@ -1,14 +1,18 @@
 "use client";
-// 撿紅點牌桌（小宜設計稿第二版 §2）：名牌、得分區、中央看板＋牌堆、散落的海底、自己的手牌。
+// 撿紅點牌桌（小宜設計稿第二版 §2；老闆第三輪決策 14～20）：名牌、中央看板＋牌堆、散落的海底、自己的手牌。
 // 所有看得到牌面的牌（手牌、海底、飛行中的牌）畫在同一層、用牌的 id 當 key；位置改了就從舊位置補動畫過去（motion 指定秒數和緩動），
-// 所以「出牌 → 配對 → 收進得分區」只要一步一步改 disp。
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import type { Card } from "@/lib/pickred";
+// 所以「出牌 → 配對 → 收進名牌」只要一步一步改 disp。
+// 牌的元素照 id 排序畫（不照手牌／海底／飛行中分組）：出牌時元素不會在 DOM 裡搬家，WebKit 搬動 <img> 會閃一下白（決策 18）。
+// 拖曳出牌（決策 16）：手牌按住拖到可以吃的海底牌上，那張亮金框，放開就出牌並吃那張；沒有可吃的牌時拖到桌面就出牌；點選照舊。
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { matchesIn, points, type Card } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import type { Card as ThCard } from "@/lib/thirteen";
 import type { Disp } from "./disp";
 import { GEO, handPose, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
 import { SEAT_NAMES } from "./previewGame";
+import PrFeltMenu from "./PrFeltMenu";
+import { dropTarget } from "./layout";
 
 export const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 export const EASE_BOUNCE = "cubic-bezier(.34,1.56,.64,1)";
@@ -24,7 +28,7 @@ const lerp = (a: Pose, b: Pose): Pose => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) /
 const same = (a: Pose, b: Pose) => Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.a - b.a) < .5 && Math.abs(a.w - b.w) < .5 && Math.abs(a.h - b.h) < .5 && a.up === b.up;
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-interface CardItem { key: string; card: Card | null; pose: Pose; z: number; cls: string; onTap?: () => void }
+interface CardItem { key: string; card: Card | null; pose: Pose; z: number; cls: string; onTap?: () => void; drag?: boolean }
 
 export interface TableProps {
   disp: Disp;
@@ -38,7 +42,10 @@ export interface TableProps {
   pileFx: { kind: "shuffle" | "cut"; key: number } | null;
   onHand: (c: Card) => void;
   onSea: (c: Card) => void;
-  onMenu: () => void;
+  /** 拖曳放開：targetId＝放在哪張可以吃的海底牌上（null＝放在桌面） */
+  onDrop: (c: Card, targetId: string | null) => void;
+  /** 試玩頁自己的選單（右上角小鈕）；不給就沒有 */
+  onDev?: () => void;
   children?: ReactNode;
 }
 
@@ -48,25 +55,35 @@ export default function PrTable(p: TableProps) {
   const spot = (seat: number) => spotOf(seat as 0 | 1 | 2 | 3, d.me);
 
   // ── 有牌面的牌：手牌、海底、飛行中、莊家的底牌 ──
+  const [drag, setDrag] = useState<{ id: string; cands: string[]; hover: string | null } | null>(null);
+  const cands = drag ? drag.cands : d.cand;
+  const gains: Record<string, number> = drag ? Object.fromEntries(drag.cands.map((id) => {
+    const t = d.sea.find((c) => c?.id === id)!, c = d.hand.find((h) => h.id === drag.id)!;
+    return [id, points(c) + points(t)];
+  })) : d.gains;
   const items: CardItem[] = [];
   d.hand.forEach((c, i) => {
     const lifted = d.lift === c.id;
     items.push({ key: c.id, card: c, pose: handPose(o, i, d.hand.length, lifted ? 14 : 0), z: lifted ? 26 : 20,
-      cls: lifted ? "is-gold" : d.handDim ? "is-dim" : "", onTap: d.handTap ? () => p.onHand(c) : undefined });
+      cls: lifted ? "is-gold" : d.handDim ? "is-dim" : "", onTap: d.handTap ? () => p.onHand(c) : undefined, drag: d.handTap });
   });
   d.sea.forEach((c, i) => {
     if (!c) return;
-    const cand = d.cand?.includes(c.id);
-    items.push({ key: c.id, card: c, pose: seaPose(o, i), z: 10 + (i >= 26 ? 1 : 0), cls: d.cand ? (cand ? "is-cand" : "is-dim") : "", onTap: cand ? () => p.onSea(c) : undefined });
+    const cand = cands?.includes(c.id);
+    const hover = drag?.hover === c.id;
+    items.push({ key: c.id, card: c, pose: seaPose(o, i), z: 10 + (i >= 26 ? 1 : 0), cls: cands ? (hover ? "is-hover" : cand ? "is-cand" : "is-dim") : "", onTap: cand && !drag ? () => p.onSea(c) : undefined });
   });
   for (const [key, f] of Object.entries(d.floats)) {
     items.push({ key, card: f.card, pose: f.at(o), z: f.z, cls: [f.gold ? "is-gold" : "", f.flash ? "is-flash" : ""].join(" ") });
   }
   if (d.cutTip && !d.floats[d.cutTip.id]) items.push({ key: d.cutTip.id, card: d.cutTip, pose: tipPose(o), z: 5, cls: "" });
+  const order = [...items].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)); // DOM 順序固定（見檔頭）
 
   // ── 位置變了就補動畫（FLIP：先畫在新位置，再從舊位置動回來） ──
   const els = useRef(new Map<string, HTMLDivElement>());
   const prev = useRef(new Map<string, Pose>());
+  /** 拖曳放開的位置：下一個動畫從這裡飛（不是從手牌列） */
+  const dropFrom = useRef(new Map<string, Pose>());
   const lastOrient = useRef(o);
   const lastMotion = useRef<Motion | null>(null);
   useLayoutEffect(() => {
@@ -79,7 +96,8 @@ export default function PrTable(p: TableProps) {
       next.set(it.key, it.pose);
       const el = els.current.get(it.key);
       if (!el) continue;
-      const from = m.spawn?.[it.key] ?? prev.current.get(it.key);
+      const from = m.spawn?.[it.key] ?? (fresh ? dropFrom.current.get(it.key) : undefined) ?? prev.current.get(it.key);
+      if (fresh) dropFrom.current.delete(it.key);
       if (!fresh || !from || turned || m.dur <= 0 || same(from, it.pose)) continue;
       el.getAnimations().forEach((a) => a.cancel());
       const delay = m.delay?.[it.key] ?? 0;
@@ -116,6 +134,53 @@ export default function PrTable(p: TableProps) {
     }
   }, [p.pileFx]);
 
+  // ── 拖曳 ──
+  const dragRef = useRef<{ id: string; card: Card; x0: number; y0: number; moved: boolean; cands: string[]; hover: string | null; pose: Pose } | null>(null);
+  const clickBlock = useRef(false);
+  const toStage = (el: HTMLElement, cx: number, cy: number) => {
+    const r = (el.closest(".pr-stage") as HTMLElement).getBoundingClientRect(), k = r.width / g.W;
+    return { x: (cx - r.left) / k, y: (cy - r.top) / k };
+  };
+  const onDown = (it: CardItem) => (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!it.drag || !it.card || e.button > 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const sea = d.sea.filter((c): c is Card => !!c);
+    dragRef.current = { id: it.key, card: it.card, x0: e.clientX, y0: e.clientY, moved: false, cands: matchesIn(it.card, sea).map((c) => c.id), hover: null, pose: it.pose };
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const dr = dragRef.current;
+    if (!dr) return;
+    if (!dr.moved && Math.hypot(e.clientX - dr.x0, e.clientY - dr.y0) < 8) return;
+    const el = e.currentTarget, pt = toStage(el, e.clientX, e.clientY);
+    const first = !dr.moved;
+    if (first) { dr.moved = true; el.getAnimations().forEach((a) => a.cancel()); }
+    const g2 = GEO[o].hand;
+    dr.pose = { x: pt.x, y: pt.y - 20, a: 0, w: g2.w * 1.05, h: g2.h * 1.05, up: true }; // 牌在手指上面一點，看得到要放的那張
+    el.style.transform = cardTransform(dr.pose);
+    el.style.zIndex = "70";
+    const t = dropTarget(o, d.sea, dr.cands, dr.pose.x, dr.pose.y);
+    const hover = t.kind === "sea" ? t.id : null;
+    if (first || hover !== dr.hover) { dr.hover = hover; setDrag({ id: dr.id, cands: dr.cands, hover }); }
+  };
+  const onUp = (it: CardItem) => (e: React.PointerEvent<HTMLDivElement>) => {
+    const dr = dragRef.current;
+    dragRef.current = null;
+    if (!dr || !dr.moved) return; // 沒拖＝點一下，交給 onClick
+    clickBlock.current = true;
+    setDrag(null);
+    const el = e.currentTarget;
+    const t = dropTarget(o, d.sea, dr.cands, dr.pose.x, dr.pose.y);
+    const back = () => { // 放回手牌列
+      el.style.zIndex = String(it.z);
+      el.style.transform = cardTransform(it.pose);
+      el.animate([{ transform: cardTransform(dr.pose) }, { transform: cardTransform(it.pose) }], { duration: 200, easing: EASE_OUT });
+    };
+    if (t.kind === "sea") { dropFrom.current.set(dr.id, dr.pose); p.onDrop(dr.card, t.id); return; }
+    if (t.kind === "table" && dr.cands.length <= 1) { dropFrom.current.set(dr.id, dr.pose); p.onDrop(dr.card, null); return; }
+    back();
+    if (t.kind === "table") p.onHand(dr.card); // 多張可吃卻放在桌面：浮起來、亮可以吃的牌，等點選
+  };
+
   const [bx, by, bw, bh] = g.board;
   const pp = pilePose(o);
   const [dw, dh] = g.deck;
@@ -125,7 +190,8 @@ export default function PrTable(p: TableProps) {
   return (
     <>
       <div className="pr-mat" />
-      <button className="pr-abs pr-menu" aria-label="選單" onClick={p.onMenu}><i /><i /><i /></button>
+      <PrFeltMenu />
+      {p.onDev && <button className="pr-abs pr-devbtn" aria-label="試玩選單" onClick={p.onDev} data-pr="devbtn">試玩</button>}
       <div className="pr-abs pr-info" style={{ left: g.info[0], top: g.info[1] }}>{p.info}</div>
       {spots.map(([sp, seat]) => {
         const [x, y] = g.plate[sp], sc = p.totals[seat];
@@ -136,10 +202,6 @@ export default function PrTable(p: TableProps) {
             {d.dealer === seat && <div className="pr-gp-zh">莊</div>}
           </div>
         );
-      })}
-      {spots.map(([sp, seat]) => {
-        const [x, y] = g.cap[sp];
-        return <div key={`cap${seat}`} className="pr-abs pr-cap" style={{ left: x, top: y }}>{d.capCounts[seat]}<small>張</small></div>;
       })}
       {spots.filter(([sp]) => sp !== "b").map(([sp, seat]) => {
         const [x, y] = g.backs[sp as Exclude<Spot, "b">];
@@ -174,22 +236,23 @@ export default function PrTable(p: TableProps) {
       <div className="pr-cnt" style={{ left: pp.x + dw / 2 - 12, top: pp.y + dh / 2 - 13, opacity: d.boardOn ? 1 : 0 }} data-pile>{d.pileCount}</div>
       {d.cutTip && <div className="pr-abs pr-tag" style={{ left: g.tip[0] + 32, top: g.tip[1] + 12 }}>底牌</div>}
 
-      {items.map((it) => (
+      {order.map((it) => (
         <div key={it.key} ref={(el) => { if (el) els.current.set(it.key, el); else els.current.delete(it.key); }}
-          className={`pr-card ${it.pose.up ? "" : "is-down"} ${it.cls} ${it.onTap ? "is-tap" : ""}`}
+          className={`pr-card ${it.pose.up ? "" : "is-down"} ${it.cls} ${it.onTap ? "is-tap" : ""} ${it.drag ? "is-drag" : ""} ${drag?.id === it.key ? (drag.hover ? "is-dragging is-over" : "is-dragging") : ""}`}
           style={{ transform: cardTransform(it.pose), zIndex: it.z }}
           data-card={it.card?.id ?? undefined} data-where={it.key.startsWith("deal") ? "deal" : undefined}
-          onClick={it.onTap}>
+          onPointerDown={onDown(it)} onPointerMove={it.drag ? onMove : undefined} onPointerUp={onUp(it)} onPointerCancel={onUp(it)}
+          onClick={() => { if (clickBlock.current) { clickBlock.current = false; return; } it.onTap?.(); }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {it.card && <img src={src(it.card)} alt="" draggable={false} />}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="pr-back" src={CARD_BACK_SRC} alt="" draggable={false} />
         </div>
       ))}
-      {d.cand && d.sea.map((c, i) => {
-        if (!c || !d.cand!.includes(c.id)) return null;
+      {cands && d.sea.map((c, i) => {
+        if (!c || !cands.includes(c.id)) return null;
         const sp = seaPose(o, i);
-        return <div key={`gain${c.id}`} className="pr-gain" style={{ left: sp.x, top: sp.y + sp.h / 2 - 9 }}>+{d.gains[c.id]}</div>;
+        return <div key={`gain${c.id}`} className="pr-gain" style={{ left: sp.x, top: sp.y + sp.h / 2 - 9 }}>+{gains[c.id]}</div>;
       })}
       {p.note && <div className="pr-abs pr-note" style={{ top: g.note }}>{p.note}</div>}
       <div className="pr-abs pr-chat" style={{ left: g.chat[0], top: g.chat[1] }} aria-hidden>💬</div>

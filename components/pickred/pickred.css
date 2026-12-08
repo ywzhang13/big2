@@ -1,9 +1,9 @@
 /* 撿紅點牌桌（小宜〈撿紅點設計稿第二版〉mock.html 的樣式，前面加 pr- 避免和三款現有遊戲撞名）。
-   舞台以 852×393（橫）／393×852（直）為基準，整塊等比縮放（PrPlay 的 useStage），裡面一律用基準座標。 */
+   舞台以 852×393（只有橫式，決策 15）為基準，整塊等比縮放（PrPlay 的 useStage），裡面一律用基準座標。 */
 .pr-root { position: fixed; inset: 0; overflow: hidden; background: var(--pr-mat-out); color: #FFF6E0; touch-action: manipulation;
   font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .pr-root button { font: inherit; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; }
-/* 桌墊：和十三支牌桌同一張（th-mat-*.v4，十三支 thRoom.css 的 --th-mat-*），跟著玩家在十三支選的款式（<html data-th-felt>）。
+/* 桌墊：和十三支牌桌同一張（th-mat-*.v4，十三支 thRoom.css 的 --th-mat-*），跟著玩家在十三支選的款式（<html data-th-felt>）
    直式十三支沒有版面，照小宜稿把同一張轉 90 度鋪滿 */
 :root { --pr-mat-out: #01321F; --pr-mat: url("/tiles/thirteen/th-mat-dragon.v4.m.webp"); }
 :root[data-th-felt="wine"] { --pr-mat-out: #3D0107; --pr-mat: url("/tiles/thirteen/th-mat-phoenix.v4.m.webp"); }
@@ -17,11 +17,10 @@
 }
 .pr-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .pr-mat { position: absolute; left: 0; top: 0; width: 852px; height: 393px; border-radius: 28px; background: var(--pr-mat) center / 100% 100% no-repeat; pointer-events: none; }
-.pr-stage.is-port .pr-mat { transform: translate(393px, 0) rotate(90deg); transform-origin: 0 0; }
 .pr-abs { position: absolute; }
 
 /* 牌：一律 60×84 的元素，用 transform 放到位置、縮放到要的大小（見 cardTransform） */
-.pr-card { position: absolute; left: 0; top: 0; width: 60px; height: 84px; border-radius: 6px; background: #fff; box-shadow: -1px 2px 4px rgba(0,0,0,.5);
+.pr-card { position: absolute; left: 0; top: 0; width: 60px; height: 84px; border-radius: 6px; background: transparent; box-shadow: -1px 2px 4px rgba(0,0,0,.5);
   transform-origin: 50% 50%; will-change: transform; }
 .pr-card > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 6px; display: block; pointer-events: none; }
 .pr-card > img.pr-back { opacity: 0; }
@@ -31,6 +30,11 @@
 .pr-card.is-cand { box-shadow: 0 0 0 3px #FFE18A, 0 0 18px 6px rgba(240,214,138,.85); animation: pr-breath 1.2s ease-in-out infinite; cursor: pointer; }
 .pr-card.is-flash::after { content: ""; position: absolute; inset: -3px; border-radius: 8px; box-shadow: 0 0 0 3px #FFE18A, 0 0 22px 8px rgba(255,225,138,.95); animation: pr-flash .18s ease-out both; pointer-events: none; }
 .pr-card.is-tap { cursor: pointer; }
+.pr-card.is-drag { touch-action: none; }
+.pr-card.is-dragging { box-shadow: 0 10px 22px rgba(0,0,0,.6); transition: opacity .1s; }
+.pr-card.is-dragging.is-over { opacity: .45; } /* 拖到可吃的牌上面：手上這張變半透明，底下那張的金框看得到 */
+/* 拖到可吃的那張上面：粗金框（決策 16「被選到的金框」） */
+.pr-card.is-hover { box-shadow: 0 0 0 4px #FFD34D, 0 0 0 6px rgba(42,20,8,.7), 0 0 24px 10px rgba(255,211,77,.95); animation: none; }
 .pr-card:not(.is-tap):not(.is-cand) { pointer-events: none; } /* 不能點的牌讓點擊穿過去（例如莊家看切到的牌時，點牌本身也算點遮罩） */
 @keyframes pr-breath { 50% { box-shadow: 0 0 0 3px #FFE18A, 0 0 8px 2px rgba(240,214,138,.5); } }
 @keyframes pr-flash { from { opacity: 0; } 40% { opacity: 1; } to { opacity: .6; } }
@@ -38,10 +42,11 @@
   font: 800 13px/15px "Chakra Petch", system-ui, sans-serif; color: #6ee7a0; text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; z-index: 40; white-space: nowrap; }
 .pr-sm { position: absolute; border-radius: 3px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); background: #fff; display: block; max-width: none; }
 
-/* 左上角選單、局數（照十三支 .mjm-menu、.th-hands） */
-.pr-menu { left: 6px; top: 4px; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,.45); border: 1px solid rgba(201,169,110,.3) !important;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; z-index: 60; }
-.pr-menu i { width: 14px; height: 2px; border-radius: 1px; background: #f0d68a; }
+/* 左上角 ≡（三款共用 GameMenu，外觀是麻將的 .mjm-menu）；舞台裡的座標，不再加安全區；右上角「試玩」只在預覽站 */
+.pr-gmenu { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 60; --sa-l: 0px; }
+.pr-gmenu .mjm-menu { --gold-l: #f0d68a; cursor: pointer; }
+.pr-devbtn { left: 790px; top: 6px; height: 30px; padding: 0 10px !important; border-radius: 999px; background: rgba(0,0,0,.45) !important; border: 1px solid rgba(201,169,110,.3) !important;
+  color: #f0d68a; font-size: 12px; font-weight: 700; z-index: 60; }
 .pr-info { font: 800 13px "Chakra Petch", system-ui, sans-serif; color: rgba(240,214,138,.85); letter-spacing: .06em; white-space: nowrap; }
 
 /* 名牌（照共用 .gp，88×44） */
@@ -59,12 +64,6 @@
 .pr-gp-zh { position: absolute; left: 5px; top: 29px; height: 13px; min-width: 24px; box-sizing: border-box; padding: 0 3px; border-radius: 999px; background: #C6281F; border: 1px solid #FFD9B0;
   color: #fff; font-size: 10px; font-weight: 800; line-height: 11px; text-align: center; }
 
-/* 得分區小牌子：吃到幾張 */
-.pr-cap { height: 30px; box-sizing: border-box; padding: 0 8px 0 30px; border-radius: 8px; background: rgba(0,0,0,.35); border: 1px solid rgba(201,169,110,.3); display: flex; align-items: center;
-  font: 800 12px "Chakra Petch", system-ui, sans-serif; color: #f0d68a; white-space: nowrap; }
-.pr-cap small { font: 600 10px system-ui; color: rgba(255,255,255,.65); margin-left: 2px; }
-.pr-cap::before, .pr-cap::after { content: ""; position: absolute; left: 7px; top: 6px; width: 13px; height: 18px; border-radius: 2px; background: #fff; border: 1px solid rgba(42,20,8,.5); box-sizing: border-box; }
-.pr-cap::after { left: 11px; top: 5px; transform: rotate(8deg); }
 
 /* 中央看板（材質照十三支 .th-board，底色加深） */
 .pr-board { box-sizing: border-box; border-radius: 10px; background: rgba(0,0,0,.42); border: 1px solid rgba(201,169,110,.35); padding: 3px; display: grid;
@@ -134,59 +133,26 @@
 .pr-bigword { position: relative; padding: 6px 26px; border-radius: 999px; background: linear-gradient(135deg,#dc2626,#C9A96E); color: #fff8dc; font-size: 34px; font-weight: 900; letter-spacing: .14em; white-space: nowrap;
   box-shadow: 0 8px 24px rgba(0,0,0,.6), 0 0 0 2px rgba(255,232,170,.6); font-family: "Songti TC", "Noto Serif TC", serif; }
 .pr-show.is-r5 .pr-bigword { margin-top: -150px; animation: pr-stamp 1.2s cubic-bezier(.34,1.56,.64,1) both; }
-.pr-stage.is-port .pr-show.is-r5 .pr-bigword { margin-top: -190px; }
 .pr-show.is-ts .pr-bigword { font-size: 46px; animation: pr-stamp2 1.5s cubic-bezier(.34,1.56,.64,1) both; }
 @keyframes pr-stamp { 0% { opacity: 0; transform: scale(1.8); } 20% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes pr-stamp2 { 0% { opacity: 0; transform: scale(1.8); } 16% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 .pr-ring { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 4px solid rgba(255,214,120,.9); animation: pr-ring .9s .2s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes pr-ring { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(4); } }
 
-/* 結算（外框照三款共用的 .gr） */
-.pr-gr { position: absolute; inset: 0; background: rgba(4,14,9,.86); display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 14px; box-sizing: border-box; z-index: 90;
-  animation: pr-fade .25s both; }
-.pr-gr-l { flex: 0 0 190px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.pr-gr-title { font: 900 30px/1.1 "Songti TC", "Noto Serif TC", serif; letter-spacing: .12em; color: #fff4dc; text-shadow: 0 0 14px rgba(240,214,138,.7), 0 2px 4px rgba(0,0,0,.8); white-space: nowrap; }
-.pr-gr-sub { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7); white-space: nowrap; }
-.pr-gr-items { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(201,169,110,.3); font-size: 12px; line-height: 1.6; }
-.pr-gr-items div { display: flex; justify-content: space-between; gap: 8px; } .pr-gr-items .n { color: #f0d68a; font-weight: 700; } .pr-gr-items .v { font: 800 12px/1.6 "Chakra Petch", system-ui; color: #fff; }
-.pr-bigs { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.pr-big { padding: 3px 14px; border-radius: 999px; background: linear-gradient(135deg,#dc2626,#C9A96E); color: #fff8dc; font-size: 15px; font-weight: 900; letter-spacing: .1em; white-space: nowrap;
-  animation: pr-bigin .4s cubic-bezier(.34,1.56,.64,1) both; }
-@keyframes pr-bigin { from { transform: scale(1.4); opacity: 0; } }
-.pr-gr-r { flex: 1 1 auto; max-width: 600px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.pr-gr-row { display: flex; align-items: center; gap: 8px; min-height: 61px; box-sizing: border-box; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.035); border: 1px solid rgba(201,169,110,.22);
-  animation: pr-rowin .25s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes pr-rowin { from { opacity: 0; transform: translateX(24px); } }
-.pr-gr-row.is-me { background: rgba(201,169,110,.15); border-color: #f0d68a; }
-.pr-gr-who { flex: 0 0 68px; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
-.pr-gr-who .nm { font-size: 12px; font-weight: 700; line-height: 14px; color: rgba(255,255,255,.85); } .pr-gr-row.is-me .nm { color: #f0d68a; }
-.pr-mk { display: inline-flex; align-items: center; height: 15px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; box-sizing: border-box; }
-.pr-mk.z { background: #C6281F; border: 1px solid #FFD9B0; color: #fff; } .pr-mk.hr { background: linear-gradient(135deg,#dc2626,#C9A96E); color: #fff8dc; }
-.pr-mk.x2 { background: rgba(201,169,110,.85); color: #0f2a1a; } .pr-mk.r5 { background: rgba(243,234,210,.95); color: #b91c1c; }
-.pr-gr-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; color: rgba(255,255,255,.8); }
-.pr-st { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; } .pr-st b { font: 800 14px "Chakra Petch", system-ui; color: #fff; }
-.pr-gr-delta { flex: 0 0 auto; min-width: 70px; text-align: right; white-space: nowrap; } .pr-gr-delta b { display: block; font: 800 19px/1.1 "Chakra Petch", system-ui; font-variant-numeric: tabular-nums; }
-.pr-gr-delta small { font-size: 10px; color: rgba(243,234,210,.6); }
-.pr-up { color: #6ee7a0; } .pr-down { color: #ff7b72; } .pr-eq { color: rgba(255,255,255,.75); }
-.pr-gr-foot { display: flex; align-items: center; gap: 6px; min-height: 44px; }
-.pr-gr-btn { margin-left: auto; height: 44px; min-width: 124px; padding: 0 20px !important; border-radius: 12px; font-size: 15px !important; font-weight: 800 !important; background: linear-gradient(180deg,#e8c97a,#C9A96E) !important; color: #0f2a1a !important; }
-.pr-rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #1a1408; background: #6b7280; }
-.pr-rank.r0 { background: #FFD700; } .pr-rank.r1 { background: #C0C0C0; } .pr-rank.r2 { background: #CD7F32; } .pr-rank.r3 { color: #fff; }
-.pr-fname { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); white-space: nowrap; } .pr-gr-row.is-me .pr-fname { color: #f0d68a; }
-.pr-stat { flex: 0 0 62px; font-size: 11px; color: rgba(255,255,255,.6); white-space: nowrap; } .pr-stat b { margin-left: 4px; font: 700 13px "Chakra Petch", system-ui; color: #fff; }
-.pr-stage.is-port .pr-gr { flex-direction: column; justify-content: flex-start; padding: 20px 12px 12px; overflow: auto; }
-.pr-stage.is-port .pr-gr-l { flex: none; width: 100%; } .pr-stage.is-port .pr-gr-items { max-width: 320px; }
-.pr-stage.is-port .pr-bigs { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-.pr-stage.is-port .pr-gr-r { width: 100%; flex: none; }
-.pr-stage.is-port .pr-gr-row { align-items: flex-start; flex-wrap: wrap; padding: 8px 10px; }
-.pr-stage.is-port .pr-gr-who { flex: 1 1 100%; flex-direction: row; align-items: center; gap: 6px; }
-.pr-stage.is-port .pr-gr-body { flex: 1 1 0; }
-.pr-stage.is-port .pr-gr-foot { flex-wrap: wrap; }
-.pr-stage.is-port .pr-gr-row.fin { flex-wrap: wrap; gap: 4px 8px; } .pr-stage.is-port .pr-gr-row.fin .pr-gr-delta { order: 1; flex: 0 0 90px; min-width: 0; }
-.pr-stage.is-port .pr-gr-row.fin .pr-stat { order: 2; flex: 1 1 20%; } .pr-stage.is-port .pr-gr-row.fin .pr-fname { flex: 1 1 calc(100% - 136px); }
+/* 結算：外框是三款共用的 GameResultFrame（.gr-*）；這裡只有中間那塊：吃到的牌一組兩張（照十三支 .th-res-grp 的大小），沒分的組放後面、前面一條線隔開 */
+.pr-res-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pr-res-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: rgba(255,255,255,.75); white-space: nowrap; }
+.pr-res-meta b { font: 800 13px "Chakra Petch", system-ui; color: #fff; }
+.pr-res-cards { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
+.pr-res-grp { display: inline-flex; }
+.pr-res-grp img { width: 24px; height: 34px; max-width: none; border-radius: 2px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); display: block; }
+.pr-res-grp img + img { margin-left: -9px; }
+.pr-res-blank { display: inline-flex; flex-wrap: wrap; gap: 3px 6px; padding-left: 6px; border-left: 1px solid rgba(201,169,110,.35); opacity: .75; }
+.pr-res-bigs { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.pr-res-bigs .gr-mark { height: 18px; font-size: 12px; padding: 0 10px; }
 
-/* 試玩頁的選單（只在預覽站，按左上角選單鈕打開） */
-.pr-dev { position: absolute; left: 8px; top: 46px; z-index: 95; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(20,11,6,.95); border: 1px solid rgba(217,178,95,.45);
+/* 試玩頁的選單（只在預覽站，按右上角「試玩」打開） */
+.pr-dev { position: absolute; right: 8px; top: 42px; z-index: 95; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(20,11,6,.95); border: 1px solid rgba(217,178,95,.45);
   box-shadow: 0 10px 24px rgba(0,0,0,.6); font-size: 13px; }
 .pr-dev-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .pr-dev-row > span { width: 34px; color: rgba(255,244,220,.6); font-size: 12px; }
@@ -194,5 +160,5 @@
 .pr-dev button.is-on { background: linear-gradient(180deg,#E3C27A,#C9A14A) !important; color: #2A1408 !important; border-color: transparent !important; font-weight: 800; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pr-card, .pr-card::after, .pr-be b, .pr-plus, .pr-rays, .pr-ring, .pr-bigword, .pr-show, .pr-gr-row, .pr-big { animation-duration: .12s !important; }
+  .pr-card, .pr-card::after, .pr-be b, .pr-plus, .pr-rays, .pr-ring, .pr-bigword, .pr-show { animation-duration: .12s !important; }
 }

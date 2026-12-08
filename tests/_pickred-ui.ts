@@ -1,13 +1,17 @@
 // 撿紅點牌桌畫面（components/pickred）：版面、座位方向、試玩頁的資料來源不外洩、整場打得完、每回合動畫秒數。
-//   U1 海底 26 個固定位置（橫、直）：轉了角度之後都在舞台裡、兩兩不重疊（所以左上角點數不會被蓋），也不壓到名牌／牌背／得分區／看板／手牌／聊天鈕／選單／局數
+//   U1 海底 26 個固定位置（只有橫式，決策 15）：轉了角度之後都在舞台裡、兩兩不重疊（所以左上角點數不會被蓋），也不壓到名牌／牌背／看板／手牌／聊天鈕／選單／局數
 //   U2 座位方向：座位 +1 畫在自己右手邊（逆時針：下 → 右 → 上 → 左）
 //   U3 海底位置：吃走那格空出來、其他牌不動；新牌放順序最前面的空位；照 view 對齊時還在的牌不換位置
 //   U4 非莊家視角（試玩頁的資料來源：viewFor＋送給他的事件，和畫面資料 dispFromView）切到的牌翻開前一張都找不到；莊家拿得到
 //   U5 電腦四家打完整場（1 輪 4 局）會結束、總和 0；三種 rig 都找得到牌
-//   U6 每回合（出牌吃＋翻牌吃）動畫合計 ≤ 1.5 秒，跳分在 1.5 秒內結束
+//   U6 節奏（決策 17～19，參考十三支）：出牌飛行 ×2、停在牌上 0.5 秒、翻開停 0.5 秒才飛；每回合合計和表格一致
+//   U7 手牌排序 A→K、同點照花色（決策 20）
+//   U8 拖曳放開的目標判斷（決策 16）：放在海底那張上＝吃那張；放在桌面空白＝桌面；回到手牌區＝取消
+//   U9 結算吃到的牌一組兩張、有分的組在前（決策 21）
 import { createMatch, recordHand, startHand, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
-import { dispFromView, emptyDisp } from "../components/pickred/disp";
-import { GEO, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
+import { captureGroups, dispFromView, emptyDisp, sortHand } from "../components/pickred/disp";
+import { points } from "../lib/pickred";
+import { dropTarget, GEO, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
 import { actor, apply, botAct, eventsFor, rigHand, seeded } from "../components/pickred/previewGame";
 
 const results: string[] = [];
@@ -29,7 +33,7 @@ function overlap(a: V[], b: V[]): boolean {
   return true;
 }
 
-for (const o of ["land", "port"] as Orient[]) {
+for (const o of ["land"] as Orient[]) {
   const g = GEO[o];
   const poses = Array.from({ length: SLOT_COUNT }, (_, i) => seaPose(o, i));
   check(SEA_SLOTS[o].length === 26, `U1 ${o}：26 個位置`);
@@ -41,7 +45,6 @@ for (const o of ["land", "port"] as Orient[]) {
   // 別的元件（他家牌背以 6 張算；手牌以 6 張算）
   const ui: [string, V[]][] = [
     ...(["t", "l", "r", "b"] as const).map((k) => [`名牌${k}`, rect(...g.plate[k], 88, 44)] as [string, V[]]),
-    ...(["t", "l", "r", "b"] as const).map((k) => [`得分區${k}`, rect(...g.cap[k], 70, 30)] as [string, V[]]),
     ...(["t", "l", "r"] as const).map((k) => [`牌背${k}`, rect(...g.backs[k], 20 + 5 * 11, 28)] as [string, V[]]),
     ["看板", rect(...g.board)], ["聊天鈕", rect(...g.chat, 44, 44)], ["選單", rect(6, 4, 36, 36)], ["局數", rect(...g.info, 200, 16)],
     ["莊家底牌", rect(...g.tip, 28 + 4 + 34, 39)],
@@ -49,7 +52,7 @@ for (const o of ["land", "port"] as Orient[]) {
   ];
   const hits: string[] = [];
   poses.forEach((p, i) => { for (const [n, r] of ui) if (overlap(corners(p), r)) hits.push(`${i + 1}↔${n}`); });
-  check(hits.length === 0, `U1 ${o}：海底不壓到名牌／牌背／得分區／看板／手牌／聊天鈕／選單／局數${hits.length ? `（${hits.slice(0, 6).join("、")}）` : ""}`);
+  check(hits.length === 0, `U1 ${o}：海底不壓到名牌／牌背／看板／手牌／聊天鈕／選單／局數${hits.length ? `（${hits.slice(0, 6).join("、")}）` : ""}`);
   // 「離看板近的先用」：前 4 個（開局海底）都貼著看板
   const [bx, by, bw, bh] = g.board, cx = bx + bw / 2, cy = by + bh / 2;
   const dist = poses.map((p) => Math.hypot(p.x - cx, p.y - cy));
@@ -135,10 +138,47 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
 
 // ── U6 秒數 ──
 {
-  const round = TIMING.play + TIMING.snap + TIMING.collect + TIMING.flip + TIMING.snap + TIMING.collect;
-  check(round === 1360, `U6 每回合兩次都吃到：${round} 毫秒（小宜表 1.36 秒）`);
-  check(round - TIMING.collect + TIMING.pop <= 1500, `U6 最後一次跳分在 ${round - TIMING.collect + TIMING.pop} 毫秒結束（≤ 1500）`);
-  check(TIMING.toSea + TIMING.flip + TIMING.toSea <= 1500, "U6 都沒吃到的回合更短");
+  check(TIMING.play === 440 && TIMING.hold === 500, `U6 出牌飛 ${TIMING.play} 毫秒（原本 220 的兩倍）、停在目標牌上 ${TIMING.hold} 毫秒`);
+  check(TIMING.flipHold === 500 && TIMING.flipFly >= TIMING.play, `U6 翻牌：翻開 ${TIMING.flip}、停 ${TIMING.flipHold}、再飛 ${TIMING.flipFly} 毫秒`);
+  const round = TIMING.play + TIMING.hold + TIMING.collect + TIMING.flip + TIMING.flipHold + TIMING.flipFly + TIMING.hold + TIMING.collect;
+  check(round === ROUND_MAX_MS && round > 1500 && round <= 4000, `U6 兩次都吃到的回合 ${round} 毫秒（比原本 1.36 秒慢、和十三支一列 1.5 秒同一個量級）`);
+  check(TIMING.toSea + TIMING.flip + TIMING.flipHold + TIMING.toSea < round, "U6 都沒吃到的回合比較短");
+}
+
+// ── U7 手牌排序 ──
+{
+  const mk = (id: string, rank: number): Card => ({ id, suit: id[0] as Card["suit"], rank });
+  const h = sortHand([mk("CK", 13), mk("H2", 2), mk("SA", 14), mk("D2", 2), mk("S2", 2), mk("HA", 14), mk("C10", 10)]);
+  check(h.map((c) => c.id).join(",") === "SA,HA,S2,H2,D2,C10,CK", `U7 A→K、同點照黑桃紅心方塊梅花：${h.map((c) => c.id).join(",")}`);
+}
+
+// ── U8 拖曳目標 ──
+{
+  const o: Orient = "land";
+  const sea = [seaPose(o, 0), seaPose(o, 1), seaPose(o, 2)];
+  const slots: (Card | null)[] = [C("SA"), C("SB"), C("SC")].map((c, i) => ({ ...c, id: "ABC"[i] }));
+  const t1 = dropTarget(o, slots, ["A", "B"], sea[1].x, sea[1].y);
+  check(t1.kind === "sea" && t1.id === "B", "U8 放在可吃的 B 中心＝吃 B");
+  const t2 = dropTarget(o, slots, ["A", "B"], sea[2].x, sea[2].y);
+  check(t2.kind !== "sea", "U8 放在不能吃的 C 上＝不算吃");
+  const hp = handPose(o, 0, 6);
+  check(dropTarget(o, slots, ["A"], hp.x, hp.y).kind === "hand", "U8 放回手牌區＝取消");
+  check(dropTarget(o, slots, ["A"], GEO[o].W / 2, 30).kind === "table", "U8 放在桌面空白＝桌面");
+  const flat = { ...sea[0], a: 0 };
+  check(hitPose(flat, flat.x + flat.w / 2 + 4, flat.y) && !hitPose(flat, flat.x + flat.w / 2 + 12, flat.y), "U8 命中範圍是牌外擴 6");
+  check(dropTarget(o, [null, ...slots.slice(1)], ["B"], sea[0].x, sea[0].y).kind !== "sea", "U8 空格不算目標");
+}
+
+// ── U9 結算分組 ──
+{
+  const mk = (id: string, rank: number): Card => ({ id, suit: id[0] as Card["suit"], rank });
+  const cap = [mk("S3", 3), mk("C7", 7), mk("H5", 5), mk("D5", 5), mk("HK", 13), mk("SK", 13), mk("HA", 14), mk("S9", 9)];
+  const { scored, blank } = captureGroups(cap);
+  const all = [...scored, ...blank];
+  check(all.length === 4 && all.every((g) => g.length === 2), "U9 8 張分成 4 組、每組 2 張");
+  check(scored.length === 3 && blank.length === 1 && blank[0][0].id === "S3", `U9 有分 3 組在前、沒分 1 組（${blank[0]?.map((c) => c.id).join("")}）在後`);
+  const pts = scored.map((g) => points(g[0]) + points(g[1]));
+  check(pts.every((p, i) => i === 0 || pts[i - 1] >= p), `U9 有分的組分數高的先：${pts.join("、")}`);
 }
 
 console.log(results.join("\n"));

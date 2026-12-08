@@ -1,9 +1,11 @@
 // 撿紅點牌桌版面（小宜〈撿紅點設計稿第二版〉README §2）。純資料＋純函式，畫面和測試共用。
-//   座標原點是舞台左上角，單位 px：橫式以 852×393、直式以 393×852 為基準，整個舞台再等比縮放（見 PrStage）。
+//   座標原點是舞台左上角，單位 px：以橫式 852×393 為基準，整個舞台再等比縮放（PrPlay 的 useStage）。
+//   只做橫式（老闆決策 15，2026-12-09）：直拿手機時蓋麻將的「請把手機轉成橫向」提示。
 //   座位方向（老柯 API.md §2、§11）：座位 +1＝下一家，逆時針，所以 +1 畫在自己的右手邊、+2 對家、+3 左手邊。
 import type { Card, Seat } from "@/lib/pickred";
 
-export type Orient = "land" | "port";
+/** 只有橫式（決策 15）；參數保留，版面函式都吃這個 */
+export type Orient = "land";
 /** 畫面上的四個位置：b＝自己（下）、r＝右家（座位 +1）、t＝對家（+2）、l＝左家（+3） */
 export type Spot = "b" | "r" | "t" | "l";
 const SPOTS: Spot[] = ["b", "r", "t", "l"];
@@ -15,7 +17,6 @@ export interface Geo {
   W: number; H: number;
   plate: Record<Spot, XY>;            // 名牌左上角（88×44）
   backs: Record<Exclude<Spot, "b">, XY>; // 他家手牌牌背左上角（20×28，每張錯開 11）
-  cap: Record<Spot, XY>;              // 得分區左上角（高 30）
   board: [number, number, number, number]; // 中央看板 x,y,w,h
   bd: { row: number; col: number; font: number }; // 看板上下兩列高、左右兩欄寬、分數字級
   deck: [number, number];             // 牌堆一張的寬高
@@ -34,23 +35,11 @@ export const GEO: Record<Orient, Geo> = {
     W: 852, H: 393,
     plate: { t: [382, 4], l: [14, 126], r: [750, 126], b: [112, 338] },
     backs: { t: [478, 12], l: [16, 176], r: [752, 176] },
-    cap: { t: [296, 11], l: [14, 212], r: [750, 212], b: [640, 345] },
     board: [362, 130, 128, 112], bd: { row: 22, col: 37, font: 18 },
     deck: [38, 53], flip: [42, 59], tip: [20, 340], sea: [44, 62],
     hand: { x: 231, y: 303, w: 60, h: 84, step: 66 },
     note: 248, chat: [796, 341], info: [50, 14],
     cutBig: [96, 134], cutStrip: { w: 44, h: 62, pad: 40 },
-  },
-  port: {
-    W: 393, H: 852,
-    plate: { t: [152, 46], l: [8, 96], r: [297, 96], b: [10, 690] },
-    backs: { t: [246, 56], l: [10, 144], r: [299, 144] },
-    cap: { t: [62, 53], l: [8, 178], r: [297, 178], b: [106, 697] },
-    board: [121, 376, 150, 128], bd: { row: 26, col: 44, font: 20 },
-    deck: [44, 62], flip: [48, 67], tip: [190, 692], sea: [48, 67],
-    hand: { x: 10, y: 748, w: 58, h: 81, step: 63 },
-    note: 156, chat: [341, 688], info: [50, 14],
-    cutBig: [120, 168], cutStrip: { w: 40, h: 56, pad: 14 },
   },
 };
 
@@ -61,12 +50,6 @@ export const SEA_SLOTS: Record<Orient, readonly [number, number, number][]> = {
     [264, 174, 5], [589, 171, -5], [262, 249, -10], [589, 252, 7], [585, 89, -3], [261, 91, 3], [201, 176, 6], [654, 169, 10],
     [202, 245, 3], [648, 253, -9], [653, 89, 7], [196, 92, 5], [144, 173, -5], [713, 167, 4], [708, 247, 3], [140, 255, 3],
     [715, 90, -3], [135, 91, -6],
-  ],
-  port: [
-    [166, 333, 3], [167, 547, 6], [229, 549, -3], [229, 328, 3], [57, 423, 7], [99, 548, -3], [290, 330, -8], [103, 329, 3],
-    [295, 552, -3], [351, 418, -4], [226, 256, -3], [40, 332, 4], [164, 252, 3], [42, 554, 3], [353, 552, -4], [357, 333, 3],
-    [165, 633, 6], [228, 639, 6], [295, 254, -4], [99, 253, 4], [102, 631, 3], [289, 641, -7], [354, 255, 5], [36, 252, -5],
-    [350, 633, 3], [41, 634, 8],
   ],
 };
 export const SLOT_COUNT = 26;
@@ -99,10 +82,10 @@ export function backsPose(o: Orient, s: Exclude<Spot, "b">): Pose {
   const [x, y] = GEO[o].backs[s];
   return { x: x + 16, y: y + 14, a: 0, w: 20, h: 28, up: false };
 }
-/** 得分區（吃到的牌縮成 40% 飛進來） */
+/** 吃到的牌收到那家的名牌（縮成 40%）；得分區小牌子拿掉了（決策 20） */
 export function capPose(o: Orient, s: Spot): Pose {
-  const [x, y] = GEO[o].cap[s], [w, h] = GEO[o].sea;
-  return { x: x + 16, y: y + 15, a: 0, w: w * 0.4, h: h * 0.4, up: true };
+  const [x, y] = GEO[o].plate[s], [w, h] = GEO[o].sea;
+  return { x: x + 44, y: y + 22, a: 0, w: w * 0.4, h: h * 0.4, up: true };
 }
 /** 莊家的底牌小牌 */
 export function tipPose(o: Orient): Pose { const [x, y] = GEO[o].tip; return { x: x + 14, y: y + 19.5, a: 0, w: 28, h: 39, up: true }; }
@@ -137,5 +120,24 @@ export function seaSync(slots: SeaSlots, sea: readonly Card[]): SeaSlots {
   return out;
 }
 
-/** 每回合動畫秒數（小宜 §8-2，毫秒）：出牌 → 配對靠攏 → 收進得分區 → 翻牌 → 配對靠攏 → 收進得分區，兩次都吃到合計 1.36 秒 */
-export const TIMING = { play: 220, snap: 180, collect: 240, flip: 300, pop: 300, toSea: 220 } as const;
+/** 每回合動畫秒數（毫秒）。老闆決策 17（2026-12-09）整體放慢、參考十三支（亮牌一墩 1.5 秒、翻面 0.25 秒）：
+ *  出牌飛行 ×2（0.22 → 0.44）、落到要吃的牌上停 0.5 秒再收；翻牌先翻開（0.45）停 0.5 秒，再飛到可以吃的牌（0.44）一樣停 0.5 秒再收。
+ *  收進名牌 0.36；沒吃到：飛到海底空位 0.44。電腦想 0.8 秒才出牌。 */
+export const TIMING = { play: 440, hold: 500, collect: 360, flip: 450, flipHold: 500, flipFly: 440, toSea: 440, pop: 300, bot: 800, botChoose: 900 } as const;
+/** 一個回合（出牌吃＋翻牌吃，最長的情況）從出牌到收完 */
+export const ROUND_MAX_MS = TIMING.play + TIMING.hold + TIMING.collect + TIMING.flip + TIMING.flipHold + TIMING.flipFly + TIMING.hold + TIMING.collect;
+
+/** 點 (x,y) 在不在這張轉了角度的牌裡（多 pad 的寬容範圍，手指比較好對準） */
+export function hitPose(p: Pose, x: number, y: number, pad = 6): boolean {
+  const t = (-p.a * Math.PI) / 180, dx = x - p.x, dy = y - p.y;
+  const lx = dx * Math.cos(t) - dy * Math.sin(t), ly = dx * Math.sin(t) + dy * Math.cos(t);
+  return Math.abs(lx) <= p.w / 2 + pad && Math.abs(ly) <= p.h / 2 + pad;
+}
+/** 拖曳放開的位置在哪裡：可以吃的那張海底牌、桌面（手牌列上面）、還是放回手牌列 */
+export function dropTarget(o: Orient, sea: readonly (Card | null)[], cands: readonly string[], x: number, y: number): { kind: "sea"; id: string } | { kind: "table" } | { kind: "hand" } {
+  for (let i = sea.length - 1; i >= 0; i--) {
+    const c = sea[i];
+    if (c && cands.includes(c.id) && hitPose(seaPose(o, i), x, y)) return { kind: "sea", id: c.id };
+  }
+  return y < GEO[o].hand.y - 8 ? { kind: "table" } : { kind: "hand" };
+}
