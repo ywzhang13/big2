@@ -6,13 +6,14 @@
 // 麻將補的都是選填，不給就和原本一樣（十三支不用改）：
 //   on＝輪到這家（整塊金）、fxSeat＝特效錨點改用絕對座位號、flag＝右上角小旗（聽／眼／MIGI）、badge＝頭像正下方（莊N；2026-11-22 B1 從分數右邊搬過來，分數那一行只放分數）、
 //   viewers＝右下角（觀戰人數）、inFlow＝跟著排版走（不用絕對座標；倍率 --gp-s）
+// 撿紅點補（2026-12-09 盤點 A1，選填）：scoreKey＝每換一次值，分數就重新彈一下（吃到分）；不給就和原本一樣
 import type { ReactNode } from "react";
 import "./gamePlate.css";
 
 /** 座位（相對自己）：b 自己、t 對家、l 左家、r 右家——決定思考中泡泡朝哪邊 */
 export type PlateSeat = "b" | "t" | "l" | "r";
 
-export default function GamePlate({ seat, name, score, me = false, offline = false, thinking = false, shot = 0, plateId, className, style, avatarUrl = null, on = false, fxSeat, flag, badge, viewers, inFlow = false }: {
+export default function GamePlate({ seat, name, score, me = false, offline = false, thinking = false, shot = 0, plateId, className, style, avatarUrl = null, on = false, fxSeat, flag, badge, viewers, inFlow = false, scoreKey }: {
   seat: PlateSeat;
   /** 輪到這家：整塊金色漸層、金框、光暈 */
   on?: boolean;
@@ -26,6 +27,8 @@ export default function GamePlate({ seat, name, score, me = false, offline = fal
   viewers?: ReactNode;
   /** 跟著排版走（position: relative），大小乘 --gp-s */
   inFlow?: boolean;
+  /** 分數彈一下：每換一次值就重播（撿紅點吃到分）；不給＝不彈 */
+  scoreKey?: string | number;
   name: string;
   /** LINE 大頭照（老闆 2026-11-19）；沒有或載不到就照舊顯示名字第一個字。名牌大小、位置不變 */
   avatarUrl?: string | null;
@@ -52,7 +55,7 @@ export default function GamePlate({ seat, name, score, me = false, offline = fal
       )}</span>
       <span className="gp-tx">
         <span className="gp-nm">{name}</span>
-        <span className="gp-l2"><span className={`gp-sc is-${sc[0]}`}>{sc[1]}</span></span>
+        <span className="gp-l2"><span key={scoreKey} className={`gp-sc is-${sc[0]}${scoreKey !== undefined ? " is-pop" : ""}`}>{sc[1]}</span></span>
       </span>
       {badge && <span className="gp-dl">{badge}</span>}
       {shot > 0 && <span className="gp-hang is-shot" data-gp-shot={shot}><i />−{shot}</span>}

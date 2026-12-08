@@ -8,6 +8,7 @@
 //   U7 手牌排序 A→K、同點照花色（決策 20）
 //   U8 拖曳放開的目標判斷（決策 16）：放在海底那張上＝吃那張；放在桌面空白＝桌面；回到手牌區＝取消
 //   U9 結算吃到的牌一組兩張、有分的組在前（決策 21）
+//   U11 共用名牌（盤點 A1、A2）：GamePlate 不給 scoreKey 時分數沒有 is-pop（麻將、十三支不變），給了才彈；撿紅點不再自己畫名牌
 //   U10 第五輪：三款共用結算大標題是黑體（決策 30）；撿紅點每局結算「雙紅五」只在左欄明細那一行（決策 31）
 import { createMatch, recordHand, startHand, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
 import { captureGroups, dispFromView, emptyDisp, sortHand } from "../components/pickred/disp";
@@ -191,6 +192,20 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   const res = readFileSync(new URL("../components/pickred/PrResult.tsx", import.meta.url), "utf8");
   const round = res.slice(res.indexOf("export function PrRoundResult"), res.indexOf("export function PrFinalResult"));
   check((round.match(/"雙紅五"/g) ?? []).length === 1 && !/bigs\.push\("雙紅五"\)/.test(round), "U10 每局結算的雙紅五只在明細那一行");
+}
+
+// ── U11 共用名牌 ──
+{
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const GamePlate = (await import("../components/GamePlate")).default;
+  const plain = renderToStaticMarkup(createElement(GamePlate, { seat: "b", name: "阿瑋", score: 12 }));
+  const pop = renderToStaticMarkup(createElement(GamePlate, { seat: "b", name: "阿瑋", score: 12, scoreKey: 3 }));
+  check(/class="gp-sc is-pos">\+12</.test(plain) && !/is-pop/.test(plain), "U11 不給 scoreKey：分數沒有 is-pop（麻將、十三支不變）");
+  check(/class="gp-sc is-pos is-pop">\+12</.test(pop) && pop.replace(" is-pop", "") === plain, "U11 給 scoreKey：只多 is-pop，其他一字不差");
+  const tbl = readFileSync(new URL("../components/pickred/PrTable.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../components/pickred/pickred.css", import.meta.url), "utf8");
+  check(/<GamePlate [^>]*fxSeat=\{seat\}[^>]*on=\{d\.current === seat\}/.test(tbl) && /scoreKey=\{pop\?\.key\}/.test(tbl) && !/pr-gp/.test(tbl + css), "U11 撿紅點名牌用 GamePlate（on、fxSeat、scoreKey），沒有自己的 .pr-gp");
 }
 
 console.log(results.join("\n"));

@@ -52,3 +52,6 @@
 .gp-dl > * { height: 13px; box-sizing: border-box; padding: 0 5px; font-size: 9px; font-weight: 900; line-height: 1; white-space: nowrap; }
 .gp.is-off .gp-dl { filter: grayscale(1); opacity: .6; }
 .gp-view { position: absolute; right: -3px; bottom: -11px; display: flex; z-index: 2; }
+/* 2026-12-09 撿紅點補（盤點 A1，選填 scoreKey）：分數彈一下；不給 scoreKey 就沒有 is-pop，十三支、麻將不變 */
+.gp-sc.is-pop { display: inline-block; transform-origin: 0 50%; animation: gp-pop .45s cubic-bezier(.34,1.56,.64,1); }
+@keyframes gp-pop { 0% { transform: scale(1); } 45% { transform: scale(1.25); color: #fff3c4; text-shadow: 0 0 10px #fff3c4, 0 0 18px rgba(240,214,138,.9); } 100% { transform: scale(1); } }

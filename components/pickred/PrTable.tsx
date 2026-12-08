@@ -12,6 +12,7 @@ import type { Disp } from "./disp";
 import { GEO, handPose, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
 import { SEAT_NAMES } from "./previewGame";
 import PrFeltMenu from "./PrFeltMenu";
+import GamePlate from "@/components/GamePlate";
 import { dropTarget } from "./layout";
 
 export const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
@@ -24,7 +25,6 @@ export interface Motion { dur: number; ease: string; spawn?: Record<string, Pose
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
 const BW = 60, BH = 84;
 export const cardTransform = (p: Pose, sx = p.w / BW) => `translate(${p.x - BW / 2}px, ${p.y - BH / 2}px) rotate(${p.a}deg) scale(${sx}, ${p.h / BH})`;
-const lerp = (a: Pose, b: Pose): Pose => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: (a.a + b.a) / 2, w: (a.w + b.w) / 2, h: (a.h + b.h) / 2, up: b.up });
 const same = (a: Pose, b: Pose) => Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.a - b.a) < .5 && Math.abs(a.w - b.w) < .5 && Math.abs(a.h - b.h) < .5 && a.up === b.up;
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -105,14 +105,12 @@ export default function PrTable(p: TableProps) {
       // 移動只平移、不轉（老闆決策 33）：起點直接用終點的角度，海底散落的固定角度照留
       from = { ...from, a: it.pose.a };
       const flip = from.up !== it.pose.up;
-      const frames: Keyframe[] = flip
-        ? [{ transform: cardTransform(from), offset: 0 }, { transform: cardTransform(lerp(from, it.pose), 0.001), offset: 0.5 }, { transform: cardTransform(it.pose), offset: 1 }]
-        : [{ transform: cardTransform(from) }, { transform: cardTransform(it.pose) }];
-      el.animate(frames, { duration: m.dur, easing: flip ? EASE_IO : m.ease, delay, fill: "backwards" });
+      // 翻面不壓扁（決策 43：別家出牌、牌墩翻牌看起來像在轉）：一律只平移，牌背在中段淡出換成牌面
+      el.animate([{ transform: cardTransform(from) }, { transform: cardTransform(it.pose) }], { duration: m.dur, easing: flip ? EASE_IO : m.ease, delay, fill: "backwards" });
       if (flip) {
         const back = el.querySelector<HTMLElement>(".pr-back");
         const a = from.up ? 0 : 1, b = it.pose.up ? 0 : 1;
-        back?.animate([{ opacity: a, offset: 0 }, { opacity: a, offset: 0.5 }, { opacity: b, offset: 0.5 }, { opacity: b, offset: 1 }], { duration: m.dur, delay, fill: "backwards" });
+        back?.animate([{ opacity: a, offset: 0 }, { opacity: a, offset: 0.3 }, { opacity: b, offset: 0.7 }, { opacity: b, offset: 1 }], { duration: m.dur, delay, fill: "backwards" });
       }
     }
     prev.current = next;
@@ -198,12 +196,9 @@ export default function PrTable(p: TableProps) {
       {spots.map(([sp, seat]) => {
         const [x, y] = g.plate[sp], sc = p.totals[seat], pop = p.pops[seat];
         return (
-          <div key={`gp${seat}`} className={`pr-abs pr-gp ${sp === "b" ? "is-me" : ""} ${d.current === seat ? "is-turn" : ""}`} style={{ left: x, top: y }} data-seat={seat}>
-            <div className="pr-gp-av">{SEAT_NAMES[seat][0]}</div>
-            <div className="pr-gp-tx"><div className="pr-gp-nm">{SEAT_NAMES[seat]}</div><div key={pop?.key} className={`pr-gp-sc ${sc > 0 ? "pr-pos" : sc < 0 ? "pr-neg" : "pr-zero"} ${pop ? "is-pop" : ""}`}>{sc > 0 ? "+" : ""}{sc}</div></div>
-            {/* 莊家膠囊：和麻將名牌同一個 .mj-gp-dl（globals.css），位置照共用名牌 .gp-dl（頭像正下方） */}
-            {d.dealer === seat && <span className="pr-gp-dl"><span className="mj-gp-dl" data-plate-dealer={0}>莊</span></span>}
-          </div>
+          // 三款共用名牌（盤點 A2）：輪到誰整塊金（on）、莊家膠囊放 badge（和麻將 DealerBadge 同一段標記，不 import 整個麻將牌桌）、特效錨點用絕對座位號（fxSeat）、吃到分時分數彈一下（scoreKey）
+          <GamePlate key={`gp${seat}`} seat={sp} fxSeat={seat} plateId={seat} name={SEAT_NAMES[seat]} score={sc} me={sp === "b"} on={d.current === seat}
+            badge={d.dealer === seat ? <span className="mj-gp-dl" data-plate-dealer={0}>莊</span> : undefined} scoreKey={pop?.key} style={{ left: x, top: y }} />
         );
       })}
       {spots.filter(([sp]) => sp !== "b").map(([sp, seat]) => {
