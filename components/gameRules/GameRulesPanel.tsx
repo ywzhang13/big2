@@ -1,6 +1,6 @@
 "use client";
 // 玩法說明面板（老闆 2026-12-08）：三款遊戲左上角選單的「玩法說明」和大廳的入口共用。
-// 文字照小宜〈三款遊戲玩法說明介面文字稿〉；數字照遊戲程式（./rulesData）。外觀照小宜〈玩法說明面板：賭坊暗木金色改版規格〉（暗木漸層＋雙層金框），樣式前綴 .grp-（./gameRules.css）。
+// 文字照小宜〈三款遊戲玩法說明介面文字稿〉；數字照遊戲程式（./rulesData）。外觀照小宜〈玩法說明面板：賭坊暗木金色改版規格〉（暗木漸層＋雙層金框；.bg＝老闆的底圖九宮格），樣式前綴 .grp-（./gameRules.css）。
 // 上方分頁（麻將｜十三支，順序跟大廳一樣；大老二先不顯示，見 rulesData RULES_HIDDEN）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -11,11 +11,6 @@ import {
 } from "./rulesData";
 import "./gameRules.css";
 
-/**
- * 底圖（老闆的暗木雲紋圖，小宜切成四角＋中間木紋，放 public/lobby/rules-bg-*.v1.webp，見 gameRules.css .grp-card.img）。
- * 素材放好後改成 true；沒放之前維持 CSS 漸層，不會多抓不存在的檔案
- */
-const RULES_BG_READY = false;
 /** 十三支牌型第 1～5 名（五龍到鐵支）名次用金底（規格 §5） */
 const TH_TOP = 5;
 /** 數值牌：線框＝一般；hi＝金底深字（大牌）；超過 7 個字又有＋×的長文字不加框（規格 §4、§5） */
@@ -46,7 +41,7 @@ export function GameRulesCard({ onClose, game }: { onClose: () => void; game?: R
   const [tab, setTab] = useState<RulesGame>(game && rulesShown(game) ? game : RULES_SHOWN[0].id);
   return (
     <div className="grp-mask" onClick={onClose} data-grp={game ?? "lobby"}>
-      <div className={RULES_BG_READY ? "grp-card img" : "grp-card"} role="dialog" aria-modal="true" aria-label="玩法說明" onClick={(e) => e.stopPropagation()} data-grp-tab={tab}>
+      <div className="grp-card bg" role="dialog" aria-modal="true" aria-label="玩法說明" onClick={(e) => e.stopPropagation()} data-grp-tab={tab}>
         <div className="grp-head">
           <b>玩法說明</b>
           <div className="grp-tabs" role="tablist" aria-label="選擇遊戲">

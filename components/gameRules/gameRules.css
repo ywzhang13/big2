@@ -8,18 +8,6 @@
   background: linear-gradient(160deg, #2A180E, #150B06); border: 1px solid rgba(217,178,95,.6);
   box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1);
   font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
-/* 底圖（老闆的暗木雲紋圖，小宜切成四角雲紋＋中間木紋；GameRulesPanel 的 RULES_BG_READY 打開才套用，圖只在打開面板時下載）：
-   最上層壓深木色 72%→84%，字才讀得清楚；四角原尺寸貼角；木紋填滿；圖還沒載到時是底色，不閃白 */
-.grp-card.img { --grp-corner: 120px;
-  background:
-    linear-gradient(180deg, rgba(21,11,6,.72), rgba(21,11,6,.84)),
-    url("/lobby/rules-bg-tl.v1.webp") left top / var(--grp-corner) no-repeat,
-    url("/lobby/rules-bg-tr.v1.webp") right top / var(--grp-corner) no-repeat,
-    url("/lobby/rules-bg-bl.v1.webp") left bottom / var(--grp-corner) no-repeat,
-    url("/lobby/rules-bg-br.v1.webp") right bottom / var(--grp-corner) no-repeat,
-    url("/lobby/rules-bg-wood.v1.webp") center / cover no-repeat,
-    #150B06; }
-.grp-card.img .grp-row, .grp-card.img .grp-bonus, .grp-card.img .grp-rank li, .grp-card.img .grp-duns { background: rgba(12,6,3,.66); }
 /* 內框細金線（雙層金框） */
 .grp-card::after { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(217,178,95,.28); border-radius: 16px; pointer-events: none; z-index: 3; }
 @keyframes grp-fade { from { opacity: 0; } }
@@ -117,6 +105,23 @@
   .grp-rows.one { grid-template-columns: 1fr; }
   .grp-rank { grid-auto-flow: column; grid-template-rows: repeat(8, auto); }
   .grp-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 8px; align-items: start; }
+}
+/* 老闆的底圖（小宜規格 §8-3）：public/lobby/rules-bg.v1.webp 單張九宮格，四角雲紋和回紋角固定大小貼四角，四邊金框線和中間木紋拉伸。
+   圖上已有金框線，原本的內框細線拿掉（不疊成三層）；圓角 12 才不會切到回紋角；圖載不到時底色撐著，不閃白 */
+.grp-card.bg { background: #150701; border-radius: 12px; }
+.grp-card.bg::after { display: none; }
+.grp-card.bg::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  border-style: solid; border-color: transparent; border-width: 105px 158px 136px 146px; /* 上 右 下 左：四個角畫出來的大小（原圖 ×0.34） */
+  border-image: url("/lobby/rules-bg.v1.webp") 310 464 400 430 fill / 105px 158px 136px 146px stretch; }
+.grp-card.bg .grp-head, .grp-card.bg .grp-body { position: relative; z-index: 1; }
+.grp-card.bg .grp-head { margin: 6px 6px 0; padding: 10px 10px 10px 14px; background: rgba(21,8,2,.3); border-bottom-color: rgba(217,178,95,.3); }
+.grp-card.bg .grp-body { margin: 0 6px 6px; padding: 0 10px 44px; }
+.grp-card.bg .grp-sec h3 { margin: 0 -10px; padding-left: 14px; padding-right: 14px; background: #170803; }
+.grp-card.bg .grp-row, .grp-card.bg .grp-bonus, .grp-card.bg .grp-rank li, .grp-card.bg .grp-duns { background: rgba(12,6,3,.6); }
+@media (max-height: 500px) {
+  .grp-card.bg::before { border-width: 130px 195px 168px 181px; border-image-width: 130px 195px 168px 181px; } /* 橫式 ×0.42 */
+  .grp-card.bg .grp-head { padding: 4px 6px 4px 14px; }
+  .grp-card.bg .grp-body { padding-bottom: 36px; }
 }
 /* 大廳左上角的入口 */
 .grp-entry { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); z-index: 30;

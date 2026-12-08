@@ -3,7 +3,7 @@
 //   T 十三支：牌型大小、加墩表、打槍／全壘打／彩金數字（照規則常數算出來；另外和阿妍〈三款遊戲實際規則地圖〉的 v5 表逐格核對）
 //   B 大老二：點數、花色大小；結算的倍數用 calculateScore 實算核對（1～13 張 × 0～4 張 2）
 //   P 面板：牌桌打開停在那一款、大廳打開停在第一個；大老二先不顯示（資料留著）；有關閉鈕；GameMenu 大老二沒有這一列
-//   U 外觀改版（小宜〈賭坊暗木金色改版規格〉）：畫面上的規則文字和 6e921dd 一字不差（指紋）；大牌金底、注意紅印章、三墩小牌、橫式兩欄、沒有綠底、底圖 class 預留
+//   U 外觀改版（小宜〈賭坊暗木金色改版規格〉）：畫面上的規則文字和 6e921dd 一字不差（指紋）；大牌金底、注意紅印章、三墩小牌、橫式兩欄、沒有綠底、老闆底圖九宮格；麻將不寫「門風＝圈風」
 //   C 小宜稿標「待確認」的三處：八仙過海三家都付、一砲多響放槍的人付每一家、彩金每一墩分開算
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -36,10 +36,6 @@ for (const t of items) {
     ok(/name: `連\$\{consecutive\}`, value: consecutive/.test(logicSrc) && /name: `拉\$\{consecutive\}`, value: consecutive/.test(logicSrc), "M 連 N 拉 N：gameLogic 加「連 N」「拉 N」各 N 台");
   } else if (t.name === "正花") {
     ok(pushed.get("正花")?.has("matchingFlowers") === true, "M 正花：每張同號的花 1 台（value＝matchingFlowers）");
-  } else if (t.name === "門風＝圈風") {
-    // 同一個風：門風那一條 push 1、圈風（等於門風）那一條再 push 1
-    ok(t.tai === 2 && /windRank === ctx\.seatWind\) \{\s*fans\.push\(\{ name: "風牌", value: 1 \}\)/.test(scoringSrc)
-      && /windRank === ctx\.prevalentWind && windRank === ctx\.seatWind\) \{[^}]*fans\.push\(\{ name: "風牌", value: 1 \}\)/.test(scoringSrc), "M 門風＝圈風：門風 1＋圈風 1＝2 台");
   } else {
     const code = t.code ?? t.name;
     const vals = [...(pushed.get(code) ?? [])];
@@ -106,7 +102,10 @@ ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.tes
 const bodyText = (h: string) => h.slice(h.indexOf("data-grp-body"))
   .replace(/<[^>]*data-grp-deco[^>]*>[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, "");
 const finger = (h: string) => { const t = bodyText(h); return `${t.length}:${createHash("sha256").update(t).digest("hex").slice(0, 16)}`; };
-ok(finger(mj) === "1273:9d7f08862ab0017e", `U 麻將文字和 6e921dd 一字不差（${finger(mj)}）`);
+// 麻將：老闆 12-08 說「門風＝圈風」不用寫，整條拿掉（1273 字的指紋扣掉「門風＝圈風共2台座位風和這一圈的風剛好是同一個，那一組算2台」30 字）
+ok(finger(mj) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條（${finger(mj)}）`);
+ok(!mj.includes("門風＝圈風") && !items.some((t) => t.name.includes("門風＝圈風")), "U 麻將說明裡沒有「門風＝圈風」（老闆 12-08）");
+ok(["門風", "圈風", "小四喜", "大四喜"].join() === MJ_TAI_GROUPS.find((g) => g.title.startsWith("風牌"))?.items.map((t) => t.name).join(), "U 風牌小節只剩門風、圈風、小四喜、大四喜");
 ok(finger(th) === "931:fda0b10b76779408", `U 十三支文字和 6e921dd 一字不差（${finger(th)}）`);
 const vOf = (h: string, name: string) => new RegExp(`data-grp-row="${name}"><dt><b>[^<]*</b><span class="([^"]*)" data-grp-v`).exec(h)?.[1];
 const hiWrong = items.filter((t) => (vOf(mj, t.name)?.split(" ").includes("hi") ?? false) !== (t.tai >= 8)).map((t) => t.name);
@@ -124,7 +123,10 @@ const panelCss = css.slice(0, css.indexOf("/* 大廳左上角的入口 */"));
 ok(!/#20321f|#101c14|#1d2e1c|#142219|#0f2a1a/i.test(panelCss) && panelCss.includes("linear-gradient(160deg, #2A180E, #150B06)") && /\.grp-card::after \{[^}]*inset: 4px; border: 1px solid rgba\(217,178,95,\.28\)/.test(panelCss), "U 面板是暗木漸層＋內框細金線，沒有綠底");
 ok(/@media \(max-height: 500px\) \{[\s\S]*\.grp-rows, \.grp-rank \{ grid-template-columns: 1fr 1fr; \}/.test(panelCss), "U 橫式（高 ≤ 500）規則兩欄");
 const panelSrc = readFileSync(new URL("../components/gameRules/GameRulesPanel.tsx", import.meta.url), "utf8");
-ok(/\.grp-card\.img \{[^}]*rules-bg-wood\.v1\.webp/.test(panelCss) && /const RULES_BG_READY = false;/.test(panelSrc) && !mj.includes("grp-card img"), "U 底圖 class 預留好（素材沒放之前不套用）");
+ok([mj, th, lobby].every((h) => h.includes('class="grp-card bg"')) && /border-image: url\("\/lobby\/rules-bg\.v1\.webp"\) 310 464 400 430 fill/.test(panelCss) && /\.grp-card\.bg::after \{ display: none; \}/.test(panelCss)
+  && !/RULES_BG_READY|rules-bg-(tl|tr|bl|br|wood)/.test(panelSrc + panelCss), "U 老闆底圖：單張九宮格 rules-bg.v1.webp＋.grp-card.bg，拿掉內框細線；預留的五張切片已拿掉");
+const bgFile = readFileSync(new URL("../public/lobby/rules-bg.v1.webp", import.meta.url));
+ok(bgFile.subarray(0, 4).toString() === "RIFF" && bgFile.subarray(8, 12).toString() === "WEBP" && bgFile.length < 250_000, `U public/lobby/rules-bg.v1.webp 是 WebP、${bgFile.length} bytes（上限 250KB）`);
 
 // ── C 小宜標「待確認」的三處，照程式核對 ──
 // C1 八仙過海三家都付：calculateSettlement 把八仙過海當自摸
