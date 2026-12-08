@@ -89,6 +89,7 @@ export async function agree(room: Room, seats: PrPlayer[], playerId: string, con
   s.lastStartConfirm = null;
   s.players = seats.map((p, i) => ({ id: p.player_id, name: p.name, seat: p.seat as Seat, userId: p.user_id, avatarUrl: pics[i] ?? null }));
   s.startedAt = new Date(now).toISOString();
+  s.lastActionAt = now; // 開場：莊家從這時起輪到切牌（解散投票判斷卡住用）
   s.match = createMatch(s.settings);
   s.hand = startHand(s.match);
   s.nextReady = [];

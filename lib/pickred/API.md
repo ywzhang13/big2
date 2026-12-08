@@ -336,3 +336,71 @@ interface HandResult {
 - 回滾：各自的 `*_rollback.sql`。
   - 順序：先 room_cards，再 rooms。
   - 有撿紅點房間、對局紀錄或扣卡帳時，回滾會拒絕執行。
+
+---
+
+## 13. 第二段 B：解散、斷線重連、戰績、聊天（給老馬串接）
+
+老柯，2026-12-09。規則都照麻將，程式在 `lib/pickred/leave.ts`、`dissolve.ts`、`chat.ts`。
+
+### 13.1 解散投票（左上角選單「解散房間」）
+
+| 路由 | body | 成功回應 |
+|---|---|---|
+| `POST /api/pickred/leave-request` | `{ roomId, playerId }`，開局後才能用（等人階段用 `leave`） | `{ ok, result: "vote" \| "granted", sv?, ...投票狀態 }` |
+| `POST /api/pickred/leave-vote` | `{ roomId, playerId, approve: boolean }` | `{ ok, result: "vote" \| "denied" \| "granted", counted, sv?, ...投票狀態 }` |
+| `POST /api/pickred/leave-vote` | `{ roomId, playerId, check: true }`（只有發起者） | 同上；結果沒變就不存、不廣播 |
+
+- **投票狀態**：`{ requesterSeat, requesterName, approvedIds, deniedIds, needed, approvedCount, deniedCount, idleSeats: [{ seat, name, idleSec }], idleAfterSec: 180, requesterIdle }`
+  - `approvedIds`、`deniedIds` 是投過的人的 playerId，畫面可以用來判斷自己投過沒。
+  - `idleSeats` 是卡住、不計票的人。
+- **誰算卡住**：輪到他做牌局動作，卻超過 3 分鐘沒做。
+  - 切牌：莊家。重洗確認：有資格、還沒回覆的人。出牌、選吃哪張：輪到的那家。這局結算後：還沒按下一局的人。
+  - 在等別人出牌的人不算卡住。
+  - 卡住的人一做牌局動作，就恢復投票權。發起、投票、聊天、互動都不算牌局動作。
+- **怎樣算通過**：發起者算同意；沒卡住的其他人都同意，就解散。
+  - 有投票權的人按不同意，就取消。
+  - 卡住的人投的票不計（回 `counted: false`）。每人只留最後一票。
+  - 時間到了不會自己解散，要有人按（發起者可以按「重新確認」）。
+- **解散時**：
+  - 寫中途解散紀錄，只算已經打完的局；一局都沒打完就不寫紀錄。
+  - 刪房，清掉聊天和特效冷卻。
+  - 已扣的房卡不退，也不多扣。
+- **錯誤**：
+  - 409 `not_playing`／`already_requested`／`no_request`
+  - 403 `cannot_vote_self`／`not_requester`／`not_your_seat`
+  - 房已關回 410 `ended`
+- **事件**（公開頻道）：
+  - `pr_leave_request { ...投票狀態, result: "vote" }`
+  - `pr_leave_vote { ...投票狀態, voterSeat, approve, counted, result }`
+  - 通過時先 `pr_leave_vote { result: "granted" }`，再 `pr_room_closed { endReason: "dissolved", recorded, players }`
+- **state（開局後）**多一欄 `leaveVote`：沒有投票時是 `null`，有的話就是投票狀態。重連回來照這欄畫投票視窗。
+
+### 13.2 斷線重連
+
+1. `GET /api/pickred/my-room` → `{ room: { roomId, code, status, seat, playerId } | null }`：找回自己坐著的房（遊客回 null）。
+2. `POST /api/pickred/join { code, playerId, name }`：同一個帳號會認回原座位，回 `rejoined: true` 和同一個座位頻道。開局後名字不會被改。
+3. `POST /api/realtime/ticket` 重新拿通行票訂閱，接著 `GET /api/pickred/state` 拿回完整畫面：
+   - 自己的手牌、海底、牌堆張數、回合、階段、要選吃的選項。
+   - 重洗資格（只有自己的）；切到的牌只有莊家拿得到。
+   - 整場累計、下一局按了沒、解散投票。
+4. `GET /api/pickred/chat/history?roomId=` 補回聊天。
+
+- 重送已經做過的動作會回 409（`wrong_phase`／`not_your_turn`／`no_such_card`），不會吃兩次、不會結算兩次。
+- 伺服器不會自己推進、不代打：卡在某人時就一直等他，或由其他人發起解散。
+
+### 13.3 聊天、互動特效（照十三支）
+
+- `POST /api/pickred/chat { roomId, playerId?, text }` 或 `{ roomId, phrase }`，回 `{ ok, message }`。
+  - 錯誤：429 `rate_limited`（附 `retryAfterMs`）、403 `not_in_room`／`guest_not_allowed`、410 `room_closed`、404。
+- `GET /api/pickred/chat/history?roomId=`，回 `{ roomId, limit, role: "player", messages }`。
+- `POST /api/pickred/effect { roomId, playerId?, effect, to }`，`effect` 是 heart、money、egg、water、punch、clap 其中一種。回 `{ ok, effect, cooldownMs }`。
+  - 錯誤：429 `cooldown`／`target_protected`、400 `cannot_target_self`／`bad_target`。
+- 事件：`mj_chat { playerId, message }`、`mj_effect { playerId, effect }`，送到同桌四人各自的座位頻道，格式同麻將和十三支。
+  - 公開頻道收不到。第一版沒有觀戰。
+- 畫面可以直接用 `components/social/` 的聊天和特效元件，把 API 網址換成撿紅點的。
+
+### 13.4 戰績
+
+- `GET /api/records?game=pickred`：撿紅點的場次。`counts` 多 `pickred`；`totalHands` 是局數，`handsPlayed` 是實際打了幾局。
+- 總大廳歷史紀錄頁（`/records?game=pickred`）多了「撿紅點」頁籤和標籤，局數顯示方式同十三支，例如「4 局・打了 1 局」。

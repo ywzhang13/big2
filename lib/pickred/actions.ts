@@ -5,6 +5,7 @@ import { getAuthUser } from "@/lib/auth";
 import { answerRedeal, choose, cut, play, type ActionResult, type HandState } from "./hand";
 import type { Seat } from "./score";
 import { fail, json, playerView, retryFinish, saveAndAnnounce, seatOf, withRoom } from "./server";
+import { clock } from "./startConfirm";
 
 const ACTIONS: Record<string, (h: HandState, seat: Seat, input: unknown) => ActionResult> = {
   cut: (h, seat, i) => cut(h, seat, i),
@@ -28,6 +29,7 @@ export async function handAction(request: Request, kind: keyof typeof ACTIONS): 
     const r = ACTIONS[kind](s.hand, who.seat, body);
     if (!r.ok) return fail(BAD_INPUT.has(r.error) ? 400 : 409, r.error);
     s.hand = r.state;
+    s.lastActionAt = clock.now(); // 有效牌局動作：解散投票判斷卡住從這裡重新起算（lib/pickred/leave.ts）
     const { sv, closed } = await saveAndAnnounce(room, s, base, r.events);
     return json({ ok: true, sv, closed, view: closed ? null : playerView(room, s, who.seat, sv) });
   });

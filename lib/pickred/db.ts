@@ -4,6 +4,7 @@
 import type { StartConfirm } from "@/lib/lobby/startConfirm";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import type { HandState } from "./hand";
+import type { PrLeaveRequest } from "./leave";
 import type { MatchState, PrSettings } from "./match";
 import type { Seat } from "./score";
 
@@ -27,6 +28,8 @@ export interface PickredGameState {
   startConfirm?: StartConfirm | null;
   lastStartConfirm?: { reason: "host" | "timeout" | "seats_changed" | "suspended" | "cancelled"; missingIds: string[]; at: number; by?: string } | null;
   kickedUserIds?: string[];          // pr_lobby_kick 寫的
+  lastActionAt?: number;             // 最後一次有效牌局動作的時間（毫秒）：開場、切牌、重洗回覆、出牌、選牌、按下一局；解散投票判斷卡住用（lib/pickred/leave.ts）
+  leaveRequest?: PrLeaveRequest | null; // 進行中的解散投票
 }
 
 export interface PrRoom {
@@ -80,6 +83,23 @@ export async function loadPlayers(roomId: string): Promise<PrPlayer[]> {
   const { data, error } = await db().from("pr_players").select("id, room_id, player_id, name, seat, user_id").eq("room_id", roomId).order("seat", { ascending: true });
   if (error) throw new Error(`查詢撿紅點玩家失敗：${error.message}`);
   return (data ?? []) as PrPlayer[];
+}
+
+/** 這個帳號坐著的撿紅點房間（新到舊；斷線、關掉網頁後找回房間用，同十三支 loadSeatsByUser） */
+export async function loadSeatsByUser(userId: string): Promise<{ roomId: string; code: string; status: PrRoom["status"]; seat: number; playerId: string }[]> {
+  const { data: mine, error } = await db().from("pr_players").select("room_id, player_id, seat").eq("user_id", userId);
+  if (error) throw new Error(`查詢撿紅點座位失敗：${error.message}`);
+  if (!mine?.length) return [];
+  const { data: rooms, error: e2 } = await db().from("pr_rooms").select("id, code, status, updated_at, game_state").in("id", mine.map((p) => p.room_id));
+  if (e2) throw new Error(`查詢撿紅點房間失敗：${e2.message}`);
+  return (rooms ?? [])
+    .map((r) => {
+      const p = mine.find((x) => x.room_id === r.id)!;
+      const seat = (r.game_state as PickredGameState | null)?.players?.find((x) => x.id === p.player_id)?.seat ?? p.seat;
+      return { roomId: r.id as string, code: r.code as string, status: r.status as PrRoom["status"], seat, playerId: p.player_id as string, at: r.updated_at as string };
+    })
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((x) => ({ roomId: x.roomId, code: x.code, status: x.status, seat: x.seat, playerId: x.playerId }));
 }
 
 export type LobbyJoinResult =

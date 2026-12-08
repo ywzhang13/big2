@@ -3,6 +3,7 @@
 import { getAuthUser } from "@/lib/auth";
 import { saveGameStateIfUnchanged } from "@/lib/pickred/db";
 import { fail, json, retryFinish, seatOf, send, startNextHand, withRoom } from "@/lib/pickred/server";
+import { clock } from "@/lib/pickred/startConfirm";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { roomId?: unknown; playerId?: unknown } | null;
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
     if (ready.includes(who.playerId)) return json({ ok: true, started: false, nextReady: ready, sv: s.stateVersion });
     const base = s.stateVersion;
     s.nextReady = [...ready, who.playerId];
+    s.lastActionAt = clock.now(); // 按下一局是牌局動作（重複按的上面就回了，不會延長計時）
     const all = s.players.every((p) => s.nextReady!.includes(p.id));
     const events = all ? startNextHand(s) : [{ event: "pr_next_ready", payload: { readyIds: s.nextReady } }];
     const sv = await saveGameStateIfUnchanged(room.id, base, s, "playing");

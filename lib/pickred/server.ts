@@ -8,10 +8,14 @@ import { getAuthUser } from "@/lib/auth";
 import { withRoomLock } from "@/lib/mahjong/cache";
 import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
 import { chargePickredHand } from "@/lib/roomCard/charge";
-import { buildPickredRecord, closePickred, findPickredRecord, loadRoom, saveGameStateIfUnchanged, StateConflictError, type PickredGameState, type PrRoom } from "./db";
+import type { Member } from "@/lib/mahjong/effects/members";
+import { deletePickredSocial } from "./chat";
+import { buildPickredRecord, closePickred, findPickredRecord, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError, type PickredGameState, type PrRoom } from "./db";
 import type { HandState, PrEvent } from "./hand";
+import { evaluateLeave, leaveView } from "./leave";
 import { recordHand, startHand } from "./match";
 import type { Seat } from "./score";
+import { clock } from "./startConfirm";
 import { viewFor } from "./view";
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -144,12 +148,16 @@ export function startNextHand(s: PickredGameState): Ev[] {
   return [handStartEvent(s.hand)];
 }
 
-/** 寫紀錄＋關房（整場打完；解散在第二段 B）；成功就廣播房間關了和四家總分 */
-export async function finishMatch(room: Pick<PrRoom, "id" | "code">, s: PickredGameState, sv: number, endReason: "completed" | "dissolved"): Promise<string> {
+/**
+ * 寫紀錄＋關房（整場打完、或解散投票成立）：紀錄只算已經打完的局（buildPickredRecord；一局都沒打完不寫紀錄、直接刪房）。
+ * 關房成功 → 清這房的聊天和特效冷卻，再廣播 before（例如解散結果）和 pr_room_closed（四家總分）。房卡不退也不多扣（扣卡只在開打時）
+ */
+export async function finishMatch(room: Pick<PrRoom, "id" | "code">, s: PickredGameState, sv: number, endReason: "completed" | "dissolved", before: Ev[] = []): Promise<string> {
   const rec = buildPickredRecord(room.code, s, endReason);
   const r = await closePickred(room.id, rec, sv);
   if (r === "closed") {
-    await send(room, [{ event: "pr_room_closed", payload: { endReason, recorded: !!rec,
+    await deletePickredSocial(room.id);
+    await send(room, [...before, { event: "pr_room_closed", payload: { endReason, recorded: !!rec,
       players: (rec?.players ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })) } }]);
   }
   return r;
@@ -164,9 +172,33 @@ export function playerView(room: Pick<PrRoom, "code" | "status">, s: PickredGame
     match: m ? { handNo: s.hand?.handNo ?? Math.min(m.handNo, m.totalHands), totalHands: m.totalHands, dealer: s.hand?.dealer ?? m.dealer, totals: m.totals, history: m.history, finished: m.finished } : null,
     nextReady: s.nextReady ?? [],
     hand: s.hand ? viewFor(s.hand, seat) : null,
+    leaveVote: s.leaveRequest ? leaveView(s.leaveRequest, evaluateLeave(s, clock.now())!) : null, // 進行中的解散投票（重連回來照樣看得到、知道自己投過沒）
   };
 }
 
-/** 等人階段最後一個人離開、房間已由 pr_lobby_leave 刪掉之後：通知（一局都沒打，沒有紀錄）。聊天在第二段 B 接上後，這裡要一起清 */
-export const emptyLobbyClosed = (room: Pick<PrRoom, "id" | "code">) =>
-  send(room, [{ event: "pr_room_closed", payload: { endReason: "dissolved", recorded: false, players: [] } }]);
+/** 等人階段最後一個人離開、房間已由 pr_lobby_leave 刪掉之後：清聊天、通知（一局都沒打，沒有紀錄） */
+export async function emptyLobbyClosed(room: Pick<PrRoom, "id" | "code">): Promise<void> {
+  await deletePickredSocial(room.id);
+  await send(room, [{ event: "pr_room_closed", payload: { endReason: "dissolved", recorded: false, players: [] } }]);
+}
+
+/** 聊天、互動用：這房和同桌的人（開局後以牌局狀態的座位為準，開局前用 pr_players）；房間不在回 404（同十三支 chatMembers） */
+export async function chatMembers(roomId: unknown): Promise<(Pick<PrRoom, "id" | "code"> & { members: Member[] }) | Response> {
+  if (typeof roomId !== "string" || !/^[0-9a-f-]{36}$/i.test(roomId)) return fail(400, "bad_request");
+  const room = await loadRoom(roomId);
+  if (!room) return fail(404, "room_not_found");
+  const gs = room.game_state;
+  const members: Member[] = gs?.players?.length
+    ? gs.players.map((p) => ({ playerId: p.id, name: p.name, seat: p.seat, userId: p.userId }))
+    : (await loadPlayers(roomId)).map((p) => ({ playerId: p.player_id, name: p.name, seat: p.seat, userId: p.user_id }));
+  return { id: room.id, code: room.code, members };
+}
+
+/** 聊天、互動廣播：送到同桌四人各自的座位頻道（公開頻道收不到；撿紅點第一版沒有觀戰） */
+export async function sendToMembers(room: Pick<PrRoom, "id" | "code"> & { members: Member[] }, event: "mj_chat" | "mj_effect", data: Record<string, unknown>): Promise<void> {
+  try {
+    await mjBroadcastBatch(room.code, room.members.map((m) => ({ event, payload: { playerId: m.playerId, ...data }, channel: privateChannel(room.id, room.code, m.playerId, m.userId) })));
+  } catch (err) {
+    console.error(`[pr-social] ${event} 廣播失敗：`, err instanceof Error ? err.message : err);
+  }
+}

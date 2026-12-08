@@ -1,8 +1,8 @@
 // 總大廳的歷史紀錄（老柯 2026-11-20，第二批；規劃 v1 第 3 節、小宜房卡設計說明 v1.2 第 3 節）。要登入（沒登入 401）。
-// GET /api/records?game=all|mahjong|thirteen|big2（不給＝all）&limit=1～50（預設 20）&cursor=<上一頁的 nextCursor>
-// → { items, nextCursor, counts: { all, mahjong, thirteen, big2 }, summary: { matches, totalScore } }
+// GET /api/records?game=all|mahjong|thirteen|pickred|big2（不給＝all；撿紅點 2026-12-09 加入）&limit=1～50（預設 20）&cursor=<上一頁的 nextCursor>
+// → { items, nextCursor, counts: { all, mahjong, thirteen, pickred, big2 }, summary: { matches, totalScore } }
 //   只回「我」有入座的場次（伺服器用登入身分查，前端不送任何 id），結束時間新到舊。
-//   每場：id、game、roomCode、endedAt、endReason（completed／dissolved）、totalRounds（麻將圈數）、totalHands（十三支局數）、
+//   每場：id、game、roomCode、endedAt、endReason（completed／dissolved）、totalRounds（麻將圈數）、totalHands（十三支、撿紅點局數）、
 //   handsPlayed（實際打了幾把／幾局）、myScore、players（四家名字、分數、isMe，不含帳號 id）。不回房卡。
 //   counts＝四個頁籤各幾場（all＝三款加總）；summary.totalScore 在 all 頁籤是 null（各遊戲分數算法不同，不加總）。
 //   大老二的紀錄沒有記帳號，所以大老二一定是 0 場。麻將 /api/mahjong/records、十三支 /api/thirteen/records 照舊。
