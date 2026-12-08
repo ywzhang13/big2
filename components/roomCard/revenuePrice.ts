@@ -1,5 +1,5 @@
 // 房卡收益頁的「每張單價」（老闆 2026-12-08：固定單價換算，自己填）。沒有新增資料表欄位，記在這台裝置的瀏覽器（localStorage），
-// 欄位的值就是存的值（useSyncExternalStore），重新整理後還在。
+// 欄位的值就是存的值（useSyncExternalStore），重新整理後還在；存不進去時留在當頁（見 loadPrice 上面的說明）。
 // 欄位照原樣留住打的字；不是 0～100000、最多 2 位小數的數字就不換算，欄位下面寫原因（不會偷偷改成別的數字）。
 export const PRICE_KEY = "rc-revenue-price-v1";
 
@@ -26,11 +26,24 @@ export function subscribePrice(cb: () => void): () => void {
   window.addEventListener("storage", onStorage);
   return () => { window.removeEventListener(EVT, cb); window.removeEventListener("storage", onStorage); };
 }
+// 存不進瀏覽器（儲存被封鎖、容量滿、setItem／removeItem 拋錯）時，這次打的字留在當頁記憶體，欄位照樣能改、金額照樣換算，
+// 只是重新整理後記不住（畫面提示）。存成功就清掉記憶體，直接讀瀏覽器儲存，別的分頁改了也看得到（審伯 R1）
+const NO_STORE = {};
+const memo = new WeakMap<object, string>();
 export function loadPrice(s: Store | null = store()): string {
+  const m = memo.get(s ?? NO_STORE);
+  if (m !== undefined) return m;
   try { return s?.getItem(PRICE_KEY) ?? ""; } catch { return ""; }
 }
-/** 打的字照存（空的就清掉）；壞的格式也存，重新整理後還看得到自己打了什麼和原因 */
-export function savePrice(raw: string, s: Store | null = store()): void {
-  try { if (raw.trim()) s?.setItem(PRICE_KEY, raw); else s?.removeItem(PRICE_KEY); } catch { /* 無痕模式寫不進去就算了 */ }
+/** 這台裝置記不記得住單價（最近一次存成功＝true；還沒存過也是 true） */
+export function priceSaved(s: Store | null = store()): boolean {
+  return !memo.has(s ?? NO_STORE);
+}
+/** 打的字照存（空的就清掉）；壞的格式也存，重新整理後還看得到自己打了什麼和原因。回傳有沒有存進瀏覽器 */
+export function savePrice(raw: string, s: Store | null = store()): boolean {
+  let saved = false;
+  if (s) { try { if (raw.trim()) s.setItem(PRICE_KEY, raw); else s.removeItem(PRICE_KEY); saved = true; } catch { /* 下面留在當頁記憶體 */ } }
+  if (saved) memo.delete(s!); else memo.set(s ?? NO_STORE, raw);
   if (typeof window !== "undefined") window.dispatchEvent(new Event(EVT));
+  return saved;
 }

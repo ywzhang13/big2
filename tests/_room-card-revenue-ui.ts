@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 
-const { parsePrice, revenueMoney, fmtMoney, loadPrice, savePrice, PRICE_KEY } = await import("../components/roomCard/revenuePrice");
+const { parsePrice, revenueMoney, fmtMoney, loadPrice, savePrice, priceSaved, PRICE_KEY } = await import("../components/roomCard/revenuePrice");
 const { RevenueView } = await import("../components/roomCard/RevenueTab");
 const { summarize } = await import("../lib/roomCard/revenue");
 const { demoRows } = await import("../app/admin/cards/preview/demoRows");
@@ -29,6 +29,27 @@ savePrice("15", fake); const a = loadPrice(fake);
 savePrice("abc", fake); const b = loadPrice(fake);
 savePrice(" ", fake); const c = loadPrice(fake);
 ok(a === "15" && b === "abc" && c === "" && !mem.has(PRICE_KEY), "P 單價存在瀏覽器：照打的字存、壞的也存（看得到原因）、空的就清掉");
+// 審伯 R1：存不進瀏覽器的三種情況，當頁照樣能輸入、修改、清空，金額跟著變；提示記不住
+const failing = (kind: "set" | "remove"): typeof fake => {
+  const m = new Map<string, string>([[PRICE_KEY, "10"]]);
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (kind === "set") throw new Error("QuotaExceededError"); m.set(k, v); },
+    removeItem: (k: string) => { if (kind === "remove") throw new Error("SecurityError"); m.delete(k); } };
+};
+for (const [label, st] of [["儲存不能用", null], ["setItem 拋錯", failing("set")], ["removeItem 拋錯", failing("remove")]] as const) {
+  const steps = ["25", "12.5", ""].map((v) => { savePrice(v, st); const r = loadPrice(st); return { v, r, money: revenueMoney(8, parsePrice(r)), saved: priceSaved(st) }; });
+  const okSteps = steps.every((x) => x.r === x.v) && steps[0].money === 200 && steps[1].money === 100 && steps[2].money === null;
+  // 哪一步存不進去就那一步提示：setItem 拋錯時「清空」走 removeItem 會成功（儲存也真的清掉了）、removeItem 拋錯時只有「清空」失敗
+  const want = label === "儲存不能用" ? [false, false, false] : label === "setItem 拋錯" ? [false, false, true] : [true, true, false];
+  const hint = steps.every((x, i) => x.saved === want[i]);
+  ok(okSteps && hint, `P ${label}：當頁輸入 25→12.5→清空都看得到（金額 ${steps.map((x) => x.money ?? "—").join("→")}），提示記不住（${steps.map((x) => (x.saved ? "記得" : "記不住")).join("→")}）`);
+}
+{ // 正常的儲存：存成功就直接讀瀏覽器（別的分頁改了也看得到），也不會被之前失敗留下的值蓋住
+  const m = new Map<string, string>();
+  const st = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  savePrice("30", st); const first = loadPrice(st) === "30" && m.get(PRICE_KEY) === "30" && priceSaved(st);
+  m.set(PRICE_KEY, "40"); // 別的分頁寫進去
+  ok(first && loadPrice(st) === "40", "P 正常儲存：存進瀏覽器（重新整理還在）；別的分頁改了這裡讀得到");
+}
 
 // ── V 畫面（假資料走真的 summarize，跟 API 一樣） ──
 const now = Date.parse("2026-12-08T12:00:00+08:00");

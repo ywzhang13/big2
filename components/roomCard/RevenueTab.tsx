@@ -6,7 +6,7 @@
 // 帳號綁定：頁面用 key＝帳號 id 掛 RevenueTab（同流水帳頁籤），換人就整個重來；預覽頁直接用 RevenueView 餵假資料
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { getRevenue, type Revenue } from "./client";
-import { fmtMoney, loadPrice, parsePrice, revenueMoney, savePrice, subscribePrice } from "./revenuePrice";
+import { fmtMoney, loadPrice, parsePrice, priceSaved, revenueMoney, savePrice, subscribePrice } from "./revenuePrice";
 
 type Period = keyof Revenue["periods"];
 type UseKey = "total" | "mahjong" | "thirteen";
@@ -45,6 +45,7 @@ export function RevenueView({ data }: { data: Revenue }) {
   const [period, setPeriod] = useState<Period>("today");
   // 單價放瀏覽器：伺服器畫的那一次當成空的，掛上去之後才讀，不會對不上
   const raw = useSyncExternalStore(subscribePrice, loadPrice, () => "");
+  const saved = useSyncExternalStore(subscribePrice, priceSaved, () => true);
   const price = parsePrice(raw);
   const p = data.periods[period];
   const money = revenueMoney(p.topup, price);
@@ -62,6 +63,7 @@ export function RevenueView({ data }: { data: Revenue }) {
           </span>
         </label>
       </div>
+      {!saved && <div className="fxs-muted rv-err" role="status" data-rv-price-unsaved>這台裝置的瀏覽器存不了單價，這一頁照樣能算，重新整理後要再填一次</div>}
       {!price.ok && price.reason === "bad" && <div className="fxs-err rv-err" id="rv-price-err" role="alert" data-rv-price-err>單價要是大於 0 的數字（最多 2 位小數），這樣先不換算金額</div>}
       <div className="rv-range" data-rv-range>{fromLabel(period, p.from, data.today)}</div>
       <div className="rv-sum" data-rv-sum={period}>
