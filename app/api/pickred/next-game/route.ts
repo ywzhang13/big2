@@ -2,7 +2,7 @@
 //   回 { ok, started: boolean, nextReady, sv }。409 not_settled（這局還沒結算）
 import { getAuthUser } from "@/lib/auth";
 import { saveGameStateIfUnchanged } from "@/lib/pickred/db";
-import { fail, json, seatOf, send, startNextHand, withRoom } from "@/lib/pickred/server";
+import { fail, json, retryFinish, seatOf, send, startNextHand, withRoom } from "@/lib/pickred/server";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { roomId?: unknown; playerId?: unknown } | null;
@@ -12,7 +12,8 @@ export async function POST(request: Request) {
     if (room.status !== "playing" || !s.hand || !s.match) return fail(409, "not_playing", "還沒開局");
     const who = await seatOf(request, s, body?.playerId);
     if (who instanceof Response) return who;
-    if (s.hand.phase !== "settled" || s.match.finished) return fail(409, "not_settled", "這局還沒結算");
+    if (s.match.finished) return retryFinish(room); // 整場打完但還沒關房：先收尾（審伯 R1）
+    if (s.hand.phase !== "settled") return fail(409, "not_settled", "這局還沒結算");
     const ready = s.nextReady ?? [];
     if (ready.includes(who.playerId)) return json({ ok: true, started: false, nextReady: ready, sv: s.stateVersion });
     const base = s.stateVersion;

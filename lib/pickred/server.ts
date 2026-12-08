@@ -98,8 +98,10 @@ export const handStartEvent = (h: HandState): Ev => ({ event: "pr_hand_start", p
  * 存檔並廣播一個動作的結果：
  *   ・這局剛結算 → 記進整場（recordHand），等四家按下一局
  *   ・引擎有 start 事件（正式開打）→ 存檔成功後扣房卡（每人 1 張；重洗沿用同一個局號，重送也只扣一次）
- *   ・整場打完 → 寫紀錄、關房
- * 回傳存好的版本號；關房了 closed=true
+ *   ・整場打完 → 寫紀錄、關房（審伯 R1）：
+ *     關房丟錯 → 回 closed=false（狀態已存成「整場打完」），下一個合法請求（state、任何牌局動作、下一局）走 retryFinish 重試收尾；
+ *     版本變了（changed）→ 丟 StateConflictError，withRoom 重讀後走 retryFinish（回 410 ended 附紀錄），不宣告關房成功
+ * 回傳存好的版本號；真的關好了 closed=true
  */
 export async function saveAndAnnounce(room: LoadedRoom, s: PickredGameState, baseVersion: number, events: PrEvent[], extra: Ev[] = []): Promise<{ sv: number; closed: boolean }> {
   if (s.hand?.phase === "settled" && s.match && s.match.handNo === s.hand.handNo) {
@@ -111,10 +113,28 @@ export async function saveAndAnnounce(room: LoadedRoom, s: PickredGameState, bas
   await send(room, [...engineEvents(s, events), ...extra], sv);
   if (s.hand && events.some((e) => e.type === "start")) await chargePickredHand(room.id, room.code, s.hand.handNo, s.players.map((p) => p.userId));
   if (s.match?.finished) {
-    await finishMatch(room, s, sv, "completed");
+    let r: string;
+    try {
+      r = await finishMatch(room, s, sv, "completed");
+    } catch (err) {
+      console.error(`[pickred] 房 ${room.code}（${room.id}）整場結束但關房失敗，等下一個請求重試：`, err instanceof Error ? err.message : err);
+      return { sv, closed: false };
+    }
+    // 存檔後版本又被改了：重讀（withRoom 重跑時看到整場已結束，會走 retryFinish 收尾，不會重做這個動作）
+    if (r === "changed") throw new StateConflictError();
     return { sv, closed: true };
   }
   return { sv, closed: false };
+}
+
+/**
+ * 整場已經打完、房還沒關（上次關房丟錯、版本變了、或回應前中斷）：在房間鎖裡重試收尾。
+ * 關好 → 410 ended（附紀錄，跟房間已關一樣）；版本又變了 → 丟 StateConflictError 讓 withRoom 重讀再來。不扣卡、不重寫分數（紀錄有唯一鍵）
+ */
+export async function retryFinish(room: LoadedRoom): Promise<Response> {
+  const r = await finishMatch(room, room.game_state, room.game_state.stateVersion, "completed");
+  if (r === "changed") throw new StateConflictError();
+  return goneResponse(room.id);
 }
 
 /** 四家都按下一局：開下一局（洗牌、等莊家切） */

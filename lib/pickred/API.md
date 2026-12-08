@@ -280,6 +280,10 @@ interface HandResult {
   - 引擎擋下的動作回 409 `{ error }`，錯誤碼見第 4 節（`wrong_phase`、`not_your_turn`、`stale_batch`…）。格式不對回 400 `bad_input`。被擋時狀態不變、不廣播。
   - 成功時回的 `view` 就是這位玩家的新畫面，跟 state 的開局後格式一樣。
   - 整場打完的那一步回 `closed: true`、`view: null`。
+  - 那一步關房如果出狀況（審伯 R1）：
+    - 回 `closed: false`，但 `view.match.finished` 是 `true`：照樣顯示最終結果，再打一次 state，伺服器會重試收尾。
+    - 也可能直接回 410 `{ error: "ended", record }`：同樣是整場結束，顯示 `record`。
+  - 整場打完、但房還沒關好時，state、牌局動作、next-game 都會先重試收尾，關好回 410 附最終紀錄。
 
 ### 12.3 頻道與事件
 

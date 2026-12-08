@@ -4,7 +4,7 @@
 import { getAuthUser } from "@/lib/auth";
 import { answerRedeal, choose, cut, play, type ActionResult, type HandState } from "./hand";
 import type { Seat } from "./score";
-import { fail, json, playerView, saveAndAnnounce, seatOf, withRoom } from "./server";
+import { fail, json, playerView, retryFinish, saveAndAnnounce, seatOf, withRoom } from "./server";
 
 const ACTIONS: Record<string, (h: HandState, seat: Seat, input: unknown) => ActionResult> = {
   cut: (h, seat, i) => cut(h, seat, i),
@@ -23,6 +23,7 @@ export async function handAction(request: Request, kind: keyof typeof ACTIONS): 
     if (room.status !== "playing" || !s.hand) return fail(409, "not_playing", "還沒開局");
     const who = await seatOf(request, s, body.playerId);
     if (who instanceof Response) return who;
+    if (s.match?.finished) return retryFinish(room); // 整場打完但還沒關房：先收尾（審伯 R1）
     const base = s.stateVersion;
     const r = ACTIONS[kind](s.hand, who.seat, body);
     if (!r.ok) return fail(BAD_INPUT.has(r.error) ? 400 : 409, r.error);

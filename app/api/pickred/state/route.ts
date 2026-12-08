@@ -1,10 +1,10 @@
 // 撿紅點讀狀態：GET ?roomId=&playerId=（要登入、playerId 必須是本人座位；觀戰是第二版）。重連、輪詢都用這支，伺服器不會因為讀狀態推進牌局（沒有計時器）。
 //   等人：{ status: "waiting", code, hostId, settings, seats, startConfirm, lastStartConfirm }
 //   開局後：{ status, code, sv, settings, me, players, match, nextReady, hand }，hand＝lib/pickred/view.ts 的 viewFor（只有自己的手牌；切到的牌只有莊家）
-//   房間已關：410 { error: "ended", record }；沒有紀錄 404
+//   房間已關：410 { error: "ended", record }；沒有紀錄 404。整場打完但關房還沒成功：這裡會重試收尾，成功也回 410（審伯 R1）
 import { getAuthUser, getPictureUrls } from "@/lib/auth";
 import { loadPlayers } from "@/lib/pickred/db";
-import { fail, json, playerView, seatOf, withRoom } from "@/lib/pickred/server";
+import { fail, json, playerView, retryFinish, seatOf, withRoom } from "@/lib/pickred/server";
 import { clock, confirmView, settleStartConfirm } from "@/lib/pickred/startConfirm";
 
 export async function GET(request: Request) {
@@ -25,6 +25,7 @@ export async function GET(request: Request) {
     }
     const who = await seatOf(request, s, playerId);
     if (who instanceof Response) return who;
+    if (s.match?.finished) return retryFinish(room); // 整場打完但還沒關房：讀狀態時重試收尾，關好回 410 附最終紀錄（審伯 R1）
     return json(playerView(room, s, who.seat, s.stateVersion));
   });
 }
