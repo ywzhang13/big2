@@ -5,7 +5,7 @@
 //   ?fast=1 動畫和電腦出牌都 4 倍速（自動測試用）；?auto=1 自己這家也交給電腦（自動測試用）。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  createMatch, points, recordHand, viewFor,
+  createMatch, points, recordHand, settleHand, viewFor,
   type Card, type HandResult, type HandState, type MatchState, type PrEvent, type RedealReason, type Seat,
 } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
@@ -27,7 +27,11 @@ import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import "./pickred.css";
 
 export type ViewMode = "dealer" | "other" | "hot";
-declare global { interface Window { __prDebug?: () => { cut: string | null; turn: number; phase: string | null; viewer: Seat; dealer: Seat | null } } }
+declare global { interface Window {
+  __prDebug?: () => { cut: string | null; turn: number; phase: string | null; viewer: Seat; dealer: Seat | null; results: number; hand: string[] };
+  /** 自動測試用：把這局直接結算成指定原始得分（通殺 [280,0,0,0]、拚零分 [0,…]），走一般結算流程（審伯 R1 驗收） */
+  __prSettle?: (raw: number[]) => void;
+} }
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
 const ABORT = Symbol("abort");
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -95,6 +99,8 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const [fx, setFxState] = useState<{ kind: FxKind; key: number; cast?: FinaleCast } | null>(null);
   const fxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fxSkip = useRef<(() => void) | null>(null);
+  /** 正在播的通殺／拚零分演出：換局、重發、重新開始、離頁時立刻收掉（審伯 R1） */
+  const finaleStop = useRef<(() => void) | null>(null);
   const [pileFx, setPileFx] = useState<{ kind: "shuffle" | "cut"; key: number } | null>(null);
   const [mode, setModeState] = useState<ViewMode>(initial.mode);
   const [matchView, setMatchView] = useState<MatchState | null>(null);
@@ -123,21 +129,38 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const alive = (tok: number) => () => tok === tokRef.current;
   const startFx = (kind: FxKind, cast?: FinaleCast) => {
     if (fxTimer.current) clearTimeout(fxTimer.current);
-    setFxState({ kind, key: keyRef.current++, cast });
+    const key = keyRef.current++;
+    setFxState({ kind, key, cast });
     fxTimer.current = setTimeout(() => setFxState(null), ms(FX_MS[kind]));
+    return key;
   };
+  /** 換一個牌局代號（舊的計時、演出都作廢）；先收掉還在播的演出 */
+  const nextTok = () => { const tok = ++tokRef.current; finaleStop.current?.(); return tok; };
   /** 通殺、拚零分 5 秒演出（fx README §5 第二版）：聲音照 finaleCues（通殺丙組、拚零分甲組，決策 64、65）；
    *  字樣落地後點畫面跳到淡出（500 毫秒，還沒播的聲音不播）；減少動態效果是 2 秒簡化版 */
-  const finale = (kind: "tongsha" | "zero", cast: FinaleCast | null, tok: number) => new Promise<void>((res) => {
+  const finale = (kind: "tongsha" | "zero", cast: FinaleCast | null, tok: number) => new Promise<void>((res, rej) => {
     let done = false, skipped = false;
+    let tEnd: ReturnType<typeof setTimeout> | undefined;
     const rm = reducedMotion();
-    const end = () => { if (done) return; done = true; fxSkip.current = null; setFxState(null); res(); };
-    startFx(kind, cast ?? undefined);
+    finaleStop.current?.(); // 同時只有一場演出
+    // 收尾：只收自己這場的特效（key 對得上才清），牌局已換（tok 不同）就作廢、不往下結算
+    const end = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(tEnd);
+      if (fxSkip.current === skip) fxSkip.current = null;
+      if (finaleStop.current === end) finaleStop.current = null;
+      setFxState((f) => (f && f.key === key ? null : f));
+      if (alive(tok)()) res(); else rej(ABORT);
+    };
+    const skip = () => { if (skipped || done) return; skipped = true; clearTimeout(tEnd); tEnd = setTimeout(end, ms(500)); }; // 跳到 4500 的淡出（500 毫秒）
+    const key = startFx(kind, cast ?? undefined);
     if (fxTimer.current) clearTimeout(fxTimer.current);
-    cue(finaleCues(kind, rm), ms, () => alive(tok)() && !skipped);
+    cue(finaleCues(kind, rm), ms, () => alive(tok)() && !skipped && !done);
     gameVibrate([110, 50, 40]);
-    const t = setTimeout(end, ms(rm ? FINALE_MS_RM : FINALE_MS));
-    fxSkip.current = () => { skipped = true; clearTimeout(t); setTimeout(end, ms(500)); }; // 跳到 4500 的淡出（500 毫秒）
+    tEnd = setTimeout(end, ms(rm ? FINALE_MS_RM : FINALE_MS));
+    fxSkip.current = skip;
+    finaleStop.current = end;
   });
   const sleep = (n: number, tok: number) => new Promise<void>((res, rej) => setTimeout(() => (tok === tokRef.current ? res() : rej(ABORT)), n));
   /** 畫面換成 d，動畫 m，等動畫播完 */
@@ -186,7 +209,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   };
 
   const newMatch = async () => {
-    const tok = ++tokRef.current;
+    const tok = nextTok();
     if (botTimer.current) clearTimeout(botTimer.current);
     busyRef.current = false;
     holdRef.current = null;
@@ -479,7 +502,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     matchRef.current = nm;
     setMatchView(nm);
     if (nm.finished) { setUi({ final: true }); return; }
-    const tok = ++tokRef.current;
+    const tok = nextTok();
     try { await startHand(tok); } catch (e) { if (e !== ABORT) throw e; }
   };
   const setMode = (mm: ViewMode) => {
@@ -487,15 +510,15 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     setModeState(mm);
     const h = handRef.current;
     if (!h) return;
-    // 視角立刻切換：只換畫面資料的來源（viewFor 的座位），牌局不動
-    if (busyRef.current) return;
+    // 視角立刻切換：只換畫面資料的來源（viewFor 的座位），牌局不動；演出中不重跑結算（不然會結算兩次）
+    if (busyRef.current || finaleStop.current) return;
     viewerRef.current = pickViewer(h);
     setUi({ cutPick: false, redeal: null, note: null });
     const tok = tokRef.current;
     void advance(tok).catch((e) => { if (e !== ABORT) throw e; });
   };
   const rigNow = async (rig: Rig) => {
-    const tok = ++tokRef.current;
+    const tok = nextTok();
     if (botTimer.current) clearTimeout(botTimer.current);
     busyRef.current = false;
     setUi({ ...UI0 });
@@ -513,7 +536,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     if (kind === "tongsha" || kind === "zero") {
       // 假結算：我是贏家，三家各輸 70（底分 1）
       const me = viewerRef.current, final = [0, 1, 2, 3].map((s) => (s === me ? 210 : -70));
-      void finale(kind, finaleCast({ kind, final, items: [{ key: kind, seat: me }] }, SEAT_NAMES), tokRef.current);
+      finale(kind, finaleCast({ kind, final, items: [{ key: kind, seat: me }] }, SEAT_NAMES), tokRef.current).catch((e) => { if (e !== ABORT) throw e; });
       return;
     }
     const pair: Record<string, [Card, Card]> = {
@@ -527,12 +550,19 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
 
   useEffect(() => {
     // 自動測試用：查切到的牌、回合數（試玩頁整局本來就在這個頁面的記憶體裡；正式連線的畫面拿不到這些）
-    window.__prDebug = () => ({ cut: handRef.current?.cutCard?.id ?? null, turn: handRef.current?.turn ?? 0, phase: handRef.current?.phase ?? null, viewer: viewerRef.current, dealer: handRef.current?.dealer ?? null });
+    window.__prDebug = () => ({ cut: handRef.current?.cutCard?.id ?? null, turn: handRef.current?.turn ?? 0, phase: handRef.current?.phase ?? null, viewer: viewerRef.current, dealer: handRef.current?.dealer ?? null, results: resultsRef.current.length, hand: handRef.current?.hands[viewerRef.current]?.map((c) => c.id) ?? [] });
+    window.__prSettle = (raw) => {
+      const h = handRef.current, m = matchRef.current;
+      if (!h || !m) return;
+      if (botTimer.current) clearTimeout(botTimer.current);
+      handRef.current = { ...h, phase: "settled", result: settleHand(raw, null, { baseScore: m.settings.baseScore, double130: false }) };
+      void advance(tokRef.current).catch((e) => { if (e !== ABORT) throw e; });
+    };
     applyFelt(loadFelt(), false);
     preloadSfx(); // 音效進牌桌就載（約 0.3 MB）
     preloadFx(FX_EARLY); // 三張 A、雙紅五先載；漫畫等這局快打完（fx README §2）
     void newMatch();
-    return () => { tokRef.current++; if (botTimer.current) clearTimeout(botTimer.current); };
+    return () => { nextTok(); if (botTimer.current) clearTimeout(botTimer.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const m = matchView;

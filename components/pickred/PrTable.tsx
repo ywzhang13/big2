@@ -190,6 +190,18 @@ export default function PrTable(p: TableProps) {
     back();
     if (t.kind === "table") p.onHand(dr.card); // 多張可吃卻放在桌面：浮起來、亮可以吃的牌，等點選
   };
+  /** 系統取消拖曳（來電、捲動手勢、iOS 收走觸控）：不出牌，牌放回手牌列（審伯 R2）。
+   *  不擋下一次點擊：取消後不會有 click，擋了反而吃掉玩家的第一下 */
+  const onCancel = (it: CardItem) => (e: React.PointerEvent<HTMLDivElement>) => {
+    const dr = dragRef.current;
+    dragRef.current = null;
+    if (!dr || !dr.moved) return;
+    setDrag(null);
+    const el = e.currentTarget;
+    el.style.zIndex = String(it.z);
+    el.style.transform = cardTransform(it.pose);
+    el.animate([{ transform: cardTransform(dr.pose) }, { transform: cardTransform(it.pose) }], { duration: 200, easing: EASE_OUT });
+  };
 
   const [bx, by, bw, bh] = g.board;
   const pp = pilePose(o);
@@ -248,7 +260,7 @@ export default function PrTable(p: TableProps) {
           className={`pr-card ${it.pose.up ? "" : "is-down"} ${it.cls} ${it.onTap ? "is-tap" : ""} ${it.drag ? "is-drag" : ""} ${drag?.id === it.key ? (drag.hover ? "is-dragging is-over" : "is-dragging") : ""}`}
           style={{ transform: cardTransform(it.pose), zIndex: it.z }}
           data-card={it.card?.id ?? undefined} data-where={it.key.startsWith("deal") ? "deal" : undefined}
-          onPointerDown={onDown(it)} onPointerMove={it.drag ? onMove : undefined} onPointerUp={onUp(it)} onPointerCancel={onUp(it)}
+          onPointerDown={onDown(it)} onPointerMove={it.drag ? onMove : undefined} onPointerUp={onUp(it)} onPointerCancel={onCancel(it)}
           onClick={() => { if (clickBlock.current) { clickBlock.current = false; return; } it.onTap?.(); }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {it.card && <img src={src(it.card)} alt="" draggable={false} />}
