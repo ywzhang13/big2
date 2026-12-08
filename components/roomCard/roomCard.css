@@ -122,3 +122,48 @@
   .rc-l.all { grid-template-columns: 84px 48px 80px minmax(0, 1fr) 44px 56px; }
   .rc-tabs button { min-width: 52px; height: 28px; padding: 0 9px; font-size: 13px; }
 }
+
+/* ===== 收益頁籤（老闆 2026-12-08，components/roomCard/RevenueTab.tsx）：沿用流水帳頁籤的統計格、分段鈕 ===== */
+.rv-bar { justify-content: space-between; }
+.rv-bar .fxs-seg button { white-space: nowrap; }
+.rv-range { font-size: 13px; color: #AEBDB7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rv-sum .cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); min-width: 0; }
+.rv-sum .cell > span { font-size: 13px; color: #AEBDB7; }
+.rv-sum .cell b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-sum .cell b small { font-size: 13px; font-weight: 700; margin-left: 3px; color: #AEBDB7; }
+.rv-sum .cell > small { font-size: 13px; color: #AEBDB7; font-variant-numeric: tabular-nums; }
+.rv-sum .cell > small em { font-style: normal; font-weight: 700; color: #F8F2DF; }
+.rv-sum .cell.pos b { color: #62D6A5; } .rv-sum .cell.neg b { color: #FF7667; }
+.rv-trend { padding: 12px; border-radius: 16px; background: rgba(255,255,255,.04); }
+.rv-th { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.rv-th .fxs-seg button { min-height: 32px; padding: 0 10px; font-size: 14px; white-space: nowrap; }
+.rv-legend { display: flex; gap: 14px; margin-right: auto; font-size: 13px; color: #AEBDB7; }
+.rv-legend span, .rv-tip span { display: inline-flex; align-items: center; gap: 6px; }
+.rv-legend i, .rv-tip i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.rv-plot { position: relative; width: 100%; touch-action: pan-y; }
+.rv-plot svg { display: block; overflow: visible; }
+.rv-plot path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.rv-plot .grid { stroke: rgba(255,255,255,.07); stroke-width: 1; }
+.rv-plot .ax { fill: #AEBDB7; font-size: 11px; font-variant-numeric: tabular-nums; }
+.rv-plot .cross { stroke: rgba(248,242,223,.35); stroke-width: 1; }
+.rv-plot .dot { stroke: #0E2219; stroke-width: 2; }
+.rv-tip { position: absolute; top: 4px; transform: translateX(10px); display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 10px; pointer-events: none;
+  background: #0a1a14; border: 1px solid rgba(215,181,84,.4); font-size: 13px; color: #F8F2DF; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.4); font-variant-numeric: tabular-nums; }
+.rv-tip.left { transform: translateX(calc(-100% - 10px)); }
+@media (max-width: 899px) {
+  .rv-sum { gap: 6px; }
+  .rv-sum .cell { padding: 8px; }
+  .rv-sum .cell b { font-size: 20px; }
+}
+@media (max-width: 480px) {
+  .rv-bar { gap: 8px; }
+  .rv-bar .fxs-seg button { padding: 0 10px; }
+}
+/* 房卡後台的頁籤列：手機直向（≤560px）四個頁籤和標題擠在一行會把字擠成直的（三個頁籤時就已經擠成兩行），頁籤換到下一行撐滿寬度 */
+@media (max-width: 560px) {
+  .fxs[data-rc-admin="ok"] .fxs-top { flex-wrap: wrap; }
+  .fxs[data-rc-admin="ok"] .fxs-top .fxs-tabs { margin-left: 0; width: 100%; }
+  .fxs[data-rc-admin="ok"] .fxs-top .fxs-tabs button { flex: 1; padding: 0 6px; white-space: nowrap; }
+}
+.rv-sum .cell > small span { white-space: nowrap; }

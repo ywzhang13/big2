@@ -1,5 +1,6 @@
 // 房卡前端呼叫（老柯〈給老馬-房卡與斗內下架-API說明-2026-11-20〉）：全部帶登入 token（mjFetch），錯誤一律 { error, message? }
 import { mjFetch } from "@/lib/mahjong/clientAuth";
+import type { Revenue } from "@/lib/roomCard/revenue";
 
 export type Res<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
 async function call<T>(method: "GET" | "POST", path: string, body?: Record<string, unknown>): Promise<Res<T>> {
@@ -49,6 +50,10 @@ export interface LedgerAllPage {
   serverNow: number; period: LedgerPeriod; kind: LedgerKind | null;
   stats: { topup: number; charge: number; reclaim: number }; entries: LedgerAllEntry[]; nextCursor: string | null;
 }
+/** 收益（老柯 2026-12-08，GET /api/admin/cards/revenue）：今天／本週／本月／全部的充值、回收、用卡張數，和每天一筆的序列。只有老闆 */
+export type { Revenue };
+export const getRevenue = () => call<Revenue>("GET", "/api/admin/cards/revenue");
+
 export function getLedgerAll(q: { kind: LedgerKind | null; period: LedgerPeriod; cursor: string | null }) {
   const qs = new URLSearchParams({ period: q.period, limit: "50" });
   if (q.kind) qs.set("kind", q.kind);

@@ -152,6 +152,9 @@ export const cardWrite = (...a) => globalThis.__api.cardWrite(...a);`),
     "@/components/roomCard/adminState": url("components/roomCard/adminState.ts"),
     // 流水帳頁籤（房卡第二批）有自己的測試（_room-card-ledger-all.ts），這裡換成空元件
     "@/components/roomCard/LedgerAll": put("ledger.mjs", "export default function LedgerAll() { return null; }"),
+    // 收益頁籤（老闆 2026-12-08）有自己的測試（_room-card-revenue-ui.ts），這裡換成只留記號的元件，看得出有沒有掛上去
+    "@/components/roomCard/RevenueTab": put("revenue.mjs", `import { createRequire } from "node:module"; const { jsx } = createRequire(${JSON.stringify(path.join(ROOT, "package.json"))})("react/jsx-runtime");
+export default function RevenueTab() { return jsx("div", { "data-rv-stub": true }); }`),
   };
   let js = ts.transpileModule(readFileSync(PAGE, "utf8"), {
     fileName: "page.tsx", compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -305,6 +308,17 @@ for (const [label, res] of [["驗證延遲中", null], ["500", DENY(500)], ["網
   api.players.at(-1)!.resolve(ownerData(13)); await flush();
   ok(access() === "ok" && String(q("data-rc-player", "A001") && hosts().find((h) => "data-rc-bal" in h.props)?.props["data-rc-bal"]) === "13" && !!q("data-rc-toast"),
     "B5 同一個老闆：充值成功 → 提示、名單重讀、餘額 13");
+}
+{
+  // 收益頁籤：沒權限（403、401、沒登入）的畫面沒有頁籤、也沒掛收益元件；老闆點「收益」才掛上，名單和統計格收起來
+  const noTab = () => !q("data-rc-tab", "revenue") && !q("data-rv-stub");
+  mount(IN("rcz")); api.players[0].resolve(DENY(403)); await flush(); const d403 = noTab();
+  mount(IN("rcz")); api.players[0].resolve(DENY(401)); await flush(); const d401 = noTab();
+  mount(OUT); await flush(); const dOut = noTab();
+  mount(IN("owner")); api.players[0].resolve(ownerData(3)); await flush();
+  const before = !q("data-rv-stub");
+  click(q("data-rc-tab", "revenue")); await flush();
+  ok(d403 && d401 && dOut && before && !!q("data-rv-stub") && !q("data-rc-list") && !q("data-rc-sum"), "B6 收益頁籤：沒權限看不到；老闆點了才掛上，玩家名單收起來");
 }
 unmountAll();
 
