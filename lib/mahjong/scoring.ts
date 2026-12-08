@@ -209,7 +209,7 @@ function scoreDecomposition(
   // --- 門清自摸 / 門清 / 自摸 ---
   // MIGI（地聽）一定是門清：不另算門清、門清自摸（含不求人），自摸只算 1 台
   const isMigi = fans.some((f) => f.name === "地聽");
-  // 嚦咕嚦咕本身就要門清：比照 MIGI，不另算門清、門清自摸，自摸只算 1 台（對照表待老闆確認）
+  // 嚦咕嚦咕本身就要門清：比照 MIGI，不另算門清、門清自摸，自摸只算 1 台（嚦咕嚦咕 8 台老闆 2026-12-08 確認；不另算門清這部分照現行程式，老闆沒有另外指示）
   if (isMigi || hand.ligu) {
     if (ctx.isSelfDraw) fans.push({ name: "自摸", value: 1 });
   } else if (isConcealed && ctx.isSelfDraw) {
@@ -363,7 +363,7 @@ function scoreDecomposition(
         // but if prevalent != seat, count separately
         fans.push({ name: "風牌", value: 1 });
       }
-      // If seat wind === prevalent wind, some rulesets give 2. We give 1 for seat + 1 for prevalent.
+      // 門風（擲骰開門決定）等於圈風：門風 1 台＋圈風 1 台，共 2 台（老闆 2026-12-08：記得當初就是這樣定的）
       if (windRank === ctx.prevalentWind && windRank === ctx.seatWind) {
         // Already added 1 for seat wind above; add 1 more for prevalent
         fans.push({ name: "風牌", value: 1 });
@@ -490,6 +490,6 @@ export function calculateScore(ctx: ScoringContext): ScoreResult {
     }
   }
 
-  // Ensure minimum 1 台 (if no fans at all, Taiwan mahjong typically requires at least some台)
+  // 沒有最低台數、也沒有上限：一個台都沒有就是 0 台，只付底（老闆 2026-12-08 確認）
   return best;
 }

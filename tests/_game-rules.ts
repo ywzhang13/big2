@@ -1,0 +1,96 @@
+// 玩法說明（老闆 2026-12-08，components/gameRules）：說明裡的數字要和遊戲實際的算法一致。
+//   M 麻將：讀算分程式的原始碼（lib/mahjong/scoring.ts 的 fans.push、gameLogic.ts），每一種台的台數和說明一樣；算分程式有的台，說明都有列
+//   T 十三支：牌型大小、加墩表、打槍／全壘打／彩金數字（照規則常數算出來；另外和阿妍〈三款遊戲實際規則地圖〉的 v5 表逐格核對）
+//   B 大老二：點數、花色大小；結算的倍數用 calculateScore 實算核對（1～13 張 × 0～4 張 2）
+//   P 面板：牌桌打開停在那一款、大廳打開停在第一個；三個分頁都在、有關閉鈕；注意區塊 3 處
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const results: string[] = [];
+const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
+
+const { MJ_TAI_GROUPS, TH_RANKING, TH_BONUS, TH_BONUS_CATS, TH_EXTRA, BIG2_RANKS, BIG2_SUITS, big2Penalty } = await import("../components/gameRules/rulesData");
+const { CAT } = await import("../lib/thirteen/hand");
+const { SCORING } = await import("../lib/thirteen/score");
+const { GameRulesCard } = await import("../components/gameRules/GameRulesPanel");
+const { calculateScore } = await import("../lib/scoring");
+
+// ── M 麻將 ──
+const scoringSrc = readFileSync(new URL("../lib/mahjong/scoring.ts", import.meta.url), "utf8");
+const logicSrc = readFileSync(new URL("../lib/mahjong/gameLogic.ts", import.meta.url), "utf8");
+const pushed = new Map<string, Set<string>>(); // 台名 → 程式裡寫的 value（數字或變數名）
+for (const m of scoringSrc.matchAll(/fans\.push\(\{\s*name:\s*"([^"]+)",\s*value:\s*([^\s}]+)\s*\}\)/g)) {
+  if (!pushed.has(m[1])) pushed.set(m[1], new Set());
+  pushed.get(m[1])!.add(m[2]);
+}
+const items = MJ_TAI_GROUPS.flatMap((g) => g.items);
+const flowerWin = Number(/export const FLOWER_WIN_FAN = (\d+);/.exec(logicSrc)?.[1]);
+for (const t of items) {
+  if (t.name === "七搶一") {
+    ok(t.tai === flowerWin && logicSrc.includes('"七搶一"'), `M 七搶一 ${t.tai} 台＝gameLogic FLOWER_WIN_FAN ${flowerWin}`);
+  } else if (t.name === "連 N 拉 N") {
+    ok(/name: `連\$\{consecutive\}`, value: consecutive/.test(logicSrc) && /name: `拉\$\{consecutive\}`, value: consecutive/.test(logicSrc), "M 連 N 拉 N：gameLogic 加「連 N」「拉 N」各 N 台");
+  } else if (t.name === "正花") {
+    ok(pushed.get("正花")?.has("matchingFlowers") === true, "M 正花：每張同號的花 1 台（value＝matchingFlowers）");
+  } else if (t.name === "門風＝圈風") {
+    // 同一個風：門風那一條 push 1、圈風（等於門風）那一條再 push 1
+    ok(t.tai === 2 && /windRank === ctx\.seatWind\) \{\s*fans\.push\(\{ name: "風牌", value: 1 \}\)/.test(scoringSrc)
+      && /windRank === ctx\.prevalentWind && windRank === ctx\.seatWind\) \{[^}]*fans\.push\(\{ name: "風牌", value: 1 \}\)/.test(scoringSrc), "M 門風＝圈風：門風 1＋圈風 1＝2 台");
+  } else {
+    const code = t.code ?? t.name;
+    const vals = [...(pushed.get(code) ?? [])];
+    ok(vals.length > 0 && vals.every((v) => Number(v) === t.tai), `M ${t.name}（程式台名 ${code}）：說明 ${t.tai} 台、scoring.ts ${vals.join("／") || "沒有"}`);
+  }
+}
+ok(/name: seat === s\.dealerSeat \? "莊家" : "莊家\(斷\)", value: 1/.test(logicSrc) && /name: "莊家\(斷\)", value: 1/.test(logicSrc), "M 莊家(斷)：閒家胡時莊家另付 1 台（gameLogic）");
+const listed = new Set(items.map((t) => t.code ?? t.name));
+const missing = [...pushed.keys()].filter((n) => !listed.has(n));
+ok(missing.length === 0, `M 算分程式有的台，說明都有列（缺：${missing.join("、") || "無"}）`);
+ok(items.find((t) => t.name === "嚦咕嚦咕")?.tai === 8, "M 嚦咕嚦咕 8 台（老闆 2026-12-08）");
+
+// ── T 十三支 ──
+const RANK_EXPECT = ["五龍", "彩金鐵支", "同花順（不是黑桃）", "黑桃同花順", "鐵支", "彩金葫蘆", "葫蘆", "同花兩對", "同花一對", "同花", "順子", "彩金三條", "三條", "兩對", "一對", "烏龍"];
+ok(TH_RANKING.map((r) => r.name).join() === RANK_EXPECT.join(), `T 牌型由大到小（${TH_RANKING.map((r) => r.name).join(" > ")}）`);
+const BONUS_EXPECT: [string, number | null, number | null, number | null][] = [
+  ["三條（衝三）", 1, null, null], ["彩金葫蘆", null, 1, null], ["鐵支", null, 2, 1],
+  ["黑桃同花順", null, 2, 1], ["同花順（不是黑桃）", null, 3, 2], ["彩金鐵支", null, 9, 4], ["五龍", null, 10, 5],
+];
+const got = TH_BONUS.map((r) => [r.name, r.front, r.middle, r.back]);
+ok(JSON.stringify(got) === JSON.stringify(BONUS_EXPECT), `T 加墩表和小宜稿／v5 表逐格一樣（${JSON.stringify(got)}）`);
+// 加墩表沒列的牌型：v5 都是 0，只有頭墩彩金衝三例外，它和衝三一樣（併在衝三那列）
+const v5 = SCORING.BONUS_V5;
+const unlisted = Object.values(CAT).filter((c) => !TH_BONUS_CATS.includes(c)).flatMap((c) => (["front", "middle", "back"] as const).map((r) => [c, r, v5[r][c] ?? 0] as const)).filter(([, , n]) => n > 0);
+ok(unlisted.length === 1 && unlisted[0][0] === CAT.LUCKY_THREE && unlisted[0][1] === "front" && unlisted[0][2] === v5.front[CAT.THREE_KIND],
+  `T 沒列的加墩只有頭墩彩金衝三，且和衝三一樣（${JSON.stringify(unlisted)}）`);
+ok(TH_EXTRA.gun === 1 && TH_EXTRA.homeRun === 2 && TH_EXTRA.luckyRowMin === 3 && TH_EXTRA.luckyPoint === 1, `T 打槍 1、全壘打 2、彩金 3 張以上各付 1（${JSON.stringify(TH_EXTRA)}）`);
+
+// ── B 大老二 ──
+ok(BIG2_RANKS.join() === "2,A,K,Q,J,10,9,8,7,6,5,4,3", `B 點數大到小（${BIG2_RANKS.join(" > ")}）`);
+ok(BIG2_SUITS.join() === "黑桃,紅心,方塊,梅花", `B 花色大到小（${BIG2_SUITS.join(" > ")}）`);
+const others = ["3C", "4C", "5C", "6C", "7C", "8C", "9C", "10C", "JC", "QC", "KC", "AC", "3D"];
+let bad = "";
+for (let n = 1; n <= 13; n++) {
+  for (let twos = 0; twos <= Math.min(4, n); twos++) {
+    const hand = [...["2C", "2D", "2H", "2S"].slice(0, twos), ...others.slice(0, n - twos)];
+    const said = -big2Penalty(n, twos);
+    if (said !== calculateScore(hand)) bad += ` ${n}張${twos}個2:說明${said}/實算${calculateScore(hand)}`;
+  }
+}
+ok(bad === "", `B 結算倍數和 calculateScore 一樣（1～13 張 × 0～4 張 2）${bad}`);
+
+// ── P 面板 ──
+const draw = (game?: "mahjong" | "thirteen" | "big2") => renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, ...(game ? { game } : {}) }));
+const mj = draw("mahjong"), th = draw("thirteen"), b2 = draw("big2"), lobby = draw();
+const tabOn = (h: string, g: string) => new RegExp(`aria-selected="true"[^>]*data-grp-tab-btn="${g}"`).test(h);
+ok(tabOn(mj, "mahjong") && mj.includes('data-grp-row="嚦咕嚦咕"') && mj.includes("MIGI"), "P 麻將牌桌打開：停在麻將分頁，有台數表、MIGI");
+ok(tabOn(th, "thirteen") && th.includes("data-grp-th-bonus") && th.includes("＋10"), "P 十三支牌桌打開：停在十三支分頁，有加墩表");
+ok(tabOn(b2, "big2") && b2.includes("黑桃 &gt; 紅心 &gt; 方塊 &gt; 梅花") && b2.includes('data-grp-big2-example="">160<') === false && />160<\/span>/.test(b2), "P 大老二牌桌打開：花色大小、結算例子扣 160");
+ok(["big2", "thirteen", "mahjong"].every((g) => lobby.includes(`data-grp-tab-btn="${g}"`)) && tabOn(lobby, "big2") && lobby.includes('data-grp="lobby"'), "P 大廳打開：三個分頁、停在第一個（大老二）");
+ok([mj, th, b2, lobby].every((h) => h.includes("data-grp-close")), "P 四種都有關閉鈕");
+ok((b2.match(/data-grp-warn/g) ?? []).length + (th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []).length === 3, "P 注意區塊全稿 3 處（小宜稿 §0-6）");
+
+console.log(results.join("\n"));
+const failed = results.filter((r) => r.startsWith("❌")).length;
+console.log(`合計：通過 ${results.length - failed}、失敗 ${failed}`);
+process.exit(failed ? 1 : 0);

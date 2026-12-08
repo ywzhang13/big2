@@ -1,9 +1,10 @@
 "use client";
 // 娛樂城大廳（中式賭坊，老闆 2026-12-01 拍板：山巔牌局背景、品牌字寫在天空、老闆的書法字圖；小宜〈賭坊大廳v2／v3〉）
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bgmWaitFor } from "@/lib/bgm";
 import HomeAccount from "@/components/roomCard/HomeAccount";
+import GameRulesPanel, { RulesIcon } from "@/components/gameRules/GameRulesPanel";
 import LobbyBackdrop from "./LobbyBackdrop";
 import LobbyPreviewTweak from "./LobbyPreviewTweak";
 import { LOBBY_BG, TITLE } from "./lobbyArt";
@@ -69,6 +70,7 @@ export function homePreloader(last: Next | null, d: PreloadDeps = browserDeps) {
 export default function WuxiaHome() {
   const router = useRouter();
   const pre = useRef<ReturnType<typeof homePreloader> | null>(null);
+  const [rules, setRules] = useState(false);
   // 首頁可以點之後，背景抓「上次玩的那一款」大廳圖和招牌字；沒玩過就不抓。離開首頁時清掉（要進的那一款留著）
   useEffect(() => {
     let last: string | null = null;
@@ -91,6 +93,9 @@ export default function WuxiaHome() {
       <LobbyPreviewTweak />
       {/* 右上角：房卡、頭像選單、設定（照舊）；沒登入不放 */}
       <HomeAccount />
+      {/* 左上角：玩法說明（老闆 2026-12-08），可以切換三款 */}
+      <button type="button" className="grp-entry" aria-label="玩法說明" data-lb-rules onClick={() => setRules(true)}><RulesIcon /><span>玩法說明</span></button>
+      <GameRulesPanel open={rules} onClose={() => setRules(false)} />
       {/* 標題和三張卡是一組，一起定位（lobby.css .lb-home-group）；名牌、設定照舊固定在右上角 */}
       <div className="lb-home-group" data-lb-home-group>
       <header className="lb-brand">

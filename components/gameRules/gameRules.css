@@ -1,0 +1,62 @@
+/* 玩法說明面板（components/gameRules/GameRulesPanel.tsx）。配色照共用設定面板 .gpp-*；內容區可以捲動，手機橫向也一樣 */
+.grp-mask { position: fixed; inset: 0; z-index: 950; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; animation: grp-fade .12s ease-out; }
+.grp-card { width: 620px; max-width: calc(100vw - 24px); height: min(660px, calc(100dvh - 24px)); border-radius: 16px; overflow: hidden; color: #fff;
+  background: linear-gradient(200deg, #20321f, #101c14); border: 1px solid rgba(201,169,110,.4); box-shadow: 0 20px 60px rgba(0,0,0,.6);
+  display: grid; grid-template-rows: 44px minmax(0, 1fr); animation: grp-pop .14s ease-out;
+  font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+@keyframes grp-fade { from { opacity: 0; } }
+@keyframes grp-pop { from { opacity: 0; transform: scale(.96); } }
+.grp-card button { font: inherit; border: 0; background: none; color: inherit; padding: 0; }
+.grp-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px 0 16px; color: #f0d68a; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.grp-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0,0,0,.25); border: 1px solid rgba(201,169,110,.4); }
+.grp-card .grp-tabs button { position: relative; min-width: 64px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.7); cursor: pointer; white-space: nowrap; }
+.grp-card .grp-tabs button::before { content: ""; position: absolute; inset: -7px 0; }
+.grp-card .grp-tabs button.on { background: linear-gradient(135deg, #C9A96E, #e8c97a); color: #0f2a1a; }
+.grp-card .grp-x { position: relative; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 999px; background: rgba(255,255,255,.06); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.grp-card .grp-x::before { content: ""; position: absolute; inset: -6px; }
+.grp-card .grp-x:active { transform: scale(.92); }
+.grp-card button:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; }
+.grp-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 16px 16px; font-size: 14px; line-height: 1.6;
+  scrollbar-width: thin; scrollbar-color: rgba(201,169,110,.7) transparent; }
+.grp-body h3 { position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 10px 16px 6px; font-size: 14px; font-weight: 800; color: #f0d68a;
+  background: linear-gradient(200deg, #1d2e1c, #142219); border-bottom: 1px solid rgba(201,169,110,.18); } /* 小節標題吸頂（小宜稿 §0-3） */
+.grp-sec { margin-top: 6px; }
+.grp-p { margin: 8px 0; }
+.grp-body > .grp-p:first-child { margin-top: 10px; } /* 內容區上方不留 padding，吸頂的小節標題才會貼齊頂端 */
+.grp-rows { margin: 4px 0; }
+.grp-row { padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.grp-row dt { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.grp-row dt .v { flex: 0 0 auto; color: #f0d68a; font-weight: 700; text-align: right; }
+.grp-row dd { margin: 2px 0 0; color: rgba(255,255,255,.7); }
+.grp-row dd:empty { display: none; }
+.grp-warn { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: rgba(201,169,110,.14); border: 1px solid rgba(201,169,110,.4); color: #f6e3ad; }
+.grp-rank { margin: 4px 0; padding-left: 26px; list-style: decimal; } /* 編號就是大小順序（小宜稿 §0-5）；Tailwind 預設把清單符號拿掉，這裡補回 */
+.grp-rank li::marker { color: #f0d68a; font-weight: 700; }
+.grp-rank li { margin: 3px 0; }
+.grp-bonus { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.grp-bonus th, .grp-bonus td { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: left; }
+.grp-bonus th { font-weight: 700; }
+.grp-bonus td { text-align: center; color: #f0d68a; font-weight: 700; white-space: nowrap; width: 18%; }
+.grp-bonus thead td { color: rgba(255,255,255,.6); font-weight: 400; }
+/* 手機橫向（視窗高 ≤ 500）：卡片放寬、標題列變矮 */
+@media (max-height: 500px) {
+  .grp-card { width: min(720px, calc(100vw - 24px)); height: calc(100dvh - 16px); grid-template-rows: 40px minmax(0, 1fr); }
+  .grp-body { padding: 0 12px 12px; }
+  .grp-body h3 { margin: 0 -12px; padding: 8px 12px 5px; }
+}
+/* 手機直向：分頁字小一點 */
+@media (max-width: 480px) {
+  .grp-head b { font-size: 14px; white-space: nowrap; }
+  .grp-card .grp-tabs button { min-width: 0; padding: 0 9px; font-size: 13px; }
+}
+/* 大廳左上角的入口 */
+.grp-entry { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); z-index: 30;
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  font: 700 14px/1 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #f0d68a;
+  background: rgba(15,14,8,.72); border: 1px solid rgba(201,169,110,.55); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.grp-entry:active { transform: scale(.96); }
+/* 手機直向：大廳標題佔滿上方，入口只留圖示（34×34），才不會壓到「阿瑋娛樂城」的字 */
+@media (max-width: 480px) and (orientation: portrait) {
+  .grp-entry { width: 34px; height: 34px; padding: 0; justify-content: center; left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); }
+  .grp-entry span { display: none; }
+}

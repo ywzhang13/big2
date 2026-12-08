@@ -72,9 +72,9 @@ function detectPair(sorted: Card[], parsed: ParsedCard[]): Combo | null {
  *
  * Special cases:
  * - A2345 is the smallest straight (rank 5, uses the 5's properties for comparison)
- * - 23456 is the biggest straight (rank 15, compare by 2's suit since 2 is highest card)
+ * - 23456 is the biggest straight (rank 16, compare by 2's suit since 2 is highest card)
  * - 10JQKA is a normal straight (rank 14)
- * - JQKA2 is NOT a valid straight
+ * - JQKA2：老闆定調不算順子，現行程式會算，是已知 BUG，待修（點數連續 11～15 會被當成順子，rank 15，排在 10JQKA 和 23456 之間）
  */
 function detectStraight(sorted: Card[], parsed: ParsedCard[]): Combo | null {
   const ranks = parsed.map((p) => p.rank);
@@ -121,7 +121,7 @@ function detectStraight(sorted: Card[], parsed: ParsedCard[]): Combo | null {
   // The rank/suit of the straight is determined by the highest card
   const highest = parsed[4];
 
-  // 23456 special: rank is 15 (the 2), compare by the 2's suit
+  // 一般順子比最大那張的點數、花色（23456 在上面另外處理，rank 16）
   // For other straights, compare by the highest card
   return {
     type: "straight",

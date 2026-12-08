@@ -1,0 +1,143 @@
+// 玩法說明的內容（老闆 2026-12-08：三款遊戲左上角選單和大廳的「玩法說明」）。文字照小宜〈三款遊戲玩法說明介面文字稿〉2026-12-08，
+// 規則照遊戲程式實際的算法（阿妍〈三款遊戲實際規則地圖〉2026-12-08）：
+//   ・十三支、大老二：牌型大小、加墩數、花色點數、扣分倍數直接從規則常數算出來（lib/thirteen/hand.ts、score.ts；lib/constants.ts）
+//   ・麻將：台數寫在算分程式裡（lib/mahjong/scoring.ts 的 fans.push、gameLogic.ts），沒有可以引用的表，所以這裡另列一份；
+//     tests/_game-rules.ts 會讀算分程式的原始碼，核對每一種台的台數和這裡一樣、算分程式有的台這裡都有列
+import { CAT, CAT_NAME, CAT_RANK } from "@/lib/thirteen/hand";
+import { SCORING } from "@/lib/thirteen/score";
+import { RANK_VALUE, SUIT_VALUE } from "@/lib/constants";
+
+export type RulesGame = "mahjong" | "thirteen" | "big2";
+/** 分頁順序（小宜稿 §0-1） */
+export const RULES_GAMES: { id: RulesGame; name: string }[] = [
+  { id: "big2", name: "大老二" },
+  { id: "thirteen", name: "十三支" },
+  { id: "mahjong", name: "麻將" },
+];
+
+/** 一列規則：第一行名稱＋數值（靠右），第二行說明 */
+export interface RuleRow { name: string; value?: string; note: string }
+
+// ───────── 麻將 ─────────
+
+/**
+ * 一種台：tai＝台數；code＝算分程式裡的台名（沒給＝和 name 一樣；null＝沒有單一台名，測試另外核對）。
+ * 「每組 1 台」這類的 value 另外寫
+ */
+export interface MjTai extends RuleRow { tai: number; code?: string | null }
+const t = (name: string, tai: number, note: string, extra: Partial<MjTai> = {}): MjTai => ({ name, tai, value: `${tai} 台`, note, ...extra });
+
+export const MJ_MONEY: RuleRow[] = [
+  { name: "每一筆", value: "底＋台數×每台", note: "台數照下面各種台型加起來" },
+  { name: "自摸", note: "另外三家各付一筆" },
+  { name: "放槍", note: "放槍的人付。同一張牌有好幾家胡，每一家都要付" },
+  { name: "流局", note: "牌牆剩 16 張還沒人胡就流局，不用付錢" },
+  { name: "多種算法", note: "同一手牌有好幾種組法時，算台數最高的那一種" },
+];
+
+export const MJ_TAI_GROUPS: { title: string; items: MjTai[]; after?: string }[] = [
+  { title: "莊家和連莊", items: [
+    t("莊家", 1, "莊家胡牌，每一家多付 1 台；閒家自摸或莊家放槍，莊家多付 1 台"),
+    t("連 N 拉 N", 1, "莊家連莊 N 次，莊家那 1 台之外再加「連 N」「拉 N」。例如連 2 拉 2 就是再加 4 台", { value: "各 N 台", code: null }),
+  ], after: "莊家胡牌或流局，莊家繼續做莊，連莊次數加 1；其他情況換下一家做莊。" },
+  { title: "胡牌方式", items: [
+    t("自摸", 1, "自己摸到胡的那張牌"),
+    t("門清", 1, "沒有吃、碰、明槓（只有暗槓也算門清），胡別人打的牌"),
+    t("門清自摸", 3, "門清而且自摸。不再另外算門清、自摸"),
+    t("獨聽", 1, "只聽一種牌，中洞、邊張、單吊都算"),
+    t("全求人", 1, "5 組都是吃、碰、明槓來的，最後胡別人打的牌"),
+    t("海底撈月", 1, "摸到最後一張可以摸的牌，自摸"),
+    t("河底撈魚", 1, "最後一張摸完以後，胡別人打出來的牌"),
+    t("槓上開花", 1, "槓完補牌，補到的牌剛好自摸"),
+    t("搶槓胡", 1, "別人碰了之後加槓的那張，剛好是你要胡的牌"),
+  ] },
+  { title: "牌型", items: [
+    t("平胡", 2, "5 組都是順子，沒有字牌、沒有花牌，聽兩面，胡別人打的牌"),
+    t("碰碰胡", 4, "5 組都是三張一樣的牌或槓"),
+    t("三暗刻", 2, "自己手上湊成 3 組三張一樣的牌（不是碰來的）"),
+    t("四暗刻", 5, "同上，4 組"),
+    t("五暗刻", 8, "同上，5 組"),
+    t("混一色", 4, "萬、筒、條只有其中一種，加上字牌"),
+    t("清一色", 8, "整手只有萬、筒、條其中一種，沒有字牌"),
+    t("字一色", 16, "整手都是字牌"),
+    t("嚦咕嚦咕", 8, "7 個對子＋1 組三張一樣的牌，必須門清"),
+  ], after: "胡別人打的牌時，用那張牌湊成的三張不算暗刻。" },
+  { title: "中發白", items: [
+    t("三元牌", 1, "中、發、白，三張一樣或槓，一組 1 台", { value: "每組 1 台" }),
+    t("小三元", 4, "中、發、白其中兩種各三張，剩下一種當對子"),
+    t("大三元", 8, "中、發、白各三張"),
+  ] },
+  { title: "風牌（東南西北）", items: [
+    t("門風", 1, "開門決定每個人的座位風。湊到自己座位的風牌三張", { code: "風牌" }),
+    t("圈風", 1, "湊到這一圈的風牌三張", { code: "風牌" }),
+    t("門風＝圈風", 2, "座位風和這一圈的風剛好是同一個，那一組算 2 台", { value: "共 2 台", code: null }),
+    t("小四喜", 8, "東南西北其中三種各三張，剩下一種當對子。圈風有三張的話再加 1 台"),
+    t("大四喜", 16, "東南西北各三張"),
+  ] },
+  { title: "花牌", items: [
+    t("正花", 1, "拿到和自己座位對應的花：東＝春、梅，南＝夏、蘭，西＝秋、菊，北＝冬、竹", { value: "每張 1 台", code: null }),
+    t("春夏秋冬", 1, "四張全拿到。正花另外照算"),
+    t("梅蘭菊竹", 1, "四張全拿到。正花另外照算"),
+    t("七搶一", 8, "一家拿到 7 張花，另一家拿到剩下那 1 張，馬上結束。拿 1 張花的那家付錢", { code: null }),
+    t("八仙過海", 8, "8 張花全拿到，馬上結束，另外三家都付"),
+  ] },
+  { title: "開局大牌", items: [
+    t("天胡", 24, "莊家拿到牌就胡"),
+    t("地胡", 8, "閒家還沒打過牌就胡：第一次摸牌自摸，或胡莊家打的牌。在這之前有人吃、碰、槓就不算"),
+    t("MIGI", 8, "第一輪就聽牌並宣告眼牌（還沒有人吃、碰、槓）。宣告後不能換聽的牌，胡了才算", { code: "地聽" }),
+  ] },
+];
+
+export const MJ_NO_DOUBLE: RuleRow[] = [
+  { name: "天胡", note: "不另外算門清、自摸、門清自摸" },
+  { name: "MIGI、嚦咕嚦咕", note: "不另外算門清、門清自摸；自摸只加 1 台" },
+  { name: "MIGI 和地胡", note: "同時成立只算一個 8 台" },
+  { name: "大三元、小三元", note: "不另外算三元牌每組 1 台" },
+  { name: "大四喜、小四喜", note: "不另外算門風、圈風（小四喜的圈風 1 台除外）" },
+  { name: "八仙過海、七搶一", note: "只算 8 台，不加其他牌型" },
+];
+
+// ───────── 十三支（新開的房一律 v5 規則） ─────────
+
+/** 顯示用的牌型名稱：程式的 CAT_NAME「同花順」是非黑桃的同花順 */
+const thName = (cat: number) => (cat === CAT.STRAIGHT_FLUSH ? "同花順（不是黑桃）" : CAT_NAME[cat]);
+const thRank = (cat: number) => CAT_RANK[cat] ?? cat;
+const TH_DESC: Record<number, string> = {
+  [CAT.FIVE_KIND]: "五張點數一樣", [CAT.LUCKY_FOUR]: "鐵支的四張剛好是彩金點數", [CAT.STRAIGHT_FLUSH]: "五張連號而且同花色",
+  [CAT.SPADE_STRAIGHT_FLUSH]: "五張連號的黑桃", [CAT.FOUR_KIND]: "四張點數一樣", [CAT.LUCKY_FULL_HOUSE]: "葫蘆的三張剛好是彩金點數",
+  [CAT.FULL_HOUSE]: "三張一樣＋一對", [CAT.FLUSH_TWO_PAIR]: "五張同花色，裡面有兩對（只有黑桃湊得到）",
+  [CAT.FLUSH_PAIR]: "五張同花色，裡面有一對（只有黑桃湊得到）", [CAT.FLUSH]: "五張同花色", [CAT.STRAIGHT]: "五張連號",
+  [CAT.LUCKY_THREE]: "三條的三張剛好是彩金點數", [CAT.THREE_KIND]: "三張點數一樣", [CAT.HIGH]: "以上都不是，比單張",
+};
+/** 中墩、尾墩的牌型由大到小（照 CAT_RANK，和比牌一樣） */
+export const TH_RANKING: { name: string; desc?: string }[] = Object.values(CAT).slice().sort((a, b) => thRank(b) - thRank(a))
+  .map((cat) => ({ name: thName(cat), desc: TH_DESC[cat] }));
+
+/** 大牌加墩（v5 SCORING.BONUS_V5）：null＝這一墩沒有加墩（畫面顯示 —）。頭墩彩金衝三和衝三一樣，併在衝三那列（小宜稿 §待處理 4） */
+export interface ThBonusRow { name: string; front: number | null; middle: number | null; back: number | null }
+const v5 = SCORING.BONUS_V5;
+const pos = (n: number | undefined) => (n ? n : null);
+export const TH_BONUS_CATS: number[] = [CAT.THREE_KIND, CAT.LUCKY_FULL_HOUSE, CAT.FOUR_KIND, CAT.SPADE_STRAIGHT_FLUSH, CAT.STRAIGHT_FLUSH, CAT.LUCKY_FOUR, CAT.FIVE_KIND];
+export const TH_BONUS: ThBonusRow[] = TH_BONUS_CATS.map((cat) => ({
+  name: cat === CAT.THREE_KIND ? "三條（衝三）" : thName(cat),
+  front: pos(v5.front[cat]), middle: pos(v5.middle[cat]), back: pos(v5.back[cat]),
+}));
+export const TH_EXTRA = {
+  gun: SCORING.GUN_PENALTY,
+  homeRun: SCORING.HOME_RUN_PENALTY_V4,
+  luckyRowMin: SCORING.LUCKY_ROW_MIN,
+  luckyPoint: SCORING.LUCKY_POINT,
+};
+
+// ───────── 大老二 ─────────
+
+const SUIT_NAME: Record<string, string> = { S: "黑桃", H: "紅心", D: "方塊", C: "梅花" };
+/** 點數大到小（照 RANK_VALUE） */
+export const BIG2_RANKS: string[] = Object.entries(RANK_VALUE).sort((a, b) => b[1] - a[1]).map(([r]) => r);
+/** 花色大到小（照 SUIT_VALUE） */
+export const BIG2_SUITS: string[] = Object.entries(SUIT_VALUE).sort((a, b) => b[1] - a[1]).map(([s]) => SUIT_NAME[s]);
+/** 結算（lib/scoring.ts calculateScore）：tests/_game-rules.ts 拿這幾個數字算的結果和 calculateScore 核對 */
+export const BIG2_PENALTY = { perCard: 5, perTwo: 2, at7: 2, at10: 2 };
+/** 扣分：剩 cards 張、其中 twos 張是 2（正數＝扣幾分） */
+export const big2Penalty = (cards: number, twos: number) =>
+  cards * BIG2_PENALTY.perCard * BIG2_PENALTY.perTwo ** twos * (cards >= 7 ? BIG2_PENALTY.at7 : 1) * (cards >= 10 ? BIG2_PENALTY.at10 : 1);
