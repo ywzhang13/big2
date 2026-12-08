@@ -3,8 +3,10 @@
 //   T 十三支：牌型大小、加墩表、打槍／全壘打／彩金數字（照規則常數算出來；另外和阿妍〈三款遊戲實際規則地圖〉的 v5 表逐格核對）
 //   B 大老二：點數、花色大小；結算的倍數用 calculateScore 實算核對（1～13 張 × 0～4 張 2）
 //   P 面板：牌桌打開停在那一款、大廳打開停在第一個；大老二先不顯示（資料留著）；有關閉鈕；GameMenu 大老二沒有這一列
+//   U 外觀改版（小宜〈賭坊暗木金色改版規格〉）：畫面上的規則文字和 6e921dd 一字不差（指紋）；大牌金底、注意紅印章、三墩小牌、橫式兩欄、沒有綠底、底圖 class 預留
 //   C 小宜稿標「待確認」的三處：八仙過海三家都付、一砲多響放槍的人付每一家、彩金每一墩分開算
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -97,6 +99,32 @@ ok((th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []
 // GameMenu：只有看得到的遊戲才有「玩法說明」那一列（大老二牌桌沒有）
 const menuSrc = readFileSync(new URL("../components/gamePrefs/GameMenu.tsx", import.meta.url), "utf8");
 ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.test(menuSrc) && /\{rulesGame && <button[^>]*data-menu-rules/.test(menuSrc), "P GameMenu 的玩法說明列只給看得到的遊戲（大老二沒有）");
+
+// ── U 外觀改版 ──
+// 畫面上的文字（拿掉標籤、空白，以及純裝飾的名次數字和牌圖 data-grp-deco）要和 6e921dd 一字不差。
+// 6e921dd 到這版只有兩處是規格要的樣式差異，已經算進指紋：「⚠️ 注意：」→ 紅印章「注意」；牌型清單名稱後的「：」改成換行
+const bodyText = (h: string) => h.slice(h.indexOf("data-grp-body"))
+  .replace(/<[^>]*data-grp-deco[^>]*>[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, "");
+const finger = (h: string) => { const t = bodyText(h); return `${t.length}:${createHash("sha256").update(t).digest("hex").slice(0, 16)}`; };
+ok(finger(mj) === "1273:9d7f08862ab0017e", `U 麻將文字和 6e921dd 一字不差（${finger(mj)}）`);
+ok(finger(th) === "931:fda0b10b76779408", `U 十三支文字和 6e921dd 一字不差（${finger(th)}）`);
+const vOf = (h: string, name: string) => new RegExp(`data-grp-row="${name}"><dt><b>[^<]*</b><span class="([^"]*)" data-grp-v`).exec(h)?.[1];
+const hiWrong = items.filter((t) => (vOf(mj, t.name)?.split(" ").includes("hi") ?? false) !== (t.tai >= 8)).map((t) => t.name);
+ok(hiWrong.length === 0 && vOf(mj, "天胡") === "v hi" && vOf(mj, "自摸") === "v", `U 麻將 8 台以上金底、其他線框（錯：${hiWrong.join("、") || "無"}）`);
+ok(vOf(th, "全壘打") === "v txt" && vOf(th, "打槍") === "v" && vOf(th, "彩金") === "v", "U 十三支全壘打長文字不加框、打槍和彩金線框");
+const ranks = [...th.matchAll(/<li( class="top")?><span class="n" aria-hidden="true" data-grp-deco="true">(\d+)<\/span><b>([^<]+)<\/b>/g)];
+ok(ranks.length === 16 && ranks.every((m, i) => Number(m[2]) === i + 1 && m[3] === TH_RANKING[i].name && !!m[1] === i < 5), "U 牌型清單 16 列有名次圓，前 5 名金底");
+const warns = [...th.matchAll(/data-grp-warn="true"><i>注意<\/i><span>/g)].length;
+ok(warns === 2 && ![mj, th, lobby].some((h) => h.includes("⚠️")), "U 注意改成紅印章，沒有 ⚠️");
+ok(/data-grp-duns="true">(<div class="d" data-grp-row="[頭中尾]墩"><b>[頭中尾]墩<\/b><span class="c" aria-hidden="true" data-grp-deco="true">(<i><\/i>)+<\/span><span class="v" data-grp-v="true">\d 張<\/span><\/div>){3}<\/div>/.test(th)
+  && (th.match(/<i><\/i>/g) ?? []).length === 13, "U 十三支三墩畫成小牌（3＋5＋5 張），文字照舊");
+ok((th.match(/class="grp-two"/g) ?? []).length === 2 && (th.match(/class="grp-rows one"/g) ?? []).length === 2, "U 左右並排兩處：牌＋發牌｜三墩、大牌加墩｜其他加墩");
+const css = readFileSync(new URL("../components/gameRules/gameRules.css", import.meta.url), "utf8");
+const panelCss = css.slice(0, css.indexOf("/* 大廳左上角的入口 */"));
+ok(!/#20321f|#101c14|#1d2e1c|#142219|#0f2a1a/i.test(panelCss) && panelCss.includes("linear-gradient(160deg, #2A180E, #150B06)") && /\.grp-card::after \{[^}]*inset: 4px; border: 1px solid rgba\(217,178,95,\.28\)/.test(panelCss), "U 面板是暗木漸層＋內框細金線，沒有綠底");
+ok(/@media \(max-height: 500px\) \{[\s\S]*\.grp-rows, \.grp-rank \{ grid-template-columns: 1fr 1fr; \}/.test(panelCss), "U 橫式（高 ≤ 500）規則兩欄");
+const panelSrc = readFileSync(new URL("../components/gameRules/GameRulesPanel.tsx", import.meta.url), "utf8");
+ok(/\.grp-card\.img \{[^}]*rules-bg-wood\.v1\.webp/.test(panelCss) && /const RULES_BG_READY = false;/.test(panelSrc) && !mj.includes("grp-card img"), "U 底圖 class 預留好（素材沒放之前不套用）");
 
 // ── C 小宜標「待確認」的三處，照程式核對 ──
 // C1 八仙過海三家都付：calculateSettlement 把八仙過海當自摸

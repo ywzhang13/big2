@@ -1,15 +1,25 @@
 "use client";
 // 玩法說明面板（老闆 2026-12-08）：三款遊戲左上角選單的「玩法說明」和大廳的入口共用。
-// 文字和排法照小宜〈三款遊戲玩法說明介面文字稿〉；數字照遊戲程式（./rulesData）。外框照共用設定面板（.gpp-*）的配色，樣式前綴 .grp-（./gameRules.css）。
+// 文字照小宜〈三款遊戲玩法說明介面文字稿〉；數字照遊戲程式（./rulesData）。外觀照小宜〈玩法說明面板：賭坊暗木金色改版規格〉（暗木漸層＋雙層金框），樣式前綴 .grp-（./gameRules.css）。
 // 上方分頁（麻將｜十三支，順序跟大廳一樣；大老二先不顯示，見 rulesData RULES_HIDDEN）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/mahjong/MjIcons";
 import {
   BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_RANKING,
-  type RuleRow, type RulesGame,
+  type MjTai, type RuleRow, type RulesGame,
 } from "./rulesData";
 import "./gameRules.css";
+
+/**
+ * 底圖（老闆的暗木雲紋圖，小宜切成四角＋中間木紋，放 public/lobby/rules-bg-*.v1.webp，見 gameRules.css .grp-card.img）。
+ * 素材放好後改成 true；沒放之前維持 CSS 漸層，不會多抓不存在的檔案
+ */
+const RULES_BG_READY = false;
+/** 十三支牌型第 1～5 名（五龍到鐵支）名次用金底（規格 §5） */
+const TH_TOP = 5;
+/** 數值牌：線框＝一般；hi＝金底深字（大牌）；超過 7 個字又有＋×的長文字不加框（規格 §4、§5） */
+const vClass = (v: string, hi: boolean) => `v${hi ? " hi" : ""}${/[＋×]/.test(v) && v.length > 7 ? " txt" : ""}`;
 
 /** 選單裡「玩法說明」那一列的小圖示（打開的書） */
 export function RulesIcon({ size = 16 }: { size?: number }) {
@@ -36,7 +46,7 @@ export function GameRulesCard({ onClose, game }: { onClose: () => void; game?: R
   const [tab, setTab] = useState<RulesGame>(game && rulesShown(game) ? game : RULES_SHOWN[0].id);
   return (
     <div className="grp-mask" onClick={onClose} data-grp={game ?? "lobby"}>
-      <div className="grp-card" role="dialog" aria-modal="true" aria-label="玩法說明" onClick={(e) => e.stopPropagation()} data-grp-tab={tab}>
+      <div className={RULES_BG_READY ? "grp-card img" : "grp-card"} role="dialog" aria-modal="true" aria-label="玩法說明" onClick={(e) => e.stopPropagation()} data-grp-tab={tab}>
         <div className="grp-head">
           <b>玩法說明</b>
           <div className="grp-tabs" role="tablist" aria-label="選擇遊戲">
@@ -60,18 +70,35 @@ export function GameRulesCard({ onClose, game }: { onClose: () => void; game?: R
 const Sec = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="grp-sec"><h3>{title}</h3>{children}</section>
 );
-/** 規則列：第一行名稱（粗體）＋數值（靠右），第二行說明 */
-const Rows = ({ rows }: { rows: RuleRow[] }) => (
-  <dl className="grp-rows">
+/** 規則列（一條一張小牌子）：第一行名稱＋數值牌（靠右），第二行說明。橫式兩欄；one＝放在左右並排裡，固定一欄 */
+function Rows<R extends RuleRow>({ rows, hi, one }: { rows: R[]; hi?: (r: R) => boolean; one?: boolean }) {
+  return (
+    <dl className={one ? "grp-rows one" : "grp-rows"}>
+      {rows.map((r) => (
+        <div key={r.name} className="grp-row" data-grp-row={r.name}>
+          <dt><b>{r.name}</b>{r.value && <span className={vClass(r.value, hi?.(r) ?? false)} data-grp-v>{r.value}</span>}</dt>
+          <dd>{r.note}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+/** 注意：紅色小印章（規格 §11-2，取代 ⚠️） */
+const Note = ({ children }: { children: ReactNode }) => <p className="grp-warn" data-grp-warn><i>注意</i><span>{children}</span></p>;
+/** 橫式左右並排、直式上下排（規格 §11-4） */
+const Two = ({ children }: { children: ReactNode }) => <div className="grp-two">{children}</div>;
+/** 三墩小牌（規格 §11-3）：牌圖只是裝飾，文字「頭墩 3 張」照舊 */
+const Duns = ({ rows }: { rows: { name: string; n: number }[] }) => (
+  <div className="grp-duns" data-grp-duns>
     {rows.map((r) => (
-      <div key={r.name} className="grp-row" data-grp-row={r.name}>
-        <dt><b>{r.name}</b>{r.value && <span className="v">{r.value}</span>}</dt>
-        <dd>{r.note}</dd>
+      <div key={r.name} className="d" data-grp-row={r.name}>
+        <b>{r.name}</b>
+        <span className="c" aria-hidden data-grp-deco>{Array.from({ length: r.n }, (_, i) => <i key={i} />)}</span>
+        <span className="v" data-grp-v>{r.n} 張</span>
       </div>
     ))}
-  </dl>
+  </div>
 );
-const Note = ({ children }: { children: ReactNode }) => <p className="grp-warn" data-grp-warn>⚠️ 注意：{children}</p>;
 const Plain = ({ children }: { children: ReactNode }) => <p className="grp-p">{children}</p>;
 
 // ───────── 大老二 ─────────
@@ -143,12 +170,14 @@ function ThirteenRules() {
     <>
       <Plain>四個人各拿 16 張牌，自己挑 13 張排成頭、中、尾三墩，再和另外三家一墩一墩比大小。</Plain>
       <Sec title="牌和三墩">
+        <Two>
+          <Rows one rows={[
+            { name: "牌", note: "一副牌再多加一組黑桃 2～A，一共 65 張。所以黑桃會出現兩張一模一樣的牌" },
+            { name: "發牌", note: "每人 16 張，挑 13 張來排，剩下 3 張不用、也不會公開" },
+          ]} />
+          <Duns rows={[{ name: "頭墩", n: 3 }, { name: "中墩", n: 5 }, { name: "尾墩", n: 5 }]} />
+        </Two>
         <Rows rows={[
-          { name: "牌", note: "一副牌再多加一組黑桃 2～A，一共 65 張。所以黑桃會出現兩張一模一樣的牌" },
-          { name: "發牌", note: "每人 16 張，挑 13 張來排，剩下 3 張不用、也不會公開" },
-          { name: "頭墩", value: "3 張", note: "" },
-          { name: "中墩", value: "5 張", note: "" },
-          { name: "尾墩", value: "5 張", note: "" },
           { name: "排法", note: "尾墩要大於或等於中墩，中墩要大於或等於頭墩。不合規定的排法送不出去" },
           { name: "時間到", note: "還沒送出的話，系統會幫你排好" },
           { name: "彩金牌", note: "發完牌剩下的那一張，開局就翻開。它的點數就是這一局的「彩金點數」" },
@@ -165,7 +194,11 @@ function ThirteenRules() {
       <Sec title="牌型大小（由大到小）">
         <Plain>適用中墩和尾墩。</Plain>
         <ol className="grp-rank" data-grp-th-rank>
-          {TH_RANKING.map((r) => <li key={r.name}><b>{r.name}</b>{r.desc && `：${r.desc}`}</li>)}
+          {TH_RANKING.map((r, i) => (
+            <li key={r.name} className={i < TH_TOP ? "top" : undefined}>
+              <span className="n" aria-hidden data-grp-deco>{i + 1}</span><b>{r.name}</b>{r.desc && <span>{r.desc}</span>}
+            </li>
+          ))}
         </ol>
         <Note>不是黑桃的同花順，比黑桃同花順大。</Note>
         <Plain>頭墩只有 3 張，只算三條、一對、烏龍。三張的順子和同花不算牌型。</Plain>
@@ -173,21 +206,27 @@ function ThirteenRules() {
       <Sec title="怎麼算輸贏">
         <Plain>四家兩兩互比，頭墩比頭墩、中墩比中墩、尾墩比尾墩。</Plain>
         <Note>用一般牌型贏一墩不得分。要靠下面的大牌、打槍、全壘打、彩金才會加墩。</Note>
-        <Plain><b>大牌加墩</b>：用下面的牌型贏了那一墩，輸的那一家付你這麼多墩；贏幾家就收幾次。</Plain>
-        <table className="grp-bonus" data-grp-th-bonus>
-          <thead><tr><th>牌型</th><td>頭墩</td><td>中墩</td><td>尾墩</td></tr></thead>
-          <tbody>
-            {TH_BONUS.map((r) => (
-              <tr key={r.name}><th>{r.name}</th><td>{bonusText(r.front)}</td><td>{bonusText(r.middle)}</td><td>{bonusText(r.back)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        <Plain><b>其他加墩</b></Plain>
-        <Rows rows={[
-          { name: "打槍", value: `＋${TH_EXTRA.gun} 墩`, note: `對某一家三墩都沒輸，而且至少贏一墩，他多付你 ${TH_EXTRA.gun} 墩` },
-          { name: "全壘打", value: `每家再 ＋${TH_EXTRA.homeRun} 墩`, note: `三家都被你打槍，三家各再多付 ${TH_EXTRA.homeRun} 墩（打槍的 ${TH_EXTRA.gun} 墩照算）` },
-          { name: "彩金", value: `每家 ＋${TH_EXTRA.luckyPoint} 墩`, note: `任何一墩擺了 ${TH_EXTRA.luckyRowMin} 張以上彩金點數的牌，不管那一墩輸贏，另外三家各付你 ${TH_EXTRA.luckyPoint} 墩；每一墩分開算，兩墩都擺到就收 2 次` },
-        ]} />
+        <Two>
+          <div>
+            <Plain><b>大牌加墩</b>：用下面的牌型贏了那一墩，輸的那一家付你這麼多墩；贏幾家就收幾次。</Plain>
+            <table className="grp-bonus" data-grp-th-bonus>
+              <thead><tr><th>牌型</th><td>頭墩</td><td>中墩</td><td>尾墩</td></tr></thead>
+              <tbody>
+                {TH_BONUS.map((r) => (
+                  <tr key={r.name}><th>{r.name}</th>{[r.front, r.middle, r.back].map((n, i) => <td key={i} className={n === null ? "no" : undefined}>{bonusText(n)}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <Plain><b>其他加墩</b></Plain>
+            <Rows one rows={[
+              { name: "打槍", value: `＋${TH_EXTRA.gun} 墩`, note: `對某一家三墩都沒輸，而且至少贏一墩，他多付你 ${TH_EXTRA.gun} 墩` },
+              { name: "全壘打", value: `每家再 ＋${TH_EXTRA.homeRun} 墩`, note: `三家都被你打槍，三家各再多付 ${TH_EXTRA.homeRun} 墩（打槍的 ${TH_EXTRA.gun} 墩照算）` },
+              { name: "彩金", value: `每家 ＋${TH_EXTRA.luckyPoint} 墩`, note: `任何一墩擺了 ${TH_EXTRA.luckyRowMin} 張以上彩金點數的牌，不管那一墩輸贏，另外三家各付你 ${TH_EXTRA.luckyPoint} 墩；每一墩分開算，兩墩都擺到就收 2 次` },
+            ]} />
+          </div>
+        </Two>
         <Plain>這一局的輸贏＝加起來的墩數 × 底分。</Plain>
       </Sec>
     </>
@@ -203,7 +242,7 @@ function MahjongRules() {
       <Sec title="怎麼算錢"><Rows rows={MJ_MONEY} /></Sec>
       {MJ_TAI_GROUPS.map((g) => (
         <Sec key={g.title} title={g.title}>
-          <Rows rows={g.items} />
+          <Rows rows={g.items} hi={(t: MjTai) => t.tai >= 8} />
           {g.after && <Plain>{g.after}</Plain>}
         </Sec>
       ))}
