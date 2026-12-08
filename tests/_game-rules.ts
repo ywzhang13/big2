@@ -4,6 +4,7 @@
 //   B 大老二：點數、花色大小；結算的倍數用 calculateScore 實算核對（1～13 張 × 0～4 張 2）
 //   P 面板：牌桌打開停在那一款、大廳打開停在第一個；大老二先不顯示（資料留著）；有關閉鈕；GameMenu 大老二沒有這一列
 //   U 外觀改版（小宜〈賭坊暗木金色改版規格〉）：畫面上的規則文字和 6e921dd 一字不差（指紋）；大牌金底、注意紅印章、三墩小牌、橫式兩欄、沒有綠底、老闆底圖九宮格；麻將不寫「門風＝圈風」
+//   L 遊戲大廳入口：麻將、十三支的大廳首頁左上角有「玩法說明」，打開停在那一款；大老二大廳、建立／加入／等人畫面沒有
 //   C 小宜稿標「待確認」的三處：八仙過海三家都付、一砲多響放槍的人付每一家、彩金每一墩分開算
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -95,6 +96,20 @@ ok((th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []
 // GameMenu：只有看得到的遊戲才有「玩法說明」那一列（大老二牌桌沒有）
 const menuSrc = readFileSync(new URL("../components/gamePrefs/GameMenu.tsx", import.meta.url), "utf8");
 ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.test(menuSrc) && /\{rulesGame && <button[^>]*data-menu-rules/.test(menuSrc), "P GameMenu 的玩法說明列只給看得到的遊戲（大老二沒有）");
+
+// ── L 遊戲大廳入口 ──
+const { default: LobbyStage } = await import("../components/lobby/LobbyStage");
+const stage = (game: "mahjong" | "thirteen" | "big2", shade?: "game" | "task") => renderToStaticMarkup(createElement(LobbyStage, { game, ...(shade ? { shade } : {}) }));
+const entry = (h: string) => [...h.matchAll(/<button type="button" class="grp-entry" aria-label="玩法說明" data-lobby-rules="(\w+)">/g)].map((m) => m[1]).join();
+const sMj = stage("mahjong"), sTh = stage("thirteen"), sB2 = stage("big2");
+ok(entry(sMj) === "mahjong" && entry(sTh) === "thirteen" && sMj.includes("<span>玩法說明</span>"), "L 麻將、十三支大廳首頁各有一個玩法說明入口（和總大廳同一個 .grp-entry 書本按鈕）");
+ok(entry(sB2) === "" && !sB2.includes("grp-entry"), "L 大老二大廳沒有玩法說明入口（大老二還藏著）");
+ok((["mahjong", "thirteen", "big2"] as const).every((g) => !stage(g, "task").includes("grp-entry")), "L 建立／加入／等人畫面（shade=task）不放入口");
+const entrySrc = readFileSync(new URL("../components/gameRules/LobbyRulesEntry.tsx", import.meta.url), "utf8");
+ok(/if \(!rulesShown\(game\)\) return null;/.test(entrySrc) && /<GameRulesPanel open=\{open\} onClose=\{\(\) => setOpen\(false\)\} game=\{game\} \/>/.test(entrySrc), "L 入口打開的面板帶這一款的 game");
+const lMj = renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, game: "mahjong" }));
+const lTh = renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, game: "thirteen" }));
+ok(tabOn(lMj, "mahjong") && !tabOn(lMj, "thirteen") && tabOn(lTh, "thirteen") && !tabOn(lTh, "mahjong"), "L 麻將大廳打開停在麻將、十三支大廳打開停在十三支");
 
 // ── U 外觀改版 ──
 // 畫面上的文字（拿掉標籤、空白，以及純裝飾的名次數字和牌圖 data-grp-deco）要和 6e921dd 一字不差。
