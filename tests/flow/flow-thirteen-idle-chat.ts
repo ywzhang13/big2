@@ -334,11 +334,18 @@ const mc = await newMatch(PIDS, 4);
 {
   const SUPA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations");
   const md5 = async () => (await db.query<{ proname: string; h: string }>(`select proname, md5(prosrc) h from pg_proc where proname in ('mj_chat_lock_room','mj_chat_append','mj_chat_post') order by 1`)).rows.map((r) => [r.proname, r.h]);
+  // 2026-12-09 起 setupThirteenDb 也套了撿紅點（又改寫了聊天函式）：照新到舊的順序回滾，再照舊到新的順序套回去
   const now = await md5();
+  await db.exec(readFileSync(path.join(SUPA, "20261209_pickred_rooms_rollback.sql"), "utf8"));
+  const mid = await md5();
   await db.exec(readFileSync(path.join(SUPA, "20261117_thirteen_chat_rollback.sql"), "utf8"));
   const back = await md5();
   await db.exec(readFileSync(path.join(SUPA, "20261117_thirteen_chat.sql"), "utf8"));
+  const midAgain = await md5();
+  await db.exec(readFileSync(path.join(SUPA, "20261209_pickred_rooms.sql"), "utf8"));
   const again = await md5();
+  eq([JSON.stringify(midAgain) === JSON.stringify(mid), JSON.stringify(mid) !== JSON.stringify(now)], [true, true],
+    "B0 撿紅點回滾後聊天函式回到 20261117 的版本，重套 20261117 一字不差");
   // 正式庫 2026-11-17 唯讀查詢的雜湊（＝20261113 原文）
   const PROD = [["mj_chat_append", "c1e83e2a3dc3e69af1268549c9625a59"], ["mj_chat_lock_room", "f6d20773e4132af869acb190d514a3d5"], ["mj_chat_post", "b1d8cf1aa47c8c489e75879e40117f04"]];
   eq([back, now[2], JSON.stringify(again) === JSON.stringify(now), now[0][1] !== PROD[0][1], now[1][1] !== PROD[1][1]], [PROD, PROD[2], true, true, true],

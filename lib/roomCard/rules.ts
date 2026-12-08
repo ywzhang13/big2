@@ -2,12 +2,13 @@
 //   ・每人各扣、開局就扣，每次扣 1 張；餘額可以是負數、沒有下限
 //   ・麻將：每一把開局扣；連莊那把（roundInfo.dealerConsecutive > 0）不扣。四圈沒連莊＝每人 16 張
 //   ・十三支：奇數局（第 1、3、5…局）開局扣、偶數局不扣。8 局每人 4 張
+//   ・撿紅點：每一局正式開打（重洗確認都過、第一張出牌前）每人扣 1 張；重洗不算局、不扣（老闆 2026-12-08）。1 輪 4 局＝每人 4 張
 //   ・大老二：不扣（這裡沒有大老二的規則，大老二的路由也沒有呼叫扣卡）
 //   ・老闆帳號（OWNER_USER_ID）不扣；遊客不扣（資料庫函式 room_card_charge 用 auth.users 排除）
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
 import { isOwner } from "@/lib/mahjong/zimoFx/rules";
 
-export type CardGame = "mahjong" | "thirteen";
+export type CardGame = "mahjong" | "thirteen" | "pickred";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 要扣卡的帳號：LINE 帳號 id（uuid），去掉老闆、重複的；沒綁帳號的舊座位略過 */
@@ -26,6 +27,9 @@ export function mahjongChargeHand(s: Pick<MahjongGameState, "roundInfo" | "hands
 
 /** 十三支：第 handNo 局（從 1 開始）開局要不要扣。奇數局扣 */
 export const thirteenChargesHand = (handNo: number) => Number.isInteger(handNo) && handNo >= 1 && handNo % 2 === 1;
+
+/** 撿紅點：第 handNo 局（從 1 開始）開打要不要扣。每局都扣 */
+export const pickredChargesHand = (handNo: number) => Number.isInteger(handNo) && handNo >= 1;
 
 /** 後台寫入的張數：1～100000 的整數 */
 export const isCardCount = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 100000;

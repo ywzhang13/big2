@@ -10,9 +10,6 @@
 //   H8 六位小數秒：同一毫秒內不同微秒、同一時間不同 id 的場次，每頁 1 筆翻到底和一次拿全部一樣，不漏不重複
 import { setupThirteenDb, setTotalHands } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { POST as thCreate } from "../../app/api/thirteen/create/route";
 import { POST as thJoin } from "../../app/api/thirteen/join/route";
 import { POST as thStart } from "../support/thirteen-start-all"; // 開始＝房主發起＋其他三家照各自登入同意（2026-11-20 起四家同意才發牌；確認本身見 flow-thirteen-start-confirm）
@@ -30,7 +27,7 @@ function eq(a: unknown, e: unknown, msg: string) {
   results.push(`${ok ? "✅" : "❌"} ${msg}${ok ? "" : `\n   預期=${JSON.stringify(e)}\n   實際=${JSON.stringify(a)}`}`);
 }
 const db = await setupThirteenDb();
-await db.exec(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261120_match_history.sql"), "utf8"));
+// 20261120_match_history.sql 從 2026-12-09 起由 setupThirteenDb 套（撿紅點改寫 my_matches 要先有原版）
 clock.now = () => Date.parse("2026-11-20T12:00:00Z");
 const U: Record<string, string> = { a: "00000000-0000-4000-8000-0000000000a1", b: "00000000-0000-4000-8000-0000000000b2", c: "00000000-0000-4000-8000-0000000000c3",
   d: "00000000-0000-4000-8000-0000000000d4", e: "00000000-0000-4000-8000-0000000000e5" };
@@ -105,7 +102,7 @@ eq([aTh.items.length, aTh.items[0]?.game, aTh.items[0]?.roomCode, aTh.items[0]?.
     if (t.mahjong + t.thirteen + t.big2 !== t.all) out.push(`${k} 加總不對 ${JSON.stringify(t)}`);
     if (t.big2 !== 0) out.push(`${k} 大老二不是 0`);
   }
-  eq([out, aAll.counts], [[], { all: 3, big2: 0, mahjong: 2, thirteen: 1 }], "H3 四個頁籤：麻將＋十三支＋大老二＝全部（a、b、e 都對）；大老二一律 0；頁籤只回那一款；counts 每頁都一樣");
+  eq([out, aAll.counts], [[], { all: 3, big2: 0, mahjong: 2, pickred: 0, thirteen: 1 }], "H3 四個頁籤：麻將＋十三支＋大老二＝全部（a、b、e 都對）；大老二一律 0；頁籤只回那一款；counts 每頁都一樣");
 }
 // H4
 {

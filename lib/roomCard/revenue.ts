@@ -11,7 +11,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** epoch 毫秒 → 台北日期 YYYY-MM-DD */
 export const taipeiDate = (ms: number) => new Date(ms + TPE_OFFSET_MS).toISOString().slice(0, 10);
 
-export interface RevenueTotals { topup: number; reclaim: number; used: { mahjong: number; thirteen: number; total: number } }
+export interface RevenueTotals { topup: number; reclaim: number; used: { mahjong: number; thirteen: number; pickred: number; total: number } }
 export interface RevenueDayOut extends RevenueTotals { date: string }
 export interface Revenue {
   serverNow: number;
@@ -21,8 +21,8 @@ export interface Revenue {
 }
 
 const totals = (rows: RevenueDay[]): RevenueTotals => {
-  const t = { topup: 0, reclaim: 0, used: { mahjong: 0, thirteen: 0, total: 0 } };
-  for (const r of rows) { t.topup += r.topup; t.reclaim += r.reclaim; t.used.mahjong += r.mahjong; t.used.thirteen += r.thirteen; t.used.total += r.charge; }
+  const t = { topup: 0, reclaim: 0, used: { mahjong: 0, thirteen: 0, pickred: 0, total: 0 } };
+  for (const r of rows) { t.topup += r.topup; t.reclaim += r.reclaim; t.used.mahjong += r.mahjong; t.used.thirteen += r.thirteen; t.used.pickred += r.pickred ?? 0; t.used.total += r.charge; }
   return t;
 };
 

@@ -44,7 +44,7 @@ await topup(DONATE_DEBT_ACTOR, U.a, 5, opId());                                 
 await reclaim(DONATE_DEBT_ACTOR, U.b, 7, opId());
 await cards.query(`insert into room_card_ledger (user_id, kind, delta, balance_after, actor, created_at) values ($1, 'topup', 9, 9, 'test', $2)`, [U.boss, new Date(T("2026-12-02T09:30:00")).toISOString()]);
 await cards.query(`insert into room_card_ledger (user_id, kind, delta, balance_after, actor, game, room_id, room_code, hand_no, created_at) values ($1, 'charge', -1, 8, 'system', 'mahjong', 'room-9', '9999', 1, $2)`, [U.boss, new Date(T("2026-12-02T09:40:00")).toISOString()]);
-const used = (m: number, t: number) => ({ mahjong: m, thirteen: t, total: m + t });
+const used = (m: number, t: number) => ({ mahjong: m, thirteen: t, pickred: 0, total: m + t }); // 撿紅點（2026-12-09）這份資料都沒有，固定 0
 const tot = (topupN: number, reclaimN: number, m: number, t: number) => ({ topup: topupN, reclaim: reclaimN, used: used(m, t) });
 /** 拿掉 from，只比張數 */
 const strip = ({ topup, reclaim, used: u }: { topup: number; reclaim: number; used: object }) => ({ topup, reclaim, used: u });

@@ -9,7 +9,8 @@ import { SUPABASE_SETUP } from "./pg-mj";
 
 const SUPA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase");
 
-export async function setupThirteenDb(): Promise<PGlite> {
+/** opts.pickred=false：不套 20261209_pickred_rooms（測撿紅點 migration 本身要拿「套之前」的版本比對） */
+export async function setupThirteenDb(opts: { pickred?: boolean } = {}): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(SUPABASE_SETUP); // Supabase 的角色、auth.users、storage（和聊天、偏好設定的測試同一份）
   await db.exec(`alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;`);
@@ -20,7 +21,10 @@ export async function setupThirteenDb(): Promise<PGlite> {
     "migrations/20261113_mahjong_chat_history.sql", "migrations/20261116_thirteen_rooms.sql", "migrations/20261117_thirteen_chat.sql",
     "migrations/20261118_thirteen_records.sql", "migrations/20261118_thirteen_lobby.sql",
     "migrations/20261119_thirteen_base_score.sql", "migrations/20261119_thirteen_lobby_rename.sql",
-    "migrations/20261202_thirteen_lobby_kick.sql"]) {
+    "migrations/20261202_thirteen_lobby_kick.sql",
+    // 撿紅點（2026-12-09）：改寫了 close_room_with_record 和聊天兩個函式，十三支所有流程測試都跑在改寫後的版本上（證明沒有弄壞十三支）；
+    // my_matches 也被改寫，所以先套原版 20261120_match_history
+    "migrations/20261120_match_history.sql", ...(opts.pickred === false ? [] : ["migrations/20261209_pickred_rooms.sql"])]) {
     await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
   }
   const base = "http://thirteen-flow.test";
