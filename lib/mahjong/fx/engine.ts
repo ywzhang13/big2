@@ -41,7 +41,7 @@ const IMG = {
 } as const;
 type ImgKey = keyof typeof IMG;
 // 圖檔的高寬比（畫的時候照比例，不拉變形）
-const SLIPPER_TOP_AR = 384 / 172, SLIPPER_SOLE_AR = 1280 / 690, SLIPPER_PRINT_AR = 1024 / 683, STAR_AR = 121 / 128;
+const SLIPPER_TOP_AR = 384 / 172, SLIPPER_SOLE_AR = 1280 / 690, STAR_AR = 121 / 128;
 /** 圖的高寬比，從預載好的圖讀（換圖不用改程式） */
 const arOf = (k: ImgKey, fallback: number) => { const i = MASTER[k]?.[0]; return i && i.naturalWidth ? i.naturalHeight / i.naturalWidth : fallback; };
 /** 飛拖鞋打中名牌時繞圈的星星數 */
@@ -1163,6 +1163,12 @@ export const SLAP_STICK = 800, SLAP_SLIDE = 1300;
 export const SLIPPER_HITSTOP = 100, SLIDE_DRIFT = 30, SLIDE_TILT = 8, BUZZ_MS = 30, EDGE_FLASH_MS = 260;
 /** 鞋印只留拍到原位的一個（老闆 12-08）：PRINT_OP 濃淡；PRINT_TAIL：滑完後再留多久淡完 */
 const PRINT_OP = 0.6, PRINT_TAIL = 200;
+/** 圖上看得到的部分（透明度 > 8 的範圍，PIL 量 slipper-sole.webp 690×1280、slipper-print.webp 683×1024）：
+ *  寬、高佔整張圖的比例，和看得到部分的中心相對圖中心偏多少（佔整張圖的比例） */
+export const SOLE_BOX = { w: 615 / 690, h: 1278 / 1280 };
+export const PRINT_BOX = { w: 399 / 683, h: 927 / 1024, dx: (333.5 - 341.5) / 683, dy: (517.5 - 512) / 1024 };
+/** 鞋印看得到的部分＝鞋底看得到部分的幾成（老闆 12-08：盡量跟拖鞋一樣大、不要超出去）；寬高分開算，鞋印圖比較瘦，寬度會稍微拉寬 */
+export const PRINT_FIT = { w: 0.96, h: 0.97 };
 /** 鞋印歪的角度分三段（小、中、大），每段裡再隨機；三段用洗過的一輪抽，所以連續 5 次一定三段都有 */
 const TILT_BANDS: [number, number][] = [[5, 10], [16, 22], [28, 35]]; // 段和段之間至少差 6 度，才看得出不同
 const tiltState = { bag: [] as number[], sides: [] as number[] };
@@ -1208,8 +1214,11 @@ async function slipper(c: Ctx) {
       const e = Math.min(1, Math.max(0, (t - t1) / SLAP_SLIDE)) ** 2;
       return { x: C.x + side * z(SLIDE_DRIFT) * e, y: C.y + (yEnd - C.y) * e, r: tilt + side * SLIDE_TILT * e };
     };
-    // 鞋印：拍到的位置一個（被鞋底蓋著），鞋底開始滑才露出來、開始淡，滑完後 PRINT_TAIL 內淡完；放在鞋底下面
-    const ph = sh * 0.96, pw = ph / SLIPPER_PRINT_AR, pk = T(C.x, C.y, 1, tilt, pw, ph);
+    // 鞋印：拍到的位置一個（被鞋底蓋著），鞋底開始滑才露出來、開始淡，滑完後 PRINT_TAIL 內淡完；放在鞋底下面。
+    // 大小：看得到的部分＝鞋底看得到部分的 PRINT_FIT；中心、角度對齊鞋底（圖裡的偏移照角度轉過去扣掉）
+    const pw = (sw * SOLE_BOX.w * PRINT_FIT.w) / PRINT_BOX.w, ph = (sh * SOLE_BOX.h * PRINT_FIT.h) / PRINT_BOX.h;
+    const rad = (tilt * Math.PI) / 180, ox = PRINT_BOX.dx * pw, oy = PRINT_BOX.dy * ph;
+    const pk = T(C.x - (ox * Math.cos(rad) - oy * Math.sin(rad)), C.y - (ox * Math.sin(rad) + oy * Math.cos(rad)), 1, tilt, pw, ph);
     const pr = mk(run, "slipperPrint", pw, ph);
     anim(run, pr, [
       { transform: pk, opacity: PRINT_OP }, { transform: pk, opacity: PRINT_OP, offset: t1 / (total + PRINT_TAIL) }, { transform: pk, opacity: 0 },

@@ -188,9 +188,16 @@ for (const [from, name] of [[1, "右家丟"], [2, "對家丟"], [3, "左家丟"]
   // 鞋印 1 個：原位
   const prs = shown.filter((s) => s.k === "slipperPrint");
   ok(prs.length === 1 && pr.t - hit < 30 && pr.above.includes("slipperSole"), `S2 ${name}：整段只有 1 個鞋印，在拍到那一刻放在鞋底下面`);
-  const p0 = xy(pf[0]), pw = parseFloat(pr.w!), ph = parseFloat(pr.h!);
-  ok(pf.every((k) => { const q = xy(k); return Math.abs(q.x + pw / 2 - C.x) < 1 && Math.abs(q.y + ph / 2 - C.y) < 1; }) && Math.abs(p0.x + pw / 2 - C.x) < 1 && Number(pf[0].opacity) >= 0.5 && Number(pf[0].opacity) <= 0.7,
-    `S2 ${name}：鞋印一直在拍下的原位、不跟著滑、淡淡的（${pf[0].opacity}）`);
+  // 鞋印大小（老闆 12-08：盡量跟拖鞋一樣大、不超出去）：用圖上看得到的部分比（PIL 量的透明度 > 8 範圍，這裡自己寫一份，不拿引擎的常數）
+  const pw = parseFloat(pr.w!), ph = parseFloat(pr.h!);
+  const soleVis = { w: sw * 615 / 690, h: sh * 1278 / 1280 }, prVis = { w: pw * 399 / 683, h: ph * 927 / 1024 };
+  const rw = prVis.w / soleVis.w, rh = prVis.h / soleVis.h;
+  ok(rw >= 0.9 && rw <= 1 && rh >= 0.9 && rh <= 1, `S2 ${name}：鞋印看得到的部分 ${prVis.w.toFixed(0)}×${prVis.h.toFixed(0)}px＝鞋底 ${soleVis.w.toFixed(0)}×${soleVis.h.toFixed(0)}px 的 ${(rw * 100).toFixed(0)}%×${(rh * 100).toFixed(0)}%（90～100%）`);
+  // 看得到部分的中心＝圖中心＋照角度轉過去的偏移（圖裡往左 8、往下 5.5 px／683×1024）
+  const rad = tilt * Math.PI / 180, ox = (333.5 - 341.5) / 683 * pw, oy = (517.5 - 512) / 1024 * ph;
+  const vc = (k: Keyframe) => { const q = xy(k); return { x: q.x + pw / 2 + ox * Math.cos(rad) - oy * Math.sin(rad), y: q.y + ph / 2 + ox * Math.sin(rad) + oy * Math.cos(rad) }; };
+  ok(pf.every((k) => { const q = vc(k); return Math.abs(q.x - C.x) < 0.5 && Math.abs(q.y - C.y) < 0.5; }) && Number(pf[0].opacity) >= 0.5 && Number(pf[0].opacity) <= 0.7,
+    `S2 ${name}：鞋印看得到部分的中心一直在拍下的原位（和鞋底中心對齊）、不跟著滑、淡淡的（${pf[0].opacity}）`);
   const pdur = Number(pr.opts[0].duration), fadeFrom = Number(pf[1]?.offset) * pdur;
   ok(Math.abs(fadeFrom - t1) < 1 && pdur - total >= 100 && pdur - total <= 400 && lastOp(pr) === 0, `S2 ${name}：鞋印到鞋底開始滑（${Math.round(fadeFrom)}ms）才開始淡，滑完 ${pdur - total}ms 內淡完`);
   const fl = shown.find((s) => s.k === "edgeFlash");
