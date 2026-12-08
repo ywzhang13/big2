@@ -1,0 +1,199 @@
+"use client";
+// 撿紅點牌桌（小宜設計稿第二版 §2）：名牌、得分區、中央看板＋牌堆、散落的海底、自己的手牌。
+// 所有看得到牌面的牌（手牌、海底、飛行中的牌）畫在同一層、用牌的 id 當 key；位置改了就從舊位置補動畫過去（motion 指定秒數和緩動），
+// 所以「出牌 → 配對 → 收進得分區」只要一步一步改 disp。
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import type { Card } from "@/lib/pickred";
+import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
+import type { Card as ThCard } from "@/lib/thirteen";
+import type { Disp } from "./disp";
+import { GEO, handPose, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
+import { SEAT_NAMES } from "./previewGame";
+
+export const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
+export const EASE_BOUNCE = "cubic-bezier(.34,1.56,.64,1)";
+export const EASE_IO = "ease-in-out";
+
+/** 下一次畫面更新的動畫：dur 毫秒；spawn＝新出現的牌從哪裡飛來（有給就蓋過原本的位置）；delay＝個別延遲（發牌一張一張發） */
+export interface Motion { dur: number; ease: string; spawn?: Record<string, Pose>; delay?: Record<string, number> }
+
+const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
+const BW = 60, BH = 84;
+export const cardTransform = (p: Pose, sx = p.w / BW) => `translate(${p.x - BW / 2}px, ${p.y - BH / 2}px) rotate(${p.a}deg) scale(${sx}, ${p.h / BH})`;
+const lerp = (a: Pose, b: Pose): Pose => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: (a.a + b.a) / 2, w: (a.w + b.w) / 2, h: (a.h + b.h) / 2, up: b.up });
+const same = (a: Pose, b: Pose) => Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.a - b.a) < .5 && Math.abs(a.w - b.w) < .5 && Math.abs(a.h - b.h) < .5 && a.up === b.up;
+const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+interface CardItem { key: string; card: Card | null; pose: Pose; z: number; cls: string; onTap?: () => void }
+
+export interface TableProps {
+  disp: Disp;
+  orient: Orient;
+  motion: Motion;
+  totals: number[];
+  info: string;
+  note: string | null;
+  pops: Record<number, { gain: number; key: number }>; // 看板跳分（座位 → +幾分）
+  tongsha: number | null;                              // 通殺那家（看板數字變紅金）
+  pileFx: { kind: "shuffle" | "cut"; key: number } | null;
+  onHand: (c: Card) => void;
+  onSea: (c: Card) => void;
+  onMenu: () => void;
+  children?: ReactNode;
+}
+
+export default function PrTable(p: TableProps) {
+  const { disp: d, orient: o } = p;
+  const g = GEO[o];
+  const spot = (seat: number) => spotOf(seat as 0 | 1 | 2 | 3, d.me);
+
+  // ── 有牌面的牌：手牌、海底、飛行中、莊家的底牌 ──
+  const items: CardItem[] = [];
+  d.hand.forEach((c, i) => {
+    const lifted = d.lift === c.id;
+    items.push({ key: c.id, card: c, pose: handPose(o, i, d.hand.length, lifted ? 14 : 0), z: lifted ? 26 : 20,
+      cls: lifted ? "is-gold" : d.handDim ? "is-dim" : "", onTap: d.handTap ? () => p.onHand(c) : undefined });
+  });
+  d.sea.forEach((c, i) => {
+    if (!c) return;
+    const cand = d.cand?.includes(c.id);
+    items.push({ key: c.id, card: c, pose: seaPose(o, i), z: 10 + (i >= 26 ? 1 : 0), cls: d.cand ? (cand ? "is-cand" : "is-dim") : "", onTap: cand ? () => p.onSea(c) : undefined });
+  });
+  for (const [key, f] of Object.entries(d.floats)) {
+    items.push({ key, card: f.card, pose: f.at(o), z: f.z, cls: [f.gold ? "is-gold" : "", f.flash ? "is-flash" : ""].join(" ") });
+  }
+  if (d.cutTip && !d.floats[d.cutTip.id]) items.push({ key: d.cutTip.id, card: d.cutTip, pose: tipPose(o), z: 5, cls: "" });
+
+  // ── 位置變了就補動畫（FLIP：先畫在新位置，再從舊位置動回來） ──
+  const els = useRef(new Map<string, HTMLDivElement>());
+  const prev = useRef(new Map<string, Pose>());
+  const lastOrient = useRef(o);
+  const lastMotion = useRef<Motion | null>(null);
+  useLayoutEffect(() => {
+    // 同一個 motion 只播一次（其他原因重畫時不重播，例如橫幅、視窗開關）
+    const m = p.motion, fresh = m !== lastMotion.current, rm = reduced(), turned = lastOrient.current !== o;
+    lastMotion.current = m;
+    lastOrient.current = o;
+    const next = new Map<string, Pose>();
+    for (const it of items) {
+      next.set(it.key, it.pose);
+      const el = els.current.get(it.key);
+      if (!el) continue;
+      const from = m.spawn?.[it.key] ?? prev.current.get(it.key);
+      if (!fresh || !from || turned || m.dur <= 0 || same(from, it.pose)) continue;
+      el.getAnimations().forEach((a) => a.cancel());
+      const delay = m.delay?.[it.key] ?? 0;
+      if (rm) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay, fill: "backwards" }); continue; }
+      const flip = from.up !== it.pose.up;
+      const frames: Keyframe[] = flip
+        ? [{ transform: cardTransform(from), offset: 0 }, { transform: cardTransform(lerp(from, it.pose), 0.001), offset: 0.5 }, { transform: cardTransform(it.pose), offset: 1 }]
+        : [{ transform: cardTransform(from) }, { transform: cardTransform(it.pose) }];
+      el.animate(frames, { duration: m.dur, easing: flip ? EASE_IO : m.ease, delay, fill: "backwards" });
+      if (flip) {
+        const back = el.querySelector<HTMLElement>(".pr-back");
+        const a = from.up ? 0 : 1, b = it.pose.up ? 0 : 1;
+        back?.animate([{ opacity: a, offset: 0 }, { opacity: a, offset: 0.5 }, { opacity: b, offset: 0.5 }, { opacity: b, offset: 1 }], { duration: m.dur, delay, fill: "backwards" });
+      }
+    }
+    prev.current = next;
+  });
+
+  // ── 牌堆洗牌、切牌 ──
+  const pileA = useRef<HTMLDivElement>(null), pileB = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!p.pileFx || reduced()) return;
+    const A = pileA.current, B = pileB.current;
+    if (!A || !B) return;
+    if (p.pileFx.kind === "shuffle") {
+      // 分成左右兩疊、各往外 28px 傾斜 ±6° 再合起來，做 3 次（0.3 × 3，平順）
+      const k = (s: number): Keyframe[] => [{ transform: "none" }, { transform: `translateX(${28 * s}px) rotate(${6 * s}deg)` }, { transform: "none" }];
+      A.animate(k(-1), { duration: 300, iterations: 3, easing: EASE_IO });
+      B.animate(k(1), { duration: 300, iterations: 3, easing: EASE_IO });
+    } else {
+      // 切牌：上半疊抬起來移到旁邊，下半疊疊上去（0.5，快出）
+      A.animate([{ transform: "none", zIndex: 2 }, { transform: "translate(0,-16px)", offset: .3, zIndex: 2 }, { transform: "translate(46px,-8px)", offset: .65, zIndex: 0 }, { transform: "none", zIndex: 0 }], { duration: 500, easing: EASE_OUT });
+      B.animate([{ transform: "none", zIndex: 1 }, { transform: "translate(-10px,0)", offset: .65, zIndex: 1 }, { transform: "none", zIndex: 3 }], { duration: 500, easing: EASE_OUT });
+    }
+  }, [p.pileFx]);
+
+  const [bx, by, bw, bh] = g.board;
+  const pp = pilePose(o);
+  const [dw, dh] = g.deck;
+  const spots: [Spot, number][] = [0, 1, 2, 3].map((s) => [spot(s), s]);
+  const pile = d.pileCount > 0 ? [0, 1, 2].slice(0, Math.min(3, d.pileCount)) : [];
+
+  return (
+    <>
+      <div className="pr-mat" />
+      <button className="pr-abs pr-menu" aria-label="選單" onClick={p.onMenu}><i /><i /><i /></button>
+      <div className="pr-abs pr-info" style={{ left: g.info[0], top: g.info[1] }}>{p.info}</div>
+      {spots.map(([sp, seat]) => {
+        const [x, y] = g.plate[sp], sc = p.totals[seat];
+        return (
+          <div key={`gp${seat}`} className={`pr-abs pr-gp ${sp === "b" ? "is-me" : ""} ${d.current === seat ? "is-turn" : ""}`} style={{ left: x, top: y }} data-seat={seat}>
+            <div className="pr-gp-av">{SEAT_NAMES[seat][0]}</div>
+            <div className="pr-gp-tx"><div className="pr-gp-nm">{SEAT_NAMES[seat]}</div><div className={`pr-gp-sc ${sc > 0 ? "pr-pos" : sc < 0 ? "pr-neg" : "pr-zero"}`}>{sc > 0 ? "+" : ""}{sc}</div></div>
+            {d.dealer === seat && <div className="pr-gp-zh">莊</div>}
+          </div>
+        );
+      })}
+      {spots.map(([sp, seat]) => {
+        const [x, y] = g.cap[sp];
+        return <div key={`cap${seat}`} className="pr-abs pr-cap" style={{ left: x, top: y }}>{d.capCounts[seat]}<small>張</small></div>;
+      })}
+      {spots.filter(([sp]) => sp !== "b").map(([sp, seat]) => {
+        const [x, y] = g.backs[sp as Exclude<Spot, "b">];
+        return Array.from({ length: d.handCounts[seat] }, (_, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={`bk${seat}-${i}`} className="pr-sm" src={CARD_BACK_SRC} alt="" style={{ left: x + i * 11, top: y, width: 20, height: 28 }} />
+        ));
+      })}
+      {/* 中央看板：四邊是四家這一局吃到的分數（上＝對家、左右、下＝自己），正中央是公共牌堆 */}
+      <div className={`pr-abs pr-board ${d.boardOn ? "" : "is-off"}`} style={{ left: bx, top: by, width: bw, height: bh, ["--er" as string]: `${g.bd.row}px`, ["--ec" as string]: `${g.bd.col}px`, ["--ef" as string]: `${g.bd.font}px` }}>
+        {spots.map(([sp, seat]) => {
+          const pop = p.pops[seat];
+          return (
+            <div key={`be${seat}`} className={`pr-be ${sp === "l" || sp === "r" ? "is-v" : ""} ${sp === "b" ? "is-me" : ""} ${p.tongsha === seat ? "is-ts" : ""} ${pop ? "is-pop" : ""}`} style={{ gridArea: sp }} data-board={seat}>
+              <b key={pop?.key}>{d.scores[seat]}</b>
+              {d.dealer === seat && <small>莊</small>}
+              {pop && <span key={`g${pop.key}`} className="pr-plus">+{pop.gain}</span>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="pr-pile" style={{ left: pp.x - dw / 2, top: pp.y - dh / 2, width: dw, height: dh }}>
+        <div ref={pileA} style={{ position: "absolute", inset: 0 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {pile.length > 0 && <img src={CARD_BACK_SRC} alt="" style={{ left: 2, top: 2 }} />}
+        </div>
+        <div ref={pileB} style={{ position: "absolute", inset: 0 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {pile.slice(1).map((i) => <img key={i} src={CARD_BACK_SRC} alt="" style={{ left: 2 - i, top: 2 - i }} />)}
+        </div>
+      </div>
+      <div className="pr-cnt" style={{ left: pp.x + dw / 2 - 12, top: pp.y + dh / 2 - 13, opacity: d.boardOn ? 1 : 0 }} data-pile>{d.pileCount}</div>
+      {d.cutTip && <div className="pr-abs pr-tag" style={{ left: g.tip[0] + 32, top: g.tip[1] + 12 }}>底牌</div>}
+
+      {items.map((it) => (
+        <div key={it.key} ref={(el) => { if (el) els.current.set(it.key, el); else els.current.delete(it.key); }}
+          className={`pr-card ${it.pose.up ? "" : "is-down"} ${it.cls} ${it.onTap ? "is-tap" : ""}`}
+          style={{ transform: cardTransform(it.pose), zIndex: it.z }}
+          data-card={it.card?.id ?? undefined} data-where={it.key.startsWith("deal") ? "deal" : undefined}
+          onClick={it.onTap}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {it.card && <img src={src(it.card)} alt="" draggable={false} />}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="pr-back" src={CARD_BACK_SRC} alt="" draggable={false} />
+        </div>
+      ))}
+      {d.cand && d.sea.map((c, i) => {
+        if (!c || !d.cand!.includes(c.id)) return null;
+        const sp = seaPose(o, i);
+        return <div key={`gain${c.id}`} className="pr-gain" style={{ left: sp.x, top: sp.y + sp.h / 2 - 9 }}>+{d.gains[c.id]}</div>;
+      })}
+      {p.note && <div className="pr-abs pr-note" style={{ top: g.note }}>{p.note}</div>}
+      <div className="pr-abs pr-chat" style={{ left: g.chat[0], top: g.chat[1] }} aria-hidden>💬</div>
+      {p.children}
+    </>
+  );
+}
