@@ -1,12 +1,12 @@
 "use client";
 // 玩法說明面板（老闆 2026-12-08）：三款遊戲左上角選單的「玩法說明」和大廳的入口共用。
 // 文字和排法照小宜〈三款遊戲玩法說明介面文字稿〉；數字照遊戲程式（./rulesData）。外框照共用設定面板（.gpp-*）的配色，樣式前綴 .grp-（./gameRules.css）。
-// 上方三個分頁（大老二｜十三支｜麻將）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
+// 上方分頁（麻將｜十三支，順序跟大廳一樣；大老二先不顯示，見 rulesData RULES_HIDDEN）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/mahjong/MjIcons";
 import {
-  BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, RULES_GAMES, TH_BONUS, TH_EXTRA, TH_RANKING,
+  BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_RANKING,
   type RuleRow, type RulesGame,
 } from "./rulesData";
 import "./gameRules.css";
@@ -33,21 +33,21 @@ export default function GameRulesPanel({ open, onClose, game }: { open: boolean;
 
 /** 面板本體（遮罩＋卡片）；單獨匯出給測試在伺服器端畫 */
 export function GameRulesCard({ onClose, game }: { onClose: () => void; game?: RulesGame }) {
-  const [tab, setTab] = useState<RulesGame>(game ?? RULES_GAMES[0].id);
+  const [tab, setTab] = useState<RulesGame>(game && rulesShown(game) ? game : RULES_SHOWN[0].id);
   return (
     <div className="grp-mask" onClick={onClose} data-grp={game ?? "lobby"}>
       <div className="grp-card" role="dialog" aria-modal="true" aria-label="玩法說明" onClick={(e) => e.stopPropagation()} data-grp-tab={tab}>
         <div className="grp-head">
           <b>玩法說明</b>
           <div className="grp-tabs" role="tablist" aria-label="選擇遊戲">
-            {RULES_GAMES.map((g) => (
+            {RULES_SHOWN.map((g) => (
               <button key={g.id} type="button" role="tab" aria-selected={tab === g.id} className={tab === g.id ? "on" : ""} data-grp-tab-btn={g.id} onClick={() => setTab(g.id)}>{g.name}</button>
             ))}
           </div>
           <button type="button" className="grp-x" aria-label="關閉" data-grp-close onClick={onClose}><CloseIcon /></button>
         </div>
         <div className="grp-body" role="tabpanel" data-grp-body key={tab}>
-          {tab === "big2" ? <Big2Rules /> : tab === "thirteen" ? <ThirteenRules /> : <MahjongRules />}
+          {tab === "big2" ? <Big2Rules /> : tab === "thirteen" ? <ThirteenRules /> : <MahjongRules />}{/* Big2Rules 目前不會出現（分頁沒有大老二） */}
         </div>
       </div>
     </div>
@@ -186,7 +186,7 @@ function ThirteenRules() {
         <Rows rows={[
           { name: "打槍", value: `＋${TH_EXTRA.gun} 墩`, note: `對某一家三墩都沒輸，而且至少贏一墩，他多付你 ${TH_EXTRA.gun} 墩` },
           { name: "全壘打", value: `每家再 ＋${TH_EXTRA.homeRun} 墩`, note: `三家都被你打槍，三家各再多付 ${TH_EXTRA.homeRun} 墩（打槍的 ${TH_EXTRA.gun} 墩照算）` },
-          { name: "彩金", value: `每家 ＋${TH_EXTRA.luckyPoint} 墩`, note: `任何一墩擺了 ${TH_EXTRA.luckyRowMin} 張以上彩金點數的牌，不管那一墩輸贏，另外三家各付你 ${TH_EXTRA.luckyPoint} 墩` },
+          { name: "彩金", value: `每家 ＋${TH_EXTRA.luckyPoint} 墩`, note: `任何一墩擺了 ${TH_EXTRA.luckyRowMin} 張以上彩金點數的牌，不管那一墩輸贏，另外三家各付你 ${TH_EXTRA.luckyPoint} 墩；每一墩分開算，兩墩都擺到就收 2 次` },
         ]} />
         <Plain>這一局的輸贏＝加起來的墩數 × 底分。</Plain>
       </Sec>

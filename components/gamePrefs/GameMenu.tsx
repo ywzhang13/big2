@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { GearIcon } from "@/components/mahjong/MjIcons";
 import GameRulesPanel, { RulesIcon } from "@/components/gameRules/GameRulesPanel";
-import type { RulesGame } from "@/components/gameRules/rulesData";
+import { rulesShown, type RulesGame } from "@/components/gameRules/rulesData";
 import GamePrefsPanel, { type PrefsTab } from "./GamePrefsPanel";
 import "./gamePrefsPanel.css";
 
@@ -17,7 +17,8 @@ export default function GameMenu({ game, tabs, className = "gpm", spectate }: {
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(false);
   const [rules, setRules] = useState(false);
-  const rulesGame: RulesGame | null = game === "mahjong" || game === "thirteen" || game === "big2" ? game : null;
+  // 玩法說明只有看得到的遊戲才有這一列（大老二先不顯示，見 rulesData RULES_HIDDEN）
+  const rulesGame: RulesGame | null = rulesShown(game) ? game : null;
   return (
     <div className={className} data-gpm={game}>
       <button type="button" className="mjm-menu" aria-label="選單" aria-expanded={menu} data-gpm-open onClick={() => setMenu((m) => !m)}>

@@ -8,12 +8,20 @@ import { SCORING } from "@/lib/thirteen/score";
 import { RANK_VALUE, SUIT_VALUE } from "@/lib/constants";
 
 export type RulesGame = "mahjong" | "thirteen" | "big2";
-/** 分頁順序（小宜稿 §0-1） */
+/** 分頁順序跟大廳一樣：大老二→麻將→十三支（老闆 2026-12-08）；大廳打開停在第一個看得到的 */
 export const RULES_GAMES: { id: RulesGame; name: string }[] = [
   { id: "big2", name: "大老二" },
-  { id: "thirteen", name: "十三支" },
   { id: "mahjong", name: "麻將" },
+  { id: "thirteen", name: "十三支" },
 ];
+/**
+ * 先不顯示的遊戲（老闆 2026-12-08：大老二先不要做，之後再修）。大老二的說明資料、Big2Rules 都留著，
+ * 修好 J-Q-K-A-2 的 BUG（lib/combo.ts 註解）後，從這裡拿掉 "big2" 就接回：選單那一列、大廳分頁會一起出現
+ */
+export const RULES_HIDDEN: ReadonlySet<RulesGame> = new Set<RulesGame>(["big2"]);
+/** 畫面上看得到的分頁 */
+export const RULES_SHOWN = RULES_GAMES.filter((g) => !RULES_HIDDEN.has(g.id));
+export const rulesShown = (game: string): game is RulesGame => RULES_SHOWN.some((g) => g.id === game);
 
 /** 一列規則：第一行名稱＋數值（靠右），第二行說明 */
 export interface RuleRow { name: string; value?: string; note: string }
@@ -30,7 +38,7 @@ const t = (name: string, tai: number, note: string, extra: Partial<MjTai> = {}):
 export const MJ_MONEY: RuleRow[] = [
   { name: "每一筆", value: "底＋台數×每台", note: "台數照下面各種台型加起來" },
   { name: "自摸", note: "另外三家各付一筆" },
-  { name: "放槍", note: "放槍的人付。同一張牌有好幾家胡，每一家都要付" },
+  { name: "放槍", note: "放槍的人付。同一張牌有好幾家胡，放槍的人要付給每一家，各照各的台數算" },
   { name: "流局", note: "牌牆剩 16 張還沒人胡就流局，不用付錢" },
   { name: "多種算法", note: "同一手牌有好幾種組法時，算台數最高的那一種" },
 ];

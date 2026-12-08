@@ -2,7 +2,8 @@
 //   M 麻將：讀算分程式的原始碼（lib/mahjong/scoring.ts 的 fans.push、gameLogic.ts），每一種台的台數和說明一樣；算分程式有的台，說明都有列
 //   T 十三支：牌型大小、加墩表、打槍／全壘打／彩金數字（照規則常數算出來；另外和阿妍〈三款遊戲實際規則地圖〉的 v5 表逐格核對）
 //   B 大老二：點數、花色大小；結算的倍數用 calculateScore 實算核對（1～13 張 × 0～4 張 2）
-//   P 面板：牌桌打開停在那一款、大廳打開停在第一個；三個分頁都在、有關閉鈕；注意區塊 3 處
+//   P 面板：牌桌打開停在那一款、大廳打開停在第一個；大老二先不顯示（資料留著）；有關閉鈕；GameMenu 大老二沒有這一列
+//   C 小宜稿標「待確認」的三處：八仙過海三家都付、一砲多響放槍的人付每一家、彩金每一墩分開算
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -10,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 
-const { MJ_TAI_GROUPS, TH_RANKING, TH_BONUS, TH_BONUS_CATS, TH_EXTRA, BIG2_RANKS, BIG2_SUITS, big2Penalty } = await import("../components/gameRules/rulesData");
+const { MJ_TAI_GROUPS, MJ_MONEY, TH_RANKING, TH_BONUS, TH_BONUS_CATS, TH_EXTRA, BIG2_RANKS, BIG2_SUITS, big2Penalty, rulesShown, RULES_SHOWN, RULES_GAMES } = await import("../components/gameRules/rulesData");
 const { CAT } = await import("../lib/thirteen/hand");
 const { SCORING } = await import("../lib/thirteen/score");
 const { GameRulesCard } = await import("../components/gameRules/GameRulesPanel");
@@ -85,10 +86,28 @@ const mj = draw("mahjong"), th = draw("thirteen"), b2 = draw("big2"), lobby = dr
 const tabOn = (h: string, g: string) => new RegExp(`aria-selected="true"[^>]*data-grp-tab-btn="${g}"`).test(h);
 ok(tabOn(mj, "mahjong") && mj.includes('data-grp-row="嚦咕嚦咕"') && mj.includes("MIGI"), "P 麻將牌桌打開：停在麻將分頁，有台數表、MIGI");
 ok(tabOn(th, "thirteen") && th.includes("data-grp-th-bonus") && th.includes("＋10"), "P 十三支牌桌打開：停在十三支分頁，有加墩表");
-ok(tabOn(b2, "big2") && b2.includes("黑桃 &gt; 紅心 &gt; 方塊 &gt; 梅花") && b2.includes('data-grp-big2-example="">160<') === false && />160<\/span>/.test(b2), "P 大老二牌桌打開：花色大小、結算例子扣 160");
-ok(["big2", "thirteen", "mahjong"].every((g) => lobby.includes(`data-grp-tab-btn="${g}"`)) && tabOn(lobby, "big2") && lobby.includes('data-grp="lobby"'), "P 大廳打開：三個分頁、停在第一個（大老二）");
-ok([mj, th, b2, lobby].every((h) => h.includes("data-grp-close")), "P 四種都有關閉鈕");
-ok((b2.match(/data-grp-warn/g) ?? []).length + (th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []).length === 3, "P 注意區塊全稿 3 處（小宜稿 §0-6）");
+ok(tabOn(b2, "mahjong") && !b2.includes('data-grp-tab-btn="big2"'), "P 大老二先不顯示（老闆 12-08）：game=big2 打開停在第一個（麻將）、沒有大老二分頁");
+ok(RULES_GAMES.map((g) => g.id).join() === "big2,mahjong,thirteen", "P 分頁定義順序跟大廳一樣：大老二→麻將→十三支");
+ok(RULES_SHOWN.map((g) => g.id).join() === "mahjong,thirteen" && !rulesShown("big2") && rulesShown("thirteen") && rulesShown("mahjong"), "P 看得到的分頁只有麻將、十三支（照這個順序）");
+const tabOrder = (h: string) => [...h.matchAll(/data-grp-tab-btn="(\w+)"/g)].map((m) => m[1]).join();
+ok([mj, th, lobby].every((h) => tabOrder(h) === "mahjong,thirteen"), "P 畫面上分頁從左到右是「麻將｜十三支」");
+ok(lobby.includes('data-grp="lobby"') && tabOn(lobby, "mahjong"), "P 大廳打開：停在麻將");
+ok([mj, th, b2, lobby].every((h) => h.includes("data-grp-close")), "P 都有關閉鈕");
+ok((th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []).length === 2, "P 注意區塊：十三支 2 處（大老二那 1 處跟著先不顯示）");
+// GameMenu：只有看得到的遊戲才有「玩法說明」那一列（大老二牌桌沒有）
+const menuSrc = readFileSync(new URL("../components/gamePrefs/GameMenu.tsx", import.meta.url), "utf8");
+ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.test(menuSrc) && /\{rulesGame && <button[^>]*data-menu-rules/.test(menuSrc), "P GameMenu 的玩法說明列只給看得到的遊戲（大老二沒有）");
+
+// ── C 小宜標「待確認」的三處，照程式核對 ──
+// C1 八仙過海三家都付：calculateSettlement 把八仙過海當自摸
+ok(/const isSelfDraw = winners\.length === 1 &&[^;]{0,200}f\.name === "八仙過海"\)\);/.test(logicSrc), "C1 八仙過海照自摸結算：另外三家都付");
+// C2 一砲多響：放槍的人照每個贏家各自的台數付
+ok(/for \(const w of winners\) \{\s*const payment = basePoints \+ w\.score\.totalFan \* fanPoints;\s*deltas\[w\.seat\] \+= payment;\s*deltas\[loserSeat\] -= payment;/.test(logicSrc)
+  && MJ_MONEY.find((r) => r.name === "放槍")?.note.includes("放槍的人要付給每一家，各照各的台數算") === true, "C2 一砲多響：放槍的人付給每一家、各照各的台數（文字已改清楚）");
+// C3 十三支彩金：每一墩分開算（同一人兩墩都滿 3 張，收 2 次）
+const thScoreSrc = readFileSync(new URL("../lib/thirteen/score.ts", import.meta.url), "utf8");
+ok(/for \(let s = 0; s < 4; s\+\+\) for \(const row of ROWS\) \{\s*if \(arrangements\[s\]\[row\]\.filter\(\(c\) => c\.rank === lucky\)\.length < SCORING\.LUCKY_ROW_MIN\) continue;/.test(thScoreSrc)
+  && th.includes("每一墩分開算，兩墩都擺到就收 2 次"), "C3 彩金每一墩分開算：兩墩都滿就收 2 次（文字已補）");
 
 console.log(results.join("\n"));
 const failed = results.filter((r) => r.startsWith("❌")).length;
