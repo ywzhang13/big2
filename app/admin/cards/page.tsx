@@ -4,6 +4,7 @@
 // 兩個頁籤：玩家（統計格、搜尋、名單）、欠卡名單。點一列開玩家明細（狀態條、流水帳）；充值、回收（只填張數，可以收到負數）、暫停、恢復（按一下就生效）。
 // 寫入按一次只生效一次：視窗打開時產生操作編號 opId，送出中按鈕變「處理中…」，失敗時視窗留著、重試用同一個 opId。
 // 「流水帳」頁籤（4-4 後半，房卡第二批）：components/roomCard/LedgerAll；掛在已確認是老闆的畫面裡，key＝帳號 id（換人就重來）。
+// 「收益」頁籤（老闆 2026-12-08）：components/roomCard/RevenueTab，掛法同流水帳（只在權限確認後的畫面裡；API 本身也是 requireOwner）。
 // 名單、統計、明細、視窗、提示都綁「讀它的那個帳號」（adminState）：登出、換帳號那一次畫面就不顯示前一個人的，舊回應晚到也不寫回。
 // 張數欄位照原樣留住打的字，不是 1～100000 的整數就不能送，欄位下面寫原因（不會偷偷改成別的數字）。
 import { useEffect, useMemo, useState } from "react";
@@ -14,11 +15,12 @@ import {
   type CardEntry, type CardOp, type CardPlayer,
 } from "@/components/roomCard/client";
 import LedgerAll from "@/components/roomCard/LedgerAll";
+import RevenueTab from "@/components/roomCard/RevenueTab";
 import { adminAccess, cardInputHint, loadAdmin, mine, parseCardInput, type AdminView, type Owned } from "@/components/roomCard/adminState";
 import "@/components/mahjong/fxshop/fxshop.css";
 import "@/components/roomCard/roomCard.css";
 
-type Tab = "players" | "debt" | "ledger";
+type Tab = "players" | "debt" | "ledger" | "revenue";
 const GAME: Record<string, string> = { mahjong: "麻將", thirteen: "十三支" };
 const balCls = (b: number) => (b < 0 ? " neg" : b === 0 ? " zero" : "");
 
@@ -78,6 +80,7 @@ export default function RoomCardAdminPage() {
             <button type="button" role="tab" aria-selected={tab === "players"} className={tab === "players" ? "on" : ""} onClick={() => setTab("players")} data-rc-tab="players">玩家</button>
             <button type="button" role="tab" aria-selected={tab === "debt"} className={tab === "debt" ? "on" : ""} onClick={() => setTab("debt")} data-rc-tab="debt">欠卡名單 {debtors.length}</button>
             <button type="button" role="tab" aria-selected={tab === "ledger"} className={tab === "ledger" ? "on" : ""} onClick={() => setTab("ledger")} data-rc-tab="ledger">流水帳</button>
+            <button type="button" role="tab" aria-selected={tab === "revenue"} className={tab === "revenue" ? "on" : ""} onClick={() => setTab("revenue")} data-rc-tab="revenue">收益</button>
           </div>
         </div>
         {tab === "players" && stats && (
@@ -92,7 +95,8 @@ export default function RoomCardAdminPage() {
           <div className="fxs-bar"><b className="rc-red" data-rc-debt-sum>欠卡　{debtors.length} 人・{debtors.reduce((a, p) => a - p.balance, 0)} 張</b></div>
         )}
         {tab === "ledger" && authId && <LedgerAll key={authId} />}
-        {tab !== "ledger" && <>
+        {tab === "revenue" && authId && <RevenueTab key={authId} />}
+        {(tab === "players" || tab === "debt") && <>
         <div className="fxs-bar">
           <input className="fxs-in" placeholder="名字或編號" value={q} onChange={(e) => setQ(e.target.value)} aria-label="搜尋玩家" data-rc-search />
         </div>
