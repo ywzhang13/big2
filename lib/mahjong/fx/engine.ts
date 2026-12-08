@@ -47,7 +47,7 @@ const arOf = (k: ImgKey, fallback: number) => { const i = MASTER[k]?.[0]; return
 /** 飛拖鞋打中名牌時繞圈的星星數 */
 export const SLIPPER_STARS = 5;
 // 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 9 顆、砸錢一則用鈔票 14 張（平、捲各 7）＋金幣 3 枚，所以備 4 則的量
-const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 28, billCurl: 28, coin: 12, clap: 4, star: SLIPPER_STARS };
+const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 28, billCurl: 28, coin: 12, clap: 4, star: SLIPPER_STARS, slipperPrint: 3 };
 const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bill-swish", "coin-1", "coin-2", "coin-3",
   "egg-crack1", "punch1", "punch2", "shatter1", "glass-heavy",
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
@@ -833,6 +833,20 @@ function vignette(run: Run, color: string, dur = 1200) {
   run.layer.appendChild(d);
   return anim(run, d, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: dur });
 }
+/** 螢幕四邊白光閃一下（拍到螢幕那一下） */
+function edgeFlash(run: Run) {
+  const d = document.createElement("div");
+  d.className = "p";
+  d.dataset.k = "edgeFlash";
+  d.style.cssText = `width:100vw;height:100vh;box-shadow:inset 0 0 ${z(48)}px ${z(10)}px rgba(255,255,255,.8);opacity:0`;
+  run.layer.appendChild(d);
+  return anim(run, d, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: EDGE_FLASH_MS, easing: "ease-out" });
+}
+/** 手機短震一次：跟著互動音效開關（靜音或音量 0 就不震）；iPhone 沒有 vibrate，就不震、不報錯 */
+function buzz(run: Run) {
+  if (run.muted || run.aborted || masterGain === 0) return;
+  try { if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(BUZZ_MS); } catch { /* 不支援就算了 */ }
+}
 function snd(run: Run, n: SoundKey, rate = 1, vol = 0.8, delay = 0) {
   if (run.muted || run.aborted || !AC || !BUF[n] || masterGain === 0) return; // 互動音效靜音：不開始播（動畫照播）
   try {
@@ -1137,9 +1151,21 @@ async function eggLottieFx(c: Ctx) {
 // 我丟別人、別人丟別人：俯視拖鞋旋轉著走拋物線飛到名牌（和雞蛋、潑水一樣 480ms）→「啪」、名牌發光震一下、星星在名牌上繞圈約 1 秒，
 //   拖鞋往回彈起再往下掉出畫面。
 // 別人丟我（老闆 12-07 第二版）：鞋底從丟的人的名牌飛出來，一路旋轉、越飛越大（朝鏡頭丟過來）→ 拍在畫面中間「啪」、整個畫面輕震
-//   → 鞋底抬走，留下灰塵鞋印約 1 秒再淡出。鞋印角度＝拍到那一刻的角度，每次隨機（見 nextPrintTilt）。
+//   （12-08 第三版）→ 停頓 0.1 秒、螢幕四邊閃一下、鞋底壓扁、支援的手機短震 → 黏住 → 往下滑掉出畫面，滑過的地方留淡淡鞋印再淡掉。
+//   鞋印角度＝拍到那一刻的角度，每次隨機（見 nextPrintTilt）。
 const SLIPPER_FLY = 480, SLIPPER_STICK = 150, SLIPPER_STAR_MS = 1200, SLIPPER_DROP_MS = 1000, SLIPPER_GLOW = 1600;
-const SLAP_MS = 420, PRINT_HOLD = 1150, PRINT_FADE = 650, SLAP_SPIN = 720;
+const SLAP_MS = 420, SLAP_SPIN = 720;
+// 拍到螢幕黏住、慢慢滑下去（老闆 2026-12-08「拍到螢幕上黏住、慢慢掉下去」）：A／B 兩種速度先給老闆比，定案後只留一種
+export const SLIPPER_STICK_VARIANTS = { a: { stick: 300, slide: 1000 }, b: { stick: 800, slide: 1300 } } as const;
+export type SlipperStickVariant = keyof typeof SLIPPER_STICK_VARIANTS;
+let stickVariant: SlipperStickVariant = "a";
+/** 預覽頁切換 A／B 用（牌桌上用預設） */
+export function setSlipperStickVariant(v: SlipperStickVariant) { stickVariant = v; }
+/** SLIPPER_HITSTOP：拍到那一下的停頓；SLIDE_DRIFT／SLIDE_TILT：滑到底時往旁邊飄幾 px、多歪幾度；BUZZ_MS：手機短震多久 */
+export const SLIPPER_HITSTOP = 100, SLIDE_DRIFT = 30, SLIDE_TILT = 8, BUZZ_MS = 30, EDGE_FLASH_MS = 260;
+/** 鞋印：[滑過畫面下半部的幾成時浮出（0＝拍到的位置）, 濃淡]；SLIDE_TRAIL_TAIL：滑完後鞋印再留多久淡完 */
+const SLIDE_TRAIL: [number, number][] = [[0, 0.6], [0.35, 0.32], [0.7, 0.2]];
+const SLIDE_TRAIL_TAIL = 200;
 /** 鞋印歪的角度分三段（小、中、大），每段裡再隨機；三段用洗過的一輪抽，所以連續 5 次一定三段都有 */
 const TILT_BANDS: [number, number][] = [[5, 10], [16, 22], [28, 35]]; // 段和段之間至少差 6 度，才看得出不同
 const tiltState = { bag: [] as number[], sides: [] as number[] };
@@ -1176,21 +1202,35 @@ async function slipper(c: Ctx) {
     if (run.aborted) return;
     snd(run, "punch2", 1.1, 1);
     shake(run, document.querySelector("[data-mj-shake]"), "mjfx-shk-s");
-    // 鞋印先放（同一個位置、同一個角度、在鞋底下面），鞋底再抬走：中間不會空一格
+    edgeFlash(run);
+    buzz(run);
+    const { stick, slide } = SLIPPER_STICK_VARIANTS[stickVariant];
+    const t1 = SLIPPER_HITSTOP + stick, total = t1 + slide; // 拍到之後：停頓 → 黏住 → 滑下去
+    // 滑下去：從畫面中間往下，先慢後快（像黏著被重力慢慢撕開），一邊往歪的那邊再多歪一點、微微往旁邊飄，整隻掉出下緣
+    const side = tilt >= 0 ? 1 : -1, yEnd = innerHeight + Math.hypot(sw, sh) / 2 + 10;
+    const at = (t: number) => {
+      const e = Math.min(1, Math.max(0, (t - t1) / slide)) ** 2;
+      return { x: C.x + side * z(SLIDE_DRIFT) * e, y: C.y + (yEnd - C.y) * e, r: tilt + side * SLIDE_TILT * e };
+    };
+    // 鞋印：拍到的位置一個（淡淡的），滑過的路上再兩個（更淡），鞋底經過時才浮出來，滑完一起淡掉；全部放在鞋底下面
     const ph = sh * 0.96, pw = ph / SLIPPER_PRINT_AR;
-    const pr = mk(run, "slipperPrint", pw, ph);
+    for (const [q, op] of SLIDE_TRAIL) {
+      // 拍到的那個一開始就在（被鞋底蓋著），鞋底開始滑才開始淡；路上的兩個等鞋底滑到那裡才浮出來
+      const tq = q === 0 ? t1 : t1 + Math.sqrt(q * (innerHeight - C.y) / (yEnd - C.y)) * slide, P = at(q === 0 ? 0 : tq);
+      const pr = mk(run, "slipperPrint", pw, ph), from = Math.min(tq / (total + SLIDE_TRAIL_TAIL), 0.95), op0 = q === 0 ? op : 0;
+      anim(run, pr, [
+        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: op0 },
+        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: op0, offset: from },
+        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: op, offset: from + 0.04 },
+        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: 0 },
+      ], { duration: total + SLIDE_TRAIL_TAIL, easing: "linear" });
+    }
     run.layer.appendChild(so); // 鞋底移回最上層
-    anim(run, pr, [
-      { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0.95 },
-      { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0.95, offset: PRINT_HOLD / (PRINT_HOLD + PRINT_FADE) },
-      { transform: T(C.x, C.y, 1, tilt, pw, ph), opacity: 0 },
-    ], { duration: PRINT_HOLD + PRINT_FADE, easing: "linear" });
-    // 抬走：往丟的人那邊、往上
-    const dx = A.x - C.x, dy = A.y - C.y, len = Math.hypot(dx, dy), ux = len < 1 ? 0 : dx / len, uy = len < 1 ? -1 : dy / len;
-    anim(run, so, [
-      { transform: T(C.x, C.y, 1, tilt, sw, sh), opacity: 1 }, { transform: T(C.x, C.y, 0.96, tilt, sw, sh), opacity: 1, offset: 0.25 },
-      { transform: T(C.x + ux * z(40), C.y + uy * z(40) - z(30), 1.12, tilt * 1.15, sw, sh), opacity: 0 },
-    ], { duration: 260, easing: "ease-in" });
+    // 拍扁：停頓那 0.1 秒壓扁定住（寬一點、矮一點），黏住時彈回原狀，再滑下去
+    anim(run, so, sampled(total, (t) => {
+      const sq = t < SLIPPER_HITSTOP ? 1 : Math.max(0, 1 - (t - SLIPPER_HITSTOP) / 140), P = at(t);
+      return { transform: `${T(P.x, P.y, 1, P.r, sw, sh).replace(/scale\([^)]*\)$/, "")}scale(${1 + 0.06 * sq},${1 - 0.09 * sq})`, opacity: 1 };
+    }), { duration: total, easing: "linear" });
     return;
   }
   const dir = B.x >= A.x ? 1 : -1, w = z(26), h = w * SLIPPER_TOP_AR;

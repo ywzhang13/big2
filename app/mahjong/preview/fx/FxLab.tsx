@@ -1,7 +1,7 @@
 "use client";
 // 互動特效測試頁本體（只在預覽站）：假的四家名牌（data-fx-seat 0 自己在下、1 右、2 對家、3 左），直接叫播放引擎，和牌桌上播的是同一支程式
 import { useEffect, useRef, useState } from "react";
-import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
+import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, setSlipperStickVariant, unlockAudio, type FxKind, type SlipperStickVariant } from "@/lib/mahjong/fx/engine";
 import { FX_ICON } from "@/lib/social/fx";
 
 export type LabView = "sender" | "bystander" | "victim";
@@ -13,6 +13,7 @@ const PAIR: Record<LabView, { from: number; to: number }> = { sender: { from: 0,
 export const THROWERS = [1, 2, 3] as const;
 export type Thrower = (typeof THROWERS)[number];
 const THROWER_LABEL: Record<Thrower, string> = { 1: "右家丟", 2: "對家丟", 3: "左家丟" };
+const STICK_LABEL: Record<SlipperStickVariant, string> = { a: "拖鞋 A：黏 0.3 秒、滑得快", b: "拖鞋 B：黏 0.8 秒、滑得慢" };
 const pairOf = (v: LabView, from: Thrower) => (v === "victim" ? { from, to: 0 } : PAIR[v]);
 const PLATES: { seat: number; name: string; style: React.CSSProperties }[] = [
   { seat: 0, name: "我（自己）", style: { left: "50%", bottom: "9%", transform: "translateX(-50%)" } },
@@ -21,7 +22,7 @@ const PLATES: { seat: number; name: string; style: React.CSSProperties }[] = [
   { seat: 3, name: "左家 大雄", style: { left: "4%", top: "46%", transform: "translateY(-50%)" } },
 ];
 
-export default function FxLab({ initial }: { initial: { fx: FxKind | null; view: LabView; from: Thrower; ui: boolean } }) {
+export default function FxLab({ initial }: { initial: { fx: FxKind | null; view: LabView; from: Thrower; stick: SlipperStickVariant; ui: boolean } }) {
   const layerRef = useRef<HTMLDivElement>(null);
   // 對家名牌排在上方按鈕下面（手機直向按鈕會排成好幾行，固定位置會被蓋住）
   const uiRef = useRef<HTMLDivElement>(null);
@@ -37,8 +38,10 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
   const [ready, setReady] = useState(false);
   const [log, setLog] = useState("");
   const [from, setFrom] = useState<Thrower>(initial.from);
-  const play = (kind: FxKind, v = view, f = from) => {
+  const [stick, setStick] = useState<SlipperStickVariant>(initial.stick);
+  const play = (kind: FxKind, v = view, f = from, sv = stick) => {
     unlockAudio();
+    setSlipperStickVariant(sv);
     const ok = enqueueFx({ kind, ...pairOf(v, f), mySeat: 0, crack: true, muted: false });
     if (!ok) setLog(`沒播：${fxLog.at(-1)?.dropped ?? "?"}`);
   };
@@ -48,7 +51,7 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
     void preloadFx().then(() => {
       if (!alive) return;
       setReady(isFxReady());
-      if (initial.fx) play(initial.fx, initial.view, initial.from);
+      if (initial.fx) play(initial.fx, initial.view, initial.from, initial.stick);
     });
     // 每 0.5 秒看最後一則的紀錄（播多久、動畫數、聲音數），驗收用
     const t = setInterval(() => {
@@ -65,8 +68,10 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
     u.searchParams.set("view", view);
     if (view === "victim") u.searchParams.set("from", String(from));
     else u.searchParams.delete("from");
+    if (view === "victim") u.searchParams.set("stick", stick);
+    else u.searchParams.delete("stick");
     history.replaceState(null, "", u);
-  }, [view, from]);
+  }, [view, from, stick]);
   return (
     <main data-mj-shake style={{ position: "fixed", inset: 0, background: "radial-gradient(ellipse at center,#1f6b4a,#0b3324 75%)", color: "#fff", overflow: "hidden", fontFamily: "system-ui,sans-serif" }}>
       {PLATES.map((p) => (
@@ -88,6 +93,15 @@ export default function FxLab({ initial }: { initial: { fx: FxKind | null; view:
               {THROWERS.map((f) => (
                 <button key={f} data-from={f} onClick={() => setFrom(f)} style={{ padding: "4px 10px", borderRadius: 8, fontSize: 12, border: "1px solid #fff6", background: f === from ? "#9fd8ff" : "rgba(0,0,0,.4)", color: f === from ? "#222" : "#fff" }}>
                   {THROWER_LABEL[f]}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === "victim" && (
+            <div style={{ display: "flex", gap: 6 }}>
+              {(["a", "b"] as const).map((sv) => (
+                <button key={sv} data-stick={sv} onClick={() => { setStick(sv); play("slipper", view, from, sv); }} style={{ padding: "4px 10px", borderRadius: 8, fontSize: 12, border: "1px solid #fff6", background: sv === stick ? "#ffb3c7" : "rgba(0,0,0,.4)", color: sv === stick ? "#222" : "#fff" }}>
+                  {STICK_LABEL[sv]}
                 </button>
               ))}
             </div>

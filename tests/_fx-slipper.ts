@@ -2,6 +2,9 @@
 //   S1 旁觀／發送者：俯視拖鞋旋轉著走拋物線飛到名牌（480ms，和雞蛋一樣）→「啪」(punch1) 在打中那一刻、名牌發光震一下、
 //      星星 SLIPPER_STARS 顆在名牌上繞圈、拖鞋彈開往下掉出畫面；整段 2～2.5 秒內、慢 1.2 倍也在保險 4 秒內；完整收尾
 //   S2 被丟的人（第二版）：鞋底從丟的人的名牌（右家、對家、左家）飛出、一路旋轉越飛越大，拍到畫面中間 →「啪」(punch2)、整個畫面輕震 → 鞋印先放在同一位置、鞋底再抬走（不會空一格），鞋印停約 1 秒（0.9～1.2 秒）再淡出
+//      （12-08 第三版）拍到 → 停頓 0.1 秒（鞋底壓扁定住）、螢幕四邊閃一下 → 黏住 → 往下滑掉出畫面（越滑越快、多歪一點），
+//      鞋印 3 個：拍到的位置一個、滑過的路上兩個（鞋底經過才浮出來），都在鞋底下面，滑完淡掉
+//   S8 黏住的速度 A／B（預覽頁可切）、手機短震（跟著互動音效開關、iPhone 沒有 vibrate 不報錯）、其他視角不閃不震
 //   S6 鞋印角度：＝鞋底拍到那一刻的角度；連播 5 次至少 3 種明顯不同的角度、左歪右歪都有（nextPrintTilt 抽 2000 次，每 5 次一窗都成立）
 //   S3 中途取消（飛行中、鞋印停留中）：之後不響、不留圖、震動 class 拿掉
 //   S4 上線過渡：伺服器上沿用 "water"。收到 "water"（舊版或新版送的）都播飛拖鞋；送出飛拖鞋時帶 "water"（舊版收到播它的潑水，不會壞）
@@ -144,13 +147,15 @@ seatRects = { 0: { left: 590, top: 620, width: 100, height: 36 }, 1: { left: 740
 for (const [from, name] of [[1, "右家丟"], [2, "對家丟"], [3, "左家丟"], [2, "再一次"], [1, "再一次"]] as const) {
   const r = await playOne("slipper", 0, from);
   const sole = shown.find((s) => s.k === "slipperSole")!, pr = shown.find((s) => s.k === "slipperPrint")!;
+  if (!sole || !pr) { ok(false, `S2 ${name}：鞋底、鞋印都有出現（${keys()}）`); continue; }
   const pf = pr.frames[0], tilt = rot(pf[0]);
   tilts.push(tilt);
   const sf = sole.frames[0];
   ok(Math.abs(rot(sf.at(-1)!) - tilt) < 0.01 && pf.every((k) => rot(k) === tilt), `S6 ${name}：鞋印角度 ${tilt.toFixed(1)}° ＝ 鞋底拍到那一刻的角度`);
   if (name === "再一次") continue;
-  ok(clean(r) && r!.ms >= 2000 && r!.ms <= 2500 && r!.ms * 1.2 < 3900, `S2 ${name}：完整播完，整段 2～2.5 秒、慢 1.2 倍也在 4 秒內（${r?.ms}ms）`);
-  ok(keys() === "slipperSole、slipperPrint", `S2 ${name}：鞋底飛過來拍下、留鞋印（${keys()}）`);
+  const { stick, slide } = E.SLIPPER_STICK_VARIANTS?.a ?? { stick: NaN, slide: NaN }, t1 = E.SLIPPER_HITSTOP + stick, total = t1 + slide;
+  ok(clean(r) && r!.ms >= 1900 && r!.ms <= 2300 && r!.ms * 1.2 < 3900, `S2 ${name}：完整播完，整段約 2 秒（A 版）、慢 1.2 倍也在 4 秒內（${r?.ms}ms）`);
+  ok(keys() === "slipperSole、edgeFlash、slipperPrint" && count("slipperPrint") === 3 && count("edgeFlash") === 1, `S2 ${name}：鞋底飛過來拍下、四邊閃一下、留 3 個鞋印（${keys()}）`);
   const R = seatRects[from], AX = R.left + R.width / 2, AY = R.top + R.height / 2;
   const C = { x: innerWidth / 2, y: innerHeight * 0.5 }, sw = parseFloat(sole.w!), sh = parseFloat(sole.h!);
   const st = xy(sf[0]), en = xy(sf.at(-1)!);
@@ -165,12 +170,33 @@ for (const [from, name] of [[1, "右家丟"], [2, "對家丟"], [3, "左家丟"]
   const hit = sole.t + Number(sole.opts[0].duration), p2 = played.filter((p) => p.name === "punch2");
   ok(p2.length === 1 && Math.abs(p2[0].when * 1000 + T0 - hit) < 60 && played.length === 1, `S2 ${name}：「啪」一聲（punch2）在拍到那一刻`);
   ok(stage.added.includes("mjfx-shk-s") && stage.now.size === 0 && plateEl.added.length === 0, `S2 ${name}：整個畫面輕震、播完拿掉；名牌不動`);
-  ok(pr.t - hit < 30 && pr.above.includes("slipperSole"), `S2 ${name}：鞋印先放在鞋底下面、鞋底再抬走（中間不會空一格）`);
-  const dur = Number(pr.opts[0].duration), hold = Number(pf[1].offset) * dur;
-  ok(Number(pf[0].opacity) > 0.9 && hold >= 900 && hold <= 1200 && dur - hold >= 300 && dur - hold <= 700 && lastOp(pr) === 0, `S2 ${name}：鞋印停 ${hold}ms 再淡出 ${dur - hold}ms`);
+  // 黏住、滑下去：鞋底第二段動畫＝停頓＋黏住＋滑下
+  const sk = sole.frames[1] ?? [], sdur = Number(sole.opts[1]?.duration), tAt = (k: Keyframe) => Number(k.offset) * sdur;
+  const sq = (k: Keyframe) => (/scale\(([-\d.]+),([-\d.]+)\)/.exec(String(k.transform)) ?? [0, NaN, NaN]).slice(1).map(Number);
+  const center = (k: Keyframe) => { const p = xy(k); return { x: p.x + sw / 2, y: p.y + sh / 2 }; };
+  ok(sole.frames.length === 2 && sdur === total && lastOp(sole) === 1, `S2 ${name}：拍到後鞋底停頓＋黏住＋滑下共 ${sdur}ms（停 ${E.SLIPPER_HITSTOP}＋黏 ${stick}＋滑 ${slide}）`);
+  const hs = sk.filter((k) => tAt(k) < E.SLIPPER_HITSTOP);
+  ok(hs.length >= 2 && hs.every((k) => { const [x, y] = sq(k); return x > 1.04 && y < 0.93; }) && hs.every((k) => Math.hypot(center(k).x - C.x, center(k).y - C.y) < 0.5 && rot(k) === tilt),
+    `S2 ${name}：停頓 ${E.SLIPPER_HITSTOP}ms：鞋底壓扁（寬 ${hs[0] ? sq(hs[0])[0] : "?"}、高 ${hs[0] ? sq(hs[0])[1] : "?"}）定在原地`);
+  const stuck = sk.filter((k) => tAt(k) >= E.SLIPPER_HITSTOP && tAt(k) <= t1);
+  ok(stuck.every((k) => Math.hypot(center(k).x - C.x, center(k).y - C.y) < 0.5) && sk.filter((k) => tAt(k) >= E.SLIPPER_HITSTOP + 150).every((k) => sq(k).every((v) => Math.abs(v - 1) < 1e-9)),
+    `S2 ${name}：黏住 ${stick}ms 不動、壓扁彈回原狀`);
+  const sl = sk.filter((k) => tAt(k) >= t1), ys = sl.map((k) => center(k).y), dy = ys.slice(1).map((v, i) => v - ys[i]);
+  const endC = sk.length ? center(sk.at(-1)!) : { x: NaN, y: NaN }, side = Math.sign(tilt);
+  ok(dy.length > 1 && dy.every((d) => d > 0) && dy.at(-1)! > dy[0] * 5 && endC.y - Math.hypot(sw, sh) / 2 >= innerHeight, `S2 ${name}：往下滑、越滑越快，最後整隻掉出畫面下緣（中心 y ${Math.round(endC.y)}）`);
+  ok(sk.length > 0 && Math.abs(rot(sk.at(-1) ?? {}) - (tilt + side * 8)) < 0.01 && Math.sign(endC.x - C.x) === side, `S2 ${name}：滑下時往歪的那邊多歪 8 度、往旁邊飄`);
+  // 鞋印 3 個
+  const prs = shown.filter((s) => s.k === "slipperPrint");
+  ok(prs.every((p) => p.t - hit < 30) && pr.above.includes("slipperSole"), `S2 ${name}：鞋印在拍到那一刻放好，都在鞋底下面`);
   const p0 = xy(pf[0]), pw = parseFloat(pr.w!), ph = parseFloat(pr.h!);
-  ok(Math.abs(p0.x + pw / 2 - C.x) < 1 && Math.abs(p0.y + ph / 2 - C.y) < 1, `S2 ${name}：鞋印在鞋底拍下的同一位置`);
-  ok(lastOp(sole) === 0 && sole.frames.length === 2, `S2 ${name}：鞋底抬走、淡掉`);
+  ok(Math.abs(p0.x + pw / 2 - C.x) < 1 && Math.abs(p0.y + ph / 2 - C.y) < 1 && Number(pf[0].opacity) >= 0.5 && Number(pf[0].opacity) <= 0.7, `S2 ${name}：第一個鞋印在拍下的位置、淡淡的（${pf[0].opacity}）`);
+  const pdur = Number(pr.opts[0].duration), fadeFrom = Number(pf[2]?.offset) * pdur;
+  ok(fadeFrom >= t1 && pdur - total >= 100 && pdur - total <= 400 && prs.every((p) => lastOp(p) === 0 && Number(p.opts[0].duration) === pdur), `S2 ${name}：鞋印到鞋底開始滑（${Math.round(fadeFrom)}ms）才淡，滑完 ${pdur - total}ms 內全部淡完`);
+  const trail = prs.slice(1).map((p) => { const f = p.frames[0]; return { y: xy(f[0]).y + ph / 2, op0: Number(f[0].opacity), show: Number(f[1]?.offset) * pdur, op: Number(f[2]?.opacity) }; });
+  ok(trail.length === 2 && trail.every((t, i) => t.op0 === 0 && t.show > t1 && t.y > C.y && t.op < Number(pf[0].opacity) && (i === 0 || (t.y > trail[i - 1].y && t.show > trail[i - 1].show && t.op <= trail[i - 1].op))) && trail.every((t) => t.y < innerHeight),
+    `S2 ${name}：滑過的路上兩個鞋印，鞋底經過才浮出來（${trail.map((t) => Math.round(t.show)).join("、")}ms），越下面越淡`);
+  const fl = shown.find((s) => s.k === "edgeFlash");
+  ok(!!fl && Math.abs(fl.t - hit) < 30 && Number(fl.opts[0]?.duration) === E.EDGE_FLASH_MS && !!fl.frames[0]?.some((k) => Number(k.opacity) === 1) && lastOp(fl) === 0, `S2 ${name}：螢幕四邊閃一下（${E.EDGE_FLASH_MS}ms）`);
 }
 seatRects = null;
 // ---------- S6 鞋印角度隨機 ----------
@@ -197,6 +223,39 @@ for (const [to, at, name] of [[2, 250, "飛行中"], [2, 900, "星星繞圈中"]
   const r = E.fxLog.at(-1)!;
   ok(r.aborted && r.left === 0 && liveAnims() === 0 && played.length === n && played.every((p) => p.stoppedAt !== null || p.when * 1000 + T0 <= performance.now()) && plateEl.now.size === 0 && stage.now.size === 0,
     `S3 ${name}取消：圖和動畫都清掉、之後不再響、名牌和畫面的震動拿掉（殘留 ${r.left}、動畫 ${liveAnims()}）`);
+}
+
+// ---------- S8 A／B、短震 ----------
+{
+  const buzzes: unknown[] = [];
+  const setNav = (vibrate: unknown) => Object.defineProperty(globalThis, "navigator", { value: { vibrate }, configurable: true });
+  setNav((ms: number) => { buzzes.push(ms); return true; });
+  let r = await playOne("slipper", 0, 2);
+  ok(clean(r) && buzzes.length === 1 && buzzes[0] === E.BUZZ_MS, `S8 支援震動的手機：拍到那一下短震一次（${buzzes.join()}ms）`);
+  E.setFxVolume(0); buzzes.length = 0;
+  r = await playOne("slipper", 0, 2);
+  ok(clean(r) && buzzes.length === 0, "S8 互動音效關掉（音量 0）：不震、特效照播");
+  E.setFxVolume(1);
+  played = []; shown = []; buzzes.length = 0;
+  const n0 = E.fxLog.length;
+  E.enqueueFx({ kind: "slipper", from: 2, to: 0, mySeat: 0, crack: true, muted: true });
+  await until(() => !E.isFxBusy(), 8000);
+  ok(clean(E.fxLog[n0]) && buzzes.length === 0, "S8 這一則靜音（muted）：不震");
+  for (const [to, from] of [[2, 1], [2, 0]] as const) { buzzes.length = 0; await playOne("slipper", to, from); ok(buzzes.length === 0 && count("edgeFlash") === 0, `S8 ${from === 0 ? "我丟別人" : "旁觀"}：不震、不閃`); }
+  setNav(undefined);
+  r = await playOne("slipper", 0, 2);
+  ok(clean(r), "S8 iPhone（沒有 vibrate）：不震、不報錯、完整播完");
+  setNav(() => { throw new Error("NotAllowed"); });
+  r = await playOne("slipper", 0, 2);
+  ok(clean(r), "S8 vibrate 丟錯（沒按過畫面等）：照樣完整播完");
+  setNav(undefined);
+  // B 版：黏久一點、滑慢一點
+  E.setSlipperStickVariant?.("b");
+  r = await playOne("slipper", 0, 2);
+  const none = { stick: NaN, slide: NaN }, B = E.SLIPPER_STICK_VARIANTS?.b ?? none, A = E.SLIPPER_STICK_VARIANTS?.a ?? none, so = shown.find((s) => s.k === "slipperSole");
+  ok(clean(r) && Number(so?.opts[1]?.duration) === E.SLIPPER_HITSTOP + B.stick + B.slide && B.stick === 800 && A.stick === 300 && B.slide > A.slide, `S8 B 版：黏 ${B.stick}ms（A ${A.stick}）、滑 ${B.slide}ms（A ${A.slide}）`);
+  ok(r!.ms >= 2500 && r!.ms <= 3000 && r!.ms * 1.2 < 3900, `S8 B 版整段 ${r?.ms}ms、慢 1.2 倍也在 4 秒保險內`);
+  E.setSlipperStickVariant?.("a");
 }
 
 // ---------- S4 上線過渡：伺服器名稱沿用 "water" ----------
