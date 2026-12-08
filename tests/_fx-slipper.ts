@@ -9,6 +9,7 @@
 //   S3 中途取消（飛行中、鞋印停留中）：之後不響、不留圖、震動 class 拿掉
 //   S4 上線過渡：伺服器上沿用 "water"。收到 "water"（舊版或新版送的）都播飛拖鞋；送出飛拖鞋時帶 "water"（舊版收到播它的潑水，不會壞）
 //   S5 素材：預載拖鞋 4 張，不再載潑水的圖和音效
+//   S7 潑水舊素材下架（2026-12-14 上線）：6 個檔已刪、記進退休清單、長期快取清單不再有；收到 "water" 仍播飛拖鞋（S4）
 import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
 import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
 
@@ -114,6 +115,14 @@ E.setFxLayer(el() as unknown as HTMLElement);
 // ---------- S5 素材 ----------
 ok(["slipper-top.webp", "slipper-sole.webp", "slipper-print.webp", "slipper-star.webp"].every((f) => asked.some((u) => u.endsWith("/mahjong-fx/" + f))), "S5 預載拖鞋 4 張（俯視、鞋底、鞋印、星星）");
 ok(!asked.some((u) => /bucket-water|splash-crown-ice|splash-overlay|\/s\/(thud|splash1|splash2)\.mp3$/.test(u)), "S5 不再載潑水的圖和音效");
+{
+  const { readFileSync, existsSync } = await import("node:fs");
+  const pub = import.meta.dirname + "/../public", scr = import.meta.dirname + "/../scripts/";
+  const retired = JSON.parse(readFileSync(scr + "retired-assets.json", "utf8")) as Record<string, string>;
+  const list = JSON.parse(readFileSync(scr + "immutable-assets.json", "utf8")) as Record<string, string>;
+  const WATER = ["bucket-water.webp", "splash-crown-ice.webp", "splash-overlay.webp", "s/thud.mp3", "s/splash1.mp3", "s/splash2.mp3"].map((f) => "/mahjong-fx/" + f);
+  ok(WATER.every((k) => k in retired && !(k in list) && !existsSync(pub + k)), "S7 潑水舊素材 6 個已刪、記進退休清單、長期快取清單沒有");
+}
 ok(E.FX_LABEL.slipper === "飛拖鞋" && !(E.FX_KINDS as string[]).includes("water") && E.FX_COOLDOWN.slipper === 10000 && !E.isLightFx("slipper"), "S5 選單上叫「飛拖鞋」、取代潑水、歸重組（冷卻 10 秒）");
 
 // ---------- S1 旁觀（發送者同一套） ----------
