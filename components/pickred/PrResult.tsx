@@ -30,8 +30,8 @@ function Groups({ cards }: { cards: readonly Card[] }) {
   );
 }
 
-export function PrRoundResult({ r, captured, me, dealer, handNo, totals, last, zoom, onNext }: {
-  r: HandResult; captured: Card[][]; me: Seat; dealer: Seat; handNo: number;
+export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onNext }: {
+  r: HandResult; captured: Card[][]; me: Seat; handNo: number;
   /** 這局記進去之前的累計 */
   totals: number[];
   last: boolean; zoom: number; onNext: () => void;
@@ -61,7 +61,6 @@ export function PrRoundResult({ r, captured, me, dealer, handNo, totals, last, z
         return {
           key: s, me: s === me, name: SEAT_NAMES[s], delta: r.final[s], sub: <>累計 {signed(totals[s] + r.final[s])}</>, attrs: { "data-pr-res-seat": s },
           marks: <>
-            {s === dealer && <span className="gr-mark dl">莊</span>}
             {r.kind !== "normal" && winners.has(s) && <span className="gr-mark hr">{KIND[r.kind]}</span>}
           </>,
           body: (

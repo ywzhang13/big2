@@ -194,12 +194,13 @@ export default function PrTable(p: TableProps) {
       {p.onDev && <button className="pr-abs pr-devbtn" aria-label="試玩選單" onClick={p.onDev} data-pr="devbtn">試玩</button>}
       <div className="pr-abs pr-info" style={{ left: g.info[0], top: g.info[1] }}>{p.info}</div>
       {spots.map(([sp, seat]) => {
-        const [x, y] = g.plate[sp], sc = p.totals[seat];
+        const [x, y] = g.plate[sp], sc = p.totals[seat], pop = p.pops[seat];
         return (
           <div key={`gp${seat}`} className={`pr-abs pr-gp ${sp === "b" ? "is-me" : ""} ${d.current === seat ? "is-turn" : ""}`} style={{ left: x, top: y }} data-seat={seat}>
             <div className="pr-gp-av">{SEAT_NAMES[seat][0]}</div>
-            <div className="pr-gp-tx"><div className="pr-gp-nm">{SEAT_NAMES[seat]}</div><div className={`pr-gp-sc ${sc > 0 ? "pr-pos" : sc < 0 ? "pr-neg" : "pr-zero"}`}>{sc > 0 ? "+" : ""}{sc}</div></div>
-            {d.dealer === seat && <div className="pr-gp-zh">莊</div>}
+            <div className="pr-gp-tx"><div className="pr-gp-nm">{SEAT_NAMES[seat]}</div><div key={pop?.key} className={`pr-gp-sc ${sc > 0 ? "pr-pos" : sc < 0 ? "pr-neg" : "pr-zero"} ${pop ? "is-pop" : ""}`}>{sc > 0 ? "+" : ""}{sc}</div></div>
+            {/* 莊家膠囊：和麻將名牌同一個 .mj-gp-dl（globals.css），位置照共用名牌 .gp-dl（頭像正下方） */}
+            {d.dealer === seat && <span className="pr-gp-dl"><span className="mj-gp-dl" data-plate-dealer={0}>莊</span></span>}
           </div>
         );
       })}
@@ -215,9 +216,8 @@ export default function PrTable(p: TableProps) {
         {spots.map(([sp, seat]) => {
           const pop = p.pops[seat];
           return (
-            <div key={`be${seat}`} className={`pr-be ${sp === "l" || sp === "r" ? "is-v" : ""} ${sp === "b" ? "is-me" : ""} ${p.tongsha === seat ? "is-ts" : ""} ${pop ? "is-pop" : ""}`} style={{ gridArea: sp }} data-board={seat}>
+            <div key={`be${seat}`} className={`pr-be is-${sp} ${sp === "l" || sp === "r" ? "is-v" : ""} ${sp === "b" ? "is-me" : ""} ${p.tongsha === seat ? "is-ts" : ""} ${pop ? "is-pop" : ""}`} style={{ gridArea: sp }} data-board={seat}>
               <b key={pop?.key}>{d.scores[seat]}</b>
-              {d.dealer === seat && <small>莊</small>}
               {pop && <span key={`g${pop.key}`} className="pr-plus">+{pop.gain}</span>}
             </div>
           );

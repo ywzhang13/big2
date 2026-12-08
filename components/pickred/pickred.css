@@ -1,7 +1,7 @@
 /* 撿紅點牌桌（小宜〈撿紅點設計稿第二版〉mock.html 的樣式，前面加 pr- 避免和三款現有遊戲撞名）。
    舞台以 852×393（只有橫式，決策 15）為基準，整塊等比縮放（PrPlay 的 useStage），裡面一律用基準座標。 */
 .pr-root { position: fixed; inset: 0; overflow: hidden; background: var(--pr-mat-out); color: #FFF6E0; touch-action: manipulation;
-  font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  font-family: "PingFang TC", "Noto Sans TC", sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .pr-root button { font: inherit; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; }
 /* 桌墊：和十三支牌桌同一張（th-mat-*.v4，十三支 thRoom.css 的 --th-mat-*），跟著玩家在十三支選的款式（<html data-th-felt>）
    直式十三支沒有版面，照小宜稿把同一張轉 90 度鋪滿 */
@@ -61,8 +61,10 @@
 .pr-gp.is-me .pr-gp-nm { color: #f0d68a; }
 .pr-gp-sc { font: 800 11px/12px "Chakra Petch", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .pr-pos { color: #4ade80; } .pr-neg { color: #f87171; } .pr-zero { color: rgba(255,255,255,.55); }
-.pr-gp-zh { position: absolute; left: 5px; top: 29px; height: 13px; min-width: 24px; box-sizing: border-box; padding: 0 3px; border-radius: 999px; background: #C6281F; border: 1px solid #FFD9B0;
-  color: #fff; font-size: 10px; font-weight: 800; line-height: 11px; text-align: center; }
+/* 莊家膠囊外框：位置照共用名牌 .gp-dl（gamePlate.css），膠囊本身是麻將的 .mj-gp-dl */
+.pr-gp-dl { position: absolute; left: 17px; top: 28px; transform: translateX(-50%); display: flex; z-index: 2; }
+.pr-gp-dl > * { white-space: nowrap; }
+.pr-gp-sc.is-pop { display: inline-block; transform-origin: 0 50%; animation: pr-pop .45s cubic-bezier(.34,1.56,.64,1); }
 
 
 /* 中央看板（材質照十三支 .th-board，底色加深） */
@@ -72,15 +74,25 @@
   font: 800 var(--ef)/1 "Chakra Petch", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums; transition: opacity .25s cubic-bezier(.2,.8,.2,1); }
 .pr-be.is-v { flex-direction: column; }
 .pr-be.is-me { color: #f0d68a; }
-.pr-be small { font: 700 10px system-ui; padding: 0 3px; border-radius: 999px; background: #C6281F; border: 1px solid #FFD9B0; color: #fff; line-height: 11px; }
 .pr-board.is-off .pr-be, .pr-board.is-off ~ .pr-cnt { opacity: 0; }
 .pr-be b { display: inline-block; font: inherit; }
 .pr-be.is-pop b { animation: pr-pop .3s cubic-bezier(.34,1.56,.64,1); }
 .pr-be.is-ts b { color: #ffd27a; text-shadow: 0 0 10px #ff6b3d, 0 0 20px rgba(240,180,90,.9); transform: scale(1.35); transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
 @keyframes pr-pop { 0% { transform: scale(1); } 45% { transform: scale(1.25); color: #fff3c4; text-shadow: 0 0 10px #fff3c4, 0 0 18px rgba(240,214,138,.9); } 100% { transform: scale(1); } }
-.pr-plus { position: absolute; left: 50%; top: -4px; font: 800 13px "Chakra Petch", system-ui, sans-serif; color: #6ee7a0; text-shadow: 0 1px 2px rgba(0,0,0,.8);
-  pointer-events: none; white-space: nowrap; animation: pr-plus .3s cubic-bezier(.34,1.56,.64,1) both; }
-@keyframes pr-plus { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -12px); opacity: 0; } }
+/* 吃到的「+分」（老闆第四輪：看不清）：22px 彈出、停 1 秒、0.3 秒往上淡出，共 1.5 秒；
+   放在看板外面、靠那一家那一邊（下＝看板下緣外、上＝上緣外、左右＝左右緣外），不蓋到看板裡的分數和牌堆張數 */
+.pr-plus { position: absolute; left: 50%; top: calc(100% + 8px); --px: -50%; --py: 0px; z-index: 60; padding: 0 7px; border-radius: 999px; background: rgba(8,5,3,.82); border: 1px solid rgba(110,231,160,.6);
+  font: 800 22px/26px "Chakra Petch", system-ui, sans-serif; color: #6ee7a0; text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 10px rgba(110,231,160,.55);
+  pointer-events: none; white-space: nowrap; animation: pr-plus 1.5s cubic-bezier(.34,1.56,.64,1) both; }
+.pr-be.is-t .pr-plus { top: auto; bottom: calc(100% + 8px); }
+.pr-be.is-l .pr-plus { left: auto; right: calc(100% + 8px); top: 50%; --px: 0px; --py: -50%; }
+.pr-be.is-r .pr-plus { left: calc(100% + 8px); top: 50%; --px: 0px; --py: -50%; }
+@keyframes pr-plus {
+  0% { transform: translate(var(--px), calc(var(--py) + 6px)) scale(.5); opacity: 0; }
+  13% { transform: translate(var(--px), var(--py)) scale(1.12); opacity: 1; }
+  20%, 80% { transform: translate(var(--px), var(--py)) scale(1); opacity: 1; }
+  100% { transform: translate(var(--px), calc(var(--py) - 14px)) scale(1); opacity: 0; } }
+@keyframes pr-plus-rm { 0% { transform: translate(var(--px), var(--py)); opacity: 0; } 10%, 80% { transform: translate(var(--px), var(--py)); opacity: 1; } 100% { transform: translate(var(--px), var(--py)); opacity: 0; } }
 .pr-pile { position: absolute; pointer-events: none; }
 .pr-pile img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 4px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); max-width: none; }
 .pr-cnt { position: absolute; min-width: 26px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 999px; background: rgba(15,14,8,.9); border: 1px solid rgba(201,169,110,.6);
@@ -131,7 +143,7 @@
   animation: pr-rays 1.2s ease-in-out both; }
 @keyframes pr-rays { 0% { opacity: 0; transform: rotate(0) scale(.6); } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: rotate(360deg) scale(1); } }
 .pr-bigword { position: relative; padding: 6px 26px; border-radius: 999px; background: linear-gradient(135deg,#dc2626,#C9A96E); color: #fff8dc; font-size: 34px; font-weight: 900; letter-spacing: .14em; white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0,0,0,.6), 0 0 0 2px rgba(255,232,170,.6); font-family: "Songti TC", "Noto Serif TC", serif; }
+  box-shadow: 0 8px 24px rgba(0,0,0,.6), 0 0 0 2px rgba(255,232,170,.6); font-family: "Noto Sans TC", "PingFang TC", sans-serif; } /* 和麻將大字特效同一套（.mjm-fly .word、.b8-name 的退回字型），不用明體 */
 .pr-show.is-r5 .pr-bigword { margin-top: -150px; animation: pr-stamp 1.2s cubic-bezier(.34,1.56,.64,1) both; }
 .pr-show.is-ts .pr-bigword { font-size: 46px; animation: pr-stamp2 1.5s cubic-bezier(.34,1.56,.64,1) both; }
 @keyframes pr-stamp { 0% { opacity: 0; transform: scale(1.8); } 20% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
@@ -160,5 +172,6 @@
 .pr-dev button.is-on { background: linear-gradient(180deg,#E3C27A,#C9A14A) !important; color: #2A1408 !important; border-color: transparent !important; font-weight: 800; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pr-card, .pr-card::after, .pr-be b, .pr-plus, .pr-rays, .pr-ring, .pr-bigword, .pr-show { animation-duration: .12s !important; }
+  .pr-card, .pr-card::after, .pr-be b, .pr-gp-sc, .pr-rays, .pr-ring, .pr-bigword, .pr-show { animation-duration: .12s !important; }
+  .pr-plus { animation-name: pr-plus-rm; } /* 減少動態：不彈不飄，照樣停 1 秒才淡出 */
 }

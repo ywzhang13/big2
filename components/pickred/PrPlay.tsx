@@ -521,7 +521,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
         </PrTable>
       </div>
       {ui.result && m && hand && (
-        <PrRoundResult r={ui.result} captured={viewFor(hand, viewerRef.current).captured} me={viewerRef.current} dealer={hand.dealer} handNo={handNo}
+        <PrRoundResult r={ui.result} captured={viewFor(hand, viewerRef.current).captured} me={viewerRef.current} handNo={handNo}
           totals={m.totals} last={handNo >= m.totalHands} zoom={stage.s} onNext={onNext} />
       )}
       {ui.final && m && <PrFinalResult m={m} results={resultsRef.current} me={viewerRef.current} zoom={stage.s} onLobby={() => void newMatch()} />}
