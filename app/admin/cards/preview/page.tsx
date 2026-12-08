@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
         <div className="fxs-top">
           <h1>房卡後台</h1>
           <div className="fxs-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected="true" className="on" data-rc-tab="revenue">收益（預覽・假資料）</button>
+            <button type="button" role="tab" aria-selected="true" className="on" data-rc-tab="revenue">收益</button>
           </div>
         </div>
         <RevenueView data={data} />
