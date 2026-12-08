@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SUPABASE_SETUP } from "./pg-mj";
 import type { CardGame } from "../../lib/roomCard/rules";
-import type { Account, AdjustResult, AuditRow, FeedCursor, FeedKind, FeedRow, LedgerRow, LineUser, PlayerRow, SuspendResult } from "../../lib/roomCard/store";
+import type { Account, AdjustResult, AuditRow, FeedCursor, FeedKind, FeedRow, LedgerRow, LineUser, PlayerRow, RevenueDay, SuspendResult } from "../../lib/roomCard/store";
 
 export const clock = { now: Date.parse("2026-11-20T04:00:00Z") };
 export const nowMs = () => clock.now;
@@ -26,7 +26,7 @@ export function db(): Promise<PGlite> {
       create table public.mj_players (room_id uuid, user_id uuid);
       create table public.th_rooms (id uuid primary key, code text, status text);
       create table public.th_players (room_id uuid, user_id uuid);`);
-    for (const f of ["20261120_room_cards.sql", ...(existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261120_room_card_charge_definer.sql")) ? ["20261120_room_card_charge_definer.sql"] : []), "20261120_room_cards_ledger_all.sql"])
+    for (const f of ["20261120_room_cards.sql", ...(existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261120_room_card_charge_definer.sql")) ? ["20261120_room_card_charge_definer.sql"] : []), "20261120_room_cards_ledger_all.sql", "20261208_room_card_revenue.sql"])
       await d.exec(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations", f), "utf8"));
     return d;
   })();
@@ -105,5 +105,11 @@ export async function ledgerAll(o: { kind: FeedKind | null; since: number | null
   const r = await (await db()).query<{ r: { entries: FeedRow[]; stats: { topup: number; charge: number; reclaim: number } } }>(
     "select public.room_card_ledger_all($1, $2, $3, $4, $5, $6, $7) as r",
     [o.kind, o.since === null ? null : new Date(o.since).toISOString(), o.limit, o.cursor?.at ?? null, o.cursor?.src ?? null, o.cursor?.id ?? null, o.skip]);
+  return r.rows[0].r;
+}
+
+/** 收益每日加總：用 service_role 呼叫（照正式站的權限，順便驗 grant） */
+export async function revenueDaily(o: { skip: string; skipActor: string }): Promise<RevenueDay[]> {
+  const r = await svc<{ r: RevenueDay[] }>("select public.room_card_revenue_daily($1, $2) as r", [o.skip, o.skipActor]);
   return r.rows[0].r;
 }
