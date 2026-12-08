@@ -11,6 +11,7 @@
 //   U11 共用名牌（盤點 A1、A2）：GamePlate 不給 scoreKey 時分數沒有 is-pop（麻將、十三支不變），給了才彈；撿紅點不再自己畫名牌
 //   U12 音效（決策 39～41、48、54～60）：吃／再吃、金幣分級、A 和雙紅五只播配音、別家小聲、沒有咔咔／鑼／落袋；音效和特效檔都在 public 也都登記長期快取；牌墩翻牌原地（翻牌位置＝牌堆最上面那張）
 //   U13 吃 A、雙紅五只放圖、A 三張一樣大、雙紅五用無字版（決策 53、58）
+//   U14 通殺、拚零分第二版：音效對齊分鏡點（丙組、甲組）、不配音、5 秒、演出的人和分數從結算排出來
 //   U10 第五輪：三款共用結算大標題是黑體（決策 30）；撿紅點每局結算「雙紅五」只在左欄明細那一行（決策 31）
 import { createMatch, recordHand, startHand, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
 import { captureGroups, dispFromView, emptyDisp, sortHand } from "../components/pickred/disp";
@@ -220,18 +221,23 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   const L = (a: string, b: string | null, mine = true, red5 = false, again = false) => landingCues(C(a), b ? C(b) : null, { mine, red5, again });
   check(L("H3", null).length === 0 && !("tile" in SFX), "U12 沒吃到不出聲，全場不用麻將出牌的咔咔聲（決策 56）");
   check(names(L("S3", "C7")) === "chi" && names(L("S3", "C7", true, false, true)) === "chiAgain", "U12 吃到 0～9 分：「吃」；翻開的牌又吃到：「再吃」（決策 55）");
-  check(SFX.chi === "/mahjong-fx/voice/mjv-chi.v1.mp3" && SFX.chiAgain === SFX.chi, "U12 「吃」用麻將的配音；「再吃」還沒錄，先指到同一檔（替換點）");
+  check(SFX.chi === "/mahjong-fx/voice/mjv-chi.v1.mp3" && SFX.chiAgain === SFX.chi, "U12 「吃」「再吃」都播麻將的「吃」（決策 69）");
   check(names(L("H4", "D6")) === "chi+coin1" && names(L("HK", "SK")) === "chi+coin1", "U12 這一手 10～19 分：吃＋小金幣");
-  check(names(L("HT", "DT")) === "chi+register+coinStack", "U12 這一手 20 分以上：吃＋收銀機＋大金幣");
+  check(names(L("HT", "DT")) === "chi+coin20" && SFX.coin20.endsWith("pr-sfx-coin20-b.v1.mp3") && !("register" in SFX), "U12 這一手 20 分以上：吃＋爆金幣 B，不接收銀機（決策 63）");
   check(names(L("HA", "C9")) === "vARed" && names(L("SA", "H9")) === "vASpade" && names(L("CA", "D9")) === "vAClub" && names(L("DA", "S9", true, false, true)) === "vARed", "U12 吃 A：只播老闆的配音，不疊其他音效（決策 60）");
   check(names(L("H5", "D5", true, true)) === "vRed5", "U12 雙紅五：只播老闆的配音");
   check(L("HT", "DT", false).every((x, i) => Math.abs(x.vol - L("HT", "DT")[i].vol * 0.7) < 1e-3), "U12 別家的聲音 ×0.7");
   const play = readFileSync(new URL("../components/pickred/PrPlay.tsx", import.meta.url), "utf8");
-  check(!/resultCues|finaleCues|"gong"|"tile"/.test(play) && !/gong|thunder|charge|bat|jackpot|fireworks/.test(Object.keys(SFX).join()), "U12 結算不播鑼和落袋、通殺／拚零分音效先靜音（決策 54、59）");
+  check(!/resultCues|"gong"|"tile"/.test(play) && !/gong|jackpot|register|coinStack/.test(Object.keys(SFX).join()), "U12 結算不播鑼和落袋（決策 54）");
   const imm = JSON.parse(readFileSync(new URL("../scripts/immutable-assets.json", import.meta.url), "utf8")) as Record<string, string>;
-  const files = [...new Set([...Object.values(SFX), ...(Object.keys(FX_MS) as (keyof typeof FX_MS)[]).flatMap((k) => [fxSrc(k), fxSrc(k, true)])])];
+  const { finaleSrc, FINALE_PARTS } = await import("../components/pickred/PrFx");
+  const parts = (["tongsha", "zero"] as const).flatMap((k) => FINALE_PARTS.flatMap((p) => [finaleSrc(k, p), finaleSrc(k, p, true)]));
+  const files = [...new Set([...Object.values(SFX), ...(Object.keys(FX_MS) as (keyof typeof FX_MS)[]).flatMap((k) => [fxSrc(k), fxSrc(k, true)]), ...parts])];
   const miss = files.filter((f) => !existsSync(new URL(`../public${f}`, import.meta.url)) || !(f in imm));
-  check(files.length === 13 + 12 && miss.length === 0, `U12 音效 13、特效 12 個檔都在 public 且登記長期快取（缺 ${miss.join("、") || "0"}）`);
+  check(files.length === 19 + 12 + 20 && miss.length === 0, `U12 音效 19、特效 12＋分鏡 20 個檔都在 public 且登記長期快取（缺 ${miss.join("、") || "0"}）`);
+  const lic = readFileSync(new URL("../public/tiles/pickred/sfx/Freesound-CC0-License.txt", import.meta.url), "utf8");
+  const fs = Object.values(SFX).filter((f) => /coin20|tongsha|zero/.test(f)).map((f) => f.split("/").pop()!);
+  check(fs.length === 7 && fs.every((f) => lic.includes(f)) && /CC0/.test(lic), "U12 新加的 7 個 Freesound 音效都列在授權檔裡（CC0）");
   for (const o of ["land"] as Orient[]) {
     const fp = flipPose(o), pp = pilePose(o);
     check(fp.x === pp.x && fp.y === pp.y && fp.w === pp.w && fp.h === pp.h && fp.up, "U12 牌墩翻牌：翻開的牌就在牌堆上、一樣大（原地翻面，不是浮上來）");
@@ -248,6 +254,23 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   check(one, "U13 吃 A 三級、雙紅五：只有一張圖（沒有壓暗、光、光環、金幣、煙火）");
   check(html("a-red").replace(/a-red/g, "x") === html("a-club").replace(/a-club/g, "x") && FX_MS["a-red"] === FX_MS["a-club"] && FX_MS["a-spade"] === FX_MS["a-club"], "U13 吃 A 三張一樣大、一樣長（決策 53）");
   check(fxSrc("red5").includes("pr-fx-red5.v2"), "U13 雙紅五用無字版 v2（決策 58）");
+}
+
+// ── U14 通殺、拚零分第二版（決策 51、64、65） ──
+{
+  const { finaleCues, FINALE_WORD_AT, SFX } = await import("../components/pickred/sfx");
+  const { finaleCast, FINALE_MS, FX_MS } = await import("../components/pickred/PrFx");
+  const at = (l: { s: string; at: number }[]) => l.map((x) => `${x.s}@${x.at}`).join(" ");
+  check(at(finaleCues("tongsha")) === `tsOpen@0 tsReveal@2150 tsWord@${FINALE_WORD_AT}` && FINALE_WORD_AT === 2970, "U14 通殺丙組：重擊 0、勝利號角 2150（切全景）、金幣 2970（字樣落地）");
+  check(at(finaleCues("zero")) === "zOpen@0 zReveal@2150 zCoins@2450 thud@2970", "U14 拚零分甲組：旋風 0、咻 2150、金幣掃走 2450、咚 2970");
+  check([...finaleCues("tongsha"), ...finaleCues("zero")].every((c) => !/\/voice\//.test(SFX[c.s])), "U14 兩個演出都不配音、不用笑聲");
+  check(at(finaleCues("tongsha", true)) === "tsWord@200" && at(finaleCues("zero", true)) === "thud@200", "U14 減少動態效果：只留字樣那一聲");
+  check(FX_MS.tongsha === 5000 && FX_MS.zero === 5000 && FINALE_MS === 5000, "U14 演出總長 5 秒");
+  const names = ["甲", "乙", "丙", "丁"];
+  const ts = finaleCast({ kind: "tongsha", final: [-140, -140, 420, -140], items: [{ key: "tongsha", seat: 2 }] }, names)!;
+  check(ts.winners.map((w) => w.seat).join() === "2" && ts.win === 420 && ts.losers.map((l) => `${l.seat}${l.name}${l.amount}`).join() === "3丁-140,0甲-140,1乙-140", "U14 三家順序＝贏家的下家、對家、上家；分數用實際結算（已乘底分）");
+  const dz = finaleCast({ kind: "doubleZero", final: [-70, 70, -70, 70], items: [{ key: "double130" }, { key: "doubleZero", seats: [1, 3] }] }, names)!;
+  check(dz.winners.map((w) => w.seat).join() === "1,3" && dz.losers.map((l) => l.seat).join() === "2,0" && dz.win === 70, "U14 雙零分：兩個贏家、反應格只有輸的兩家");
 }
 
 console.log(results.join("\n"));

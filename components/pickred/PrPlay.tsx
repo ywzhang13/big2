@@ -20,9 +20,9 @@ import {
   GEO, backsPose, capPose, flipPose, handPose, pilePose, seaPose, seaPut, seaTake, spotOf,
   tipPose, TIMING, type Orient, type Pose,
 } from "./layout";
-import { actor, apply, beginHand, botAct, eventsFor, redealWaiting, type Act, type Rig } from "./previewGame";
-import { cue, landingCues, play, preloadSfx, aceOf } from "./sfx";
-import PrFx, { FX_EARLY, FX_LATE, FX_MS, preloadFx, type FxKind } from "./PrFx";
+import { actor, apply, beginHand, botAct, eventsFor, redealWaiting, SEAT_NAMES, type Act, type Rig } from "./previewGame";
+import { cue, finaleCues, landingCues, play, preloadSfx, aceOf } from "./sfx";
+import PrFx, { FINALE_MS, FINALE_MS_RM, FX_EARLY, FX_LATE, FX_MS, finaleCast, preloadFx, type FinaleCast, type FxKind } from "./PrFx";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import "./pickred.css";
 
@@ -30,6 +30,7 @@ export type ViewMode = "dealer" | "other" | "hot";
 declare global { interface Window { __prDebug?: () => { cut: string | null; turn: number; phase: string | null; viewer: Seat; dealer: Seat | null } } }
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
 const ABORT = Symbol("abort");
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const DEMO_NAME: Record<FxKind, string> = { "a-red": "紅 A", "a-spade": "黑桃 A", "a-club": "梅花 A", red5: "雙紅五", tongsha: "通殺", zero: "拚零分" };
 const mk = (suit: Card["suit"], rank: number): Card => ({ id: `${suit}${rank}`, suit, rank } as Card);
 /** 52 張牌面＋牌背先下載並解碼（決策 17：出牌那一瞬間牌是白的＝圖還沒解碼）；最多等 2.5 秒，逾時照樣開局 */
@@ -91,7 +92,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const [pops, setPops] = useState<Record<number, { gain: number; key: number }>>({});
   const [ts, setTs] = useState<number | null>(null);
   /** 正在播的特效演出（吃 A、雙紅五、通殺、拚零分）；key 換了就重播 */
-  const [fx, setFxState] = useState<{ kind: FxKind; key: number } | null>(null);
+  const [fx, setFxState] = useState<{ kind: FxKind; key: number; cast?: FinaleCast } | null>(null);
   const fxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fxSkip = useRef<(() => void) | null>(null);
   const [pileFx, setPileFx] = useState<{ kind: "shuffle" | "cut"; key: number } | null>(null);
@@ -120,20 +121,23 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const setUi = useCallback((patch: Partial<Ui>) => { uiRef.current = { ...uiRef.current, ...patch }; setUiState(uiRef.current); }, []);
   /** 到點時這局還在（換局、重發、重新開始就不播聲音、不演） */
   const alive = (tok: number) => () => tok === tokRef.current;
-  const startFx = (kind: FxKind) => {
+  const startFx = (kind: FxKind, cast?: FinaleCast) => {
     if (fxTimer.current) clearTimeout(fxTimer.current);
-    setFxState({ kind, key: keyRef.current++ });
+    setFxState({ kind, key: keyRef.current++, cast });
     fxTimer.current = setTimeout(() => setFxState(null), ms(FX_MS[kind]));
   };
-  /** 通殺、拚零分漫畫：音效先不播（決策 59，小宜在換）；字樣落地後點畫面跳到最後淡出 */
-  const finale = (kind: "tongsha" | "zero") => new Promise<void>((res) => {
-    let done = false;
+  /** 通殺、拚零分 5 秒演出（fx README §5 第二版）：聲音照 finaleCues（通殺丙組、拚零分甲組，決策 64、65）；
+   *  字樣落地後點畫面跳到淡出（500 毫秒，還沒播的聲音不播）；減少動態效果是 2 秒簡化版 */
+  const finale = (kind: "tongsha" | "zero", cast: FinaleCast | null, tok: number) => new Promise<void>((res) => {
+    let done = false, skipped = false;
+    const rm = reducedMotion();
     const end = () => { if (done) return; done = true; fxSkip.current = null; setFxState(null); res(); };
-    startFx(kind);
+    startFx(kind, cast ?? undefined);
     if (fxTimer.current) clearTimeout(fxTimer.current);
+    cue(finaleCues(kind, rm), ms, () => alive(tok)() && !skipped);
     gameVibrate([110, 50, 40]);
-    const t = setTimeout(end, ms(FX_MS[kind]));
-    fxSkip.current = () => { clearTimeout(t); setTimeout(end, ms(600)); }; // 跳到 3000 的淡出（600 毫秒）
+    const t = setTimeout(end, ms(rm ? FINALE_MS_RM : FINALE_MS));
+    fxSkip.current = () => { skipped = true; clearTimeout(t); setTimeout(end, ms(500)); }; // 跳到 4500 的淡出（500 毫秒）
   });
   const sleep = (n: number, tok: number) => new Promise<void>((res, rej) => setTimeout(() => (tok === tokRef.current ? res() : rej(ABORT)), n));
   /** 畫面換成 d，動畫 m，等動畫播完 */
@@ -202,8 +206,8 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     if (h.phase === "settled") {
       await sleep(ms(500), tok);
       const r = h.result!;
-      // 通殺／拚零分（雙零分同拚零分）：先播 3.6 秒漫畫，播完（或字樣落地後點掉）才出結算面板
-      if (r.kind !== "normal") await finale(r.kind === "tongsha" ? "tongsha" : "zero");
+      // 通殺／拚零分（雙零分同拚零分）：先播 5 秒演出，播完（或字樣落地後點掉）才出結算面板
+      if (r.kind !== "normal") await finale(r.kind === "tongsha" ? "tongsha" : "zero", finaleCast(r, SEAT_NAMES), tok);
       resultsRef.current = [...resultsRef.current, r];
       setUi({ note: null, result: r }); // 結算不播鑼聲和落袋聲（決策 54）
       return;
@@ -506,7 +510,12 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   /** 試玩選單「演出」：單獨播一次特效和它的聲音（不影響牌局） */
   const demo = (kind: FxKind) => {
     setUi({ menu: false });
-    if (kind === "tongsha" || kind === "zero") { void finale(kind); return; }
+    if (kind === "tongsha" || kind === "zero") {
+      // 假結算：我是贏家，三家各輸 70（底分 1）
+      const me = viewerRef.current, final = [0, 1, 2, 3].map((s) => (s === me ? 210 : -70));
+      void finale(kind, finaleCast({ kind, final, items: [{ key: kind, seat: me }] }, SEAT_NAMES), tokRef.current);
+      return;
+    }
     const pair: Record<string, [Card, Card]> = {
       "a-red": [mk("H", 14), mk("C", 9)], "a-spade": [mk("S", 14), mk("H", 9)], "a-club": [mk("C", 14), mk("D", 9)], red5: [mk("H", 5), mk("D", 5)],
     };
@@ -538,7 +547,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     <div className="pr-root" data-pr-phase={hand?.phase} data-pr-viewer={viewerRef.current} data-pr-dealer={hand?.dealer} data-pr-busy={busyRef.current ? 1 : 0}>
       <div className={`pr-stage is-${orient}`} style={{ width: g.W, height: g.H, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
         <PrTable disp={d} orient={orient} motion={frame.motion} totals={m?.totals ?? [0, 0, 0, 0]} info={info} note={ui.note} pops={pops} tongsha={ts} pileFx={pileFx}
-          onHand={onHand} onSea={onSea} onDrop={onDrop} onDev={() => setUi({ menu: !uiRef.current.menu })}>
+          onHand={onHand} onSea={onSea} onDrop={onDrop} onDev={() => { preloadFx(FX_LATE); setUi({ menu: !uiRef.current.menu }); }}>
           {ui.cutMask && <div className="pr-cutmask" onClick={() => holdRef.current?.()} data-pr="cutshow" />}
           {ui.cutPick && <CutPicker orient={orient} scale={stage.s} onCut={onCut} />}
           {ui.redeal && (
@@ -557,7 +566,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
               </div>
             </>
           )}
-          {fx && <PrFx key={fx.key} kind={fx.kind} onSkip={() => fxSkip.current?.()} />}
+          {fx && <PrFx key={fx.key} kind={fx.kind} cast={fx.cast} onSkip={() => fxSkip.current?.()} />}
           {ui.menu && (
             <div className="pr-dev" data-pr="menu">
               <div className="pr-dev-row"><span>視角</span>

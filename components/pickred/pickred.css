@@ -131,21 +131,96 @@
 /* 雙紅五 1.4 秒：只放圖（決策 58：不壓暗、不放煙火；無字版 v2），中心 422,196、框 300 見方 */
 .pr-fx5-img { left: 272px; top: 46px; width: 300px; height: 300px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.6)); animation: pr-fx5-img 1400ms both; }
 @keyframes pr-fx5-img { 0% { opacity: 0; transform: scale(.4); } 13% { opacity: 1; transform: scale(1.08); } 19% { transform: scale(1); } 79% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.05); } }
-/* 通殺、拚零分 3.6 秒（README §5 現有版；分鏡重做是下一張卡） */
-.pr-fxc { animation: pr-fxc-shake 180ms 520ms linear both, pr-fxc-out 600ms 3000ms linear both; }
-.pr-fxc-dim { position: absolute; inset: 0; background: rgba(8,6,4,.74); animation: pr-fxa-fade-in 250ms linear both; }
-.pr-fxc-panel { position: absolute; left: 119.5px; top: 22px; width: 605px; height: 290px; animation: pr-fxc-slam 2800ms 200ms linear both; }
-.pr-fxc.is-zero .pr-fxc-panel { left: 133px; width: 578px; height: 319px; animation-name: pr-fxc-slam-l; }
-.pr-fxc-panel img { inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 22px rgba(0,0,0,.7)); }
-.pr-fxc-flash { position: absolute; inset: 0; background: rgba(255,255,255,.28); animation: pr-fxc-flash 220ms 200ms linear both; }
-.pr-fxc-coin { top: -24px; opacity: 0; animation: pr-fxc-coin 900ms linear both; }
-@keyframes pr-fxa-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pr-fxc-slam { 0% { opacity: 0; transform: scale(1.12); } 7% { opacity: 1; transform: scale(.98); } 11% { transform: scale(1); } 100% { transform: scale(1.03); } }
-@keyframes pr-fxc-slam-l { 0% { opacity: 0; transform: translateX(-60px) scale(1.12); } 7% { opacity: 1; transform: translateX(0) scale(.98); } 11% { transform: scale(1); } 100% { transform: scale(1.03); } }
-@keyframes pr-fxc-flash { from { opacity: 1; } to { opacity: 0; } }
-@keyframes pr-fxc-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-@keyframes pr-fxc-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes pr-fxc-coin { 0% { opacity: 0; transform: translateY(0); } 10% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(400px); } }
+/* 通殺、拚零分第二版（README §5，決策 51）：5 秒、五個鏡頭；時間都寫成 animation-delay（毫秒＝分鏡表上的點）
+   ① 牌桌上（舞台座標 .pr-fvt）0～750；②～⑤ 蓋滿畫面的一層（.pr-fv，portal 到 body，W＝100vw、H＝100vh） */
+.pr-fvt { z-index: auto; } /* 不自成一層：集氣光的 screen 才疊得到牌桌上（自成一層時背後是透明，黑底會整塊露出來）；金幣另外墊高 */
+.pr-fvt-at { position: absolute; width: 0; height: 0; }
+.pr-fvt-glow { left: -150px; top: 0; width: 300px; height: auto; mix-blend-mode: screen; opacity: 0; animation: pr-fvt-glow 750ms linear both; }
+.pr-fvt-swirl { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; box-sizing: border-box; border: 3px solid #fff; border-right-color: transparent; border-radius: 50%; animation: pr-fvt-swirl 700ms linear both; }
+.pr-fvt-coin, .pr-fv-suck { position: absolute; left: 0; top: 0; z-index: 80; opacity: 0; animation: pr-fv-suck 380ms cubic-bezier(.55,0,.9,.5) both; }
+.pr-fvt-coin img, .pr-fv-suck img { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; --lift: -40px; --s1: .67; animation: pr-fv-arc 380ms both; }
+.pr-fv-suck { animation-duration: 420ms; }
+.pr-fv-suck img { width: 22px; height: 22px; margin: -11px 0 0 -11px; --lift: -34px; --s1: .55; animation-duration: 420ms; }
+@keyframes pr-fvt-glow { 0% { opacity: 0; transform: translateY(-50%) scale(.25); filter: brightness(1.3); } 6% { opacity: 1; } 80% { opacity: 1; transform: translateY(-50%) scale(.7); filter: brightness(1.7); } 100% { opacity: 0; transform: translateY(-50%) scale(.75); filter: brightness(1.7); } }
+@keyframes pr-fvt-swirl { 0% { opacity: 1; transform: rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: rotate(720deg); } }
+@keyframes pr-fv-suck { 0% { opacity: 0; transform: translate(var(--x0), var(--y0)); } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x1), var(--y1)); } }
+@keyframes pr-fv-arc { 0% { transform: translateY(0) scale(1); animation-timing-function: ease-out; } 50% { transform: translateY(var(--lift)) scale(calc((1 + var(--s1)) / 2)); animation-timing-function: ease-in; } 100% { transform: translateY(0) scale(var(--s1)); } }
+@keyframes pr-fv-gray { 0% { filter: none; } 4% { filter: grayscale(1) brightness(.72); } 90% { filter: grayscale(1) brightness(.72); } 100% { filter: none; } }
+@keyframes pr-fv-pop { 0% { transform: scale(1); } 40% { transform: scale(1.5); } 100% { transform: scale(1); } }
+@keyframes pr-fv-pop3 { 0%, 33%, 67% { transform: scale(1); } 12%, 45%, 78% { transform: scale(1.5); } 25%, 58%, 92%, 100% { transform: scale(1); } }
+
+.pr-fv { position: fixed; inset: 0; z-index: 90; overflow: hidden; animation: pr-fv-shake 180ms linear 2450ms, pr-fv-out 500ms linear 4500ms forwards; }
+.pr-fv > * { position: absolute; }
+.pr-fv img { max-width: none; display: block; -webkit-user-drag: none; }
+.pr-fv.is-skip { animation: pr-fv-out 500ms linear forwards !important; }
+.pr-fv-flash { inset: 0; background: #FFF3C4; opacity: 0; animation: pr-fv-flash 1700ms linear 600ms both; z-index: 9; }
+.pr-fv.is-zero .pr-fv-flash { background: #fff; }
+.pr-fv-bg { inset: 0; overflow: hidden; background: radial-gradient(circle at 30% 50%, #8a1a0c, #3a0805 55%, #160302); opacity: 0; animation: pr-fv-vis 1450ms linear 700ms forwards; }
+.pr-fv.is-zero .pr-fv-bg { background: radial-gradient(circle at 70% 50%, #1d4a66, #0b2233 55%, #040d16); animation-duration: 4300ms; }
+.pr-fv-rays { position: absolute; left: -30vw; top: calc(50vh - 80vw); width: 160vw; height: 160vw; border-radius: 50%; background: repeating-conic-gradient(rgba(255,205,96,.16) 0 2.2deg, transparent 2.2deg 7deg); animation: pr-fv-rot 1450ms linear 700ms both; }
+.pr-fv.is-zero .pr-fv-rays { background: repeating-conic-gradient(rgba(255,255,255,.13) 0 2.2deg, transparent 2.2deg 7deg); }
+.pr-fv-burst { left: -5vw; top: 50vh; width: 110vw; height: auto; mix-blend-mode: screen; opacity: 0; animation: pr-fv-burst 600ms linear 700ms forwards; }
+.pr-fv-hero { left: calc(50vw - 48vh); top: 2vh; width: 96vh; height: 96vh; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); opacity: 0; animation: pr-fv-vis 1450ms linear 700ms forwards, pr-fv-hero 200ms cubic-bezier(.2,.8,.3,1) 1100ms both; }
+.pr-fv.is-zero .pr-fv-hero { animation-name: pr-fv-vis, pr-fv-hero-r; }
+.pr-fv-heroin { position: absolute; inset: 0; background: #ffd76a; clip-path: polygon(0 0,100% 0,88% 100%,0 100%); animation: pr-fv-slam 200ms linear 700ms both, pr-fv-push 1180ms linear 900ms forwards; }
+.pr-fv-heroin img { position: absolute; left: 4px; top: 4px; width: calc(100% - 8px); height: calc(100% - 8px); clip-path: polygon(0 0,100% 0,88% 100%,0 100%); }
+.pr-fv.is-zero .pr-fv-heroin, .pr-fv.is-zero .pr-fv-heroin img { clip-path: polygon(12% 0,100% 0,100% 100%,0 100%); }
+.pr-fv-cut { width: 44vw; height: 27vh; }
+.pr-fv-cutin { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; box-sizing: border-box; border: 2.5px solid #ffd76a; background: linear-gradient(90deg,#4a120a,#160403); transform: skewX(-8deg); animation: pr-fv-settle 120ms linear both; }
+.pr-fv.is-zero .pr-fv-cutin { background: linear-gradient(90deg,#12344a,#05121c); }
+.pr-fv-cutin img { position: static; flex: none; height: 100%; width: auto; transform: skewX(8deg); }
+.pr-fv-cuttx { display: flex; flex-direction: column; min-width: 0; padding-left: 12px; transform: skewX(8deg); }
+.pr-fv-cuttx b { font: 700 17px/1.25 "PingFang TC", "Noto Sans TC", sans-serif; color: #fff; letter-spacing: .1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-fv-cuttx i { font: 900 34px/1.05 "Chakra Petch", system-ui, sans-serif; font-style: normal; color: #FF5A4A; -webkit-text-stroke: 1.2px #3A0A04; }
+.pr-fv-cutflash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: pr-fv-blink 80ms linear both; }
+.pr-fv-pano { left: 0; top: 0; width: 100vw; height: 100vh; object-fit: cover; opacity: 0; animation: pr-fv-pano 300ms cubic-bezier(.2,.8,.3,1) 2150ms forwards, pr-fv-push4 2050ms linear 2450ms forwards; }
+.pr-fv.is-zero .pr-fv-pano { left: calc(50vw - 85.2vh); top: 2vh; width: auto; height: 94vh; object-fit: contain; filter: drop-shadow(0 8px 22px rgba(0,0,0,.7)); animation-name: pr-fv-pano-l, pr-fv-push3; }
+.pr-fv-rain { top: -30px; animation: pr-fv-fall 1100ms linear infinite both; }
+.pr-fv-rain.is-far { opacity: .7; }
+.pr-fv-rain.is-near { animation-duration: 700ms; }
+.pr-fv-spot { inset: 0; background: radial-gradient(ellipse 46% 70% at 50% 34%, rgba(0,0,0,.08) 0 30%, rgba(0,0,0,.62) 100%); opacity: 0; animation: pr-fv-in 150ms linear 2700ms forwards; }
+.pr-fv.is-zero .pr-fv-spot { background: radial-gradient(ellipse 40% 60% at 53% 42%, rgba(0,0,0,.05) 0 35%, rgba(0,0,0,.5) 100%); }
+.pr-fv-fw { left: 0; top: 0; width: 100vw; height: 100vh; object-fit: cover; mix-blend-mode: screen; opacity: 0;
+  -webkit-mask-image: radial-gradient(ellipse 30% 62% at 50% 40%, transparent 0 70%, #000 100%); mask-image: radial-gradient(ellipse 30% 62% at 50% 40%, transparent 0 70%, #000 100%); animation: pr-fv-fw 1900ms linear 3100ms forwards; }
+.pr-fv-star { left: calc(53vw - 13vh); top: 34vh; width: 26vh; height: 26vh; opacity: 0; filter: drop-shadow(0 0 4px rgba(255,236,170,.95)) drop-shadow(0 0 12px rgba(255,190,80,.8)); animation: pr-fv-star 150ms ease-out 3650ms both, pr-fv-twinkle 700ms ease-in-out 3800ms infinite; }
+.pr-fv-word { left: 33vw; top: calc(66vh - 10.17vw); width: 34vw; height: auto; opacity: 0; filter: drop-shadow(0 6px 14px rgba(0,0,0,.65)); animation: pr-fv-word 200ms linear 2850ms both, pr-fv-breathe 600ms ease-in-out 3050ms infinite alternate; }
+.pr-fv.is-zero .pr-fv-word { left: 6vw; top: calc(72vh - 8.42vw); width: 42vw; }
+.pr-fv-who { left: 0; width: 100vw; top: calc(66vh + 10.17vw + 4px); text-align: center; white-space: nowrap; font: 700 22px/1.2 "PingFang TC", "Noto Sans TC", sans-serif; color: #FFE9A8; letter-spacing: .12em;
+  text-shadow: 0 2px 0 rgba(0,0,0,.65), 0 0 10px rgba(0,0,0,.6); opacity: 0; animation: pr-fv-who 260ms ease-out 3170ms forwards; }
+.pr-fv.is-zero .pr-fv-who { left: -3vw; width: 60vw; top: calc(72vh + 8.42vw + 4px); }
+@keyframes pr-fv-flash { 0% { opacity: 0; } 5.88% { opacity: 1; } 14.71% { opacity: 0; } 87.06% { opacity: 0; } 91.18% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes pr-fv-vis { 0%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pr-fv-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pr-fv-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pr-fv-rot { from { transform: rotate(0); } to { transform: rotate(8deg); } }
+@keyframes pr-fv-burst { 0% { opacity: .55; transform: translateY(-50%) scale(.6); } 66.7% { opacity: .55; transform: translateY(-50%) scale(1); } 100% { opacity: 0; transform: translateY(-50%) scale(1.05); } }
+@keyframes pr-fv-hero { from { transform: translateX(0); } to { transform: translateX(calc(48vh - 47vw)); } }
+@keyframes pr-fv-hero-r { from { transform: translateX(0); } to { transform: translateX(calc(47vw - 48vh)); } }
+@keyframes pr-fv-slam { 0% { opacity: 0; transform: scale(1.35); } 40% { opacity: 1; } 75% { transform: scale(.98); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes pr-fv-push { from { transform: scale(1); } to { transform: scale(1.05); } }
+@keyframes pr-fv-slide { from { transform: translateX(70vw); } to { transform: translateX(0); } }
+@keyframes pr-fv-slide-l { from { transform: translateX(-70vw); } to { transform: translateX(0); } }
+@keyframes pr-fv-off { to { opacity: 0; } }
+@keyframes pr-fv-settle { 0%, 100% { transform: skewX(-8deg) translateX(0); } 25% { transform: skewX(-8deg) translateX(2px); } 50% { transform: skewX(-8deg) translateX(-2px); } 75% { transform: skewX(-8deg) translateX(1px); } }
+@keyframes pr-fv-blink { 0% { opacity: 0; } 1% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes pr-fv-pano { from { opacity: 1; transform: scale(1.25); } to { opacity: 1; transform: scale(1); } }
+@keyframes pr-fv-pano-l { from { opacity: 1; transform: translateX(-8vw) scale(1.18); } to { opacity: 1; transform: none; } }
+@keyframes pr-fv-push4 { from { transform: scale(1); } to { transform: scale(1.04); } }
+@keyframes pr-fv-push3 { from { transform: scale(1); } to { transform: scale(1.03); } }
+@keyframes pr-fv-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes pr-fv-fall { from { transform: translateY(0); } to { transform: translateY(calc(100vh + 60px)); } }
+@keyframes pr-fv-fw { 0% { opacity: 0; transform: scale(1); } 10.5% { opacity: .75; } 100% { opacity: .75; transform: scale(1.08); } }
+@keyframes pr-fv-star { 0% { opacity: 0; transform: rotate(0) scale(0); } 1% { opacity: 1; } 66% { transform: rotate(45deg) scale(1.3); } 100% { opacity: 1; transform: rotate(45deg) scale(1); } }
+@keyframes pr-fv-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes pr-fv-word { 0% { opacity: 0; transform: scale(2.2); } 15% { opacity: 1; } 60% { transform: scale(.95); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes pr-fv-breathe { from { transform: scale(1); } to { transform: scale(1.02); } }
+@keyframes pr-fv-who { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* 減少動態效果（README §5-2）：不播牌桌引子、特寫、反應格、金幣；全景 200 淡入、字樣、名字，停到 1700、淡出到 2000 */
+.pr-fvt.is-rm, .pr-fv.is-rm .pr-fv-flash, .pr-fv.is-rm .pr-fv-burst, .pr-fv.is-rm .pr-fv-hero, .pr-fv.is-rm .pr-fv-cut, .pr-fv.is-rm .pr-fv-rain, .pr-fv.is-rm .pr-fv-suck, .pr-fv.is-rm .pr-fv-star, .pr-fv.is-rm .pr-fv-fw { display: none; }
+.pr-fv.is-rm { animation: pr-fv-out 300ms linear 1700ms forwards; }
+.pr-fv.is-rm .pr-fv-bg, .pr-fv.is-rm .pr-fv-pano, .pr-fv.is-rm .pr-fv-spot { animation: pr-fv-in 200ms linear forwards; transform: none; }
+.pr-fv.is-rm .pr-fv-word { animation: pr-fv-in 200ms linear 200ms forwards; }
+.pr-fv.is-rm .pr-fv-who { animation: pr-fv-in 200ms linear 300ms forwards; }
 
 /* 結算：外框是三款共用的 GameResultFrame（.gr-*）；這裡只有中間那塊：吃到的牌一組兩張（照十三支 .th-res-grp 的大小），沒分的組放後面、前面一條線隔開 */
 .pr-res-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -169,6 +244,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pr-card, .pr-card::after, .pr-be b, .gp-sc { animation-duration: .12s !important; }
-  .pr-fxc-coin { display: none; } /* README §2：減少動態不撒金幣 */
   .pr-plus { animation-name: pr-plus-rm; } /* 減少動態：不彈不飄，照樣停 1 秒才淡出 */
 }

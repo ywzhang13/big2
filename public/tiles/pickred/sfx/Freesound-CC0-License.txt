@@ -1,0 +1,12 @@
+撿紅點音效授權（老闆第九輪選定的 7 個，決策 63～65；出處小宜 2026-12-09 整理）
+
+全部來自 Freesound，授權都是 Creative Commons 0（CC0 1.0，公眾領域貢獻）：可商用、可修改、不用標示。
+每一筆都打開過該音效的頁面，確認頁面上的授權連結是 creativecommons.org/publicdomain/zero/1.0。
+下載的是 Freesound 頁面上的高品質試聽版 mp3（原始檔要登入才能下載）；加工：去開頭靜音、裁長度、尾巴淡出、峰值拉到 -2 dB、轉單聲道 128 kbps。
+- pr-sfx-coin20-b.v1.mp3（1.16 秒）：Freesound #877910「Coins Shower - Rapid Coin Collection - 04」｜boynet｜https://freesound.org/people/boynet/sounds/877910/，CC0
+- pr-sfx-tongsha-c-open.v1.mp3（1.64 秒）：Freesound #755054「Sound Design Elements Impact SFX PS 017」｜AudioPapkin｜https://freesound.org/people/AudioPapkin/sounds/755054/，CC0
+- pr-sfx-tongsha-c-reveal.v1.mp3（2.8 秒）：Freesound #456966「Success Fanfare Trumpets.mp3」｜FunWithSound｜https://freesound.org/people/FunWithSound/sounds/456966/，CC0
+- pr-sfx-tongsha-c-word.v1.mp3（1.78 秒）：Freesound #877909「Coins Shower - Rapid Coin Collection - 03」｜boynet｜https://freesound.org/people/boynet/sounds/877909/，CC0
+- pr-sfx-zero-a-open.v1.mp3（2.4 秒）：Freesound #882288「Cartoon Spin Whirl」｜Qvantor｜https://freesound.org/people/Qvantor/sounds/882288/，CC0
+- pr-sfx-zero-a-reveal.v1.mp3（1.2 秒）：Freesound #683101「quick woosh」｜florianreichelt｜https://freesound.org/people/florianreichelt/sounds/683101/，CC0
+- pr-sfx-zero-a-coins.v1.mp3（1.72 秒）：Freesound #877908「Coins Shower - Rapid Coin Collection - 02」｜boynet｜https://freesound.org/people/boynet/sounds/877908/，CC0
