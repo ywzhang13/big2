@@ -47,7 +47,7 @@ const arOf = (k: ImgKey, fallback: number) => { const i = MASTER[k]?.[0]; return
 /** 飛拖鞋打中名牌時繞圈的星星數 */
 export const SLIPPER_STARS = 5;
 // 每張圖預先建幾份：輕組最多 4 則同時播（LIGHT_MAX），愛心一則用 9 顆、砸錢一則用鈔票 14 張（平、捲各 7）＋金幣 3 枚，所以備 4 則的量
-const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 28, billCurl: 28, coin: 12, clap: 4, star: SLIPPER_STARS, slipperPrint: 3 };
+const COPIES: Partial<Record<ImgKey, number>> = { heart: 44, billFlat: 28, billCurl: 28, coin: 12, clap: 4, star: SLIPPER_STARS };
 const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bill-swish", "coin-1", "coin-2", "coin-3",
   "egg-crack1", "punch1", "punch2", "shatter1", "glass-heavy",
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
@@ -915,6 +915,8 @@ async function stream(c: Ctx) {
 export const CASH_SEQ = "bbbbcbbbbcbbbbcbb";
 /** CASH_SPAN：第一個到最後一個發射的總間隔（中間的間隔隨機）；CASH_END：整段結束（淡出完）；CASH_FADE：最後一起淡出多久 */
 export const CASH_SPAN = 820, CASH_END = 3000, CASH_FADE = 450;
+/** 貼在名牌上的大小（老闆 2026-12-08：鋪在名牌上太大，縮 10%）：打中時照飛行的 1 倍，彈一下的同時縮到這個倍數；飛行過程不變 */
+export const CASH_STUCK = 0.9;
 /** 每格多長：照這個間隔取樣成關鍵格、等速播放 */
 const FRAME_MS = 33;
 /** 照時間函式逐格取樣成關鍵格（t 是毫秒） */
@@ -966,7 +968,7 @@ function cashPiece(run: Run, k: ImgKey, a: Pt, b: Pt, w: number, h: number, tota
       return { transform: T3(p.x, p.y, (coin ? 0.7 : 0.6) + (coin ? 0.3 : 0.4) * (t / fly), r0 + spin * t, flip * t, ry0 + spinY * t, w, h), opacity: op };
     }
     const u = t - fly, d = Math.exp(-u / 85);
-    const s = 1 + amp * d * Math.sin((2 * Math.PI * u) / per);
+    const s = (CASH_STUCK + (1 - CASH_STUCK) * Math.exp(-u / 60)) * (1 + amp * d * Math.sin((2 * Math.PI * u) / per));
     const r = rEnd + (rHit - rEnd) * Math.exp(-u / 70);
     return { transform: T3(b.x, b.y, s, r, rxEnd + (rxHit - rxEnd) * Math.exp(-u / 45), ryEnd + (ryHit - ryEnd) * Math.exp(-u / 45), w, h), opacity: op };
   }), { duration: total, easing: "linear" });
@@ -1151,21 +1153,16 @@ async function eggLottieFx(c: Ctx) {
 // 我丟別人、別人丟別人：俯視拖鞋旋轉著走拋物線飛到名牌（和雞蛋、潑水一樣 480ms）→「啪」、名牌發光震一下、星星在名牌上繞圈約 1 秒，
 //   拖鞋往回彈起再往下掉出畫面。
 // 別人丟我（老闆 12-07 第二版）：鞋底從丟的人的名牌飛出來，一路旋轉、越飛越大（朝鏡頭丟過來）→ 拍在畫面中間「啪」、整個畫面輕震
-//   （12-08 第三版）→ 停頓 0.1 秒、螢幕四邊閃一下、鞋底壓扁、支援的手機短震 → 黏住 → 往下滑掉出畫面，滑過的地方留淡淡鞋印再淡掉。
+//   （12-08 第三版）→ 停頓 0.1 秒、螢幕四邊閃一下、鞋底壓扁、支援的手機短震 → 黏住 → 往下滑掉出畫面；拍到的位置留一個淡鞋印，滑完淡掉。
 //   鞋印角度＝拍到那一刻的角度，每次隨機（見 nextPrintTilt）。
 const SLIPPER_FLY = 480, SLIPPER_STICK = 150, SLIPPER_STAR_MS = 1200, SLIPPER_DROP_MS = 1000, SLIPPER_GLOW = 1600;
 const SLAP_MS = 420, SLAP_SPIN = 720;
-// 拍到螢幕黏住、慢慢滑下去（老闆 2026-12-08「拍到螢幕上黏住、慢慢掉下去」）：A／B 兩種速度先給老闆比，定案後只留一種
-export const SLIPPER_STICK_VARIANTS = { a: { stick: 300, slide: 1000 }, b: { stick: 800, slide: 1300 } } as const;
-export type SlipperStickVariant = keyof typeof SLIPPER_STICK_VARIANTS;
-let stickVariant: SlipperStickVariant = "a";
-/** 預覽頁切換 A／B 用（牌桌上用預設） */
-export function setSlipperStickVariant(v: SlipperStickVariant) { stickVariant = v; }
+// 拍到螢幕黏住、慢慢滑下去（老闆 2026-12-08「拍到螢幕上黏住、慢慢掉下去」；A／B 比過後選慢的）：黏 SLAP_STICK、滑 SLAP_SLIDE
+export const SLAP_STICK = 800, SLAP_SLIDE = 1300;
 /** SLIPPER_HITSTOP：拍到那一下的停頓；SLIDE_DRIFT／SLIDE_TILT：滑到底時往旁邊飄幾 px、多歪幾度；BUZZ_MS：手機短震多久 */
 export const SLIPPER_HITSTOP = 100, SLIDE_DRIFT = 30, SLIDE_TILT = 8, BUZZ_MS = 30, EDGE_FLASH_MS = 260;
-/** 鞋印：[滑過畫面下半部的幾成時浮出（0＝拍到的位置）, 濃淡]；SLIDE_TRAIL_TAIL：滑完後鞋印再留多久淡完 */
-const SLIDE_TRAIL: [number, number][] = [[0, 0.6], [0.35, 0.32], [0.7, 0.2]];
-const SLIDE_TRAIL_TAIL = 200;
+/** 鞋印只留拍到原位的一個（老闆 12-08）：PRINT_OP 濃淡；PRINT_TAIL：滑完後再留多久淡完 */
+const PRINT_OP = 0.6, PRINT_TAIL = 200;
 /** 鞋印歪的角度分三段（小、中、大），每段裡再隨機；三段用洗過的一輪抽，所以連續 5 次一定三段都有 */
 const TILT_BANDS: [number, number][] = [[5, 10], [16, 22], [28, 35]]; // 段和段之間至少差 6 度，才看得出不同
 const tiltState = { bag: [] as number[], sides: [] as number[] };
@@ -1204,27 +1201,19 @@ async function slipper(c: Ctx) {
     shake(run, document.querySelector("[data-mj-shake]"), "mjfx-shk-s");
     edgeFlash(run);
     buzz(run);
-    const { stick, slide } = SLIPPER_STICK_VARIANTS[stickVariant];
-    const t1 = SLIPPER_HITSTOP + stick, total = t1 + slide; // 拍到之後：停頓 → 黏住 → 滑下去
+    const t1 = SLIPPER_HITSTOP + SLAP_STICK, total = t1 + SLAP_SLIDE; // 拍到之後：停頓 → 黏住 → 滑下去
     // 滑下去：從畫面中間往下，先慢後快（像黏著被重力慢慢撕開），一邊往歪的那邊再多歪一點、微微往旁邊飄，整隻掉出下緣
     const side = tilt >= 0 ? 1 : -1, yEnd = innerHeight + Math.hypot(sw, sh) / 2 + 10;
     const at = (t: number) => {
-      const e = Math.min(1, Math.max(0, (t - t1) / slide)) ** 2;
+      const e = Math.min(1, Math.max(0, (t - t1) / SLAP_SLIDE)) ** 2;
       return { x: C.x + side * z(SLIDE_DRIFT) * e, y: C.y + (yEnd - C.y) * e, r: tilt + side * SLIDE_TILT * e };
     };
-    // 鞋印：拍到的位置一個（淡淡的），滑過的路上再兩個（更淡），鞋底經過時才浮出來，滑完一起淡掉；全部放在鞋底下面
-    const ph = sh * 0.96, pw = ph / SLIPPER_PRINT_AR;
-    for (const [q, op] of SLIDE_TRAIL) {
-      // 拍到的那個一開始就在（被鞋底蓋著），鞋底開始滑才開始淡；路上的兩個等鞋底滑到那裡才浮出來
-      const tq = q === 0 ? t1 : t1 + Math.sqrt(q * (innerHeight - C.y) / (yEnd - C.y)) * slide, P = at(q === 0 ? 0 : tq);
-      const pr = mk(run, "slipperPrint", pw, ph), from = Math.min(tq / (total + SLIDE_TRAIL_TAIL), 0.95), op0 = q === 0 ? op : 0;
-      anim(run, pr, [
-        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: op0 },
-        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: op0, offset: from },
-        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: op, offset: from + 0.04 },
-        { transform: T(P.x, P.y, 1, P.r, pw, ph), opacity: 0 },
-      ], { duration: total + SLIDE_TRAIL_TAIL, easing: "linear" });
-    }
+    // 鞋印：拍到的位置一個（被鞋底蓋著），鞋底開始滑才露出來、開始淡，滑完後 PRINT_TAIL 內淡完；放在鞋底下面
+    const ph = sh * 0.96, pw = ph / SLIPPER_PRINT_AR, pk = T(C.x, C.y, 1, tilt, pw, ph);
+    const pr = mk(run, "slipperPrint", pw, ph);
+    anim(run, pr, [
+      { transform: pk, opacity: PRINT_OP }, { transform: pk, opacity: PRINT_OP, offset: t1 / (total + PRINT_TAIL) }, { transform: pk, opacity: 0 },
+    ], { duration: total + PRINT_TAIL, easing: "linear" });
     run.layer.appendChild(so); // 鞋底移回最上層
     // 拍扁：停頓那 0.1 秒壓扁定住（寬一點、矮一點），黏住時彈回原狀，再滑下去
     anim(run, so, sampled(total, (t) => {

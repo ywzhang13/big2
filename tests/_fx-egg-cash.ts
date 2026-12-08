@@ -10,6 +10,7 @@
 //   C2 被丟的人：多一圈名牌金光（兩圈）和金色暗角；動畫慢 1.2 倍也在保險 4 秒內
 //   C3 飛到一半中止：之後一聲都不響（排好的聲音也停掉）、不再發射；C4 載新的鈔票、金幣圖和剪過的 coin-1／coin-3，不載迸出、鈔票堆和舊素材
 //   C5 預覽對照用的「目前版」開關已拿掉（定案）
+//   C6 貼在名牌上的大小縮 10%（老闆 2026-12-08）：停住後是 CASH_STUCK＝0.9 倍（改前 1 倍），旁觀、被丟的人、發送者都一樣；打中那一刻仍是 1 倍（飛行不變）
 // 假 DOM、假 AudioContext 沿用 tests/_fx-love-rhythm.ts 的寫法，在 node 裡跑真的 engine.ts。
 import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
 import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
@@ -280,19 +281,19 @@ const PIECE = /^(billFlat|billCurl|coin)$/;
   ok(billArc.every((d) => d.lo > 20) && coinArc.every((d) => d.lo > 4) && Math.min(...billArc.map((d) => d.lo)) > Math.max(...coinArc.map((d) => d.hi)), `C1 走重力拋物線（比起點到落點的直線高）：鈔票 ${fmt(billArc)}px、金幣比較直 ${fmt(coinArc)}px`);
   const gaps = fly.slice(1).map((s, i) => s.t - fly[i].t);
   ok(Math.max(...gaps) - Math.min(...gaps) > 15, `C1 發射間隔不一樣（${gaps.map((g) => g.toFixed(0)).join("／")}ms）`);
-  // 貼上：淡出前的最後 0.6 秒，位置完全不動（不往下掉）、彈跳已停（大小 1 倍）；中心在名牌範圍附近（可略超出邊緣）
+  // 貼上：淡出前的最後 0.6 秒，位置完全不動（不往下掉）、彈跳已停（大小 CASH_STUCK 倍）；中心在名牌範圍附近（可略超出邊緣）
   const center = (s: Shown, k: Keyframe) => { const p = xy(k), w = parseFloat(String((s as Shown & { w: number }).w)), h = parseFloat(String((s as Shown & { h: number }).h)); return { x: p.x + w / 2, y: p.y + h / 2 }; };
   const still = fly.map((s) => {
     const d = Number(s.opts[0].duration), win = s.frames[0].filter((k) => msOf(s, k) >= d - E.CASH_FADE - 600 && msOf(s, k) <= d - E.CASH_FADE);
     const ps = win.map((k) => center(s, k));
-    return { n: win.length, still: ps.every((p) => Math.abs(p.x - ps[0].x) < 0.01 && Math.abs(p.y - ps[0].y) < 0.01), s1: win.every((k) => Math.abs(scl(k) - 1) < 0.02), p: ps[0] };
+    return { n: win.length, still: ps.every((p) => Math.abs(p.x - ps[0].x) < 0.01 && Math.abs(p.y - ps[0].y) < 0.01), s1: win.every((k) => Math.abs(scl(k) - E.CASH_STUCK) < 0.02), p: ps[0] };
   });
-  ok(still.every((x) => x.n >= 15 && x.still && x.s1), `C1 貼上後停住不往下掉：淡出前 0.6 秒位置不動、大小回到 1 倍（${still.map((x) => x.n).join("／")} 格）`);
+  ok(still.every((x) => x.n >= 15 && x.still && x.s1), `C1 貼上後停住不往下掉：淡出前 0.6 秒位置不動、大小停在 ${E.CASH_STUCK} 倍（${still.map((x) => x.n).join("／")} 格）`);
   const near = still.every((x) => Math.abs(x.p.x - PCX) <= PLATE.width * 0.55 + 0.5 && Math.abs(x.p.y - PCY) <= PLATE.height * 0.6 + 0.5);
   ok(near, `C1 17 個都貼在名牌範圍附近（相對名牌中心 ${still.map((x) => `${(x.p.x - PCX).toFixed(0)},${(x.p.y - PCY).toFixed(0)}`).join("／")}）`);
   ok(new Set(still.map((x) => `${x.p.x.toFixed(0)},${x.p.y.toFixed(0)}`)).size >= 8, "C1 每個貼的位置隨機、散開（不是疊在同一點）");
-  // 貼上時彈一下：打中後放大超過 1.06 倍再回到 1 倍（飛行中最大 1 倍）
-  ok(fly.every((s) => Math.max(...s.frames[0].map(scl)) > 1.06), `C1 貼上時彈一下（最大 ${fly.map((s) => Math.max(...s.frames[0].map(scl)).toFixed(2)).join("／")} 倍）`);
+  // 貼上時彈一下：打中後放大超過停住大小的 1.06 倍再停住（飛行中最大 1 倍）
+  ok(fly.every((s) => Math.max(...s.frames[0].map(scl)) > E.CASH_STUCK * 1.06), `C1 貼上時彈一下（最大是停住大小的 ${fly.map((s) => (Math.max(...s.frames[0].map(scl)) / E.CASH_STUCK).toFixed(2)).join("／")} 倍）`);
   // 一起淡出：17 個在同一刻收完（整段 CASH_END），淡出開始前都還是完全不透明
   const ends = fly.map((s) => s.t + Number(s.opts[0].duration) - fly[0].t);
   ok(ends.every((e) => Math.abs(e - E.CASH_END) <= 40), `C1 17 個一起在整段 ${E.CASH_END}ms 時收完（${ends.map((e) => Math.round(e)).join("／")}ms）`);
@@ -315,6 +316,23 @@ const PIECE = /^(billFlat|billCurl|coin)$/;
   ok(count(shown, PIECE) === 17 && !shown.some((s) => /coinBurst|cashPile/.test(s.k)), "C2 一樣貼 17 個，沒有迸出、鈔票堆");
   const swish = played.filter((p) => p.name === "bill-swish").length, coin = played.filter((p) => /^coin-[123]$/.test(p.name)).length, tile = played.filter((p) => p.name === "tile").length;
   ok(swish === 14 && coin === 3 && tile === 14 && played.length === 31, `C2 聲音一樣：swish ${swish}、叮 ${coin}、啪 ${tile}`);
+}
+
+// ---------- C6 貼在名牌上縮 10% ----------
+{
+  const settle = (s: Shown) => { const d = Number(s.opts[0].duration); return s.frames[0].filter((k) => { const t = Number(k.offset) * d; return t >= d - E.CASH_FADE - 300 && t <= d - E.CASH_FADE; }).map(scl); };
+  for (const [to, from, name] of [[2, 1, "旁觀"], [0, 1, "被丟的人"], [2, 0, "發送者"]] as const) {
+    played = []; shown = [];
+    const n0 = E.fxLog.length;
+    E.enqueueFx({ kind: "cash", from, to, mySeat: 0, crack: true, muted: false });
+    await until(() => !E.isFxBusy(), 8000);
+    const r = E.fxLog[n0], fly = shown.filter((s) => PIECE.test(s.k)), ss = fly.flatMap(settle);
+    // 飛行過程沒縮：打中前最後一格（位置停住的前一格）還是快 1 倍（飛行中是 0.6／0.7 → 1 倍）
+    const hitMax = fly.map((s) => { const f = s.frames[0], end = xy(f.at(-1)!), i = f.findIndex((k) => { const p = xy(k); return Math.abs(p.x - end.x) < 0.01 && Math.abs(p.y - end.y) < 0.01; }); return i > 0 ? scl(f[i - 1]) : NaN; });
+    ok(!!r && clean(r) && fly.length === 17 && ss.length > 17 * 5 && ss.every((v) => Math.abs(v - E.CASH_STUCK) < 0.005) && E.CASH_STUCK === 0.9,
+      `C6 ${name}：17 個停在名牌上的大小都是 ${E.CASH_STUCK} 倍（量到 ${Math.min(...ss).toFixed(3)}～${Math.max(...ss).toFixed(3)}，改前是 1 倍）`);
+    ok(hitMax.every((m) => m > 0.93), `C6 ${name}：飛行不變，打中前最後一格是 ${Math.min(...hitMax).toFixed(2)}～${Math.max(...hitMax).toFixed(2)} 倍（接近 1 倍，打中後才縮）`);
+  }
 }
 
 // ---------- C3 飛到一半中止 ----------
