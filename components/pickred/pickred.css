@@ -121,22 +121,31 @@
 .pr-stage.is-land .pr-act .pr-btn { height: 40px; }
 .pr-who { align-self: center; font-size: 12px; color: rgba(255,244,220,.6); }
 
-/* 特別演出：雙紅五、通殺 */
-.pr-show { position: absolute; inset: 0; z-index: 80; pointer-events: none; display: grid; place-items: center; }
-.pr-show.is-ts { animation: pr-dim 1.5s ease-in-out both; }
-@keyframes pr-dim { 0% { background: rgba(0,0,0,0); } 15%, 80% { background: rgba(0,0,0,.4); } 100% { background: rgba(0,0,0,0); } }
-.pr-rays { position: absolute; width: 260px; height: 260px; border-radius: 50%;
-  background: repeating-conic-gradient(rgba(255,214,120,.55) 0 8deg, rgba(255,214,120,0) 8deg 20deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%); mask: radial-gradient(circle, #000 20%, transparent 70%);
-  animation: pr-rays 1.2s ease-in-out both; }
-@keyframes pr-rays { 0% { opacity: 0; transform: rotate(0) scale(.6); } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: rotate(360deg) scale(1); } }
-.pr-bigword { position: relative; padding: 6px 26px; border-radius: 999px; background: linear-gradient(135deg,#dc2626,#C9A96E); color: #fff8dc; font-size: 34px; font-weight: 900; letter-spacing: .14em; white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(0,0,0,.6), 0 0 0 2px rgba(255,232,170,.6); font-family: "Noto Sans TC", "PingFang TC", sans-serif; } /* 和麻將大字特效同一套（.mjm-fly .word、.b8-name 的退回字型），不用明體 */
-.pr-show.is-r5 .pr-bigword { margin-top: -150px; animation: pr-stamp 1.2s cubic-bezier(.34,1.56,.64,1) both; }
-.pr-show.is-ts .pr-bigword { font-size: 46px; animation: pr-stamp2 1.5s cubic-bezier(.34,1.56,.64,1) both; }
-@keyframes pr-stamp { 0% { opacity: 0; transform: scale(1.8); } 20% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes pr-stamp2 { 0% { opacity: 0; transform: scale(1.8); } 16% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
-.pr-ring { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 4px solid rgba(255,214,120,.9); animation: pr-ring .9s .2s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes pr-ring { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(4); } }
+/* 特效演出（小宜 assets-ready/fx/README.md §3～§5）：舞台 844×390 上的點數；全部不擋點擊（漫畫字樣落地後可點，見 PrFx） */
+.pr-fx { position: absolute; inset: 0; z-index: 80; pointer-events: none; }
+.pr-fx img { position: absolute; max-width: none; display: block; -webkit-user-drag: none; }
+/* 吃 A：三張一樣大、只放圖（決策 53：圖本身已分等級，不加壓暗、光、光環、金幣）；以看板中心（422,186）為中心，高 144 */
+.pr-fxa-img { left: 422px; top: 186px; height: 144px; width: 144px; margin: -72px 0 0 -72px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); animation: pr-fxa-in 900ms linear both; }
+/* 進場 0～120 放大到 1.1、120～180 回 1；最後 190 毫秒淡出 */
+@keyframes pr-fxa-in { 0% { opacity: 0; transform: scale(.55); } 13% { opacity: 1; transform: scale(1.1); } 20% { transform: scale(1); } 79% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08); } }
+/* 雙紅五 1.4 秒：只放圖（決策 58：不壓暗、不放煙火；無字版 v2），中心 422,196、框 300 見方 */
+.pr-fx5-img { left: 272px; top: 46px; width: 300px; height: 300px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.6)); animation: pr-fx5-img 1400ms both; }
+@keyframes pr-fx5-img { 0% { opacity: 0; transform: scale(.4); } 13% { opacity: 1; transform: scale(1.08); } 19% { transform: scale(1); } 79% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.05); } }
+/* 通殺、拚零分 3.6 秒（README §5 現有版；分鏡重做是下一張卡） */
+.pr-fxc { animation: pr-fxc-shake 180ms 520ms linear both, pr-fxc-out 600ms 3000ms linear both; }
+.pr-fxc-dim { position: absolute; inset: 0; background: rgba(8,6,4,.74); animation: pr-fxa-fade-in 250ms linear both; }
+.pr-fxc-panel { position: absolute; left: 119.5px; top: 22px; width: 605px; height: 290px; animation: pr-fxc-slam 2800ms 200ms linear both; }
+.pr-fxc.is-zero .pr-fxc-panel { left: 133px; width: 578px; height: 319px; animation-name: pr-fxc-slam-l; }
+.pr-fxc-panel img { inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 22px rgba(0,0,0,.7)); }
+.pr-fxc-flash { position: absolute; inset: 0; background: rgba(255,255,255,.28); animation: pr-fxc-flash 220ms 200ms linear both; }
+.pr-fxc-coin { top: -24px; opacity: 0; animation: pr-fxc-coin 900ms linear both; }
+@keyframes pr-fxa-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pr-fxc-slam { 0% { opacity: 0; transform: scale(1.12); } 7% { opacity: 1; transform: scale(.98); } 11% { transform: scale(1); } 100% { transform: scale(1.03); } }
+@keyframes pr-fxc-slam-l { 0% { opacity: 0; transform: translateX(-60px) scale(1.12); } 7% { opacity: 1; transform: translateX(0) scale(.98); } 11% { transform: scale(1); } 100% { transform: scale(1.03); } }
+@keyframes pr-fxc-flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pr-fxc-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes pr-fxc-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pr-fxc-coin { 0% { opacity: 0; transform: translateY(0); } 10% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(400px); } }
 
 /* 結算：外框是三款共用的 GameResultFrame（.gr-*）；這裡只有中間那塊：吃到的牌一組兩張（照十三支 .th-res-grp 的大小），沒分的組放後面、前面一條線隔開 */
 .pr-res-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -159,6 +168,7 @@
 .pr-dev button.is-on { background: linear-gradient(180deg,#E3C27A,#C9A14A) !important; color: #2A1408 !important; border-color: transparent !important; font-weight: 800; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pr-card, .pr-card::after, .pr-be b, .gp-sc, .pr-rays, .pr-ring, .pr-bigword, .pr-show { animation-duration: .12s !important; }
+  .pr-card, .pr-card::after, .pr-be b, .gp-sc { animation-duration: .12s !important; }
+  .pr-fxc-coin { display: none; } /* README §2：減少動態不撒金幣 */
   .pr-plus { animation-name: pr-plus-rm; } /* 減少動態：不彈不飄，照樣停 1 秒才淡出 */
 }

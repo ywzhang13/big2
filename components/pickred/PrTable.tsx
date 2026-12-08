@@ -16,11 +16,11 @@ import GamePlate from "@/components/GamePlate";
 import { dropTarget } from "./layout";
 
 export const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
-export const EASE_BOUNCE = "cubic-bezier(.34,1.56,.64,1)";
 export const EASE_IO = "ease-in-out";
 
 /** 下一次畫面更新的動畫：dur 毫秒；spawn＝新出現的牌從哪裡飛來（有給就蓋過原本的位置）；delay＝個別延遲（發牌一張一張發） */
-export interface Motion { dur: number; ease: string; spawn?: Record<string, Pose>; delay?: Record<string, number> }
+/** turn：這幾張牌原地翻面（牌墩翻牌，決策 49）——繞直軸翻過來（看得出翻上來），不是牌背淡出 */
+export interface Motion { dur: number; ease: string; spawn?: Record<string, Pose>; delay?: Record<string, number>; turn?: Record<string, boolean> }
 
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
 const BW = 60, BH = 84;
@@ -105,7 +105,17 @@ export default function PrTable(p: TableProps) {
       // 移動只平移、不轉（老闆決策 33）：起點直接用終點的角度，海底散落的固定角度照留
       from = { ...from, a: it.pose.a };
       const flip = from.up !== it.pose.up;
-      // 翻面不壓扁（決策 43：別家出牌、牌墩翻牌看起來像在轉）：一律只平移，牌背在中段淡出換成牌面
+      if (flip && m.turn?.[it.key]) {
+        // 牌墩原地翻面（決策 49）：前半繞直軸轉到側面（看到牌背），後半從另一側轉回來（看到牌面）；位置只平移、不轉
+        const T = (p: Pose, deg: number) => `${cardTransform(p)} perspective(240px) rotateY(${deg}deg)`;
+        const mid = { ...it.pose, x: (from.x + it.pose.x) / 2, y: (from.y + it.pose.y) / 2, w: (from.w + it.pose.w) / 2, h: (from.h + it.pose.h) / 2 };
+        el.animate([{ transform: T(from, 0), offset: 0 }, { transform: T(mid, 90), offset: 0.5 }, { transform: T(mid, -90), offset: 0.5 }, { transform: T(it.pose, 0), offset: 1 }],
+          { duration: m.dur, easing: EASE_IO, delay, fill: "backwards" });
+        const back = el.querySelector<HTMLElement>(".pr-back");
+        back?.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0, offset: 1 }], { duration: m.dur, delay, fill: "backwards" });
+        continue;
+      }
+      // 翻面不壓扁（決策 43：別家出牌看起來像在轉）：一律只平移，牌背在中段淡出換成牌面
       el.animate([{ transform: cardTransform(from) }, { transform: cardTransform(it.pose) }], { duration: m.dur, easing: flip ? EASE_IO : m.ease, delay, fill: "backwards" });
       if (flip) {
         const back = el.querySelector<HTMLElement>(".pr-back");

@@ -12,7 +12,7 @@ import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import { makeCard } from "@/lib/thirteen";
 import type { Card as ThCard } from "@/lib/thirteen";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
-import PrTable, { EASE_BOUNCE, EASE_IO, EASE_OUT, type Motion } from "./PrTable";
+import PrTable, { EASE_IO, EASE_OUT, type Motion } from "./PrTable";
 import { dispFromView, emptyDisp, liftCard, sortHand, type Disp, type Float } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
 import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
@@ -21,12 +21,17 @@ import {
   tipPose, TIMING, type Orient, type Pose,
 } from "./layout";
 import { actor, apply, beginHand, botAct, eventsFor, redealWaiting, type Act, type Rig } from "./previewGame";
+import { cue, landingCues, play, preloadSfx, aceOf } from "./sfx";
+import PrFx, { FX_EARLY, FX_LATE, FX_MS, preloadFx, type FxKind } from "./PrFx";
+import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import "./pickred.css";
 
 export type ViewMode = "dealer" | "other" | "hot";
 declare global { interface Window { __prDebug?: () => { cut: string | null; turn: number; phase: string | null; viewer: Seat; dealer: Seat | null } } }
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
 const ABORT = Symbol("abort");
+const DEMO_NAME: Record<FxKind, string> = { "a-red": "紅 A", "a-spade": "黑桃 A", "a-club": "梅花 A", red5: "雙紅五", tongsha: "通殺", zero: "拚零分" };
+const mk = (suit: Card["suit"], rank: number): Card => ({ id: `${suit}${rank}`, suit, rank } as Card);
 /** 52 張牌面＋牌背先下載並解碼（決策 17：出牌那一瞬間牌是白的＝圖還沒解碼）；最多等 2.5 秒，逾時照樣開局 */
 let preloaded: Promise<void> | null = null;
 const preloadFaces = () => (preloaded ??= Promise.race([
@@ -70,10 +75,9 @@ interface Ui {
   redeal: { reasons: RedealReason[]; four: Card[]; who: Seat } | null;
   result: HandResult | null;
   final: boolean;
-  show: "r5" | "ts" | null;
   menu: boolean;
 }
-const UI0: Ui = { note: null, cutPick: false, cutMask: false, redeal: null, result: null, final: false, show: null, menu: false };
+const UI0: Ui = { note: null, cutPick: false, cutMask: false, redeal: null, result: null, final: false, menu: false };
 
 export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: boolean; auto: boolean } }) {
   const stage = useStage();
@@ -86,6 +90,10 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const [ui, setUiState] = useState<Ui>(UI0);
   const [pops, setPops] = useState<Record<number, { gain: number; key: number }>>({});
   const [ts, setTs] = useState<number | null>(null);
+  /** 正在播的特效演出（吃 A、雙紅五、通殺、拚零分）；key 換了就重播 */
+  const [fx, setFxState] = useState<{ kind: FxKind; key: number } | null>(null);
+  const fxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fxSkip = useRef<(() => void) | null>(null);
   const [pileFx, setPileFx] = useState<{ kind: "shuffle" | "cut"; key: number } | null>(null);
   const [mode, setModeState] = useState<ViewMode>(initial.mode);
   const [matchView, setMatchView] = useState<MatchState | null>(null);
@@ -101,11 +109,32 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const cutIndexRef = useRef<number | null>(null);
   const resultsRef = useRef<HandResult[]>([]);
   const tsShownRef = useRef(false);
+  /** 紅心 5、方塊 5 各被誰吃走（雙紅五＝同一家吃進第二張紅 5 的那一手，fx README §4）；每局清掉 */
+  const red5Ref = useRef(new Map<string, Seat>());
+  const lateFxRef = useRef(false);
+  const ateRef = useRef<Seat | null>(null); // 這一回合出牌吃到的那家（翻牌又吃到就說「再吃」）
   const holdRef = useRef<(() => void) | null>(null);
   const keyRef = useRef(1);
   const botTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const setUi = useCallback((patch: Partial<Ui>) => { uiRef.current = { ...uiRef.current, ...patch }; setUiState(uiRef.current); }, []);
+  /** 到點時這局還在（換局、重發、重新開始就不播聲音、不演） */
+  const alive = (tok: number) => () => tok === tokRef.current;
+  const startFx = (kind: FxKind) => {
+    if (fxTimer.current) clearTimeout(fxTimer.current);
+    setFxState({ kind, key: keyRef.current++ });
+    fxTimer.current = setTimeout(() => setFxState(null), ms(FX_MS[kind]));
+  };
+  /** 通殺、拚零分漫畫：音效先不播（決策 59，小宜在換）；字樣落地後點畫面跳到最後淡出 */
+  const finale = (kind: "tongsha" | "zero") => new Promise<void>((res) => {
+    let done = false;
+    const end = () => { if (done) return; done = true; fxSkip.current = null; setFxState(null); res(); };
+    startFx(kind);
+    if (fxTimer.current) clearTimeout(fxTimer.current);
+    gameVibrate([110, 50, 40]);
+    const t = setTimeout(end, ms(FX_MS[kind]));
+    fxSkip.current = () => { clearTimeout(t); setTimeout(end, ms(600)); }; // 跳到 3000 的淡出（600 毫秒）
+  });
   const sleep = (n: number, tok: number) => new Promise<void>((res, rej) => setTimeout(() => (tok === tokRef.current ? res() : rej(ABORT)), n));
   /** 畫面換成 d，動畫 m，等動畫播完 */
   const show = (d: Disp, m: Motion, tok: number, extra = 0) => {
@@ -139,6 +168,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     handRef.current = hand;
     cutIndexRef.current = cutIndex;
     tsShownRef.current = false;
+    red5Ref.current.clear();
     setTs(null);
     setPops({});
     viewerRef.current = pickViewer(hand);
@@ -146,6 +176,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     put(emptyDisp(viewerRef.current, hand.dealer));
     sync();
     setPileFx({ kind: "shuffle", key: keyRef.current++ });
+    play("shuffle", 0.7);
     await sleep(ms(900), tok);
     await advance(tok);
   };
@@ -170,8 +201,11 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     if (tok !== tokRef.current) return;
     if (h.phase === "settled") {
       await sleep(ms(500), tok);
-      resultsRef.current = [...resultsRef.current, h.result!];
-      setUi({ note: null, result: h.result });
+      const r = h.result!;
+      // 通殺／拚零分（雙零分同拚零分）：先播 3.6 秒漫畫，播完（或字樣落地後點掉）才出結算面板
+      if (r.kind !== "normal") await finale(r.kind === "tongsha" ? "tongsha" : "zero");
+      resultsRef.current = [...resultsRef.current, r];
+      setUi({ note: null, result: r }); // 結算不播鑼聲和落袋聲（決策 54）
       return;
     }
     if (h.phase === "anomaly") { setUi({ note: "這局異常，不結算" }); return; }
@@ -230,6 +264,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       if (r.state.phase === "cut") { // 重洗：回到切牌，先洗牌
         sync();
         setPileFx({ kind: "shuffle", key: keyRef.current++ });
+        play("shuffle", 0.7);
         await sleep(ms(900), tok);
       }
       await advance(tok);
@@ -248,6 +283,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       case "cut_done": {
         setUi({ cutPick: false, note: null });
         setPileFx({ kind: "cut", key: keyRef.current++ });
+        play("cut", 0.7);
         await sleep(ms(500), tok);
         return;
       }
@@ -277,11 +313,14 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
           floats[id] = { card: null, z: 40 + k, at: sp === "b" ? (oo) => ({ ...handPose(oo, idx, 6), up: false }) : (oo) => backsPose(oo, sp as "r" | "t" | "l") };
           delay[id] = ms(50 * k); spawn[id] = pilePose(o());
         }
+        // 發牌聲每 2 張一聲（共 12 聲，間隔 0.1 秒）；海底 4 張各在落定那一刻一聲發牌聲（決策 56 拿掉咔咔聲，全場不用麻將出牌聲）
+        cue(Array.from({ length: 12 }, (_, i) => ({ s: "deal" as const, at: 100 * i, vol: 0.4 })), ms, alive(tok));
         await show({ ...D(), floats, pileCount: 24 }, { dur: ms(180), ease: EASE_OUT, delay, spawn }, tok);
         const sea = e.sea.map((c) => c), myHand = sortHand(e.hand); // 決策 20：手牌 A→K、同點照花色
         const sp2: Record<string, Pose> = {}, dl2: Record<string, number> = {};
         myHand.forEach((c, i) => { sp2[c.id] = { ...handPose(o(), i, 6), up: false }; });
         sea.forEach((c, i) => { sp2[c.id] = pilePose(o()); dl2[c.id] = ms(80 * i); });
+        cue(sea.map((_, i) => ({ s: "deal" as const, at: 80 * i + 200, vol: 0.4 })), ms, alive(tok));
         await show({ ...D(), floats: {}, hand: myHand, handCounts: [0, 1, 2, 3].map((s) => (s === me ? 0 : 6)), sea, pileCount: e.pileCount, boardOn: true },
           { dur: ms(200), ease: EASE_OUT, spawn: sp2, delay: dl2 }, tok, ms(50));
         return;
@@ -318,6 +357,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     const D = () => dispRef.current;
     const me = viewerRef.current;
     const c = e.card, sp = spotOf(e.seat, me);
+    if (e.type === "play") ateRef.current = null; // 新的一回合：出牌吃到才記下來（見下面疊上去那段）
     let d: Disp = { ...D(), lift: null, cand: null, glow: null, gains: {}, handDim: false, handTap: false };
     const spawn: Record<string, Pose> = {};
     // 1) 牌出現：手牌直接從手上飛；別家從牌背那疊飛出、途中翻正；翻牌在牌堆原地翻面放大
@@ -330,7 +370,9 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       d.pileCount = e.pileCount;
       spawn[c.id] = pilePose(o());
       d.floats = { ...d.floats, [c.id]: { card: c, at: flipPose, z: 30, gold: true } };
-      await show(d, { dur: ms(TIMING.flip), ease: EASE_IO, spawn }, tok);
+      play("flip", 0.7);
+      await show(d, { dur: ms(TIMING.flip), ease: EASE_IO, spawn, turn: { [c.id]: true } }, tok); // 在牌堆上原地翻面（決策 49）
+      delete spawn[c.id]; // 翻開了：之後飛去吃／落海底從翻開的位置走，不能再從牌堆的牌背起飛（決策 49 閃回牌背）
       d = D();
       // 翻開可以吃：海底那幾張柔光呼吸（決策 34），停 0.5 秒再飛過去
       const can = e.captured ? [e.captured.id] : (e.pending ?? []);
@@ -360,16 +402,19 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     //    出牌 0.44（原本 0.22 的兩倍）；翻牌／選完從牌堆飛過去 0.44
     d.sea = seaTake(d.sea, t.id);
     d.floats = { ...d.floats, [t.id]: { card: t, at: tp, z: 31, flash: true }, [c.id]: { card: c, at: onTop(12, 12), z: 32, flash: true } };
-    await show(d, { dur: ms(e.type === "play" ? TIMING.play : TIMING.flipFly), ease: EASE_OUT, spawn }, tok, ms(TIMING.hold));
-    const red5 = [c.id, t.id].includes("H5") && [c.id, t.id].includes("D5");
-    if (red5) {
-      // 雙紅五：兩張放大到 1.6 倍停在桌面中央、背後金光轉一圈、蓋下「雙紅五」，再收（1.2 秒）
-      const mid = (dx: number, a: number) => (oo: Orient): Pose => { const g = GEO[oo], [w, h] = g.sea; return { x: g.W / 2 + dx, y: g.H / 2, a, w: w * 1.6, h: h * 1.6, up: true }; };
-      d = D();
-      d.floats = { ...d.floats, [t.id]: { card: t, at: mid(-22, -6), z: 85 }, [c.id]: { card: c, at: mid(22, 6), z: 86 } };
-      setUi({ show: "r5" });
-      await show(d, { dur: ms(250), ease: EASE_BOUNCE }, tok, ms(450));
-    }
+    // 雙紅五＝同一家吃進第二張紅 5 的那一手（不一定是紅心 5 配方塊 5）
+    for (const x of [c, t]) if (x.id === "H5" || x.id === "D5") red5Ref.current.set(x.id, e.seat);
+    const red5 = [c.id, t.id].some((id) => id === "H5" || id === "D5") && red5Ref.current.get("H5") === e.seat && red5Ref.current.get("D5") === e.seat;
+    // 疊上去那一刻：「吃」／「再吃」＋金幣，吃 A、雙紅五只播配音（決策 41、48、55、60）＋特效；牌在飛的時候不出聲
+    //   「再吃」＝同一家這一回合出牌已經吃到，翻開的牌又吃到
+    const fly = e.type === "play" ? TIMING.play : TIMING.flipFly;
+    const mine = e.seat === me, ace = aceOf([c, t]);
+    const again = e.type !== "play" && ateRef.current === e.seat;
+    if (e.type === "play") ateRef.current = e.seat;
+    cue(landingCues(c, t, { mine, red5, again }).map((x) => ({ ...x, at: x.at + fly })), ms, alive(tok));
+    const fxKind: FxKind | null = red5 ? "red5" : ace;
+    if (fxKind) setTimeout(() => { if (alive(tok)()) { startFx(fxKind); if (mine) gameVibrate(red5 ? [80, 40, 60] : 40); } }, ms(fly));
+    await show(d, { dur: ms(fly), ease: EASE_OUT, spawn }, tok, ms(TIMING.hold));
     // 4) 兩張一起縮到 40% 飛進那家的名牌，看板那家跳分（0.36，快出）
     d = D();
     const gain = points(c) + points(t);
@@ -377,18 +422,17 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     d.scores = d.scores.map((n, i) => (i === e.seat ? n + gain : n));
     d.capCounts = d.capCounts.map((n, i) => (i === e.seat ? n + 2 : n));
     if (gain > 0) setPops((p) => ({ ...p, [e.seat]: { gain, key: keyRef.current++ } }));
+    if (!red5 && !ace) play("collect", 0.5); // 收牌回去的「咻」；吃 A、雙紅五有配音，不疊（決策 60）
     await show(d, { dur: ms(TIMING.collect), ease: EASE_OUT }, tok);
-    if (red5) { await sleep(ms(250), tok); setUi({ show: null }); }
+    if (red5) await sleep(ms(FX_MS.red5 - TIMING.hold - TIMING.collect), tok); // 雙紅五：下一手等到 1.4 秒演完才開始（fx README §4）
+    if (!lateFxRef.current && d.hand.length <= 4) { lateFxRef.current = true; preloadFx(FX_LATE); } // 漫畫兩張：快打完才載
     d = D();
     const f = { ...d.floats }; delete f[c.id]; delete f[t.id];
     put({ ...d, floats: f });
-    // 通殺：這家這一局吃到 250 的那一刻（看板數字變紅金、全畫面暗一下、蓋下「通殺」加震波，1.5 秒）
+    // 通殺：這家這一局吃到 250 的那一刻看板數字變紅金；漫畫演出在這局結束、結算面板之前（fx README §5）
     if (!tsShownRef.current && d.scores[e.seat] >= 250) {
       tsShownRef.current = true;
       setTs(e.seat);
-      setUi({ show: "ts" });
-      await sleep(ms(1500), tok);
-      setUi({ show: null });
     }
   };
 
@@ -459,18 +503,25 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     setModeState("dealer");
     void rigNow(rig);
   };
-  const demo = async (kind: "r5" | "ts") => {
-    setUi({ menu: false, show: kind });
-    if (kind === "ts") setTs(viewerRef.current);
-    await new Promise((r) => setTimeout(r, kind === "ts" ? 1500 : 1200));
-    setUi({ show: null });
-    if (kind === "ts" && !tsShownRef.current) setTs(null);
+  /** 試玩選單「演出」：單獨播一次特效和它的聲音（不影響牌局） */
+  const demo = (kind: FxKind) => {
+    setUi({ menu: false });
+    if (kind === "tongsha" || kind === "zero") { void finale(kind); return; }
+    const pair: Record<string, [Card, Card]> = {
+      "a-red": [mk("H", 14), mk("C", 9)], "a-spade": [mk("S", 14), mk("H", 9)], "a-club": [mk("C", 14), mk("D", 9)], red5: [mk("H", 5), mk("D", 5)],
+    };
+    const [c, t] = pair[kind];
+    cue(landingCues(c, t, { mine: true, red5: kind === "red5" }), ms);
+    startFx(kind);
   };
+
 
   useEffect(() => {
     // 自動測試用：查切到的牌、回合數（試玩頁整局本來就在這個頁面的記憶體裡；正式連線的畫面拿不到這些）
     window.__prDebug = () => ({ cut: handRef.current?.cutCard?.id ?? null, turn: handRef.current?.turn ?? 0, phase: handRef.current?.phase ?? null, viewer: viewerRef.current, dealer: handRef.current?.dealer ?? null });
     applyFelt(loadFelt(), false);
+    preloadSfx(); // 音效進牌桌就載（約 0.3 MB）
+    preloadFx(FX_EARLY); // 三張 A、雙紅五先載；漫畫等這局快打完（fx README §2）
     void newMatch();
     return () => { tokRef.current++; if (botTimer.current) clearTimeout(botTimer.current); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -506,8 +557,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
               </div>
             </>
           )}
-          {ui.show === "r5" && <div className="pr-show is-r5" data-pr="show-r5"><div className="pr-rays" /><div className="pr-bigword">雙紅五</div></div>}
-          {ui.show === "ts" && <div className="pr-show is-ts" data-pr="show-ts"><div className="pr-ring" /><div className="pr-bigword">通殺</div></div>}
+          {fx && <PrFx key={fx.key} kind={fx.kind} onSkip={() => fxSkip.current?.()} />}
           {ui.menu && (
             <div className="pr-dev" data-pr="menu">
               <div className="pr-dev-row"><span>視角</span>
@@ -527,8 +577,9 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
                 <button onClick={() => void rigNow("red5")}>雙紅五</button>
               </div>
               <div className="pr-dev-row"><span>演出</span>
-                <button onClick={() => void demo("r5")}>雙紅五</button>
-                <button onClick={() => void demo("ts")}>通殺</button>
+                {(["a-red", "a-spade", "a-club", "red5", "tongsha", "zero"] as FxKind[]).map((k) => (
+                  <button key={k} onClick={() => demo(k)} data-pr-demo={k}>{DEMO_NAME[k]}</button>
+                ))}
                 <button onClick={() => { setUi({ menu: false }); void newMatch(); }}>重新開始</button>
               </div>
             </div>

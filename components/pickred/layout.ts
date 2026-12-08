@@ -20,7 +20,6 @@ export interface Geo {
   board: [number, number, number, number]; // 中央看板 x,y,w,h
   bd: { row: number; col: number; font: number }; // 看板上下兩列高、左右兩欄寬、分數字級
   deck: [number, number];             // 牌堆一張的寬高
-  flip: [number, number];             // 翻出來的牌（蓋在牌堆上、放大、金框）
   tip: XY;                            // 莊家的底牌小牌（28×39）
   sea: [number, number];              // 海底一張
   hand: { x: number; y: number; w: number; h: number; step: number };
@@ -36,7 +35,7 @@ export const GEO: Record<Orient, Geo> = {
     plate: { t: [382, 4], l: [14, 126], r: [750, 126], b: [112, 338] },
     backs: { t: [478, 12], l: [16, 176], r: [752, 176] },
     board: [362, 130, 128, 112], bd: { row: 22, col: 37, font: 18 },
-    deck: [38, 53], flip: [42, 59], tip: [20, 340], sea: [44, 62],
+    deck: [38, 53], tip: [20, 340], sea: [44, 62],
     hand: { x: 231, y: 303, w: 60, h: 84, step: 66 },
     note: 248, chat: [796, 341], info: [50, 14],
     cutBig: [96, 134], cutStrip: { w: 44, h: 62, pad: 40 },
@@ -76,7 +75,8 @@ export const boardCenter = (o: Orient): XY => { const [x, y, w, h] = GEO[o].boar
 /** 牌堆最上面那張 */
 export function pilePose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = GEO[o].deck; return { x, y, a: 0, w, h, up: false }; }
 /** 翻開的牌：在牌堆原地放大 */
-export function flipPose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = GEO[o].flip; return { x, y, a: 0, w, h, up: true }; }
+/** 翻出來的牌：就在牌堆最上面那張的位置、一樣大（決策 49：原地翻上來，不是浮上來） */
+export function flipPose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = GEO[o].deck; return { x, y, a: 0, w, h, up: true }; }
 /** 他家手牌牌背那一疊的中心（出牌從這裡飛出） */
 export function backsPose(o: Orient, s: Exclude<Spot, "b">): Pose {
   const [x, y] = GEO[o].backs[s];
@@ -123,7 +123,7 @@ export function seaSync(slots: SeaSlots, sea: readonly Card[]): SeaSlots {
 /** 每回合動畫秒數（毫秒）。老闆決策 17（2026-12-09）整體放慢、參考十三支（亮牌一墩 1.5 秒、翻面 0.25 秒）：
  *  出牌飛行 ×2（0.22 → 0.44）、落到要吃的牌上停 0.5 秒再收；翻牌先翻開（0.45）停 0.5 秒，再飛到可以吃的牌（0.44）一樣停 0.5 秒再收。
  *  收進名牌 0.36；沒吃到：飛到海底空位 0.44。電腦想 0.8 秒才出牌。 */
-export const TIMING = { play: 440, hold: 500, collect: 360, flip: 450, flipHold: 500, flipFly: 440, toSea: 440, pop: 300, bot: 800, botChoose: 900 } as const;
+export const TIMING = { play: 440, hold: 400, collect: 360, flip: 450, flipHold: 500, flipFly: 440, toSea: 440, pop: 300, bot: 800, botChoose: 900 } as const;
 /** 一個回合（出牌吃＋翻牌吃，最長的情況）從出牌到收完 */
 export const ROUND_MAX_MS = TIMING.play + TIMING.hold + TIMING.collect + TIMING.flip + TIMING.flipHold + TIMING.flipFly + TIMING.hold + TIMING.collect;
 

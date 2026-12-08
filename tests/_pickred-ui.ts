@@ -9,11 +9,13 @@
 //   U8 拖曳放開的目標判斷（決策 16）：放在海底那張上＝吃那張；放在桌面空白＝桌面；回到手牌區＝取消
 //   U9 結算吃到的牌一組兩張、有分的組在前（決策 21）
 //   U11 共用名牌（盤點 A1、A2）：GamePlate 不給 scoreKey 時分數沒有 is-pop（麻將、十三支不變），給了才彈；撿紅點不再自己畫名牌
+//   U12 音效（決策 39～41、48、54～60）：吃／再吃、金幣分級、A 和雙紅五只播配音、別家小聲、沒有咔咔／鑼／落袋；音效和特效檔都在 public 也都登記長期快取；牌墩翻牌原地（翻牌位置＝牌堆最上面那張）
+//   U13 吃 A、雙紅五只放圖、A 三張一樣大、雙紅五用無字版（決策 53、58）
 //   U10 第五輪：三款共用結算大標題是黑體（決策 30）；撿紅點每局結算「雙紅五」只在左欄明細那一行（決策 31）
 import { createMatch, recordHand, startHand, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
 import { captureGroups, dispFromView, emptyDisp, sortHand } from "../components/pickred/disp";
 import { points } from "../lib/pickred";
-import { dropTarget, GEO, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
+import { dropTarget, flipPose, pilePose, GEO, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
 import { readFileSync } from "node:fs";
 import { actor, apply, botAct, eventsFor, rigHand, seeded } from "../components/pickred/previewGame";
 
@@ -141,7 +143,7 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
 
 // ── U6 秒數 ──
 {
-  check(TIMING.play === 440 && TIMING.hold === 500, `U6 出牌飛 ${TIMING.play} 毫秒（原本 220 的兩倍）、停在目標牌上 ${TIMING.hold} 毫秒`);
+  check(TIMING.play === 440 && TIMING.hold === 400, `U6 出牌飛 ${TIMING.play} 毫秒（原本 220 的兩倍）、停在目標牌上 ${TIMING.hold} 毫秒（決策 57：500 縮短 20%）`);
   check(TIMING.flipHold === 500 && TIMING.flipFly >= TIMING.play, `U6 翻牌：翻開 ${TIMING.flip}、停 ${TIMING.flipHold}、再飛 ${TIMING.flipFly} 毫秒`);
   const round = TIMING.play + TIMING.hold + TIMING.collect + TIMING.flip + TIMING.flipHold + TIMING.flipFly + TIMING.hold + TIMING.collect;
   check(round === ROUND_MAX_MS && round > 1500 && round <= 4000, `U6 兩次都吃到的回合 ${round} 毫秒（比原本 1.36 秒慢、和十三支一列 1.5 秒同一個量級）`);
@@ -206,6 +208,46 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   const tbl = readFileSync(new URL("../components/pickred/PrTable.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../components/pickred/pickred.css", import.meta.url), "utf8");
   check(/<GamePlate [^>]*fxSeat=\{seat\}[^>]*on=\{d\.current === seat\}/.test(tbl) && /scoreKey=\{pop\?\.key\}/.test(tbl) && !/pr-gp/.test(tbl + css), "U11 撿紅點名牌用 GamePlate（on、fxSeat、scoreKey），沒有自己的 .pr-gp");
+}
+
+// ── U12 音效、特效檔、翻牌位置 ──
+{
+  const { SFX, landingCues } = await import("../components/pickred/sfx");
+  const { FX_MS, fxSrc } = await import("../components/pickred/PrFx");
+  const { existsSync } = await import("node:fs");
+  const C = (id: string): Card => ({ id, suit: id[0] as Card["suit"], rank: ({ A: 14, K: 13, Q: 12, J: 11, T: 10 } as Record<string, number>)[id.slice(1)] ?? Number(id.slice(1)) });
+  const names = (l: { s: string }[]) => l.map((x) => x.s).join("+");
+  const L = (a: string, b: string | null, mine = true, red5 = false, again = false) => landingCues(C(a), b ? C(b) : null, { mine, red5, again });
+  check(L("H3", null).length === 0 && !("tile" in SFX), "U12 沒吃到不出聲，全場不用麻將出牌的咔咔聲（決策 56）");
+  check(names(L("S3", "C7")) === "chi" && names(L("S3", "C7", true, false, true)) === "chiAgain", "U12 吃到 0～9 分：「吃」；翻開的牌又吃到：「再吃」（決策 55）");
+  check(SFX.chi === "/mahjong-fx/voice/mjv-chi.v1.mp3" && SFX.chiAgain === SFX.chi, "U12 「吃」用麻將的配音；「再吃」還沒錄，先指到同一檔（替換點）");
+  check(names(L("H4", "D6")) === "chi+coin1" && names(L("HK", "SK")) === "chi+coin1", "U12 這一手 10～19 分：吃＋小金幣");
+  check(names(L("HT", "DT")) === "chi+register+coinStack", "U12 這一手 20 分以上：吃＋收銀機＋大金幣");
+  check(names(L("HA", "C9")) === "vARed" && names(L("SA", "H9")) === "vASpade" && names(L("CA", "D9")) === "vAClub" && names(L("DA", "S9", true, false, true)) === "vARed", "U12 吃 A：只播老闆的配音，不疊其他音效（決策 60）");
+  check(names(L("H5", "D5", true, true)) === "vRed5", "U12 雙紅五：只播老闆的配音");
+  check(L("HT", "DT", false).every((x, i) => Math.abs(x.vol - L("HT", "DT")[i].vol * 0.7) < 1e-3), "U12 別家的聲音 ×0.7");
+  const play = readFileSync(new URL("../components/pickred/PrPlay.tsx", import.meta.url), "utf8");
+  check(!/resultCues|finaleCues|"gong"|"tile"/.test(play) && !/gong|thunder|charge|bat|jackpot|fireworks/.test(Object.keys(SFX).join()), "U12 結算不播鑼和落袋、通殺／拚零分音效先靜音（決策 54、59）");
+  const imm = JSON.parse(readFileSync(new URL("../scripts/immutable-assets.json", import.meta.url), "utf8")) as Record<string, string>;
+  const files = [...new Set([...Object.values(SFX), ...(Object.keys(FX_MS) as (keyof typeof FX_MS)[]).flatMap((k) => [fxSrc(k), fxSrc(k, true)])])];
+  const miss = files.filter((f) => !existsSync(new URL(`../public${f}`, import.meta.url)) || !(f in imm));
+  check(files.length === 13 + 12 && miss.length === 0, `U12 音效 13、特效 12 個檔都在 public 且登記長期快取（缺 ${miss.join("、") || "0"}）`);
+  for (const o of ["land"] as Orient[]) {
+    const fp = flipPose(o), pp = pilePose(o);
+    check(fp.x === pp.x && fp.y === pp.y && fp.w === pp.w && fp.h === pp.h && fp.up, "U12 牌墩翻牌：翻開的牌就在牌堆上、一樣大（原地翻面，不是浮上來）");
+  }
+}
+
+// ── U13 吃 A、雙紅五只放圖 ──
+{
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { default: PrFx, FX_MS, fxSrc } = await import("../components/pickred/PrFx");
+  const html = (k: "a-red" | "a-spade" | "a-club" | "red5") => renderToStaticMarkup(createElement(PrFx, { kind: k }));
+  const one = (["a-red", "a-spade", "a-club", "red5"] as const).every((k) => (html(k).match(/<img /g) ?? []).length === 1 && (html(k).match(/<div/g) ?? []).length === 1);
+  check(one, "U13 吃 A 三級、雙紅五：只有一張圖（沒有壓暗、光、光環、金幣、煙火）");
+  check(html("a-red").replace(/a-red/g, "x") === html("a-club").replace(/a-club/g, "x") && FX_MS["a-red"] === FX_MS["a-club"] && FX_MS["a-spade"] === FX_MS["a-club"], "U13 吃 A 三張一樣大、一樣長（決策 53）");
+  check(fxSrc("red5").includes("pr-fx-red5.v2"), "U13 雙紅五用無字版 v2（決策 58）");
 }
 
 console.log(results.join("\n"));
