@@ -10,7 +10,8 @@ import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
 import { chargePickredHand } from "@/lib/roomCard/charge";
 import type { Member } from "@/lib/mahjong/effects/members";
 import { deletePickredSocial } from "./chat";
-import { buildPickredRecord, closePickred, findPickredRecord, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError, type PickredGameState, type PrRoom } from "./db";
+import { IDLE_ACTIVE_MS, IDLE_WAITING_MS } from "@/lib/records/types";
+import { buildPickredRecord, closePickred, findCompletedPickredTable, findPickredRecord, listIdlePickredRooms, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError, type CloseResult, type PickredGameState, type PickredRecord, type PrRoom } from "./db";
 import type { HandState, PrEvent } from "./hand";
 import { evaluateLeave, leaveView } from "./leave";
 import { recordHand, startHand } from "./match";
@@ -150,17 +151,66 @@ export function startNextHand(s: PickredGameState): Ev[] {
 
 /**
  * 寫紀錄＋關房（整場打完、或解散投票成立）：紀錄只算已經打完的局（buildPickredRecord；一局都沒打完不寫紀錄、直接刪房）。
- * 關房成功 → 清這房的聊天和特效冷卻，再廣播 before（例如解散結果）和 pr_room_closed（四家總分）。房卡不退也不多扣（扣卡只在開打時）
+ * 整場打完的紀錄多記關房時間 settings.closedAt（最後一局寬限從這裡算，lastHandMembers）。
+ * 關房成功 → afterClosed 清聊天、廣播。房卡不退也不多扣（扣卡只在開打時）
  */
 export async function finishMatch(room: Pick<PrRoom, "id" | "code">, s: PickredGameState, sv: number, endReason: "completed" | "dissolved", before: Ev[] = []): Promise<string> {
   const rec = buildPickredRecord(room.code, s, endReason);
+  if (rec && endReason === "completed") rec.settings = { ...rec.settings, closedAt: clock.now() };
   const r = await closePickred(room.id, rec, sv);
-  if (r === "closed") {
-    await deletePickredSocial(room.id);
-    await send(room, [...before, { event: "pr_room_closed", payload: { endReason, recorded: !!rec,
-      players: (rec?.players ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })) } }]);
-  }
+  if (r === "closed") await afterClosed(room, endReason, rec, before);
   return r;
+}
+
+/**
+ * 房間剛關掉之後：清這房的聊天紀錄和冷卻（同十三支丙案：寬限內只保證送得出、廣播得到，不保證讀得到紀錄），再廣播 before 和 pr_room_closed（四家總分）。
+ * 整場打完、還在寬限內時特效冷卻先留著（關房前後連著算）；解散、閒置清除連特效冷卻一起刪
+ */
+async function afterClosed(room: Pick<PrRoom, "id" | "code">, endReason: "completed" | "dissolved", rec: PickredRecord | null, before: Ev[] = []): Promise<void> {
+  const at = rec?.settings.closedAt;
+  await deletePickredSocial(room.id, endReason === "completed" && lastHandOpen(typeof at === "number" ? at : null));
+  await send(room, [...before, { event: "pr_room_closed", payload: { endReason, recorded: !!rec,
+    players: (rec?.players ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })) } }]);
+}
+
+/** 最後一局打完、關房後再開放 3 秒聊天和互動（同十三支 LAST_HAND_FX_GRACE_MS：快播完時按的，扣掉網路延遲還送得到） */
+export const LAST_HAND_GRACE_MS = 3000;
+const lastHandOpen = (closedAt: number | null) => closedAt != null && clock.now() <= closedAt + LAST_HAND_GRACE_MS;
+
+/**
+ * 聊天和互動送出用（同十三支 lastHandMembers）：整場打完關房後 3 秒內，同桌四人還可以送。
+ * 座位、帳號、時間都從這場的紀錄拿；解散、閒置清除（沒有 closedAt）、沒有紀錄、時間過了都回 null
+ */
+export async function lastHandMembers(roomId: string): Promise<(Pick<PrRoom, "id" | "code"> & { members: Member[] }) | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(roomId)) return null;
+  const t = await findCompletedPickredTable(roomId);
+  return t && lastHandOpen(t.closedAt) ? { id: roomId, code: t.code, members: t.members } : null;
+}
+
+/**
+ * 閒置清除的一間（規則同十三支 closeIdleRoom）：整場已打完記 completed、打過至少一局記 dissolved、一局都沒打完直接刪。
+ * 用選中時的 row_version 關：選中之後有任何寫入（有人出牌、入座、投票…）就不關（回 changed），進行中的房不會被刪。
+ * 房卡不退也不多扣（扣卡只在每局開打時，這裡不碰房卡帳）；閒置清除沒有寬限
+ */
+export async function closeIdleRoom(r: PrRoom & { row_version: number }): Promise<CloseResult> {
+  const s = r.game_state;
+  const reason = s?.match?.finished ? "completed" : "dissolved";
+  const rec = s ? buildPickredRecord(r.code, s, reason) : null;
+  const res = await closePickred(r.id, rec, null, r.row_version);
+  if (res === "closed") await afterClosed(r, reason, rec);
+  return res;
+}
+
+/** 清閒置房（開房時在回應送出後順便跑，同十三支 sweepIdleThirteenRooms）：等人中超過 2 小時、開局後超過 12 小時沒有任何寫入。回傳關掉幾間 */
+export async function sweepIdlePickredRooms(nowMs = Date.now(), limit = 10): Promise<number> {
+  let n = 0;
+  try {
+    const rows = await listIdlePickredRooms(new Date(nowMs - IDLE_WAITING_MS).toISOString(), new Date(nowMs - IDLE_ACTIVE_MS).toISOString(), limit);
+    for (const r of rows) if ((await closeIdleRoom(r)) === "closed") n++;
+  } catch (err) {
+    console.error("[pr-sweep] 清理撿紅點閒置房失敗：", err instanceof Error ? err.message : err);
+  }
+  return n;
 }
 
 /** 玩家畫面（開局後）：房間資訊＋整場＋這一局的 viewFor（只有自己的手牌；切到的牌只有莊家） */
@@ -177,10 +227,7 @@ export function playerView(room: Pick<PrRoom, "code" | "status">, s: PickredGame
 }
 
 /** 等人階段最後一個人離開、房間已由 pr_lobby_leave 刪掉之後：清聊天、通知（一局都沒打，沒有紀錄） */
-export async function emptyLobbyClosed(room: Pick<PrRoom, "id" | "code">): Promise<void> {
-  await deletePickredSocial(room.id);
-  await send(room, [{ event: "pr_room_closed", payload: { endReason: "dissolved", recorded: false, players: [] } }]);
-}
+export const emptyLobbyClosed = (room: Pick<PrRoom, "id" | "code">) => afterClosed(room, "dissolved", null);
 
 /** 聊天、互動用：這房和同桌的人（開局後以牌局狀態的座位為準，開局前用 pr_players）；房間不在回 404（同十三支 chatMembers） */
 export async function chatMembers(roomId: unknown): Promise<(Pick<PrRoom, "id" | "code"> & { members: Member[] }) | Response> {

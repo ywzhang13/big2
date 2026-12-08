@@ -3,6 +3,7 @@
 // 關房＋寫對局紀錄走共用的 close_room_with_record（pickred 分支）。
 import type { StartConfirm } from "@/lib/lobby/startConfirm";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import type { Member } from "@/lib/mahjong/effects/members";
 import type { HandState } from "./hand";
 import type { PrLeaveRequest } from "./leave";
 import type { MatchState, PrSettings } from "./match";
@@ -159,10 +160,13 @@ export function buildPickredRecord(code: string, s: PickredGameState, endReason:
 }
 
 export type CloseResult = "closed" | "already_closed" | "changed" | "not_found";
-/** 寫對局紀錄＋刪房（同一個交易）：牌局版本不是 expectVersion 就不關（回 changed） */
-export async function closePickred(roomId: string, rec: PickredRecord | null, expectVersion: number | null): Promise<CloseResult> {
+/**
+ * 寫對局紀錄＋刪房（同一個交易）：牌局版本不是 expectVersion 就不關（回 changed）。
+ * 閒置清除改用 expectRowVersion（選中時的 row_version；中間有任何寫入就不關），這時 expectVersion 給 null（同十三支 closeThirteen）
+ */
+export async function closePickred(roomId: string, rec: PickredRecord | null, expectVersion: number | null, expectRowVersion: number | null = null): Promise<CloseResult> {
   const { data, error } = await db().rpc("close_room_with_record", {
-    p_game: "pickred", p_room_id: roomId, p_record: rec, p_expected_row_version: null, p_expected_version: expectVersion,
+    p_game: "pickred", p_room_id: roomId, p_record: rec, p_expected_row_version: expectRowVersion, p_expected_version: expectVersion,
   });
   if (error) throw new Error(`close_room_with_record 失敗：${error.message}`);
   return data as CloseResult;
@@ -176,4 +180,29 @@ export async function findPickredRecord(roomId: string): Promise<{ roomCode: str
   const { data: ps, error: e2 } = await db().from("match_record_players").select("seat, player_name, total_score").eq("match_id", m.id).order("seat", { ascending: true });
   if (e2) throw new Error(`讀取撿紅點紀錄失敗：${e2.message}`);
   return { roomCode: m.room_code, endReason: m.end_reason, endedAt: m.ended_at, players: (ps ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })) };
+}
+
+/** 閒置太久的房間（規則同十三支 listIdleThirteenRooms）：等人中 waitingBefore 之前、其他狀態 activeBefore 之前就沒更新過。row_version 給關房時比對 */
+export async function listIdlePickredRooms(waitingBefore: string, activeBefore: string, limit: number): Promise<(PrRoom & { row_version: number })[]> {
+  const cols = `${COLS}, row_version`;
+  const [w, a] = await Promise.all([
+    db().from("pr_rooms").select(cols).eq("status", "waiting").lt("updated_at", waitingBefore).order("updated_at", { ascending: true }).limit(limit),
+    db().from("pr_rooms").select(cols).neq("status", "waiting").lt("updated_at", activeBefore).order("updated_at", { ascending: true }).limit(limit),
+  ]);
+  if (w.error || a.error) throw new Error(`查詢閒置撿紅點房間失敗：${(w.error ?? a.error)!.message}`);
+  return [...(w.data ?? []), ...(a.data ?? [])].slice(0, limit).map((r) => ({ ...r, row_version: Number(r.row_version) })) as (PrRoom & { row_version: number })[];
+}
+
+/** 整場打完、房間已關：這場的房號、同桌四人（含帳號，只在伺服器用）、關房時間（settings.closedAt）；解散或沒有紀錄回 null（同十三支 findCompletedTable） */
+export async function findCompletedPickredTable(roomId: string): Promise<{ code: string; closedAt: number | null; members: Member[] } | null> {
+  const { data: m, error } = await db().from("match_records").select("id, room_code, settings")
+    .eq("game", "pickred").eq("room_id", roomId).eq("end_reason", "completed").maybeSingle();
+  if (error) throw new Error(`讀取撿紅點紀錄失敗：${error.message}`);
+  if (!m) return null;
+  const { data: ps, error: e2 } = await db().from("match_record_players").select("seat, player_name, player_id, user_id")
+    .eq("match_id", m.id).order("seat", { ascending: true });
+  if (e2) throw new Error(`讀取撿紅點紀錄失敗：${e2.message}`);
+  const at = (m.settings as { closedAt?: unknown } | null)?.closedAt;
+  return { code: m.room_code, closedAt: typeof at === "number" ? at : null,
+    members: (ps ?? []).map((p) => ({ playerId: p.player_id, name: p.player_name, seat: p.seat, userId: p.user_id })) };
 }

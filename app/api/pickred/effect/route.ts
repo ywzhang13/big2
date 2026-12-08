@@ -3,11 +3,12 @@
 //   ・冷卻表 mj_effect_take 共用：發送者同組冷卻中 429 cooldown、目標在重組保護期 429 target_protected（附 retryAfterMs）
 //   ・成功 → 廣播 mj_effect 到同桌四人各自的座位頻道（公開頻道收不到）；回 { ok, effect, cooldownMs }。不入庫
 //   ・撿紅點沒有「理牌中不能丟」這種階段限制；房間不在 404 room_not_found
+//   ・整場最後一局打完就關房：關房後 3 秒內同桌照樣能丟（老闆決策 23，同 /api/thirteen/effect），規則、冷卻、頻道都一樣；時間過了、解散等其他關房 → 404
 import { randomUUID } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
 import { EFFECT_GROUP, GROUP_COOLDOWN_MS, isEffect } from "@/lib/mahjong/effects/rules";
 import { takeEffect } from "@/lib/mahjong/effects/store";
-import { chatMembers, fail, json, sendToMembers } from "@/lib/pickred/server";
+import { chatMembers, fail, json, lastHandMembers, sendToMembers } from "@/lib/pickred/server";
 
 export async function POST(request: Request) {
   try {
@@ -17,8 +18,12 @@ export async function POST(request: Request) {
     try { body = JSON.parse(raw); if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error(); } catch { return fail(400, "bad_request"); }
     const user = await getAuthUser(request);
     if (!user) return fail(401, "not_logged_in");
-    const room = await chatMembers(body.roomId);
-    if (room instanceof Response) return room;
+    let room = await chatMembers(body.roomId);
+    if (room instanceof Response) {
+      const last = room.status === 404 ? await lastHandMembers(body.roomId as string) : null;
+      if (!last) return room;
+      room = last;
+    }
     const me = room.members.find((m) => m.userId && m.userId === user.id);
     if (!me) return fail(403, "not_in_room");
     if (body.playerId !== undefined && body.playerId !== me.playerId) return fail(403, "not_your_seat");

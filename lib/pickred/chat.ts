@@ -22,6 +22,21 @@ export async function postPickredText(roomId: string, userId: string, message: C
   return Number(data) || 0;
 }
 
+/**
+ * 只檢查冷卻＋記下，不存紀錄（最後一局關房後的寬限用，同十三支 takeThirteenTextRate：房間已經不在，mj_chat_post 會回 ROOM_CLOSED、不寫）。
+ * 回 0＝可以送、> 0＝冷卻中還要等幾毫秒（寬限送出的冷卻列由 mj_chat_take 自己清超過一天的）
+ */
+export async function takePickredTextRate(roomId: string, userId: string): Promise<number> {
+  const r = RATE.text;
+  const { data, error } = await getSupabaseAdmin().rpc("mj_chat_take", {
+    p_room_id: roomId, p_user_id: userId, p_kind: "text",
+    p_cooldown_ms: r.cooldownMs, p_burst_count: r.burstCount, p_burst_window_ms: r.burstWindowMs, p_burst_cooldown_ms: r.burstCooldownMs,
+    p_commit: true,
+  });
+  if (error) throw new Error(`聊天冷卻檢查失敗：${error.message}`);
+  return Number(data) || 0;
+}
+
 /** 這房保存的聊天（舊到新，最多 CHAT_HISTORY_LIMIT 則） */
 export async function loadPickredHistory(roomId: string): Promise<ChatMessage[]> {
   const { data, error } = await getSupabaseAdmin().rpc("mj_chat_history", { p_room: roomId });
@@ -29,12 +44,15 @@ export async function loadPickredHistory(roomId: string): Promise<ChatMessage[]>
   return ((data ?? []) as { msg: StoredMessage }[]).map((r) => fromStored(r.msg, () => null));
 }
 
-/** 關房後：刪掉這房的聊天紀錄、聊天冷卻、特效冷卻（失敗只記錄；聊天孤兒由下一則任何房的寫入 mj_chat_append 清掉） */
-export async function deletePickredSocial(roomId: string): Promise<void> {
+/**
+ * 關房後：刪掉這房的聊天紀錄、聊天冷卻、特效冷卻（失敗只記錄；聊天孤兒由下一則任何房的寫入 mj_chat_append 清掉）。
+ * keepEffects：整場打完、還在寬限內時特效冷卻先留著，關房前後連著算（同十三支：關房不刪特效冷卻；mj_effect_take 自己清超過一天的）
+ */
+export async function deletePickredSocial(roomId: string, keepEffects = false): Promise<void> {
   const db = getSupabaseAdmin();
   for (const t of ["mj_chat_messages", "mj_chat_rate"]) {
     const { error } = await db.from(t).delete().eq("room_id", roomId);
     if (error) console.error(`[pr-chat] 關房刪除 ${t} 失敗：`, error.message);
   }
-  try { await deleteRoomEffects(roomId); } catch (err) { console.error("[pr-chat] 關房刪除特效冷卻失敗：", err instanceof Error ? err.message : err); }
+  if (!keepEffects) try { await deleteRoomEffects(roomId); } catch (err) { console.error("[pr-chat] 關房刪除特效冷卻失敗：", err instanceof Error ? err.message : err); }
 }
