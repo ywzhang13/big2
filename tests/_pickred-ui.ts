@@ -8,10 +8,12 @@
 //   U7 手牌排序 A→K、同點照花色（決策 20）
 //   U8 拖曳放開的目標判斷（決策 16）：放在海底那張上＝吃那張；放在桌面空白＝桌面；回到手牌區＝取消
 //   U9 結算吃到的牌一組兩張、有分的組在前（決策 21）
+//   U10 第五輪：三款共用結算大標題是黑體（決策 30）；撿紅點每局結算「雙紅五」只在左欄明細那一行（決策 31）
 import { createMatch, recordHand, startHand, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
 import { captureGroups, dispFromView, emptyDisp, sortHand } from "../components/pickred/disp";
 import { points } from "../lib/pickred";
 import { dropTarget, GEO, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
+import { readFileSync } from "node:fs";
 import { actor, apply, botAct, eventsFor, rigHand, seeded } from "../components/pickred/previewGame";
 
 const results: string[] = [];
@@ -179,6 +181,16 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   check(scored.length === 3 && blank.length === 1 && blank[0][0].id === "S3", `U9 有分 3 組在前、沒分 1 組（${blank[0]?.map((c) => c.id).join("")}）在後`);
   const pts = scored.map((g) => points(g[0]) + points(g[1]));
   check(pts.every((p, i) => i === 0 || pts[i - 1] >= p), `U9 有分的組分數高的先：${pts.join("、")}`);
+}
+
+// ── U10 第五輪：結算標題字型、雙紅五只出現一處 ──
+{
+  const css = readFileSync(new URL("../components/gameResult/gameResult.css", import.meta.url), "utf8");
+  const title = css.match(/\.gr-title \{[^}]*\}/)?.[0] ?? "";
+  check(/sans-serif/.test(title) && !/Songti|MjBrandSerif|Serif TC|[^-]serif/.test(title), "U10 共用結算大標題是黑體（沒有明體、serif）");
+  const res = readFileSync(new URL("../components/pickred/PrResult.tsx", import.meta.url), "utf8");
+  const round = res.slice(res.indexOf("export function PrRoundResult"), res.indexOf("export function PrFinalResult"));
+  check((round.match(/"雙紅五"/g) ?? []).length === 1 && !/bigs\.push\("雙紅五"\)/.test(round), "U10 每局結算的雙紅五只在明細那一行");
 }
 
 console.log(results.join("\n"));

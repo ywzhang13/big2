@@ -42,7 +42,7 @@ export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onN
     if (it.key === "tongsha" || it.key === "zero") { winners.add(it.seat); bigs.push(KIND[it.key]); }
     else if (it.key === "doubleZero") { it.seats.forEach((s) => winners.add(s)); bigs.push(KIND.doubleZero); }
     else if (it.key === "double130") bigs.push("130 分加倍");
-    else bigs.push("雙紅五");
+    // 雙紅五只在左欄明細那一行（老闆決策 31），不放標題下的章
   }
   const items = [
     { label: "吃到", value: r.raw[me], format: "plain" as const, unit: " 分" },
@@ -68,7 +68,6 @@ export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onN
               <div className="pr-res-meta">
                 <span>吃到 <b>{r.raw[s]}</b></span>
                 {r.doubled && <span className="gr-mark hu">×2</span>}
-                {r.redFive !== null && <span className="gr-mark shot">雙紅五 {signed(r.bonus[s])}</span>}
               </div>
               <Groups cards={captured[s]} />
             </div>

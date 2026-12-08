@@ -36,6 +36,9 @@
 /* 拖到可吃的那張上面：粗金框（決策 16「被選到的金框」） */
 .pr-card.is-hover { box-shadow: 0 0 0 4px #FFD34D, 0 0 0 6px rgba(42,20,8,.7), 0 0 24px 10px rgba(255,211,77,.95); animation: none; }
 .pr-card:not(.is-tap):not(.is-cand) { pointer-events: none; } /* 不能點的牌讓點擊穿過去（例如莊家看切到的牌時，點牌本身也算點遮罩） */
+/* 翻牌可以吃（決策 34）：只有柔光、沒有金框實線，跟選牌（is-cand）、拖曳（is-hover）的金框分開 */
+.pr-card.is-glow { box-shadow: 0 0 14px 4px rgba(255,236,170,.75); animation: pr-glow 0.9s ease-in-out infinite; }
+@keyframes pr-glow { 50% { box-shadow: 0 0 26px 10px rgba(255,236,170,.95); } }
 @keyframes pr-breath { 50% { box-shadow: 0 0 0 3px #FFE18A, 0 0 8px 2px rgba(240,214,138,.5); } }
 @keyframes pr-flash { from { opacity: 0; } 40% { opacity: 1; } to { opacity: .6; } }
 .pr-gain { position: absolute; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; background: rgba(8,5,3,.9); border: 1px solid rgba(110,231,160,.6);

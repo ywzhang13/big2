@@ -318,7 +318,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     const D = () => dispRef.current;
     const me = viewerRef.current;
     const c = e.card, sp = spotOf(e.seat, me);
-    let d: Disp = { ...D(), lift: null, cand: null, gains: {}, handDim: false, handTap: false };
+    let d: Disp = { ...D(), lift: null, cand: null, glow: null, gains: {}, handDim: false, handTap: false };
     const spawn: Record<string, Pose> = {};
     // 1) 牌出現：手牌直接從手上飛；別家從牌背那疊飛出、途中翻正；翻牌在牌堆原地翻面放大
     if (e.type === "play") {
@@ -332,8 +332,12 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       d.floats = { ...d.floats, [c.id]: { card: c, at: flipPose, z: 30, gold: true } };
       await show(d, { dur: ms(TIMING.flip), ease: EASE_IO, spawn }, tok);
       d = D();
+      // 翻開可以吃：海底那幾張柔光呼吸（決策 34），停 0.5 秒再飛過去
+      const can = e.captured ? [e.captured.id] : (e.pending ?? []);
+      if (can.length) { d = { ...d, glow: can }; put(d); }
       if (e.pending) { await sleep(ms(80), tok); return; } // 多張可吃：停在牌堆上等選（選完才飛）
       await sleep(ms(TIMING.flipHold), tok); // 先翻開停 0.5 秒，再飛（決策 17）
+      d = { ...d, glow: null };
     }
     if (e.type === "play" && e.pending) {
       // 不會發生（自己和電腦都會先挑好再送）；保險：先放到翻牌位等選
@@ -351,8 +355,8 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     }
     const j = d.sea.findIndex((x) => x?.id === t.id);
     const tp = (oo: Orient) => seaPose(oo, Math.max(0, j));
-    const onTop = (dx: number, dy: number) => (oo: Orient): Pose => { const p = tp(oo); return { ...p, x: p.x + dx, y: p.y - dy, a: p.a + 6 }; };
-    // 2) 飛過去疊到被吃那張的右上角（錯開 12px、轉 6°），兩張一起閃金光；停 0.5 秒再收（決策 17）
+    const onTop = (dx: number, dy: number) => (oo: Orient): Pose => { const p = tp(oo); return { ...p, x: p.x + dx, y: p.y - dy }; };
+    // 2) 飛過去疊到被吃那張的右上角（錯開 12px，角度跟被吃那張一樣，決策 33 不轉），兩張一起閃金光；停 0.5 秒再收（決策 17）
     //    出牌 0.44（原本 0.22 的兩倍）；翻牌／選完從牌堆飛過去 0.44
     d.sea = seaTake(d.sea, t.id);
     d.floats = { ...d.floats, [t.id]: { card: t, at: tp, z: 31, flash: true }, [c.id]: { card: c, at: onTop(12, 12), z: 32, flash: true } };
@@ -449,6 +453,12 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     setUi({ ...UI0 });
     try { await startHand(tok, rig); } catch (e) { if (e !== ABORT) throw e; }
   };
+  /** 我來切牌（決策 38）：視角換成莊家、重開這一局，從洗牌、切牌、看底牌一路到重洗判斷都自己操作 */
+  const cutNow = (rig: Rig) => {
+    modeRef.current = "dealer";
+    setModeState("dealer");
+    void rigNow(rig);
+  };
   const demo = async (kind: "r5" | "ts") => {
     setUi({ menu: false, show: kind });
     if (kind === "ts") setTs(viewerRef.current);
@@ -504,6 +514,11 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
                 {(["dealer", "other", "hot"] as ViewMode[]).map((k) => (
                   <button key={k} className={mode === k ? "is-on" : ""} onClick={() => setMode(k)}>{k === "dealer" ? "我是莊家" : k === "other" ? "我不是莊家" : "輪流操作四家"}</button>
                 ))}
+              </div>
+              <div className="pr-dev-row"><span>切牌</span>
+                <button onClick={() => cutNow("none")} data-pr="cutnow">我來切牌</button>
+                <button onClick={() => cutNow("offer")}>切完可選重洗</button>
+                <button onClick={() => cutNow("forced")}>切完強制重洗</button>
               </div>
               <div className="pr-dev-row"><span>重發</span>
                 <button onClick={() => void rigNow("none")}>一般</button>

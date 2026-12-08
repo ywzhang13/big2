@@ -22,6 +22,7 @@ export interface Disp {
   // 選吃哪張
   lift: string | null;       // 浮起來的手牌（打手牌、多張可吃時）
   cand: string[] | null;     // 可以吃的海底牌
+  glow: string[] | null;     // 翻牌可以吃：那幾張海底牌柔光呼吸（只是提示，不能點；決策 34）
   gains: Record<string, number>; // 可以吃的牌：吃了這一對總共幾分
   handDim: boolean;          // 翻牌多張可吃：手牌整排壓暗（不能改）
   handTap: boolean;          // 手牌可以點
@@ -34,7 +35,7 @@ export const sortHand = (cards: readonly Card[]): Card[] =>
 
 export const emptyDisp = (me: Seat, dealer: Seat): Disp => ({
   me, dealer, current: null, hand: [], handCounts: [0, 0, 0, 0], sea: [], floats: {}, pileCount: 52, scores: [0, 0, 0, 0], capCounts: [0, 0, 0, 0],
-  boardOn: false, cutTip: null, lift: null, cand: null, gains: {}, handDim: false, handTap: false,
+  boardOn: false, cutTip: null, lift: null, cand: null, glow: null, gains: {}, handDim: false, handTap: false,
 });
 
 /** 照 view 重新對齊（一批事件播完之後）：海底留在原本的位置，選吃哪張的狀態照 view 的 pending 算 */
@@ -59,7 +60,7 @@ export function dispFromView(v: PrView, prev: Disp | null, human: boolean): Disp
     if (human && v.current === v.me) {
       d.cand = v.pending.options;
       d.gains = Object.fromEntries(v.pending.options.map((id) => [id, points(card) + points(v.sea.find((c) => c.id === id)!)]));
-    }
+    } else if (v.pending.source === "flip") d.glow = v.pending.options; // 別人翻牌、等他選：可吃的牌發光
   }
   d.handTap = human && v.phase === "play" && v.current === v.me;
   return d;

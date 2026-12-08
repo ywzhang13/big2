@@ -71,7 +71,7 @@ export default function PrTable(p: TableProps) {
     if (!c) return;
     const cand = cands?.includes(c.id);
     const hover = drag?.hover === c.id;
-    items.push({ key: c.id, card: c, pose: seaPose(o, i), z: 10 + (i >= 26 ? 1 : 0), cls: cands ? (hover ? "is-hover" : cand ? "is-cand" : "is-dim") : "", onTap: cand && !drag ? () => p.onSea(c) : undefined });
+    items.push({ key: c.id, card: c, pose: seaPose(o, i), z: 10 + (i >= 26 ? 1 : 0), cls: cands ? (hover ? "is-hover" : cand ? "is-cand" : "is-dim") : d.glow?.includes(c.id) ? "is-glow" : "", onTap: cand && !drag ? () => p.onSea(c) : undefined });
   });
   for (const [key, f] of Object.entries(d.floats)) {
     items.push({ key, card: f.card, pose: f.at(o), z: f.z, cls: [f.gold ? "is-gold" : "", f.flash ? "is-flash" : ""].join(" ") });
@@ -96,12 +96,14 @@ export default function PrTable(p: TableProps) {
       next.set(it.key, it.pose);
       const el = els.current.get(it.key);
       if (!el) continue;
-      const from = m.spawn?.[it.key] ?? (fresh ? dropFrom.current.get(it.key) : undefined) ?? prev.current.get(it.key);
+      let from = m.spawn?.[it.key] ?? (fresh ? dropFrom.current.get(it.key) : undefined) ?? prev.current.get(it.key);
       if (fresh) dropFrom.current.delete(it.key);
       if (!fresh || !from || turned || m.dur <= 0 || same(from, it.pose)) continue;
       el.getAnimations().forEach((a) => a.cancel());
       const delay = m.delay?.[it.key] ?? 0;
       if (rm) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay, fill: "backwards" }); continue; }
+      // 移動只平移、不轉（老闆決策 33）：起點直接用終點的角度，海底散落的固定角度照留
+      from = { ...from, a: it.pose.a };
       const flip = from.up !== it.pose.up;
       const frames: Keyframe[] = flip
         ? [{ transform: cardTransform(from), offset: 0 }, { transform: cardTransform(lerp(from, it.pose), 0.001), offset: 0.5 }, { transform: cardTransform(it.pose), offset: 1 }]
