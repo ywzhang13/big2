@@ -59,7 +59,13 @@ interface MjResultMobileProps {
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
-/** 和外框同一個容器（fixed inset 0）量大小：一般頁面是整個視窗，回放裡是牌桌區 */
+/** 量大小的那一塊：上下貼齊、左右各扣掉「左右安全區比較大的那一邊」（iPhone 橫拿時就是瀏海／動態島那側，約 47～59）。
+ *  外框置中在整個畫面，所以兩邊扣一樣多，結算面板就不會壓到瀏海（老闆 2026-12-09：回合結算被瀏海遮住；打牌和觀戰都是）。
+ *  用安全區原值 --sa-l0／--sa-r0（app/globals.css），不受「沒有動態島那側收到 10px」影響；桌機、SE 安全區 0，跟原本一樣 */
+const FIT_X = "var(--mj-result-sa, max(var(--sa-l0, 0px), var(--sa-r0, 0px)))"; // 回放（.mjr 自己已經扣過安全區）把 --mj-result-sa 設 0px，不重複扣
+const FIT_BOX: React.CSSProperties = { position: "fixed", top: 0, bottom: 0, left: FIT_X, right: FIT_X, visibility: "hidden", pointerEvents: "none" };
+
+/** 和外框同一個容器（fixed）量大小：一般頁面是整個視窗扣掉左右安全區，回放裡是牌桌區 */
 function useFitScale() {
   const ref = useRef<HTMLDivElement>(null);
   const [z, setZ] = useState(1);
@@ -152,7 +158,7 @@ export default function MjResultMobile({
     }));
     return (
       <>
-        <div ref={fitRef} aria-hidden style={{ position: "fixed", inset: 0, visibility: "hidden", pointerEvents: "none" }} />
+        <div ref={fitRef} aria-hidden style={FIT_BOX} />
         <GameResultFrame tabs={finalTabs} title="總積分榜" subs={roomLine ? [roomLine] : undefined} rows={rows} scaleVar={String(z)}
           primary={{ label: leaveLabel, onClick: onLeave, attrs: { "data-mj-result-leave": "" } }} attrs={{ "data-mj-result": "final" }} />
       </>
@@ -240,7 +246,7 @@ export default function MjResultMobile({
   const canNext = hasRounds && !spectator && !gameOver;
   return (
     <>
-      <div ref={fitRef} aria-hidden style={{ position: "fixed", inset: 0, visibility: "hidden", pointerEvents: "none" }} />
+      <div ref={fitRef} aria-hidden style={FIT_BOX} />
       <GameResultFrame
         tabs={finalTabs}
         title={title}

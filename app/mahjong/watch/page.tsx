@@ -35,6 +35,7 @@ import {
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import MjFx from "@/components/mahjong/MjFx";
+import { useNotchSide } from "@/components/mahjong/useNotchSide";
 import "@/components/mahjong/spectate/spectate.css";
 
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
@@ -163,6 +164,8 @@ export function buildMidDrawView(oldView: SpectateView, tile: Tile): SpectateVie
 export default function MahjongWatchPage() {
   const auth = useMjAuth();
   const mobile = useMobileLandscape();
+  // 手機橫拿：和打牌頁一樣標動態島在哪邊，沒有動態島那一側只留 10px（右側填滿，老闆 2026-11-29；觀戰漏套 2026-12-09）
+  useNotchSide(mobile);
   const lineIn = auth.status === "in" && !!auth.user && !auth.user.isGuest;
   const [code, setCode] = useState("");
   const [room, setRoom] = useState<SpectateRoom | null>(null);
