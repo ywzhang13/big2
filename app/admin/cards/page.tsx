@@ -21,7 +21,7 @@ import "@/components/mahjong/fxshop/fxshop.css";
 import "@/components/roomCard/roomCard.css";
 
 type Tab = "players" | "debt" | "ledger" | "revenue";
-const GAME: Record<string, string> = { mahjong: "麻將", thirteen: "十三支" };
+const GAME: Record<string, string> = { mahjong: "麻將", thirteen: "十三支", pickred: "撿紅點" };
 const balCls = (b: number) => (b < 0 ? " neg" : b === 0 ? " zero" : "");
 
 export default function RoomCardAdminPage() {
@@ -187,7 +187,7 @@ function LedgerRow({ e, expanded, onToggle }: { e: CardEntry; expanded: boolean;
   const [label, tone] = KIND[e.kind];
   const who = e.actor === "system" ? "系統" : "老闆";
   const charge = e.kind === "charge";
-  const unit = e.game === "thirteen" ? "局" : "把";
+  const unit = e.game === "mahjong" ? "把" : "局"; // 麻將算把；十三支、撿紅點算局
   const desc = charge ? <>{GAME[e.game ?? ""] ?? e.game} 房 {e.roomCode}<small>{e.hands?.length ?? 0} {unit}</small></> : who;
   const row = (
     <>

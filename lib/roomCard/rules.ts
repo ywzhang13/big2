@@ -3,6 +3,7 @@
 //   ・麻將：每一把開局扣；連莊那把（roundInfo.dealerConsecutive > 0）不扣。四圈沒連莊＝每人 16 張
 //   ・十三支：奇數局（第 1、3、5…局）開局扣、偶數局不扣。8 局每人 4 張
 //   ・撿紅點：每一局正式開打（重洗確認都過、第一張出牌前）每人扣 1 張；重洗不算局、不扣（老闆 2026-12-08）。1 輪 4 局＝每人 4 張
+//     上線初期限時免費（PICKRED_FREE_PROMO＝true，老闆決策 71）：一張都不扣
 //   ・大老二：不扣（這裡沒有大老二的規則，大老二的路由也沒有呼叫扣卡）
 //   ・老闆帳號（OWNER_USER_ID）不扣；遊客不扣（資料庫函式 room_card_charge 用 auth.users 排除）
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
@@ -28,8 +29,18 @@ export function mahjongChargeHand(s: Pick<MahjongGameState, "roundInfo" | "hands
 /** 十三支：第 handNo 局（從 1 開始）開局要不要扣。奇數局扣 */
 export const thirteenChargesHand = (handNo: number) => Number.isInteger(handNo) && handNo >= 1 && handNo % 2 === 1;
 
-/** 撿紅點：第 handNo 局（從 1 開始）開打要不要扣。每局都扣 */
-export const pickredChargesHand = (handNo: number) => Number.isInteger(handNo) && handNo >= 1;
+/**
+ * 撿紅點限時免費（老闆決策 71，2026-12-09）：true＝撿紅點開房、開局、每一局都不扣房卡（當活動）；
+ * 老闆說要開始扣卡時改成 false，就恢復「每局每人 1 張」，不用改其他程式。麻將、十三支不受影響。
+ * 房卡不足本來就能開房、入座、開局（餘額可以是負數）；被暫停的帳號照樣擋（那是停權，不是扣卡）。
+ * 前端（開房畫面「限時免費開房」）讀這個名字，不要改名
+ */
+export const PICKRED_FREE_PROMO = true;
+/** 伺服器實際讀的值；只有測試會改它（測 true／false 兩種），正式程式一律等於 PICKRED_FREE_PROMO */
+export const pickredPromo = { free: PICKRED_FREE_PROMO };
+
+/** 撿紅點：第 handNo 局（從 1 開始）開打要不要扣。每局都扣；限時免費期間一律不扣 */
+export const pickredChargesHand = (handNo: number) => !pickredPromo.free && Number.isInteger(handNo) && handNo >= 1;
 
 /** 後台寫入的張數：1～100000 的整數 */
 export const isCardCount = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 100000;
