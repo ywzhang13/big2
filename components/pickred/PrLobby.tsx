@@ -12,6 +12,7 @@ import { useMyCards } from "@/components/roomCard/useMyCards";
 import { cardSrc } from "@/components/thirteen/cardArt";
 import { MAX_BASE_SCORE } from "@/lib/pickred";
 import { useAutoUpdate } from "@/lib/autoUpdate";
+import { PICKRED_FREE_PROMO } from "@/lib/roomCard/rules";
 
 export interface PrCreate { rounds: number; baseScore: number; double130: boolean }
 export const PR_SECTIONS: LobbySection[] = [
@@ -19,6 +20,8 @@ export const PR_SECTIONS: LobbySection[] = [
   { kind: "custom", key: "base", title: "底分", cols: 4, options: [1, 5, 10], value: 1, min: 1, max: MAX_BASE_SCORE },
   { kind: "single", key: "d130", title: "130 分加倍", cols: 2, options: [0, 1], value: 0, labels: { 0: "關閉", 1: "開啟" } },
 ];
+/** 開房畫面「建立房間」正上方的「限時免費開房」（老闆決策 71）：只看老柯的 PICKRED_FREE_PROMO，false 就沒有這一行 */
+export const promoNotice = (free: boolean) => (free ? <span className="lb-new" data-pr-promo>限時免費開房</span> : undefined);
 export const toCreate = (v: Record<string, number>): PrCreate => ({ rounds: v.rounds, baseScore: v.base, double130: v.d130 === 1 });
 
 const BRAND_CARDS = [makeCard("H", 14, 1), makeCard("H", 5, 1), makeCard("D", 5, 1)];
@@ -58,7 +61,7 @@ export default function PrLobby({ user, onSignOut, busy, error, resume, nameInit
   const top = <AuthBar user={user} onSignOut={onSignOut} />;
   const sus = !!useMyCards(user)?.suspended;
   if (screen === "create") {
-    return <CreateRoomShell game="pickred" className="mjl" attrs={{ "data-pr-lobby": "create" }} brand={<PrBrand />} top={top} sections={PR_SECTIONS} initialName={nameInit} busy={busy} error={error}
+    return <CreateRoomShell game="pickred" className="mjl" attrs={{ "data-pr-lobby": "create" }} brand={<PrBrand />} top={top} sections={PR_SECTIONS} initialName={nameInit} busy={busy} error={error} notice={promoNotice(PICKRED_FREE_PROMO)}
       onCreate={(v, name) => onCreate(toCreate(v), name)} onBack={() => setScreen("home")} />;
   }
   if (screen === "join") {

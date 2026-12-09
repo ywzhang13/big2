@@ -104,7 +104,7 @@ function SectionCard({ s, st, set }: { s: LobbySection; st: SectionState; set: (
   );
 }
 
-export function CreateRoomShell({ game, brand, top, className = "", sections, initialName, busy, error, onCreate, onBack, attrs }: {
+export function CreateRoomShell({ game, brand, top, className = "", sections, initialName, busy, error, onCreate, onBack, attrs, notice }: {
   game?: LobbyGame;
   brand: ReactNode;
   top?: ReactNode;
@@ -117,6 +117,8 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
   onCreate: (values: Record<string, number>, name: string) => void;
   onBack: () => void;
   attrs?: Record<string, string>;
+  /** 「建立房間」正上方的一行提示（撿紅點「限時免費開房」）；不給＝沒有這一行 */
+  notice?: ReactNode;
 }) {
   const nm = useNameInput(initialName);
   const [st, setSt] = useState<Record<string, SectionState>>(() => Object.fromEntries(sections.map((s) => [s.key, { value: s.value, custom: false, text: String(s.value) }])));
@@ -134,6 +136,7 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
         {has && <i className="gl-vr" aria-hidden />}
         <div className="gl-col">
           <NameField value={nm.name} fromLine={nm.fromLine} onChange={nm.onChange} onEnter={go} />
+          {notice && <div className="gl-notice" data-gl-notice>{notice}</div>}
           <button type="button" className="gl-btn gl-go" data-gl-go="create" disabled={!ok || busy} onClick={go}>{busy ? "建立中…" : "建立房間"}</button>
           {error && <p className="gl-err" role="alert">{error}</p>}
           <button type="button" className="gl-back" onClick={onBack}>返回</button>
