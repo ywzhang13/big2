@@ -338,7 +338,7 @@ const must = (name: string) => { const rv = buildCase(name); if (!rv) throw new 
     && near(L.fxCenter("bottom", "wulong")[1], 303) && near(L.fxCenter("top", "wulong")[1], 77),
     `F5 大字寬（老闆 2026-11-20 新圖，照面積算）：他家 ${w("top")}、自己 ${w("bottom")}（五龍≥同花順＞鐵支＞衝三；彩金三種比對應一般牌型大）；左右家中心 x ${cx("left")}／${cx("right")}`);
   const fxTsx = (await import("node:fs")).readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
-  ok(!/bh \* 1\.5/.test(fxTsx) && /fxWidth\(pos, step\.fx\)/.test(fxTsx), "F6 拿掉衝三原本的 1.5 倍框高，大字寬改用 fxWidth");
+  ok(!/bh \* 1\.5/.test(fxTsx) && /fxWidth\(pos, fx\)/.test(fxTsx) && /const \[fx\] = useState\(\(\) => fxToPlay\(step\.fx\)\)/.test(fxTsx), "F6 拿掉衝三原本的 1.5 倍框高，大字寬改用 fxWidth");
 }
 
 // ---- A 理牌最後 10 秒提醒、牌型配音（老闆 2026-11-18） ----
