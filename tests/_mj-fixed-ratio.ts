@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
-const { frStage, evalMedia, rewriteViewportUnits, sizeFeature, FR_H, FR_MIN_W, FR_MAX_H } = await import("../lib/mahjong/fixedRatio");
+const { frStage, evalMedia, rewriteViewportUnits, rewriteKeyframes, hasViewportUnits, sizeFeature, FR_H, FR_MIN_W, FR_MAX_H } = await import("../lib/mahjong/fixedRatio");
 const near = (a: number, b: number, e = 0.5) => Math.abs(a - b) <= e;
 
 ok(FR_H === 424 && FR_MIN_W === 754 && FR_MAX_H === 500, "F1 基準：高 424（老闆截圖 1273÷3）、最窄 754（16:9）、最高 500");
@@ -45,12 +45,24 @@ ok(hw === "clamp(30px, calc((calc(100 * var(--mj-fr-vw, 1dvw)) - var(--sa-l0) - 
 ok(rewriteViewportUnits("url(/a1vw.png)") === null && rewriteViewportUnits("12px") === null && rewriteViewportUnits("-2.5vmin") === "calc(-2.5 * var(--mj-fr-vmin, 1vmin))", "F3 網址裡的字不改、沒有視窗單位不改、負數和小數");
 ok(rewriteViewportUnits(rewriteViewportUnits("100vh")!) === null, "F3 改過的不再改（重新掃描不會疊兩次）");
 
+// R2（審伯 a7b14ca）：行內樣式快篩、Element.animate 關鍵影格
+ok(hasViewportUnits("width:100vw") && hasViewportUnits("height: 50svh") && !hasViewportUnits("url(/a.png); width: 12px") && !hasViewportUnits("--mj-fr-vw: 8px"), "R2 快篩：有視窗單位才處理");
+const kfA = [{ transform: "translate(-70vw, 30vh) scale(.78)", offset: 0, easing: "ease" }, { transform: "none", opacity: 1 }];
+const kfA2 = rewriteKeyframes(kfA);
+ok(kfA2 !== kfA && kfA2[0].transform === "translate(calc(-70 * var(--mj-fr-vw, 1vw)), calc(30 * var(--mj-fr-vh, 1vh))) scale(.78)" && kfA2[0].offset === 0 && kfA2[0].easing === "ease" && kfA2[1].transform === "none", "R2 關鍵影格陣列：vw／vh 改讀變數，offset／easing 不動");
+const kfB = { transform: ["translateY(-18vh)", "translateY(0)"], opacity: [0, 1] };
+const kfB2 = rewriteKeyframes(kfB);
+ok(Array.isArray(kfB2.transform) && (kfB2.transform as string[])[0] === "translateY(calc(-18 * var(--mj-fr-vh, 1vh)))" && (kfB2.transform as string[])[1] === "translateY(0)", "R2 關鍵影格「屬性：值陣列」寫法也改");
+const kfC = [{ transform: "translateX(4px)" }];
+ok(rewriteKeyframes(kfC) === kfC && rewriteKeyframes(null) === null, "R2 沒有視窗單位的關鍵影格原物件傳回");
+
 const play = readFileSync("app/mahjong/page.tsx", "utf8"), watch = readFileSync("app/mahjong/watch/page.tsx", "utf8"), comp = readFileSync("components/mahjong/MjFixedRatio.tsx", "utf8");
 ok(/export default function MahjongPage\(\) \{\s*return <MjFixedRatio><MahjongPageInner \/><\/MjFixedRatio>;/.test(play) && /export default function MahjongWatchPage\(\) \{\s*return <MjFixedRatio><MahjongWatchPageInner \/><\/MjFixedRatio>;/.test(watch),
   "F4 打牌頁（含大廳、歷史紀錄的回放）、觀戰頁都包 MjFixedRatio");
 ok(/\(hover: hover\) and \(pointer: fine\)/.test(comp) && /\(any-pointer: coarse\)/.test(comp) && /maxTouchPoints > 0/.test(comp) && /get\("fr"\) === "off"/.test(comp), "F4 只有電腦（滑鼠或觸控板、沒有觸控）才套；?fr=off 關掉");
 ok(/return ready \? <>\{children\}<\/> : null;/.test(comp) && /return \(\) => off\?\.\(\);/.test(comp), "F4 先套好再畫子元件；卸載時還原");
 ok(!/<iframe/.test(comp), "F4 沒有 iframe（只載入一份程式）");
+ok(/alive = false/.test(comp) && /cancelAnimationFrame\(raf\)/.test(comp) && /ac\.abort\(\)/.test(comp) && /signal: ac\.signal/.test(comp), "R1 卸載：擋殘留回呼、取消 rAF、拿掉 link load 監聽（瀏覽器實測在 _mj-fixed-ratio-dom.mjs）");
 
 console.log(results.join("\n"));
 const fail = results.filter((r) => r.startsWith("❌")).length;

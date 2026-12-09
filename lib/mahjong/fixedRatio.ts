@@ -115,3 +115,22 @@ export function rewriteViewportUnits(v: string): string | null {
   const out = v.replace(VU, (_, n: string, pre: string, u: string) => `calc(${n} * var(--mj-fr-${u}, 1${pre}${u}))`);
   return out === v ? null : out;
 }
+
+/** 字串裡有沒有視窗單位（快篩用，真的改寫交給 rewriteViewportUnits） */
+export function hasViewportUnits(v: string): boolean {
+  return /\d[dsl]?v(w|h|min|max)\b/.test(v);
+}
+
+/** Element.animate 的關鍵影格（陣列或「屬性：值陣列」兩種寫法）裡的視窗單位都改讀變數；沒東西要改就回原物件 */
+export function rewriteKeyframes<K extends Keyframe[] | PropertyIndexedKeyframes | null | undefined>(kf: K): K {
+  if (!kf) return kf;
+  let changed = false;
+  const fixVal = (v: unknown): unknown => {
+    if (typeof v === "string") { const nv = rewriteViewportUnits(v); if (nv) { changed = true; return nv; } return v; }
+    if (Array.isArray(v)) return v.map(fixVal);
+    return v;
+  };
+  const fixObj = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === "offset" || k === "easing" || k === "composite" ? v : fixVal(v)]));
+  const out = Array.isArray(kf) ? kf.map((f) => fixObj(f)) : fixObj(kf);
+  return (changed ? out : kf) as K;
+}

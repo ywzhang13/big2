@@ -4,12 +4,13 @@
 //   做法（同一份程式，不用 iframe）：
 //     1. <html> zoom＝倍率；<body> 變成虛擬視窗大小的框（transform 讓 position: fixed 的東西都以它為準，彈窗、特效也在裡面）
 //     2. 樣式表：跟視窗大小有關的 media query 改用虛擬視窗判斷（例：max-height: 500px 成立→手機橫拿版面）；vw／vh 改讀虛擬視窗的變數
+//        元素行內樣式和 Element.animate 的關鍵影格也一樣（含掛載後才加的元素、改過的 style）
 //     3. 量測：getBoundingClientRect、滑鼠座標、innerWidth／innerHeight、matchMedia、elementFromPoint、devicePixelRatio 換成虛擬視窗的座標，
 //        特效、聊天、選單照手機的算法定位就會對；canvas 用 倍率×原 dpr 畫，放大後不糊
 //   Ctrl＋滾輪：視窗的 CSS 寬高跟著變，倍率重算，兩個抵銷，螢幕上大小不變
 //   離開麻將頁（卸載）全部還原；?fr=off 可以關掉（對照現況用）
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { evalMedia, frStage, rewriteViewportUnits, type FrStage } from "@/lib/mahjong/fixedRatio";
+import { evalMedia, frStage, hasViewportUnits, rewriteKeyframes, rewriteViewportUnits, type FrStage } from "@/lib/mahjong/fixedRatio";
 
 const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const LETTERBOX = "#06140c";
@@ -140,29 +141,83 @@ export function activateFixedRatio(): () => void {
   scan();
   layout();
 
+  // 元素行內樣式（R2）：React 的 style={{ width: "100vw" }}、特效程式寫的 el.style.transform＝"translate(-50vw…)" 也要依虛擬視窗算
+  //   記下原值和改寫後的值；卸載時值沒被別人改過才換回原值（沒換回的也會因為變數拿掉而退回原單位）
+  const inlineOrig = new WeakMap<Element, Map<string, { orig: string; mine: string; prio: string }>>();
+  const fixInline = (el: Element) => {
+    if (el === html || el === body) return;
+    const attr = el.getAttribute("style");
+    if (!attr || !hasViewportUnits(attr)) return;
+    const style = (el as HTMLElement).style as CSSStyleDeclaration | undefined;
+    if (!style) return;
+    const fix: [string, string, string, string][] = [];
+    for (let i = 0; i < style.length; i++) {
+      const name = style[i], v = style.getPropertyValue(name), nv = rewriteViewportUnits(v);
+      if (nv) fix.push([name, v, nv, style.getPropertyPriority(name)]);
+    }
+    if (!fix.length) return;
+    let rec = inlineOrig.get(el);
+    if (!rec) inlineOrig.set(el, (rec = new Map()));
+    for (const [n, v, nv, pr] of fix) {
+      style.setProperty(n, nv, pr);
+      rec.set(n, { orig: v, mine: style.getPropertyValue(n), prio: pr });
+    }
+  };
+  const fixTree = (n: Node) => {
+    if (!(n instanceof Element)) return;
+    fixInline(n);
+    for (const el of Array.from(n.querySelectorAll("[style]"))) fixInline(el);
+  };
+  // Element.animate 的關鍵影格（大牌特效的 translate(-70vw, 30vh)…）同一套換算
+  const origAnimate = Element.prototype.animate;
+  Element.prototype.animate = function (this: Element, kf: Keyframe[] | PropertyIndexedKeyframes | null, opts?: number | KeyframeAnimationOptions) {
+    return origAnimate.call(this, rewriteKeyframes(kf), opts);
+  };
+
+  // R1：卸載後，這次掛載排進去的 rAF、link load 回呼都不能再掃描或改樣式（alive 擋住、rAF 取消、load 監聽用 signal 一起拿掉）
+  let alive = true, raf = 0;
+  const ac = new AbortController();
   // 之後才載入的樣式表（換頁、動態載入的元件）也要改
-  let queued = false;
-  const rescan = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; scan(); applyMedia(); }); };
+  const rescan = () => {
+    if (!alive || raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; if (!alive) return; scan(); applyMedia(); });
+  };
   const mo = new MutationObserver((recs) => {
-    for (const rec of recs) for (const n of Array.from(rec.addedNodes)) {
-      if (n instanceof HTMLLinkElement) n.addEventListener("load", rescan, { once: true });
-      if (n instanceof HTMLLinkElement || n instanceof HTMLStyleElement) rescan();
+    if (!alive) return;
+    for (const rec of recs) {
+      if (rec.type === "attributes") { fixInline(rec.target as Element); continue; }
+      for (const n of Array.from(rec.addedNodes)) {
+        if (n instanceof HTMLLinkElement) n.addEventListener("load", rescan, { once: true, signal: ac.signal });
+        if (n instanceof HTMLLinkElement || n instanceof HTMLStyleElement) rescan();
+        else fixTree(n);
+      }
     }
   });
-  mo.observe(document.head, { childList: true, subtree: true });
+  mo.observe(html, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+  fixTree(body);
   const onResize = () => layout();
   window.addEventListener("resize", onResize, true); // 先於頁面自己的 resize 處理：它們讀到的已經是新的虛擬視窗
 
   return () => {
+    alive = false;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    ac.abort();
     mo.disconnect();
     window.removeEventListener("resize", onResize, true);
     for (const [r, text] of media) r.media.mediaText = text;
     Element.prototype.getBoundingClientRect = origRect;
+    Element.prototype.animate = origAnimate;
     document.elementFromPoint = origEFP; document.elementsFromPoint = origEsFP;
     window.matchMedia = origMM;
     for (const g of saved.reverse()) {
       if (g.desc) Object.defineProperty(g.obj, g.key, g.desc);
       else delete (g.obj as Record<string, unknown>)[g.key];
+    }
+    for (const el of Array.from(document.querySelectorAll('[style*="--mj-fr-"]'))) {
+      const rec = inlineOrig.get(el), style = (el as HTMLElement).style;
+      if (!rec || !style) continue;
+      for (const [n, { orig, mine, prio }] of rec) if (style.getPropertyValue(n) === mine) style.setProperty(n, orig, prio);
     }
     if (origHtml === null) html.removeAttribute("style"); else html.setAttribute("style", origHtml);
     if (origBody === null) body.removeAttribute("style"); else body.setAttribute("style", origBody);
