@@ -2,12 +2,12 @@
 // 只查「登入的人有入座」的場次；不回房卡（老闆決定紀錄不顯示每局扣幾張）、不回帳號 id。
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-export type HistoryGame = "all" | "mahjong" | "thirteen" | "big2";
-export const HISTORY_GAMES: readonly HistoryGame[] = ["all", "mahjong", "thirteen", "big2"];
+export type HistoryGame = "all" | "mahjong" | "thirteen" | "pickred" | "big2";
+export const HISTORY_GAMES: readonly HistoryGame[] = ["all", "mahjong", "thirteen", "pickred", "big2"]; // 撿紅點 2026-12-09 加入
 export const isHistoryGame = (x: unknown): x is HistoryGame => (HISTORY_GAMES as readonly unknown[]).includes(x);
 
 export interface HistoryItem {
-  id: string; game: "mahjong" | "thirteen" | "big2"; roomCode: string; endedAt: string; endReason: "completed" | "dissolved";
+  id: string; game: "mahjong" | "thirteen" | "pickred" | "big2"; roomCode: string; endedAt: string; endReason: "completed" | "dissolved";
   totalRounds: number | null; totalHands: number | null; handsPlayed: number | null; myScore: number;
   players: { seat: number; playerName: string; totalScore: number; isMe: boolean }[];
 }

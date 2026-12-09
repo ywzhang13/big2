@@ -2,7 +2,7 @@
 //   K2a 大老二：{ game: "big2", roomId, playerId, seatKey }
 //     ・驗座位本人（isSeatInPerson：入座憑證對得上這間房、這個玩家 id 的座位）；不通過一律 403（seatKey 錯、沒帶、別房的 roomId 都是）
 //     ・票上只有這間房的公開頻道 big2-<房號>（大老二沒有座位頻道），效期 10 分鐘
-//   K2b 麻將、十三支（要登入，沒登入 401）：
+//   K2b 麻將、十三支、撿紅點（要登入，沒登入 401；撿紅點 2026-12-09 加入，第一版沒有觀戰，as: "spectator" 一律 403）：
 //     ・玩家 { game, roomId, playerId }：登入帳號要是這個座位的主人（開局後看牌局狀態的座位，等人時看座位表）→
 //       公開頻道＋自己的座位頻道，效期 10 分鐘。頻道名跟 join／state 回的一樣（同一支名稱函式）。遊客也是玩家，照樣拿得到
 //     ・觀戰者 { game, roomId, as: "spectator", target }：這房有「他觀戰 target」的 approved 紀錄 → 公開頻道＋自己的觀戰頻道，效期 3 分鐘；
@@ -17,6 +17,8 @@ import { loadPlayers as loadMjPlayers, loadRoom as loadMjRoom } from "@/lib/mahj
 import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
 import { loadPlayers as loadThPlayers, loadRoom as loadThRoom } from "@/lib/thirteen/db";
 import { privateChannel as thPrivateChannel, publicChannel as thPublicChannel } from "@/lib/thirteen/server";
+import { loadPlayers as loadPrPlayers, loadRoom as loadPrRoom } from "@/lib/pickred/db";
+import { privateChannel as prPrivateChannel, publicChannel as prPublicChannel } from "@/lib/pickred/server";
 import { signTicket, TICKET_TTL_SEC } from "@/lib/realtime/ticket";
 
 const res = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -26,8 +28,20 @@ const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 
 type Room = { id: string; code: string; seatOwner: (playerId: string) => Promise<string | null>; seatChannel: (playerId: string, userId: string) => string; publicChannel: string };
 
-/** 麻將、十三支的房間：座位主人帳號怎麼查、頻道名怎麼算（都跟 join／state 用同一支函式） */
-async function loadGameRoom(game: "mahjong" | "thirteen", roomId: string): Promise<Room | null> {
+/** 麻將、十三支、撿紅點的房間：座位主人帳號怎麼查、頻道名怎麼算（都跟 join／state 用同一支函式） */
+async function loadGameRoom(game: "mahjong" | "thirteen" | "pickred", roomId: string): Promise<Room | null> {
+  if (game === "pickred") {
+    const room = await loadPrRoom(roomId);
+    if (!room) return null;
+    const gsPlayers = room.game_state?.players;
+    return {
+      id: room.id, code: room.code, publicChannel: prPublicChannel(room.code),
+      seatOwner: async (pid) => gsPlayers?.length
+        ? gsPlayers.find((p) => p.id === pid)?.userId ?? null
+        : (await loadPrPlayers(roomId)).find((p) => p.player_id === pid)?.user_id ?? null,
+      seatChannel: (pid, uid) => prPrivateChannel(room.id, room.code, pid, uid),
+    };
+  }
   if (game === "mahjong") {
     const room = await loadMjRoom(roomId);
     if (!room) return null;
@@ -67,7 +81,7 @@ export async function POST(request: Request) {
   }
   if (!body || typeof body !== "object") return res({ error: "bad_request" }, 400);
   const { game, roomId, playerId } = body;
-  if (game !== "big2" && game !== "mahjong" && game !== "thirteen") return res({ error: "unsupported_game" }, 400);
+  if (game !== "big2" && game !== "mahjong" && game !== "thirteen" && game !== "pickred") return res({ error: "unsupported_game" }, 400);
   if (!str(roomId)) return res({ error: "bad_request" }, 400);
   // 麻將、十三支的房間 id 是 uuid：格式不對直接 400，不拿去查資料庫（真資料庫會因為轉型失敗變 500；同十三支觀戰路由）
   if (game !== "big2" && !UUID.test(roomId)) return res({ error: "bad_request" }, 400);
@@ -88,7 +102,7 @@ export async function POST(request: Request) {
     if (!room) return res({ error: "room_not_found" }, 404);
 
     if (asSpectator) {
-      if (user.isGuest) return forbidden(); // 遊客不能申請觀戰（spectatorUser），也不會有 approved
+      if (user.isGuest || game === "pickred") return forbidden(); // 撿紅點第一版沒有觀戰 // 遊客不能申請觀戰（spectatorUser），也不會有 approved
       const target = body.target as string;
       const ok = (await loadRoomSpectate(room.id)).some((r) => r.spectatorId === user.id && r.targetPlayerId === target && r.status === "approved");
       if (!ok) return forbidden();

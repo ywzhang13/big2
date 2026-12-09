@@ -1,6 +1,6 @@
 "use client";
 // 總大廳歷史紀錄（小宜〈房卡 v1.2〉第 3 節 h1～h4、h6；API：老柯〈房卡第二批〉第 2 節 GET /api/records）
-//   最上面一列：返回 ‹、標題、頁籤（全部／麻將／十三支／大老二）、自己的名字。
+//   最上面一列：返回 ‹、標題、頁籤（全部／麻將／十三支／撿紅點／大老二）、自己的名字。
 //   統計條：「全部」只有場數；單一遊戲：場數、總輸贏。每一筆：日期時間、遊戲標籤、房號、局數、（中途解散）、自己的輸贏 ›；第二行同桌四家，自己金框。
 //   不顯示扣幾張房卡（伺服器也不給）。大老二一律「沒有紀錄」（大老二紀錄沒有記是誰打的）。
 //   點一筆開單場明細：房號、遊戲標籤、時間、局數、四個人各一列（各遊戲自己的明細這一版沒有接，麻將回放照舊在麻將大廳的歷史紀錄）。
@@ -14,8 +14,8 @@ import { LOBBY_BG } from "@/components/lobby/lobbyArt";
 import { useBgm } from "@/lib/bgm";
 import "./roomCard.css";
 
-const TABS: [RecordGame, string][] = [["all", "全部"], ["mahjong", "麻將"], ["thirteen", "十三支"], ["big2", "大老二"]];
-const GAME: Record<HistoryItem["game"], string> = { mahjong: "麻將", thirteen: "十三支", big2: "大老二" };
+const TABS: [RecordGame, string][] = [["all", "全部"], ["mahjong", "麻將"], ["thirteen", "十三支"], ["pickred", "撿紅點"], ["big2", "大老二"]];
+const GAME: Record<HistoryItem["game"], string> = { mahjong: "麻將", thirteen: "十三支", pickred: "撿紅點", big2: "大老二" };
 
 const timeFmt = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 function fmtTime(iso: string): string {
@@ -24,10 +24,10 @@ function fmtTime(iso: string): string {
 }
 const scoreText = (n: number) => { const a = Math.abs(n).toLocaleString("en-US"); return n > 0 ? `+${a}` : n < 0 ? `−${a}` : "0"; };
 const scoreCls = (n: number) => (n > 0 ? "pos" : n < 0 ? "neg" : "zero");
-/** 局數：麻將「1 圈・共 6 把」；十三支「8 局」，中途解散加「・打了 5 局」 */
+/** 局數：麻將「1 圈・共 6 把」；十三支、撿紅點「8 局」，中途解散加「・打了 5 局」 */
 export function roundsLabel(r: HistoryItem): string {
   if (r.game === "mahjong") return `${r.totalRounds ?? "—"} 圈${r.handsPlayed ? `・共 ${r.handsPlayed} 把` : ""}`;
-  if (r.game === "thirteen") return `${r.totalHands ?? "—"} 局${r.endReason === "dissolved" && r.handsPlayed != null ? `・打了 ${r.handsPlayed} 局` : ""}`;
+  if (r.game === "thirteen" || r.game === "pickred") return `${r.totalHands ?? "—"} 局${r.endReason === "dissolved" && r.handsPlayed != null ? `・打了 ${r.handsPlayed} 局` : ""}`;
   return "";
 }
 

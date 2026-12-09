@@ -108,7 +108,7 @@ export async function ledgerAll(o: { kind: FeedKind | null; since: number | null
     p_cursor_at: o.cursor?.at ?? null, p_cursor_src: o.cursor?.src ?? null, p_cursor_id: o.cursor?.id ?? null, p_skip: o.skip });
 }
 
-export interface RevenueDay { day: string; topup: number; reclaim: number; mahjong: number; thirteen: number; charge: number }
+export interface RevenueDay { day: string; topup: number; reclaim: number; mahjong: number; thirteen: number; pickred?: number; charge: number } // pickred：20261209_pickred_room_cards.sql 起才有
 /** 收益頁：每個有資料的台北日期一筆（舊到新）的充值、回收、扣卡張數：函式在 20261208_room_card_revenue.sql */
 export async function revenueDaily(o: { skip: string; skipActor: string }): Promise<RevenueDay[]> {
   return rpc("room_card_revenue_daily", { p_skip: o.skip, p_skip_actor: o.skipActor });

@@ -62,9 +62,9 @@ export function getLedgerAll(q: { kind: LedgerKind | null; period: LedgerPeriod;
 }
 
 /** 總大廳歷史紀錄（同上第 2 節）：只回自己入座的場次；沒有房卡欄位、沒有帳號 id */
-export type RecordGame = "all" | "mahjong" | "thirteen" | "big2";
+export type RecordGame = "all" | "mahjong" | "thirteen" | "pickred" | "big2";
 export interface HistoryItem {
-  id: string; game: "mahjong" | "thirteen" | "big2"; roomCode: string; endedAt: string; endReason: "completed" | "dissolved";
+  id: string; game: "mahjong" | "thirteen" | "pickred" | "big2"; roomCode: string; endedAt: string; endReason: "completed" | "dissolved";
   totalRounds: number | null; totalHands: number | null; handsPlayed: number | null; myScore: number;
   players: { seat: number; playerName: string; totalScore: number; isMe: boolean }[];
 }

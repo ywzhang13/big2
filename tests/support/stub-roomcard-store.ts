@@ -25,8 +25,10 @@ export function db(): Promise<PGlite> {
       create table public.mj_rooms (id uuid primary key, code text, status text);
       create table public.mj_players (room_id uuid, user_id uuid);
       create table public.th_rooms (id uuid primary key, code text, status text);
-      create table public.th_players (room_id uuid, user_id uuid);`);
-    for (const f of ["20261120_room_cards.sql", ...(existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261120_room_card_charge_definer.sql")) ? ["20261120_room_card_charge_definer.sql"] : []), "20261120_room_cards_ledger_all.sql", "20261208_room_card_revenue.sql"])
+      create table public.th_players (room_id uuid, user_id uuid);
+      create table public.pr_rooms (id uuid primary key, code text, status text);
+      create table public.pr_players (room_id uuid, user_id uuid);`);
+    for (const f of ["20261120_room_cards.sql", ...(existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261120_room_card_charge_definer.sql")) ? ["20261120_room_card_charge_definer.sql"] : []), "20261120_room_cards_ledger_all.sql", "20261208_room_card_revenue.sql", "20261209_pickred_room_cards.sql"])
       await d.exec(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations", f), "utf8"));
     return d;
   })();
