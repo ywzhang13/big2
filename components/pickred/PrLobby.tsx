@@ -15,7 +15,7 @@ import { useAutoUpdate } from "@/lib/autoUpdate";
 
 export interface PrCreate { rounds: number; baseScore: number; double130: boolean }
 export const PR_SECTIONS: LobbySection[] = [
-  { kind: "single", key: "rounds", title: "輪數（每輪 4 局）", cols: 4, options: [1, 2, 3, 4], unit: "輪", value: 1 },
+  { kind: "single", key: "rounds", title: "輪數", cols: 4, options: [1, 2, 3, 4], unit: "輪", value: 1 },
   { kind: "custom", key: "base", title: "底分", cols: 4, options: [1, 5, 10], value: 1, min: 1, max: MAX_BASE_SCORE },
   { kind: "single", key: "d130", title: "130 分加倍", cols: 2, options: [0, 1], value: 0, labels: { 0: "關閉", 1: "開啟" } },
 ];

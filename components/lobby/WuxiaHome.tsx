@@ -12,7 +12,7 @@ import { LOBBY_BG, TITLE } from "./lobbyArt";
 const GAMES = [
   { key: "big2", href: "/big2", art: "/lobby/entry-big2.v1.webp", artAlt: "四人圍桌打大老二，一人拍出四張 2", title: TITLE.big2 },
   { key: "mahjong", href: "/mahjong", art: "/lobby/entry-mahjong.v1.webp", artAlt: "四人打麻將，一人推倒手牌胡牌", title: TITLE.mahjong },
-  { key: "thirteen", href: "/thirteen", art: "/lobby/entry-thirteen.v1.webp", artAlt: "四人比十三支，牌排成三墩", title: TITLE.thirteen, badge: "NEW" },
+  { key: "thirteen", href: "/thirteen", art: "/lobby/entry-thirteen.v1.webp", artAlt: "四人比十三支，牌排成三墩", title: TITLE.thirteen },
   { key: "pickred", href: "/pickred", art: "/lobby/entry-pickred.v1.webp", artAlt: "四人圍桌撿紅點，桌上翻開幾張牌", title: TITLE.pickred, badge: "NEW" },
 ] as const;
 
