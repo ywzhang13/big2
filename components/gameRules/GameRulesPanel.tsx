@@ -1,12 +1,12 @@
 "use client";
 // 玩法說明面板（老闆 2026-12-08）：三款遊戲左上角選單的「玩法說明」和大廳的入口共用。
 // 文字照小宜〈三款遊戲玩法說明介面文字稿〉；數字照遊戲程式（./rulesData）。外觀照小宜〈玩法說明面板：賭坊暗木金色改版規格〉（暗木漸層＋雙層金框；.bg＝老闆的底圖九宮格），樣式前綴 .grp-（./gameRules.css）。
-// 上方分頁（麻將｜十三支，順序跟大廳一樣；大老二先不顯示，見 rulesData RULES_HIDDEN）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
+// 上方分頁（麻將｜十三支｜撿紅點，順序跟大廳一樣；大老二先不顯示，見 rulesData RULES_HIDDEN）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/mahjong/MjIcons";
 import {
-  BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_RANKING,
+  BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_RANKING,
   type MjTai, type RuleRow, type RulesGame,
 } from "./rulesData";
 import "./gameRules.css";
@@ -52,7 +52,7 @@ export function GameRulesCard({ onClose, game }: { onClose: () => void; game?: R
           <button type="button" className="grp-x" aria-label="關閉" data-grp-close onClick={onClose}><CloseIcon /></button>
         </div>
         <div className="grp-body" role="tabpanel" data-grp-body key={tab}>
-          {tab === "big2" ? <Big2Rules /> : tab === "thirteen" ? <ThirteenRules /> : <MahjongRules />}{/* Big2Rules 目前不會出現（分頁沒有大老二） */}
+          {tab === "big2" ? <Big2Rules /> : tab === "thirteen" ? <ThirteenRules /> : tab === "pickred" ? <PickredRules /> : <MahjongRules />}{/* Big2Rules 目前不會出現（分頁沒有大老二） */}
         </div>
       </div>
     </div>
@@ -223,6 +223,89 @@ function ThirteenRules() {
           </div>
         </Two>
         <Plain>這一局的輸贏＝加起來的墩數 × 底分。</Plain>
+      </Sec>
+    </>
+  );
+}
+
+// ───────── 撿紅點（小宜〈撿紅點玩法說明文字稿〉2026-12-09，結構照十三支） ─────────
+
+/** 金底強調：只給「通殺」「拚零分」（小宜稿 §8） */
+const PR_HI = new Set(["通殺", "拚零分"]);
+
+function PickredRules() {
+  return (
+    <>
+      <Plain>四個人各拿 6 張牌，輪流用手上的牌去吃桌上的牌。吃到紅色的牌和 A 才有分數，一局打完比誰吃到的分數多。</Plain>
+      <Sec title="牌和發牌">
+        <Rows rows={[
+          { name: "牌", note: "一副撲克牌 52 張，沒有鬼牌" },
+          { name: "發牌", note: "每人 6 張手牌；桌上翻開 4 張，叫「海底」；剩下 24 張蓋著放中間當牌堆" },
+          { name: "切牌", note: "發牌前由莊家切牌。切到的那一張只有莊家看得到，它會是牌堆的最後一張" },
+          { name: "順序", note: "逆時針輪流。莊家的下一家先出，莊家最後出" },
+        ]} />
+      </Sec>
+      <Sec title="怎麼吃牌">
+        <Plain>輪到你時做兩件事：先出一張手牌，再從牌堆翻一張。兩張都一樣：能吃就吃，不能吃就留在海底。</Plain>
+        <Rows rows={[
+          { name: "A 到 9", value: "加起來是 10", note: "兩張點數加起來剛好 10 就能吃：A 配 9、2 配 8、3 配 7、4 配 6、5 配 5" },
+          { name: "10、J、Q、K", value: "一樣的才能吃", note: "10 配 10、J 配 J、Q 配 Q、K 配 K" },
+          { name: "花色", note: "不看花色，紅的黑的都可以互吃" },
+          { name: "一次吃一張", note: "海底有好幾張能吃時，自己選一張。不能用兩張以上去湊" },
+          { name: "能吃就要吃", note: "出的牌或翻的牌只要在海底有得配，就一定要吃。但你可以故意出一張吃不到的牌" },
+          { name: "吃到的牌", note: "兩張都收到自己面前，算你的分數" },
+        ]} />
+        <Plain>每人出完 6 張手牌，牌堆也剛好翻完，這一局就結束。最後一張由莊家翻開。</Plain>
+      </Sec>
+      <Sec title="牌的分數">
+        <Plain>只有紅色的牌（紅心、方塊）和 A 有分數，整副牌一共 {PR.total} 分。</Plain>
+        <table className="grp-bonus" data-grp-pr-points>
+          <thead><tr><th>牌</th><td>分數</td></tr></thead>
+          <tbody>{PR_POINTS.map((r) => <tr key={r.name}><th>{r.name}</th><td>{r.value}</td></tr>)}</tbody>
+        </table>
+        <Note>紅色的 9 吃牌時算 9 點（要配 A），算分數時算 10 分。</Note>
+      </Sec>
+      <Sec title="怎麼算輸贏">
+        <Plain>每人以 {PR.par} 分為準：這一局吃到的分數減 {PR.par}，多的贏、少的輸。四家加起來一定是 0。</Plain>
+        <Plain>例子：吃到 120 分 → 120 − {PR.par} ＝ 贏 {120 - PR.par}；吃到 30 分 → 30 − {PR.par} ＝ 輸 {PR.par - 30}。</Plain>
+        <Two>
+          <div>
+            <Plain><b>特別的算法</b></Plain>
+            <Rows one hi={(r) => PR_HI.has(r.name)} rows={[
+              { name: "雙紅五", value: `＋${PR.redFiveWin}`, note: `用紅心 5 直接吃方塊 5（或反過來），出牌、翻牌都算，另外三家各付你 ${PR.redFiveLose}。兩張紅 5 分開吃到的不算` },
+              { name: "通殺", value: `＋${PR.fixedWin}`, note: `一個人吃到 ${PR.tongshaAt} 分以上，另外三家各付 ${PR.fixedLose}，不再照上面的算法算` },
+              { name: "拚零分", value: `＋${PR.fixedWin}`, note: `整局一分都沒吃到的人反而贏，另外三家各付 ${PR.fixedLose}。可以吃黑色的牌，但不能吃到紅色的牌和 A` },
+              { name: "雙零分", value: `各 ＋${PR.doubleZeroWin}`, note: `有兩個人都是 0 分時，這兩人各贏 ${PR.doubleZeroWin}，另外兩家各付 ${PR.fixedLose}` },
+            ]} />
+          </div>
+          <div>
+            <Plain><b>{PR.doubleAt} 分加倍</b></Plain>
+            <Rows one rows={[
+              { name: "開房時選", note: "開房的人決定要不要開，預設是關的" },
+              { name: "加倍", value: "×2", note: `有開的話，只要有人吃到 ${PR.doubleAt} 分以上，四家這一局的輸贏都乘 2。好幾個人到 ${PR.doubleAt} 也只乘一次` },
+              { name: "不加倍的", note: "雙紅五、通殺、拚零分、雙零分都不乘 2" },
+            ]} />
+          </div>
+        </Two>
+        <Note>通殺、拚零分同時成立時算通殺。雙紅五是另外加的，不管這一局怎麼算都照收。</Note>
+        <Plain>這一局的輸贏＝上面算出來的分數 × 底分。</Plain>
+      </Sec>
+      <Sec title="重新洗牌">
+        <Rows rows={[
+          { name: "可以選重洗", note: "你的 6 張手牌都沒有分數，或手上有四張一樣點數的牌，發完牌可以選「重新洗牌」或「繼續遊戲」" },
+          { name: "莊家可以選重洗", note: "莊家的手牌、切到的牌、海底的 4 張，合起來有四張一樣點數的牌" },
+          { name: "一定重洗", note: "海底一開始就有三張以上一樣的 5、10、J、Q、K，或同時有兩張紅 5、兩張黑 5" },
+          { name: "重洗之後", note: "這一次發的牌作廢，不算一局，莊家不換人" },
+        ]} />
+      </Sec>
+      <Sec title="輪數和莊家">
+        <Rows rows={[
+          { name: "一輪", value: `${PR.handsPerRound} 局`, note: "四個人各當一次莊家。開房時選 1 到 4 輪" },
+          { name: "莊家", note: "第一局隨機決定，之後每局逆時針換下一家" },
+          { name: "底分", note: `開房時選 1、5、10，或自己輸入 1 到 ${PR.maxBase}` },
+          { name: "整場結算", note: "打完選的輪數，把每一局的輸贏加起來就是整場成績" },
+          { name: "沒有時間限制", note: "不會自動幫你出牌。有人斷線就等他回來；等太久可以從左上角選單的「解散房間」發起解散" },
+        ]} />
       </Sec>
     </>
   );

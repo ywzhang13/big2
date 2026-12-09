@@ -80,16 +80,16 @@ for (let n = 1; n <= 13; n++) {
 ok(bad === "", `B 結算倍數和 calculateScore 一樣（1～13 張 × 0～4 張 2）${bad}`);
 
 // ── P 面板 ──
-const draw = (game?: "mahjong" | "thirteen" | "big2") => renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, ...(game ? { game } : {}) }));
+const draw = (game?: "mahjong" | "thirteen" | "big2" | "pickred") => renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, ...(game ? { game } : {}) }));
 const mj = draw("mahjong"), th = draw("thirteen"), b2 = draw("big2"), lobby = draw();
 const tabOn = (h: string, g: string) => new RegExp(`aria-selected="true"[^>]*data-grp-tab-btn="${g}"`).test(h);
 ok(tabOn(mj, "mahjong") && mj.includes('data-grp-row="嚦咕嚦咕"') && mj.includes("MIGI"), "P 麻將牌桌打開：停在麻將分頁，有台數表、MIGI");
 ok(tabOn(th, "thirteen") && th.includes("data-grp-th-bonus") && th.includes("＋10"), "P 十三支牌桌打開：停在十三支分頁，有加墩表");
 ok(tabOn(b2, "mahjong") && !b2.includes('data-grp-tab-btn="big2"'), "P 大老二先不顯示（老闆 12-08）：game=big2 打開停在第一個（麻將）、沒有大老二分頁");
-ok(RULES_GAMES.map((g) => g.id).join() === "big2,mahjong,thirteen", "P 分頁定義順序跟大廳一樣：大老二→麻將→十三支");
-ok(RULES_SHOWN.map((g) => g.id).join() === "mahjong,thirteen" && !rulesShown("big2") && rulesShown("thirteen") && rulesShown("mahjong"), "P 看得到的分頁只有麻將、十三支（照這個順序）");
+ok(RULES_GAMES.map((g) => g.id).join() === "big2,mahjong,thirteen,pickred", "P 分頁定義順序跟大廳一樣：大老二→麻將→十三支→撿紅點");
+ok(RULES_SHOWN.map((g) => g.id).join() === "mahjong,thirteen,pickred" && !rulesShown("big2") && rulesShown("thirteen") && rulesShown("mahjong") && rulesShown("pickred"), "P 看得到的分頁是麻將、十三支、撿紅點（照這個順序）");
 const tabOrder = (h: string) => [...h.matchAll(/data-grp-tab-btn="(\w+)"/g)].map((m) => m[1]).join();
-ok([mj, th, lobby].every((h) => tabOrder(h) === "mahjong,thirteen"), "P 畫面上分頁從左到右是「麻將｜十三支」");
+ok([mj, th, lobby].every((h) => tabOrder(h) === "mahjong,thirteen,pickred"), "P 畫面上分頁從左到右是「麻將｜十三支｜撿紅點」");
 ok(lobby.includes('data-grp="lobby"') && tabOn(lobby, "mahjong"), "P 大廳打開：停在麻將");
 ok([mj, th, b2, lobby].every((h) => h.includes("data-grp-close")), "P 都有關閉鈕");
 ok((th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []).length === 2, "P 注意區塊：十三支 2 處（大老二那 1 處跟著先不顯示）");
@@ -99,7 +99,7 @@ ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.tes
 
 // ── L 遊戲大廳入口 ──
 const { default: LobbyStage } = await import("../components/lobby/LobbyStage");
-const stage = (game: "mahjong" | "thirteen" | "big2", shade?: "game" | "task") => renderToStaticMarkup(createElement(LobbyStage, { game, ...(shade ? { shade } : {}) }));
+const stage = (game: "mahjong" | "thirteen" | "big2" | "pickred", shade?: "game" | "task") => renderToStaticMarkup(createElement(LobbyStage, { game, ...(shade ? { shade } : {}) }));
 const entry = (h: string) => [...h.matchAll(/<button type="button" class="grp-entry" aria-label="玩法說明" data-lobby-rules="(\w+)">/g)].map((m) => m[1]).join();
 const sMj = stage("mahjong"), sTh = stage("thirteen"), sB2 = stage("big2");
 ok(entry(sMj) === "mahjong" && entry(sTh) === "thirteen" && sMj.includes("<span>玩法說明</span>"), "L 麻將、十三支大廳首頁各有一個玩法說明入口（和總大廳同一個 .grp-entry 書本按鈕）");
@@ -110,6 +110,26 @@ ok(/if \(!rulesShown\(game\)\) return null;/.test(entrySrc) && /<GameRulesPanel 
 const lMj = renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, game: "mahjong" }));
 const lTh = renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, game: "thirteen" }));
 ok(tabOn(lMj, "mahjong") && !tabOn(lMj, "thirteen") && tabOn(lTh, "thirteen") && !tabOn(lTh, "mahjong"), "L 麻將大廳打開停在麻將、十三支大廳打開停在十三支");
+
+// ── R 撿紅點（小宜〈玩法說明-撿紅點-文字稿〉；數字照 lib/pickred 常數與 points() 算）──
+const { PR, PR_POINTS } = await import("../components/gameRules/rulesData");
+const { points, makeCard } = await import("../lib/pickred/cards");
+const pr = draw("pickred");
+ok(tabOn(pr, "pickred") && !tabOn(pr, "mahjong") && tabOrder(pr) === "mahjong,thirteen,pickred", "R 撿紅點牌桌選單打開：停在撿紅點分頁，分頁「麻將｜十三支｜撿紅點」");
+const sPr = stage("pickred");
+ok(entry(sPr) === "pickred" && !stage("pickred", "task").includes("grp-entry"), "R 撿紅點大廳首頁有玩法說明入口、建立／加入／等人畫面沒有");
+const prLobbySrc = readFileSync(new URL("../components/pickred/PrLobby.tsx", import.meta.url), "utf8");
+const prMenuSrc = readFileSync(new URL("../components/pickred/PrFeltMenu.tsx", import.meta.url), "utf8");
+ok(/<LobbyStage game="pickred"/.test(prLobbySrc) && /game="pickred"/.test(prMenuSrc), "R 撿紅點大廳用 LobbyStage game=pickred、牌桌選單 GameMenu game=pickred");
+const cv = (suit: "C" | "S" | "H" | "D", rank: number) => points(makeCard(suit, rank));
+const want: [string, string][] = [["梅花 A", `${cv("C", 14)}`], ["黑桃 A", `${cv("S", 14)}`], ["紅心 A、方塊 A", `各 ${cv("H", 14)}`],
+  ["紅色的 9、10、J、Q、K", `各 ${cv("D", 13)}`], ["黑色的 2 到 K", `${cv("C", 13)}`], ["紅色的 2 到 8", "幾點就是幾分"]];
+ok(want.every(([n, v]) => PR_POINTS.find((r) => r.name === n)?.value === v) && want.every(([n]) => pr.includes(n)), `R 牌的分數照 points()：${want.map(([n, v]) => `${n} ${v}`).join("、")}`);
+ok([2, 5, 8].every((r) => cv("H", r) === r && cv("D", r) === r) && cv("H", 9) === cv("H", 13) && cv("S", 2) === cv("S", 13), "R 紅色 2～8 幾點就是幾分、紅 9～K 同分、黑 2～K 同分");
+ok(PR.total === 280 && PR.par === 70 && PR.tongshaAt === 250 && PR.doubleAt === 130 && PR.handsPerRound === 4 && pr.includes(`${PR.doubleAt} 分加倍`),
+  `R 常數照 score.ts／match.ts：總分 ${PR.total}、基準 ${PR.par}、通殺 ${PR.tongshaAt}、加倍 ${PR.doubleAt}、每輪 ${PR.handsPerRound} 局`);
+ok(pr.includes("data-grp-pr-points") && pr.includes("出牌、翻牌都算") && pr.includes("解散房間"), "R 和程式核對後改的兩處：紅五「出牌、翻牌都算」、解散寫「解散房間」");
+ok(!pr.includes("⚠️") && pr.includes('class="grp-card bg"') && pr.includes("data-grp-close"), "R 外觀和十三支同一套：底圖、關閉鈕、沒有 ⚠️");
 
 // ── U 外觀改版 ──
 // 畫面上的文字（拿掉標籤、空白，以及純裝飾的名次數字和牌圖 data-grp-deco）要和 6e921dd 一字不差。

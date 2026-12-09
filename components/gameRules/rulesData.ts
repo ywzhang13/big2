@@ -6,13 +6,17 @@
 import { CAT, CAT_NAME, CAT_RANK } from "@/lib/thirteen/hand";
 import { SCORING } from "@/lib/thirteen/score";
 import { RANK_VALUE, SUIT_VALUE } from "@/lib/constants";
+import { makeCard, points, type Suit } from "@/lib/pickred/cards";
+import { HANDS_PER_ROUND, MAX_BASE_SCORE } from "@/lib/pickred/match";
+import { DOUBLE_AT, DOUBLE_ZERO_WIN, FIXED_LOSE, FIXED_WIN, PAR, RED_FIVE_LOSE, RED_FIVE_WIN, TONGSHA_AT, TOTAL_POINTS } from "@/lib/pickred/score";
 
-export type RulesGame = "mahjong" | "thirteen" | "big2";
-/** 分頁順序跟大廳一樣：大老二→麻將→十三支（老闆 2026-12-08）；大廳打開停在第一個看得到的 */
+export type RulesGame = "mahjong" | "thirteen" | "big2" | "pickred";
+/** 分頁順序跟大廳一樣：大老二→麻將→十三支→撿紅點（老闆 2026-12-08；撿紅點 2026-12-09）；大廳打開停在第一個看得到的 */
 export const RULES_GAMES: { id: RulesGame; name: string }[] = [
   { id: "big2", name: "大老二" },
   { id: "mahjong", name: "麻將" },
   { id: "thirteen", name: "十三支" },
+  { id: "pickred", name: "撿紅點" },
 ];
 /**
  * 先不顯示的遊戲（老闆 2026-12-08：大老二先不要做，之後再修）。大老二的說明資料、Big2Rules 都留著，
@@ -148,3 +152,20 @@ export const BIG2_PENALTY = { perCard: 5, perTwo: 2, at7: 2, at10: 2 };
 /** 扣分：剩 cards 張、其中 twos 張是 2（正數＝扣幾分） */
 export const big2Penalty = (cards: number, twos: number) =>
   cards * BIG2_PENALTY.perCard * BIG2_PENALTY.perTwo ** twos * (cards >= 7 ? BIG2_PENALTY.at7 : 1) * (cards >= 10 ? BIG2_PENALTY.at10 : 1);
+
+// ───────── 撿紅點（小宜〈撿紅點玩法說明文字稿〉2026-12-09；數字照 lib/pickred 的規則常數） ─────────
+
+export const PR = {
+  total: TOTAL_POINTS, par: PAR, tongshaAt: TONGSHA_AT, doubleAt: DOUBLE_AT, fixedWin: FIXED_WIN, fixedLose: FIXED_LOSE,
+  doubleZeroWin: DOUBLE_ZERO_WIN, redFiveWin: RED_FIVE_WIN, redFiveLose: RED_FIVE_LOSE, handsPerRound: HANDS_PER_ROUND, maxBase: MAX_BASE_SCORE,
+};
+const prPts = (suit: Suit, rank: number) => points(makeCard(suit, rank));
+/** 牌的分數表（分數用 points() 算；tests/_game-rules.ts 核對每一列和全副合計） */
+export const PR_POINTS: { name: string; value: string }[] = [
+  { name: "梅花 A", value: String(prPts("C", 14)) },
+  { name: "黑桃 A", value: String(prPts("S", 14)) },
+  { name: "紅心 A、方塊 A", value: `各 ${prPts("H", 14)}` },
+  { name: "紅色的 9、10、J、Q、K", value: `各 ${prPts("H", 9)}` },
+  { name: "紅色的 2 到 8", value: "幾點就是幾分" },
+  { name: "黑色的 2 到 K", value: String(prPts("S", 2)) },
+];
