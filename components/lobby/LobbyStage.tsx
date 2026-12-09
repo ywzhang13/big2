@@ -7,7 +7,7 @@ import LobbyPreviewTweak from "./LobbyPreviewTweak";
 import { LOBBY_BG, TITLE } from "./lobbyArt";
 
 /** shade：大廳首頁 game（淡）；建立、加入、等人 task（上淡下深，小宜〈賭坊風格四畫面〉第 4 節） */
-export default function LobbyStage({ game, shade = "game" }: { game: "big2" | "mahjong" | "thirteen"; shade?: "game" | "task" }) {
+export default function LobbyStage({ game, shade = "game" }: { game: "big2" | "mahjong" | "thirteen" | "pickred"; shade?: "game" | "task" }) {
   const bg = LOBBY_BG[game];
   const [l, t, r, b] = bg.sign;
   return (

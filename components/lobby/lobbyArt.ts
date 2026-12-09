@@ -22,6 +22,8 @@ export const LOBBY_BG = {
   big2: { src: "/lobby/lobby-big2.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1814", sign: box(1916, 821, 832, 50, 1098, 120) },
   mahjong: { src: "/lobby/lobby-mahjong.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1713", sign: box(1916, 821, 836, 45, 1098, 116) },
   thirteen: { src: "/lobby/lobby-thirteen.v1.webp", ar: 1774 / 887, cap: 0.16, ay: 0, base: "#171413", sign: box(1774, 887, 730, 32, 1044, 95) },
+  // 撿紅點（2026-12-09，小宜 assets-ready README §3 量的數值）：構圖同十三支，匾額比較寬、比較高
+  pickred: { src: "/lobby/lobby-pickred.v1.webp", ar: 1774 / 887, cap: 0.16, ay: 0, base: "#1b1614", sign: box(1774, 887, 706, 16, 1071, 90) },
 } satisfies Record<string, LobbyBg>;
 
 /** 標題字圖（老闆的書法字，小宜去背、做金色）：金色用在娛樂城大廳，墨色寫在遊戲大廳招牌上 */
@@ -30,4 +32,5 @@ export const TITLE = {
   big2: { gold: "/lobby/title-gold-big2.v1.webp", ink: "/lobby/title-ink-big2.v1.webp", alt: "大老二" },
   mahjong: { gold: "/lobby/title-gold-mahjong.v1.webp", ink: "/lobby/title-ink-mahjong.v1.webp", alt: "台灣麻將" },
   thirteen: { gold: "/lobby/title-gold-thirteen.v1.webp", ink: "/lobby/title-ink-thirteen.v1.webp", alt: "十三支" },
+  pickred: { gold: "/lobby/title-gold-pickred.v1.webp", ink: "/lobby/title-ink-pickred.v1.webp", alt: "撿紅點" },
 } as const;

@@ -13,12 +13,13 @@ const GAMES = [
   { key: "big2", href: "/big2", art: "/lobby/entry-big2.v1.webp", artAlt: "四人圍桌打大老二，一人拍出四張 2", title: TITLE.big2 },
   { key: "mahjong", href: "/mahjong", art: "/lobby/entry-mahjong.v1.webp", artAlt: "四人打麻將，一人推倒手牌胡牌", title: TITLE.mahjong },
   { key: "thirteen", href: "/thirteen", art: "/lobby/entry-thirteen.v1.webp", artAlt: "四人比十三支，牌排成三墩", title: TITLE.thirteen, badge: "NEW" },
+  { key: "pickred", href: "/pickred", art: "/lobby/entry-pickred.v1.webp", artAlt: "四人圍桌撿紅點，桌上翻開幾張牌", title: TITLE.pickred, badge: "NEW" },
 ] as const;
 
-// 首頁先備好下一頁（阿妍〈預先載入素材〉卡 B）：只做麻將、十三支（大老二大廳的圖小，實測提早抓沒差）
-type Next = "mahjong" | "thirteen";
+// 首頁先備好下一頁（阿妍〈預先載入素材〉卡 B）：只做麻將、十三支、撿紅點（大老二大廳的圖小，實測提早抓沒差）
+type Next = "mahjong" | "thirteen" | "pickred";
 const LAST_KEY = "lb.lastGame";
-const isNext = (k: string | null): k is Next => k === "mahjong" || k === "thirteen";
+const isNext = (k: string | null): k is Next => k === "mahjong" || k === "thirteen" || k === "pickred";
 type Timer = ReturnType<typeof setTimeout>;
 type Img = Pick<HTMLImageElement, "src" | "fetchPriority" | "onload" | "onerror">;
 /** 預抓用到的瀏覽器功能（測試換成假的） */
@@ -103,7 +104,7 @@ export default function WuxiaHome() {
         <img className="lb-title" src={TITLE.casino.gold} alt="" width={884} height={272} />
         <h1 className="lb-sr">阿瑋娛樂城</h1>
       </header>
-      <nav className="lb-cards" aria-label="選擇遊戲">
+      <nav className={`lb-cards n${GAMES.length}`} aria-label="選擇遊戲">
         {GAMES.map((g, i) => (
           <button key={g.key} type="button" className={`lb-card ${g.key}`} style={{ animationDelay: `${0.4 + i * 0.08}s` }} onPointerDown={() => onPress(g.key)} onClick={() => onOpen(g.key, g.href)} data-lb-card={g.key}>
             <span className="lb-card-in">

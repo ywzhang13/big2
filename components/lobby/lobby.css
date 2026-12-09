@@ -63,6 +63,12 @@
 .lb-name img { display: block; height: auto; }
 .lb-card.big2 .lb-name img, .lb-card.thirteen .lb-name img { width: calc(144 * var(--m)); }
 .lb-card.mahjong .lb-name img { width: calc(186 * var(--m)); }
+/* 四張卡（2026-12-09 加撿紅點）：卡寬 380→300、間距 30→24，卡名照比例縮（四張共 1272，放得進 1440） */
+.lb-cards.n4 { gap: calc(24 * var(--m)); }
+.lb-cards.n4 .lb-card { width: calc(300 * var(--m)); }
+.lb-cards.n4 .lb-card.big2 .lb-name img, .lb-cards.n4 .lb-card.thirteen .lb-name img, .lb-cards.n4 .lb-card.pickred .lb-name img { width: calc(114 * var(--m)); }
+.lb-cards.n4 .lb-card.mahjong .lb-name img { width: calc(147 * var(--m)); }
+.lb-cards.n4 .lb-name { height: calc(60 * var(--m)); }
 .lb-new {
   position: absolute; top: -9px; right: 12px; padding: 2px 10px; border-radius: 999px; background: #C6281F; border: 1.5px solid #FFD9B0;
   color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .06em; box-shadow: 0 2px 6px rgba(0,0,0,.45);
@@ -79,13 +85,20 @@
   .lb-name { height: calc(48 * var(--m)); }
   .lb-card.big2 .lb-name img, .lb-card.thirteen .lb-name img { width: calc(94 * var(--m)); }
   .lb-card.mahjong .lb-name img { width: calc(121 * var(--m)); }
+  /* 四張卡：卡寬 230→185、間距 16→12（共 776，放得進 852） */
+  .lb-cards.n4 { gap: calc(12 * var(--m)); }
+  .lb-cards.n4 .lb-card { width: calc(185 * var(--m)); }
+  .lb-cards.n4 .lb-card.big2 .lb-name img, .lb-cards.n4 .lb-card.thirteen .lb-name img, .lb-cards.n4 .lb-card.pickred .lb-name img { width: calc(76 * var(--m)); }
+  .lb-cards.n4 .lb-card.mahjong .lb-name img { width: calc(97 * var(--m)); }
+  .lb-cards.n4 .lb-name { height: calc(40 * var(--m)); }
 }
 /* 手機直拿（設計稿沒排）：卡片直排、可以捲動 */
 @media (orientation: portrait) and (max-width: 700px) {
   .lb-home { --m: calc(100vw / 852 * 1.6); padding-bottom: 24px; }
   .lb-home-group { position: static; transform: none; }
   .lb-cards { flex-direction: column; gap: 16px; margin-top: 16px; }
-  .lb-card { width: min(300px, 78vw); }
+  .lb-card, .lb-cards.n4 .lb-card { width: min(300px, 78vw); }
+  .lb-cards.n4 { gap: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lb-img, .lb-shade, .lb-title, .lb-card { animation: none; opacity: 1; }
