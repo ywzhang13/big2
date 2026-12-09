@@ -8,7 +8,7 @@ import LobbyStage from "@/components/lobby/LobbyStage";
 import { cutName, validName } from "./name";
 import "./gameLobby.css";
 
-export type LobbyGame = "big2" | "mahjong" | "thirteen";
+export type LobbyGame = "big2" | "mahjong" | "thirteen" | "pickred";
 /** 背景：從哪款大廳進來就用那款的背景和招牌（遮罩用表單頁的 task）；沒給就沒有背景 */
 const Stage = ({ game }: { game?: LobbyGame }) => (game ? <LobbyStage game={game} shade="task" /> : null);
 
@@ -44,7 +44,7 @@ export function useNameInput(initial: { name: string; fromLine: boolean }) {
 
 // ---------------------------------------------------------------------------- 開房
 export type LobbySection =
-  | { kind: "single"; key: string; title: string; cols: number; options: number[]; unit?: string; value: number }
+  | { kind: "single"; key: string; title: string; cols: number; options: number[]; unit?: string; value: number; labels?: Record<number, string> } // labels：按鈕字（撿紅點 130 加倍開／關）；不給＝數字＋單位
   | { kind: "custom"; key: string; title: string; cols: number; options: number[]; unit?: string; value: number; min: number; max: number }
   | { kind: "stepper"; key: string; title: string; min: number; max: number; step: number; unit: string; value: number; normalize?: (n: number) => number };
 
@@ -91,7 +91,7 @@ function SectionCard({ s, st, set }: { s: LobbySection; st: SectionState; set: (
       <div className="gl-opts" style={{ gridTemplateColumns: `repeat(${s.cols}, 1fr)` }}>
         {s.options.map((o) => (
           <button type="button" key={o} className={`gl-opt${!custom && st.value === o ? " on" : ""}`} data-gl-opt={`${s.key}:${o}`} aria-pressed={!custom && st.value === o}
-            onClick={() => set({ value: o, custom: false })}>{o}{s.unit ?? ""}</button>
+            onClick={() => set({ value: o, custom: false })}>{(s.kind === "single" && s.labels?.[o]) || `${o}${s.unit ?? ""}`}</button>
         ))}
         {s.kind === "custom" && (custom ? (
           <input className={`gl-opt on${sectionValue(s, st) === null ? " bad" : ""}`} data-gl-custom={s.key} inputMode="numeric" aria-label={`自訂${s.title}`} autoFocus value={st.text}

@@ -14,7 +14,7 @@ import { mjFetch } from "@/lib/mahjong/clientAuth";
 /** 票請求（老柯〈Realtime通行票API說明〉）：大老二用入座憑證；麻將、十三支靠登入 token（getRealtimeClient 的 mjFetch 會帶），roomId 是 uuid */
 export type TicketRequest =
   | { game: "big2"; roomId: string; playerId: string; seatKey: string }
-  | { game: "mahjong" | "thirteen"; roomId: string; playerId: string }
+  | { game: "mahjong" | "thirteen" | "pickred"; roomId: string; playerId: string }
   | { game: "mahjong" | "thirteen"; roomId: string; as: "spectator"; target: string };
 
 /** 同一間房再呼叫 joinRoom 時，後傳的 options 會蓋掉前面的 */

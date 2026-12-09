@@ -150,7 +150,7 @@ export const LAST_READONLY = "本場已結束，僅能觀看";
 /** 最後一局關房後伺服器還收聊天的時間：settleAt 之後這麼久（同 lib/thirteen/server.ts LAST_HAND_FX_GRACE_MS，那支只在伺服器） */
 export const LAST_CHAT_GRACE_MS = 3000;
 
-export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true }: {
+export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true, chatUrl = CHAT_URL, effectUrl = EFFECT_URL, historyUrlOf = historyUrl, fxKey }: {
   phase: ThSocialPhase;
   join: ThJoin;
   /** 登入帳號 id */
@@ -174,10 +174,16 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   sendUntil?: number | null;
   /** false＝拿不到四家的 playerId（最後一局重新整理）：只收不送 */
   canToss?: boolean;
+  /** 撿紅點（盤點 F1，2026-12-09）：聊天、互動、聊天紀錄的網址；不給＝十三支的 */
+  chatUrl?: string;
+  effectUrl?: string;
+  historyUrlOf?: (roomId: string) => string;
+  /** 撿紅點（盤點 F2）：座位 → 名牌 data-fx-seat（撿紅點名牌用絕對座位號）；不給＝十三支的相對位置 b／r／t／l。泡泡往哪邊疊照舊看相對位置 */
+  fxKey?: (seat: number) => string;
 }) {
   const desk = useDesk();
   const mySeat = join.seat;
-  useSession(account ? { account, roomId: join.roomId, roomCode: join.code, myId: join.playerId, mySeat, chatUrl: CHAT_URL } : null);
+  useSession(account ? { account, roomId: join.roomId, roomCode: join.code, myId: join.playerId, mySeat, chatUrl } : null);
   useSeatChannel(join);
   useEffect(() => { void preloadToss(); }, []);
   // 最後一局送出被拒的那一房（換房就不算）
@@ -190,7 +196,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
     return () => clearTimeout(t);
   }, [last, sendUntil]);
   const sendClosed = last && (refused === join.roomId || (sendUntil !== null && expired === sendUntil));
-  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: last ? null : historyUrl(join.roomId), keepOnClose: last });
+  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: last ? null : historyUrlOf(join.roomId), keepOnClose: last });
 
   const layout: SocialDockLayout = {
     dock: (btn, width) => phaseDock(phase, measure(), btn, width),
@@ -199,7 +205,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
       const vw = window.innerWidth, vh = window.innerHeight;
       // 理牌：聊天鈕上方往上疊；右緣對齊右欄右緣（貼聊天鈕右緣的話，長一點的訊息會蓋到 16 張手牌的最後幾張）
       if (phase === "arrange") { const side = rectOf(".th-side"); return btn && side ? { pos: { right: vw - side.right, bottom: vh - btn.top + 6 }, dir: "up", align: "end" } : null; }
-      const key = plateKey(seat, mySeat), p = rectOf(`[data-fx-seat="${key}"]`);
+      const key = plateKey(seat, mySeat), p = rectOf(`[data-fx-seat="${fxKey ? fxKey(seat) : key}"]`);
       return p ? tableStack(key, p, vw, vh) : null;
     },
     stackCeil: () => (phase === "arrange" ? rectOf(".th-btn-submit")?.bottom ?? null : null),
@@ -207,13 +213,13 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   const initials = Object.fromEntries(players.map((p) => [p.seat, Array.from(p.name)[0] ?? ""]));
   const avatars = Object.fromEntries(players.map((p) => [p.seat, p.avatarUrl ?? null])); // 理牌泡泡頭像用名牌同一張 LINE 大頭照（老闆 12-06）
 
-  const keyOf = useCallback((seat: number) => plateKey(seat, mySeat), [mySeat]);
+  const keyOf = useCallback((seat: number) => (fxKey ? fxKey(seat) : plateKey(seat, mySeat)), [mySeat, fxKey]);
   const placement = useCallback((seat: number) => menuPlacement(plateKey(seat, mySeat)), [mySeat]);
   const arranging = useCallback((seat: number) => (!revealed && players.find((p) => p.seat === seat)?.submitted === false ? "理牌中" : null), [revealed, players]);
   const thinkBelow = useCallback((seat: number) => {
-    const plate = rectOf(`[data-fx-seat="${plateKey(seat, mySeat)}"]`), think = rectOf(`[data-gp-thinking="${seat}"]`);
+    const plate = rectOf(`[data-fx-seat="${keyOf(seat)}"]`), think = rectOf(`[data-gp-thinking="${seat}"]`);
     return plate && think && think.top >= plate.bottom - 1 ? think : null; // 只有對家的思考中泡泡在名牌下面
-  }, [mySeat]);
+  }, [keyOf]);
 
   return (
     <>
@@ -221,7 +227,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
         initials={initials} avatars={avatars} mySeat={mySeat} phase={phase} readOnlyText={sendClosed && !guest && !watching ? LAST_READONLY : undefined} />
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
-        <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && canToss && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={EFFECT_URL}
+        <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && canToss && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={effectUrl}
           keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadToss} />
       )}
     </>

@@ -9,10 +9,12 @@ import { rulesShown, type RulesGame } from "@/components/gameRules/rulesData";
 import GamePrefsPanel, { type PrefsTab } from "./GamePrefsPanel";
 import "./gamePrefsPanel.css";
 
-export default function GameMenu({ game, tabs, className = "gpm", spectate }: {
+export default function GameMenu({ game, tabs, className = "gpm", spectate, items }: {
   game: string; tabs: PrefsTab[]; className?: string;
   /** 觀戰管理（十三支；同麻將 MjTableMenu）：count＝正在觀戰我的人數。不給＝沒有這一列 */
   spectate?: { count: number; onOpen: () => void };
+  /** 這款自己的選單列（撿紅點 2026-12-09：「解散房間」）；不給＝沒有 */
+  items?: { label: string; onClick: () => void; attr?: string }[];
 }) {
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(false);
@@ -31,6 +33,7 @@ export default function GameMenu({ game, tabs, className = "gpm", spectate }: {
             <button type="button" className="prefs" data-gpm-settings onClick={() => { setMenu(false); setPanel(true); }}><GearIcon />設定</button>
             {rulesGame && <button type="button" className="prefs" data-menu-rules onClick={() => { setMenu(false); setRules(true); }}><RulesIcon />玩法說明</button>}
             {spectate && <button type="button" data-menu-spectate onClick={() => { setMenu(false); spectate.onOpen(); }}>觀戰管理・{spectate.count} 人</button>}
+            {items?.map((it) => <button key={it.label} type="button" data-menu-item={it.attr} onClick={() => { setMenu(false); it.onClick(); }}>{it.label}</button>)}
           </div>
         </>
       )}

@@ -1,0 +1,388 @@
+"use client";
+// 撿紅點正式房間的牌桌（2026-12-09）：牌桌、動畫和試玩頁共用 usePrDesk＋PrTable，資料改從伺服器來（usePickredRoom）。
+//   - 動畫：同一個 sv 的事件收齊成一批，照順序播（切牌 → 底牌 → 發牌 → 重洗詢問；出牌 → 翻牌 → 換人 → 結算）
+//   - 對齊：一批播完、手上沒有下一批時，用 state 的 view 重畫（PrPlay 每步之後的 sync 同一招）；跳號或 1.2 秒等不到事件就直接照 view 畫
+//   - 提示照 view：莊家切牌、自己的重洗詢問、本局結算（四家都按下一局才開）、解散投票
+//   - 整場打完：伺服器在最後一步就關房（之後 state 回 410 附紀錄），最後一局照事件播完、按「看整場結算」再出總結算
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { Card, HandResult, PrEvent, PrView, Seat } from "@/lib/pickred";
+import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
+import ThSocial, { LAST_CHAT_GRACE_MS } from "@/components/thirteen/ThSocial";
+import PrTable from "./PrTable";
+import { dispFromView, emptyDisp, liftCard } from "./disp";
+import { PrFinalResult, PrRoundResult } from "./PrResult";
+import { GEO } from "./layout";
+import { play, preloadSfx } from "./sfx";
+import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
+import { ABORT, DeskOverlays, preloadFaces, UI0, usePrDesk } from "./desk";
+import PrLeaveVote from "./PrLeaveVote";
+import type { PrBatch, PrClosed, PrGameView, PrJoin, usePickredRoom } from "./usePickredRoom";
+import "./pickred.css";
+
+type Room = ReturnType<typeof usePickredRoom>;
+/** 一批事件裡的播放順序：切牌完成、強制重洗、底牌、發牌、重洗詢問，其餘照收到的順序（公開頻道和座位頻道分開到） */
+const RANK: Record<string, number> = { hand_start: -1, cut_done: 0, redeal: 1, cut_card: 2, deal: 3, redeal_offer: 4 };
+const ENGINE = new Set(["cut_done", "cut_card", "deal", "redeal", "redeal_offer", "redeal_wait", "start", "play", "flip", "choose", "turn", "settle", "anomaly"]);
+const SNAP_MS = 1200;
+
+/** 莊家四同：那四張牌（手牌＋切到的牌＋海底） */
+function fourOf(v: PrView): Card[] {
+  if (!v.redeal?.mine?.includes("dealerFour")) return [];
+  const all = [...v.hand, ...(v.cutCard ? [v.cutCard] : []), ...v.sea];
+  for (let r = 2; r <= 14; r++) { const xs = all.filter((c) => c.rank === r); if (xs.length >= 4) return xs.slice(0, 4); }
+  return [];
+}
+
+/** 這間房在這個分頁記下的東西（重新整理後總結算還看得到名字、設定、每局的特殊項目） */
+export interface PrRoomMeta { settings: PrGameView["settings"]; totalHands: number; names: string[]; results: Record<number, Pick<HandResult, "final" | "items" | "redFive">> }
+const metaKey = (roomId: string) => `pr_meta_${roomId}`;
+export function loadMeta(roomId: string): PrRoomMeta | null {
+  try { return JSON.parse(sessionStorage.getItem(metaKey(roomId)) ?? "null"); } catch { return null; }
+}
+function saveMeta(roomId: string, m: PrRoomMeta) { try { sessionStorage.setItem(metaKey(roomId), JSON.stringify(m)); } catch { /* 存不了就算了 */ } }
+
+/** 整場結算要的資料：關房紀錄（有的話）＞最後的 view＋最後一局 */
+export function finalData(meta: PrRoomMeta, closed: PrClosed | null, view: PrGameView | null) {
+  const totals = [0, 1, 2, 3].map((s) => closed?.record?.players.find((p) => p.seat === s)?.totalScore
+    ?? view?.match?.totals[s] ?? 0);
+  const names = [0, 1, 2, 3].map((s) => closed?.record?.players.find((p) => p.seat === s)?.playerName ?? meta.names[s] ?? "");
+  const hist = view?.match?.history ?? [];
+  const nos = new Set([...hist.map((h) => h.handNo), ...Object.keys(meta.results).map(Number)]);
+  const results = [...nos].sort((a, b) => a - b).map((n) => meta.results[n] ?? { final: hist.find((h) => h.handNo === n)!.final, items: [], redFive: null });
+  return { m: { totals, totalHands: meta.totalHands, settings: meta.settings }, names, results, played: results.length };
+}
+
+export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLobby }: {
+  join: PrJoin;
+  room: Room;
+  /** 頁面的 usePickredRoom 把收齊的一批事件交到這裡 */
+  sinkRef: RefObject<((b: PrBatch) => void) | null>;
+  account: string;
+  guest: boolean;
+  fast: boolean;
+  onLobby: () => void;
+}) {
+  const me = join.seat as Seat;
+  const live = room.view && room.view.status !== "waiting" ? room.view : null;
+  // 關房後 state 拿不到了：留著最後一份 view 畫牌桌
+  const [lastView, setLastView] = useState<PrGameView | null>(live);
+  if (live && live !== lastView) setLastView(live);
+  const view = live ?? lastView;
+  const closed = room.closed;
+
+  const dealerRef = useRef<Seat>(view?.hand?.dealer ?? 0);
+  const desk = usePrDesk({ fast, dealer: () => dealerRef.current });
+  const { stage, frame, ui, setUi, pops, setPops, ts, setTs, pileFx, setPileFx, dispRef, viewerRef, tokRef, tsShownRef, red5Ref, keyRef, nextTok, finale, sleep, put, runEvents, ms, finaleStop } = desk;
+  useLayoutEffect(() => { viewerRef.current = me; }, [me, viewerRef]);
+
+  const viewRef = useRef(view);
+  const closedRef = useRef(closed);
+  const queue = useRef<PrBatch[]>([]);
+  const playedSv = useRef<number | null>(null);
+  const running = useRef(false);
+  const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const capturedRef = useRef<Card[][]>([[], [], [], []]);
+  /** 自己送出的動作：等到畫面播到這個版本才能再點（null＝沒有在等） */
+  const ackSv = useRef<number | null>(null);
+  const sendingRef = useRef(false);
+  const [res, setRes] = useState<{ r: HandResult; captured: Card[][]; totals: number[]; handNo: number } | null>(null);
+  const resRef = useRef(res);
+  useEffect(() => { resRef.current = res; }, [res]);
+  const [nextSent, setNextSent] = useState<number | null>(null);
+  const [nextErr, setNextErr] = useState("");
+  const [finalOn, setFinalOn] = useState(false);
+  const [askLeave, setAskLeave] = useState(false);
+  const [leaveMsg, setLeaveMsg] = useState("");
+  /** 第一次看到關房的本機時間：最後一局聊天寬限 3 秒從這裡算 */
+  const [closedSeen, setClosedSeen] = useState<number | null>(null);
+  const metaRef = useRef<PrRoomMeta>(loadMeta(join.roomId) ?? { settings: view?.settings ?? { rounds: 1, baseScore: 1, double130: false }, totalHands: view?.match?.totalHands ?? 4, names: [], results: {} });
+
+  useEffect(() => {
+    if (!view) return;
+    const m = metaRef.current;
+    metaRef.current = { ...m, settings: view.settings, totalHands: view.match?.totalHands ?? m.totalHands, names: [0, 1, 2, 3].map((s) => view.players.find((p) => p.seat === s)?.name ?? "") };
+    saveMeta(join.roomId, metaRef.current);
+  }, [view, join.roomId]);
+
+  /** 照 view 給提示（切牌、重洗、結算、異常） */
+  const prompts = useCallback((v: PrGameView) => {
+    const h = v.hand;
+    if (!h) return;
+    if (h.phase === "cut") setUi(h.dealer === me ? { cutPick: !sendingRef.current, redeal: null, note: null } : { cutPick: false, redeal: null, note: "莊家切牌中" });
+    else if (h.phase === "redeal") {
+      if (h.redeal?.mine && !h.redeal.answered && !sendingRef.current) setUi({ redeal: { reasons: h.redeal.mine, four: fourOf(h), who: me }, note: null });
+      else setUi({ redeal: null, note: "等待玩家操作" });
+    } else if (h.phase === "settled" && h.result) {
+      setUi({ note: null, cutPick: false, redeal: null });
+      const cur = resRef.current;
+      if (!cur || cur.handNo !== h.handNo) {
+        const t = v.match?.totals ?? [0, 0, 0, 0];
+        const recorded = v.match?.history.some((x) => x.handNo === h.handNo);
+        setRes({ r: h.result, captured: h.captured, totals: recorded ? t.map((n, s) => n - h.result!.final[s]) : t, handNo: h.handNo });
+      }
+    } else if (h.phase === "anomaly") setUi({ note: "這局異常，不結算（可以從選單解散房間）" });
+    else setUi({ cutPick: false, redeal: null, note: null });
+  }, [me, setUi]);
+
+  /** 直接照 view 畫（不播動畫） */
+  const snapTo = useCallback((v: PrGameView) => {
+    const h = v.hand;
+    playedSv.current = v.sv;
+    if (ackSv.current !== null && v.sv >= ackSv.current) { ackSv.current = null; sendingRef.current = false; }
+    if (!h) return;
+    dealerRef.current = h.dealer;
+    capturedRef.current = h.captured.map((c) => [...c]);
+    if (h.phase !== "settled" && resRef.current) setRes(null);
+    put(dispFromView(h, dispRef.current.me === me ? dispRef.current : null, true));
+    prompts(v);
+  }, [me, put, dispRef, prompts]);
+
+  const playBatch = useCallback(async (b: PrBatch) => {
+    let tok = tokRef.current;
+    const evs = b.events.map((e, i) => ({ e, i })).sort((x, y) => (RANK[x.e.type] ?? 5) - (RANK[y.e.type] ?? 5) || x.i - y.i).map((x) => x.e);
+    let settled: HandResult | null = null, redealt = false, dealt = false;
+    for (const { type, payload } of evs) {
+      if (type === "hand_start") {
+        tok = nextTok();
+        setRes(null); setNextSent(null); setNextErr("");
+        tsShownRef.current = false; red5Ref.current.clear(); setTs(null); setPops({});
+        setUi({ ...UI0 });
+        dealerRef.current = payload.dealer as Seat;
+        capturedRef.current = [[], [], [], []];
+        put(emptyDisp(me, dealerRef.current));
+        setPileFx({ kind: "shuffle", key: keyRef.current++ });
+        play("shuffle", 0.7);
+        await sleep(ms(900), tok);
+        continue;
+      }
+      if (!ENGINE.has(type)) continue;
+      const ev = { to: "all", type, ...payload } as unknown as PrEvent;
+      if (ev.type === "redeal") { redealt = true; dealt = false; capturedRef.current = [[], [], [], []]; }
+      if (ev.type === "deal") dealt = true;
+      if ((ev.type === "play" || ev.type === "flip" || ev.type === "choose") && ev.captured) capturedRef.current[ev.seat].push(ev.card, ev.captured);
+      if (ev.type === "settle") settled = ev.result;
+      await runEvents([ev], tok);
+    }
+    if (redealt && !dealt) { // 重洗：回到切牌，先洗牌
+      setPileFx({ kind: "shuffle", key: keyRef.current++ });
+      play("shuffle", 0.7);
+      await sleep(ms(900), tok);
+    }
+    playedSv.current = b.sv;
+    if (ackSv.current !== null && b.sv >= ackSv.current) { ackSv.current = null; sendingRef.current = false; }
+    if (settled) {
+      const r = settled;
+      preloadFx(FX_LATE);
+      await sleep(ms(500), tok);
+      if (r.kind !== "normal") await finale(r.kind === "tongsha" ? "tongsha" : "zero", finaleCast(r, metaRef.current.names), tok);
+      const v = viewRef.current;
+      const handNo = v?.hand?.handNo ?? v?.match?.handNo ?? 1;
+      metaRef.current = { ...metaRef.current, results: { ...metaRef.current.results, [handNo]: { final: r.final, items: r.items, redFive: r.redFive } } };
+      saveMeta(join.roomId, metaRef.current);
+      const t = v?.match?.totals ?? [0, 0, 0, 0];
+      const recorded = v?.hand?.phase === "settled" && v.hand.handNo === handNo;
+      setUi({ note: null });
+      setRes({ r, captured: capturedRef.current.map((c) => [...c]), totals: recorded ? t.map((n, s) => n - r.final[s]) : t, handNo });
+    }
+  }, [me, nextTok, put, setUi, setPileFx, setPops, setTs, sleep, ms, runEvents, finale, keyRef, red5Ref, tsShownRef, tokRef, join.roomId]);
+
+  const pump = useCallback(async () => {
+    if (running.current) return;
+    running.current = true;
+    try {
+      for (;;) {
+        if (closedRef.current && closedRef.current.endReason === "dissolved") { queue.current = []; break; } // 解散：不再播
+        const v = viewRef.current;
+        if (playedSv.current === null) { if (v) snapTo(v); else break; }
+        const ps = playedSv.current!;
+        queue.current = queue.current.filter((b) => b.sv > ps).sort((a, b) => a.sv - b.sv);
+        const b = queue.current[0];
+        if (!b) break;
+        if (b.sv !== ps + 1) {
+          // 跳號（漏了事件）：state 已經追上就照 state 畫，再接著播後面的；還沒追上就等 state
+          if (v && v.sv >= b.sv - 1 && v.sv > ps) { snapTo(v); continue; }
+          room.refetch();
+          break;
+        }
+        queue.current.shift();
+        try { await playBatch(b); } catch (e) { if (e !== ABORT) throw e; playedSv.current = null; }
+      }
+      // 沒有下一批：照 state 對齊
+      const v = viewRef.current;
+      if (snapTimer.current) { clearTimeout(snapTimer.current); snapTimer.current = null; }
+      if (v && playedSv.current !== null && !(closedRef.current?.endReason === "dissolved")) {
+        if (v.sv === playedSv.current) snapTo(v);
+        else if (v.sv > playedSv.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current) { snapTo(viewRef.current); } }, SNAP_MS);
+      }
+    } finally { running.current = false; }
+    // 播的時候又到了下一批（迴圈結束到這裡之間）：下一輪再播（setTimeout：不在同一個呼叫堆疊裡遞迴）
+    if (queue.current.some((b) => playedSv.current !== null && b.sv === playedSv.current + 1)) setTimeout(() => void pumpRef.current(), 0);
+  }, [playBatch, snapTo, room]);
+  const pumpRef = useRef(pump);
+  useEffect(() => { pumpRef.current = pump; }, [pump]);
+
+  useEffect(() => {
+    sinkRef.current = (b) => { queue.current.push(b); void pumpRef.current(); };
+    return () => { sinkRef.current = null; };
+  }, [sinkRef]);
+  useEffect(() => { viewRef.current = view; void pumpRef.current(); }, [view]);
+  useEffect(() => {
+    closedRef.current = closed;
+    if (closed) setClosedSeen((t) => t ?? Date.now());
+    if (!closed) return;
+    // 解散、或這個分頁沒有牌局畫面（重新整理時已經關房）：直接結算
+    if (closed.endReason === "dissolved" || !viewRef.current) { nextTok(); finaleStop.current?.(); setFinalOn(true); return; }
+    // 整場打完：最後一局照事件播完、按「看整場結算」。漏了最後一局的事件（斷線）就等 3 秒後直接結算
+    const t = setTimeout(() => { if (!resRef.current && !running.current && queue.current.length === 0) setFinalOn(true); }, 3000);
+    return () => clearTimeout(t);
+  }, [closed, nextTok, finaleStop]);
+
+  useEffect(() => {
+    applyFelt(loadFelt(), false);
+    preloadSfx();
+    preloadFx(FX_EARLY);
+    void preloadFaces();
+    const t = snapTimer;
+    return () => { nextTok(); if (t.current) clearTimeout(t.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── 送出動作 ──
+  const busy = () => running.current || sendingRef.current || queue.current.length > 0;
+  const send = async (kind: "cut" | "redeal" | "play" | "choose", input: Record<string, unknown>) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    const r = await room.act(kind, input);
+    if (r.ok && typeof r.sv === "number") {
+      if (playedSv.current !== null && playedSv.current >= r.sv) { sendingRef.current = false; return; }
+      ackSv.current = r.sv;
+      return;
+    }
+    sendingRef.current = false;
+    if (r.error && r.error !== "ended") console.warn("[pickred] 動作被擋", kind, r.error);
+    const v = viewRef.current;
+    if (v && !running.current) snapTo(v); // 被擋：照目前的 state 重畫（新的 state 到了會再對齊）
+  };
+  const hv = () => viewRef.current?.hand ?? null;
+  const onHand = (c: Card) => {
+    const h = hv();
+    if (busy() || !h || h.phase !== "play" || h.current !== me) return;
+    const d = dispRef.current;
+    if (d.lift === c.id) return;
+    const lifted = liftCard({ ...d, lift: null, cand: null }, c);
+    if (lifted) { put(lifted); return; }
+    void send("play", { cardId: c.id });
+  };
+  const onDrop = (c: Card, targetId: string | null) => {
+    const h = hv();
+    if (busy() || !h || h.phase !== "play" || h.current !== me) return;
+    void send("play", targetId ? { cardId: c.id, targetId } : { cardId: c.id });
+  };
+  const onSea = (c: Card) => {
+    const h = hv(), d = dispRef.current;
+    if (busy() || !h || h.current !== me) return;
+    if (h.phase === "play" && d.lift) void send("play", { cardId: d.lift, targetId: c.id });
+    else if (h.phase === "choose") void send("choose", { targetId: c.id });
+  };
+  const onCut = (index: number) => {
+    const h = hv();
+    if (!h || h.phase !== "cut" || h.dealer !== me) return;
+    setUi({ cutPick: false });
+    void send("cut", { batchId: h.batchId, index });
+  };
+  const onRedeal = (choice: "redeal" | "continue") => {
+    const h = hv();
+    if (!h || h.phase !== "redeal") return;
+    setUi({ redeal: null });
+    void send("redeal", { batchId: h.batchId, choice });
+  };
+  const handNo = res?.handNo ?? view?.hand?.handNo ?? 1;
+  const totalHands = view?.match?.totalHands ?? metaRef.current.totalHands;
+  const last = handNo >= totalHands;
+  const onNext = async () => {
+    if (last) { setFinalOn(true); return; }
+    if (nextSent === handNo) return;
+    setNextSent(handNo); setNextErr("");
+    const r = await room.next();
+    if (!r.ok) { setNextSent(null); setNextErr(r.message ?? "確認失敗，請再按一次"); }
+  };
+
+  // 解散房間
+  const leaveVote = live?.leaveVote ?? null;
+  const requestLeave = async () => {
+    setAskLeave(false); setLeaveMsg("");
+    const r = await room.leaveRequest();
+    if (!r.ok) setLeaveMsg(r.message ?? "現在不能解散");
+  };
+  const menuItems = closed ? undefined : [{ label: "解散房間", onClick: () => setAskLeave(true), attr: "leave" }];
+
+  const names = [0, 1, 2, 3].map((s) => view?.players.find((p) => p.seat === s)?.name ?? metaRef.current.names[s] ?? "");
+  const avatars = [0, 1, 2, 3].map((s) => view?.players.find((p) => p.seat === s)?.avatarUrl ?? null);
+  const baseScore = view?.settings.baseScore ?? metaRef.current.settings.baseScore;
+  const info = `第 ${Math.ceil(handNo / 4)} 輪・第 ${((handNo - 1) % 4) + 1}／4 局　底分 ${baseScore}`;
+  const { orient } = stage;
+  const g = GEO[orient];
+  const ready = view?.nextReady ?? [];
+  const waitingNext = !!res && nextSent === res.handNo;
+  const nextLabel = last ? undefined : waitingNext ? `等待其他玩家（${Math.max(ready.length, 1)}／4）` : undefined;
+
+  // 整場結算（看完最後一局、或解散）
+  if (finalOn) {
+    const fd = finalData(metaRef.current, closed, view);
+    if (fd.played === 0 && !closed?.record) {
+      return (
+        <div className="mjl flex flex-col flex-1 min-h-dvh bg-[#1b1614] items-center justify-center px-6" data-pr-closed="dissolved">
+          <div className="flex flex-col items-center gap-6 w-full max-w-sm">
+            <h2 className="text-xl font-bold text-[#f0d68a] font-heading">{closed?.endReason === "dissolved" ? "房間已解散" : closed?.message ?? "房間已經關閉"}</h2>
+            {closed?.endReason === "dissolved" && <p className="text-white/60 text-sm">一局都還沒打完，不留紀錄</p>}
+            <button type="button" className="mjl-btn primary w-full" data-pr-lobby onClick={onLobby}>回撿紅點大廳</button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="pr-root" data-pr-final={closed?.endReason ?? "completed"}>
+        <PrFinalResult m={fd.m} results={fd.results} me={me} zoom={stage.s} names={fd.names} played={fd.played} onLobby={onLobby} lobbyLabel="回撿紅點大廳" />
+      </div>
+    );
+  }
+
+  const d = frame.disp;
+  const players = view?.players.map((p) => ({ id: p.playerId, name: p.name, seat: p.seat, submitted: true, avatarUrl: p.avatarUrl ?? null })) ?? [];
+  const lastClosed = !!closed && closed.endReason !== "dissolved";
+  return (<>
+    <div className="pr-root" data-pr-phase={view?.hand?.phase} data-pr-viewer={me} data-pr-dealer={view?.hand?.dealer} data-pr-sv={playedSv.current ?? ""} data-pr-live>
+      <div className={`pr-stage is-${orient}`} style={{ width: g.W, height: g.H, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
+        <PrTable disp={d} orient={orient} motion={frame.motion} totals={view?.match?.totals ?? [0, 0, 0, 0]} info={info} note={ui.note} pops={pops} tongsha={ts} pileFx={pileFx}
+          names={names} avatars={avatars} menuItems={menuItems} onHand={onHand} onSea={onSea} onDrop={onDrop}>
+          <DeskOverlays desk={desk} onCut={onCut} onRedeal={onRedeal} />
+        </PrTable>
+      </div>
+      {res && (
+        <PrRoundResult r={res.r} captured={res.captured} me={me} handNo={res.handNo} totals={res.totals} last={last} zoom={stage.s} names={names}
+          nextLabel={nextLabel} onNext={() => void onNext()} />
+      )}
+    </div>
+    {/* 視窗、提示、聊天互動放在 .pr-root 外面：.pr-root button 的重設會蓋掉 Tailwind 的按鈕樣式（都是 fixed，位置不受影響） */}
+      {nextErr && <div className="pr-toast" role="alert">{nextErr}</div>}
+      {leaveMsg && <div className="pr-toast" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</div>}
+      {askLeave && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-pr-leave="ask">
+          <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl">
+            <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">解散房間？</h3>
+            <p className="text-white/60 text-sm text-center mb-4">其他玩家都同意才會解散；已打完的局會留紀錄</p>
+            <div className="flex gap-3">
+              <button onClick={() => setAskLeave(false)} className="flex-1 py-3 rounded-xl bg-white/10 text-white/70 font-bold">取消</button>
+              <button onClick={() => void requestLeave()} data-pr-leave-go className="flex-1 py-3 rounded-xl bg-[#C9A96E] text-[#0f2a1a] font-bold">發起解散</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {leaveVote && !closed && <PrLeaveVote vote={leaveVote} myId={join.playerId} mySeat={me} onVote={(approve) => room.leaveVote({ approve })} onCheck={() => room.leaveVote({ check: true })} />}
+      {players.length === 4 && (
+        <ThSocial key="pr-social" phase={res ? "result" : "table"} join={join} account={account} guest={guest} players={players} hand={handNo} revealed
+          last={lastClosed} sendUntil={lastClosed && closedSeen !== null ? closedSeen + LAST_CHAT_GRACE_MS : null}
+          chatUrl="/api/pickred/chat" effectUrl="/api/pickred/effect" historyUrlOf={(id) => `/api/pickred/chat/history?roomId=${encodeURIComponent(id)}`} fxKey={String} />
+      )}
+  </>);
+}
+

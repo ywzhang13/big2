@@ -46,6 +46,12 @@ export interface TableProps {
   onDrop: (c: Card, targetId: string | null) => void;
   /** 試玩頁自己的選單（右上角小鈕）；不給就沒有 */
   onDev?: () => void;
+  /** 四家名字（照座位）；不給＝試玩頁的電腦名字 */
+  names?: readonly string[];
+  /** 四家 LINE 大頭照（照座位）；不給＝名字第一個字 */
+  avatars?: readonly (string | null)[];
+  /** ≡ 選單多的列（正式房間：解散房間） */
+  menuItems?: { label: string; onClick: () => void; attr?: string }[];
   children?: ReactNode;
 }
 
@@ -212,14 +218,14 @@ export default function PrTable(p: TableProps) {
   return (
     <>
       <div className="pr-mat" />
-      <PrFeltMenu />
+      <PrFeltMenu items={p.menuItems} />
       {p.onDev && <button className="pr-abs pr-devbtn" aria-label="試玩選單" onClick={p.onDev} data-pr="devbtn">試玩</button>}
       <div className="pr-abs pr-info" style={{ left: g.info[0], top: g.info[1] }}>{p.info}</div>
       {spots.map(([sp, seat]) => {
         const [x, y] = g.plate[sp], sc = p.totals[seat], pop = p.pops[seat];
         return (
           // 三款共用名牌（盤點 A2）：輪到誰整塊金（on）、莊家膠囊放 badge（和麻將 DealerBadge 同一段標記，不 import 整個麻將牌桌）、特效錨點用絕對座位號（fxSeat）、吃到分時分數彈一下（scoreKey）
-          <GamePlate key={`gp${seat}`} seat={sp} fxSeat={seat} plateId={seat} name={SEAT_NAMES[seat]} score={sc} me={sp === "b"} on={d.current === seat}
+          <GamePlate key={`gp${seat}`} seat={sp} fxSeat={seat} plateId={seat} name={(p.names ?? SEAT_NAMES)[seat]} avatarUrl={p.avatars?.[seat] ?? null} score={sc} me={sp === "b"} on={d.current === seat}
             badge={d.dealer === seat ? <span className="mj-gp-dl" data-plate-dealer={0}>莊</span> : undefined} scoreKey={pop?.key} style={{ left: x, top: y }} />
         );
       })}
@@ -274,7 +280,6 @@ export default function PrTable(p: TableProps) {
         return <div key={`gain${c.id}`} className="pr-gain" style={{ left: sp.x, top: sp.y + sp.h / 2 - 9 }}>+{gains[c.id]}</div>;
       })}
       {p.note && <div className="pr-abs pr-note" style={{ top: g.note }}>{p.note}</div>}
-      <div className="pr-abs pr-chat" style={{ left: g.chat[0], top: g.chat[1] }} aria-hidden>💬</div>
       {p.children}
     </>
   );

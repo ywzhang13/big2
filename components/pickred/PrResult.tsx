@@ -30,11 +30,15 @@ function Groups({ cards }: { cards: readonly Card[] }) {
   );
 }
 
-export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onNext }: {
+export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onNext, names = SEAT_NAMES, nextLabel }: {
   r: HandResult; captured: Card[][]; me: Seat; handNo: number;
   /** 這局記進去之前的累計 */
   totals: number[];
   last: boolean; zoom: number; onNext: () => void;
+  /** 四家名字（正式房間用玩家暱稱；不給＝試玩頁的假名字） */
+  names?: readonly string[];
+  /** 按鈕字（正式房間按過「下一局」後改成等人） */
+  nextLabel?: string;
 }) {
   const winners = new Set<number>();
   const bigs: string[] = [];
@@ -59,7 +63,7 @@ export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onN
       rows={[0, 1, 2, 3].map((k) => {
         const s = ((me + k) % 4) as Seat;
         return {
-          key: s, me: s === me, name: SEAT_NAMES[s], delta: r.final[s], sub: <>累計 {signed(totals[s] + r.final[s])}</>, attrs: { "data-pr-res-seat": s },
+          key: s, me: s === me, name: names[s], delta: r.final[s], sub: <>累計 {signed(totals[s] + r.final[s])}</>, attrs: { "data-pr-res-seat": s },
           marks: <>
             {r.kind !== "normal" && winners.has(s) && <span className="gr-mark hr">{KIND[r.kind]}</span>}
           </>,
@@ -74,12 +78,17 @@ export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onN
           ),
         };
       })}
-      primary={{ label: last ? "看整場結算" : "下一局", onClick: onNext, attrs: { "data-pr-next": "" } }}
+      primary={{ label: nextLabel ?? (last ? "看整場結算" : "下一局"), onClick: onNext, attrs: { "data-pr-next": "" } }}
     />
   );
 }
 
-export function PrFinalResult({ m, results, me, zoom, onLobby }: { m: MatchState; results: HandResult[]; me: Seat; zoom: number; onLobby: () => void }) {
+/** 整場結算。正式房間：totals／settings 來自伺服器（關房紀錄或最後的 state），results 只需要每局的輸贏和特殊項目；
+ *  played＝中途解散時實際打完幾局（不給＝照 totalHands） */
+export function PrFinalResult({ m, results, me, zoom, onLobby, names = SEAT_NAMES, played, lobbyLabel = "回大廳" }: {
+  m: Pick<MatchState, "totals" | "totalHands" | "settings">; results: readonly Pick<HandResult, "final" | "items" | "redFive">[]; me: Seat; zoom: number; onLobby: () => void;
+  names?: readonly string[]; played?: number; lobbyLabel?: string;
+}) {
   const rows = ([0, 1, 2, 3] as Seat[]).map((s) => ({
     s, total: m.totals[s],
     win: results.filter((r) => r.final[s] > 0).length,
@@ -90,13 +99,13 @@ export function PrFinalResult({ m, results, me, zoom, onLobby }: { m: MatchState
   return (
     <GameResultFrame
       title="總結算" scaleVar={String(zoom)} attrs={{ "data-pr": "final" }}
-      sub={<span>{m.totalHands} 局・底分 {m.settings.baseScore}</span>}
+      sub={<span>{played !== undefined && played < m.totalHands ? `${m.totalHands} 局・打了 ${played} 局` : `${m.totalHands} 局`}・底分 {m.settings.baseScore}</span>}
       subs={[<span key="d">130 分加倍 {m.settings.double130 ? "開啟" : "關閉"}</span>]}
       rows={rows.map((f, i) => ({
-        key: f.s, me: f.s === me, name: SEAT_NAMES[f.s], rank: i, delta: f.total, attrs: { "data-pr-fin-seat": f.s },
+        key: f.s, me: f.s === me, name: names[f.s], rank: i, delta: f.total, attrs: { "data-pr-fin-seat": f.s },
         stats: [{ label: "贏", value: f.win }, { label: "通殺", value: f.ts }, { label: "拚零", value: f.zero }, { label: "雙紅五", value: f.r5 }],
       }))}
-      primary={{ label: "回大廳", onClick: onLobby, attrs: { "data-pr-lobby": "" } }}
+      primary={{ label: lobbyLabel, onClick: onLobby, attrs: { "data-pr-lobby": "" } }}
     />
   );
 }

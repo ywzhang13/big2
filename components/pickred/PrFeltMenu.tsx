@@ -21,7 +21,7 @@ const MAT_IMG: Record<FeltKey, string> = {
 };
 const PREVIEW = [makeCard("H", 14, 1), makeCard("D", 9, 1)];
 
-export default function PrFeltMenu() {
+export default function PrFeltMenu({ items }: { items?: { label: string; onClick: () => void; attr?: string }[] }) {
   const [felt, setFelt] = useState<FeltKey>(() => (typeof window === "undefined" ? "green" : loadFelt()));
   const pick = (k: string) => { const f = k as FeltKey; setFelt(f); applyFelt(f); };
   const look: PrefsTab = {
@@ -43,5 +43,5 @@ export default function PrFeltMenu() {
     previewCap: FELTS.find((f) => f.key === felt)?.name,
     onReset: () => pick("green"),
   };
-  return <GameMenu game="pickred" className="pr-gmenu" tabs={[look]} />;
+  return <GameMenu game="pickred" className="pr-gmenu" tabs={[look]} items={items} />;
 }
