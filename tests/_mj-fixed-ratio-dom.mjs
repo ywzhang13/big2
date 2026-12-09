@@ -209,6 +209,71 @@ ok(Object.entries(R2.afterOff).every(([id, b]) => b.every((x, i) => near(x, R2.o
 ok(/height: 25vh/.test(R2.updStyle) && !/--mj-fr-/.test(R2.updStyle), `R2③ 掛載中改過的元素卸載後也換回原單位（${R2.updStyle}）`);
 ok(R2.zStyle === "position:fixed;width:50vw;height:1px" && near(R2.zW, 960, 0.5), `R2 卸載後新加的元素不再改寫（50vw＝${R2.zW}）`);
 
+// R1（審伯第一輪標準）：卸載後全域 API 都換回原本的（進出兩次也一樣）
+const api = await page.evaluate(() => {
+  const snap = () => ({
+    rect: Element.prototype.getBoundingClientRect, animate: Element.prototype.animate, mm: window.matchMedia,
+    efp: document.elementFromPoint, esfp: document.elementsFromPoint,
+    d: ["clientX", "clientY", "pageX", "pageY", "x", "y"].map((k) => Object.getOwnPropertyDescriptor(MouseEvent.prototype, k)?.get),
+    w: Object.getOwnPropertyDescriptor(window, "innerWidth")?.get, h: Object.getOwnPropertyDescriptor(window, "innerHeight")?.get,
+    dpr: Object.getOwnPropertyDescriptor(window, "devicePixelRatio")?.get,
+    vv: ["width", "height"].map((k) => Object.getOwnPropertyDescriptor(VisualViewport.prototype, k)?.get),
+    html: document.documentElement.getAttribute("style"), body: document.body.getAttribute("style"),
+  });
+  const a = snap();
+  for (let i = 0; i < 2; i++) { const off = window.M.activateFixedRatio(); off(); }
+  const b = snap();
+  const bad = Object.keys(a).filter((k) => Array.isArray(a[k]) ? a[k].some((v, i) => v !== b[k][i]) : a[k] !== b[k]);
+  return { bad, iw: window.innerWidth, mm: window.matchMedia("(max-height: 500px)").matches };
+});
+ok(api.bad.length === 0 && api.iw === 1920 && api.mm === false, `R1 進出兩次後全域 API、html／body 樣式都換回原本的（不同：${api.bad.join(",") || "無"}；innerWidth ${api.iw}）`);
+
+// ===== R2（審伯第一輪標準）：BigWin8 實際用的關鍵影格，三種視窗 =====
+//   飛牌 translate(-22vw, -55vh)、雙向移動 mv(±70vw, ∓30vh)／mv(-16vw,-20vh)、掉落 translateY(-18vh)／translateY(42vh)；
+//   像素座標 translate(120px, 30px) 不能被重複換算；卸載後（＝fr=off）照真實視窗算
+//   computed transform 的 e、f＝位移（CSS px，跟版面同一套座標），translate 在最前面所以 rotate／scale 不影響
+const BW = [
+  ["飛牌", "translate(-22vw, -55vh) rotate(-20deg)", -0.22, -0.55],
+  ["雙向移動（左）", "translate(-70vw, 30vh) rotate(-8deg) scale(0.78)", -0.70, 0.30],
+  ["雙向移動（右）", "translate(70vw, -30vh) rotate(8deg) scale(0.78)", 0.70, -0.30],
+  ["雙向移動（中途）", "translate(-16vw, -20vh) rotate(-3deg) scale(0.95)", -0.16, -0.20],
+  ["掉落（起）", "translateY(-18vh) scale(.72)", 0, -0.18],
+  ["掉落（落）", "translateY(42vh)", 0, 0.42],
+];
+for (const [W, H, vw, vh] of [[1920, 1080, 754, 424], [3440, 1440, 3440 / (1440 / 424), 424], [1280, 1024, 754, 500]]) {
+  await page.setViewportSize({ width: W, height: H });
+  const got = await page.evaluate(async (BW) => {
+    const app = document.getElementById("app");
+    const el = document.createElement("div"); el.setAttribute("style", "position:fixed;left:0;top:0;width:10px;height:10px"); app.appendChild(el);
+    const at = (tf) => { const a = el.animate([{ transform: tf }, { transform: tf }], { duration: 100000, fill: "both" }); a.pause(); a.currentTime = 500; const m = new DOMMatrix(getComputedStyle(el).transform); a.cancel(); return [m.e, m.f]; };
+    const off = window.M.activateFixedRatio();
+    const on = BW.map(([, tf]) => at(tf)), px = at("translate(120px, 30px) rotate(-20deg)");
+    off();
+    const after = BW.map(([, tf]) => at(tf));
+    el.remove();
+    return { on, px, after };
+  }, BW);
+  BW.forEach(([name, , fx, fy], i) => {
+    const [x, y] = got.on[i];
+    ok(near(x, fx * vw, 1) && near(y, fy * vh, 1), `R2 BigWin8 ${W}×${H} ${name}：位移 ${x.toFixed(1)},${y.toFixed(1)}＝虛擬 ${(fx * vw).toFixed(1)},${(fy * vh).toFixed(1)}（沒多乘倍率）`);
+  });
+  ok(near(got.px[0], 120, 0.01) && near(got.px[1], 30, 0.01), `R2 BigWin8 ${W}×${H} 像素座標 translate(120px, 30px) 不重複換算（${got.px}）`);
+  ok(BW.every(([, , fx, fy], i) => near(got.after[i][0], fx * W, 1) && near(got.after[i][1], fy * H, 1)), `R2 BigWin8 ${W}×${H} 卸載後＝fr=off：照真實視窗 ${W}×${H} 算`);
+}
+await page.setViewportSize({ width: 1920, height: 1080 });
+
+// 手機、fr=off 不套用：觸控裝置、?fr=off 的 frWanted 都是 false，電腦是 true
+const desk = await page.evaluate(() => window.M.frWanted());
+await page.goto("http://fr.test/?fr=off"); await page.waitForFunction(() => window.ready === true);
+const frOff = await page.evaluate(() => window.M.frWanted());
+const mob = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+const mp = await mob.newPage();
+await mp.route("http://fr.test/**", (route) => { const u = new URL(route.request().url()); return u.pathname === "/" ? route.fulfill({ contentType: "text/html", body: PAGE }) : files[u.pathname] ? route.fulfill({ contentType: "text/javascript", body: files[u.pathname] }) : route.fulfill({ status: 404, body: "" }); });
+await mp.goto("http://fr.test/"); await mp.waitForFunction(() => window.ready === true);
+const phone = await mp.evaluate(() => window.M.frWanted());
+await mob.close();
+ok(desk === true && frOff === false && phone === false, `手機、fr=off 不套用（電腦 ${desk}、?fr=off ${frOff}、手機 ${phone}）`);
+
 await browser.close();
 console.log(results.join("\n"));
 const fail = results.filter((x) => x.startsWith("❌")).length;
