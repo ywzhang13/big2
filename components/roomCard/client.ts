@@ -20,7 +20,7 @@ export const getMyCards = () => call<MyCards>("GET", "/api/cards/me");
 /** 後台玩家一列（3-1） */
 export interface CardPlayer {
   userId: string; shortId: string; name: string; avatarUrl: string | null; balance: number;
-  suspended: boolean; suspendedAt: number | null; playing: { game: "mahjong" | "thirteen"; code: string } | null;
+  suspended: boolean; suspendedAt: number | null; playing: { game: "mahjong" | "thirteen" | "pickred"; code: string } | null;
   lastTopupAt: number | null; lastChargeAt: number | null;
 }
 export interface CardStats { players: number; debtors: number; debtCards: number; suspended: number; chargedToday: number }
@@ -29,7 +29,7 @@ export const getCardPlayers = () => call<{ serverNow: number; stats: CardStats; 
 /** 流水帳一筆（3-2）：扣卡已經收成一場一列，hands＝扣了哪幾把／哪幾局 */
 export interface CardEntry {
   kind: "topup" | "charge" | "reclaim" | "suspend" | "resume"; at: number; cards: number | null; balanceAfter: number | null; actor: string;
-  game?: "mahjong" | "thirteen"; roomId?: string; roomCode?: string; hands?: number[];
+  game?: "mahjong" | "thirteen" | "pickred"; roomId?: string; roomCode?: string; hands?: number[];
 }
 export const getCardLedger = (userId: string) => call<{ player: CardPlayer; entries: CardEntry[] }>("GET", `/api/admin/cards/ledger?userId=${encodeURIComponent(userId)}`);
 
@@ -43,7 +43,7 @@ export type LedgerKind = "topup" | "charge" | "reclaim" | "suspend" | "resume";
 export type LedgerPeriod = "today" | "week" | "month" | "all";
 export interface LedgerAllEntry {
   cursor: string; kind: LedgerKind; at: number; userId: string; shortId: string; name: string; avatarUrl: string | null;
-  cards: number | null; balanceAfter: number | null; game: "mahjong" | "thirteen" | null; roomCode: string | null; handNo: number | null;
+  cards: number | null; balanceAfter: number | null; game: "mahjong" | "thirteen" | "pickred" | null; roomCode: string | null; handNo: number | null;
   actor: string; actorKind: "system" | "owner" | "donate_debt" | "other";
 }
 export interface LedgerAllPage {

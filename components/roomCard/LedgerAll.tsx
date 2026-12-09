@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { fmtAt, fmtCards, getLedgerAll, type LedgerAllEntry, type LedgerAllPage, type LedgerKind, type LedgerPeriod } from "./client";
 import { groupLedger, periodLabel } from "./ledgerRows";
 
-const GAME: Record<string, string> = { mahjong: "麻將", thirteen: "十三支" };
-const UNIT: Record<string, string> = { mahjong: "把", thirteen: "局" };
+const GAME: Record<string, string> = { mahjong: "麻將", thirteen: "十三支", pickred: "撿紅點" };
+const UNIT: Record<string, string> = { mahjong: "把", thirteen: "局", pickred: "局" };
 const KIND: Record<LedgerKind, [string, string]> = {
   topup: ["充值", "ok"], charge: ["扣卡", "gold"], reclaim: ["回收", "clr"], suspend: ["暫停", "void"], resume: ["恢復", "ok"],
 };
@@ -87,7 +87,8 @@ export default function LedgerAll() {
   );
 }
 
-function Row({ e, group, sub }: { e: LedgerAllEntry; group?: { count: number; cards: number; open: boolean; toggle: () => void }; sub?: boolean }) {
+/** 一列（測試直接渲染這個驗遊戲名稱和單位） */
+export function Row({ e, group, sub }: { e: LedgerAllEntry; group?: { count: number; cards: number; open: boolean; toggle: () => void }; sub?: boolean }) {
   const [label, tone] = KIND[e.kind];
   const unit = UNIT[e.game ?? ""] ?? "把";
   const cards = group ? group.cards : e.cards;

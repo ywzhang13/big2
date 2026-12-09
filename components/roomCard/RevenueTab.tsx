@@ -1,6 +1,6 @@
 "use client";
 // 房卡後台「收益」頁籤（老闆 2026-12-08；API：老柯 49b97aa GET /api/admin/cards/revenue）
-//   上方切今天／本週／本月／全部；兩格數字：加卡（張數＋金額，單價固定 1 元）、扣卡（合計＋麻將、十三支）
+//   上方切今天／本週／本月／全部；兩格數字：加卡（張數＋金額，單價固定 1 元）、扣卡（合計＋麻將、十三支、撿紅點；撿紅點限時免費期間是 0）
 //   每天的趨勢圖：加卡、扣卡兩條線，滑過去看當天數字。老闆自己用，畫面不放說明文字（老闆 2026-12-08 第二輪）
 // 帳號綁定：頁面用 key＝帳號 id 掛 RevenueTab（同流水帳頁籤），換人就整個重來；預覽頁直接用 RevenueView 餵假資料
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -57,7 +57,7 @@ export function RevenueView({ data }: { data: Revenue }) {
           <small data-rv-money={p.topup * PRICE}>{fmtMoney(p.topup * PRICE)}</small>
         </div>
         <div className="cell neg"><span>扣卡</span><b data-rv-used={p.used.total}>{p.used.total}<small>張</small></b>
-          <small><span>麻將 <em data-rv-used-mj={p.used.mahjong}>{p.used.mahjong}</em>・</span><span>十三支 <em data-rv-used-th={p.used.thirteen}>{p.used.thirteen}</em></span></small>
+          <small><span>麻將 <em data-rv-used-mj={p.used.mahjong}>{p.used.mahjong}</em>・</span><span>十三支 <em data-rv-used-th={p.used.thirteen}>{p.used.thirteen}</em>・</span><span>撿紅點 <em data-rv-used-pr={p.used.pickred}>{p.used.pickred}</em></span></small>
         </div>
       </div>
       <Trend daily={data.daily} />
@@ -143,7 +143,7 @@ function Trend({ daily }: { daily: Revenue["daily"] }) {
             <div className={`rv-tip${x(hover!) > w / 2 ? " left" : ""}`} style={{ left: x(hover!) }} role="status" data-rv-tip={hd.date}>
               <b>{md(hd.date)}</b>
               <span><i style={{ background: LINE.topup }} />加卡 {hd.topup}</span>
-              <span><i style={{ background: LINE.used }} />扣卡 {usedOf(hd)}（麻將 {hd.used.mahjong}・十三支 {hd.used.thirteen}）</span>
+              <span><i style={{ background: LINE.used }} />扣卡 {usedOf(hd)}（麻將 {hd.used.mahjong}・十三支 {hd.used.thirteen}・撿紅點 {hd.used.pickred}）</span>
             </div>
           )}
         </div>
