@@ -97,7 +97,7 @@ const { createFxReplay, REPLAY_GAP_MS } = await import("../lib/social/fx/replay"
 
 // 十三支真的用這條路（其他兩款不受影響：MjFx 照舊用 preloadFx）
 const social = readFileSync("components/thirteen/ThSocial.tsx", "utf8"), menu = readFileSync("components/social/SocialFxMenu.tsx", "utf8"), mj = readFileSync("components/mahjong/MjFx.tsx", "utf8");
-ok(/preloadFxGently\(preloadRevealFx\(\)\.then\(preloadSfx\)\)/.test(social) && /useEffect\(\(\) => \{ void preloadToss\(\); \}, \[\]\);/.test(social), "G1 ThSocial 一掛上（理牌）就照「亮牌圖 → 亮牌音效 → 丟道具」的順序載");
+ok(/preloadFxGently\(preloadRevealFx\(\)\.then\(preloadSfx\)\)/.test(social) && /preloadFx = preloadToss \}/.test(social) && /useEffect\(\(\) => \{ void preloadFx\(\); \}, \[preloadFx\]\);/.test(social), "G1 ThSocial 一掛上（理牌）就照「亮牌圖 → 亮牌音效 → 丟道具」的順序載");
 ok(!/disabled=/.test(menu) && /createFxReplay/.test(menu), "G2 素材還在載時按鈕也按得下去，排著等載好");
 ok(/void preloadFx\(\)\.then/.test(mj), "G3 麻將的丟道具照舊用原本的預載");
 

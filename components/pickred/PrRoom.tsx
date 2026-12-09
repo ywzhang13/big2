@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import type { Card, HandResult, PrEvent, PrView, Seat } from "@/lib/pickred";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import ThSocial, { LAST_CHAT_GRACE_MS } from "@/components/thirteen/ThSocial";
+import { preloadFxGently } from "@/lib/social/fx";
 import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
@@ -24,6 +25,8 @@ type Room = ReturnType<typeof usePickredRoom>;
 const RANK: Record<string, number> = { hand_start: -1, cut_done: 0, redeal: 1, cut_card: 2, deal: 3, redeal_offer: 4 };
 const ENGINE = new Set(["cut_done", "cut_card", "deal", "redeal", "redeal_offer", "redeal_wait", "start", "play", "flip", "choose", "turn", "settle", "anomaly"]);
 const SNAP_MS = 1200;
+/** 丟道具素材：牌面先（最多等 2.5 秒）再載；不經過十三支的亮牌圖和音效 */
+const preloadToss = () => preloadFxGently(preloadFaces());
 
 /** 莊家四同：那四張牌（手牌＋切到的牌＋海底） */
 function fourOf(v: PrView): Card[] {
@@ -381,7 +384,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       {players.length === 4 && (
         <ThSocial key="pr-social" phase={res ? "result" : "table"} join={join} account={account} guest={guest} players={players} hand={handNo} revealed
           last={lastClosed} sendUntil={lastClosed && closedSeen !== null ? closedSeen + LAST_CHAT_GRACE_MS : null}
-          chatUrl="/api/pickred/chat" effectUrl="/api/pickred/effect" historyUrlOf={(id) => `/api/pickred/chat/history?roomId=${encodeURIComponent(id)}`} fxKey={String} />
+          chatUrl="/api/pickred/chat" effectUrl="/api/pickred/effect" historyUrlOf={(id) => `/api/pickred/chat/history?roomId=${encodeURIComponent(id)}`} fxKey={String} preloadFx={preloadToss} />
       )}
   </>);
 }

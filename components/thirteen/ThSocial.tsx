@@ -150,7 +150,7 @@ export const LAST_READONLY = "本場已結束，僅能觀看";
 /** 最後一局關房後伺服器還收聊天的時間：settleAt 之後這麼久（同 lib/thirteen/server.ts LAST_HAND_FX_GRACE_MS，那支只在伺服器） */
 export const LAST_CHAT_GRACE_MS = 3000;
 
-export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true, chatUrl = CHAT_URL, effectUrl = EFFECT_URL, historyUrlOf = historyUrl, fxKey }: {
+export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true, chatUrl = CHAT_URL, effectUrl = EFFECT_URL, historyUrlOf = historyUrl, fxKey, preloadFx = preloadToss }: {
   phase: ThSocialPhase;
   join: ThJoin;
   /** 登入帳號 id */
@@ -180,12 +180,14 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   historyUrlOf?: (roomId: string) => string;
   /** 撿紅點（盤點 F2）：座位 → 名牌 data-fx-seat（撿紅點名牌用絕對座位號）；不給＝十三支的相對位置 b／r／t／l。泡泡往哪邊疊照舊看相對位置 */
   fxKey?: (seat: number) => string;
+  /** 撿紅點：丟道具素材怎麼預先載（撿紅點不用十三支的亮牌圖和音效，不給就會先下載那 2.8MB 才載丟道具）；不給＝十三支的 */
+  preloadFx?: () => Promise<boolean>;
 }) {
   const desk = useDesk();
   const mySeat = join.seat;
   useSession(account ? { account, roomId: join.roomId, roomCode: join.code, myId: join.playerId, mySeat, chatUrl } : null);
   useSeatChannel(join);
-  useEffect(() => { void preloadToss(); }, []);
+  useEffect(() => { void preloadFx(); }, [preloadFx]);
   // 最後一局送出被拒的那一房（換房就不算）
   const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => (last ? subscribeSocialChatClosed(() => setRefused(join.roomId)) : undefined), [last, join.roomId]);
@@ -228,7 +230,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
         <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && canToss && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={effectUrl}
-          keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadToss} />
+          keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadFx} />
       )}
     </>
   );
