@@ -261,7 +261,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       return;
     }
     sendingRef.current = false;
-    if (r.error && r.error !== "ended") console.warn("[pickred] 動作被擋", kind, r.error);
+    if (r.error && r.error !== "ended" && r.error !== "stale") console.warn("[pickred] 動作被擋", kind, r.error);
     const v = viewRef.current;
     if (v && !running.current) snapTo(v); // 被擋：照目前的 state 重畫（新的 state 到了會再對齊）
   };

@@ -269,10 +269,13 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
 
   /** 牌局動作（cut／redeal／play／choose）：成功回的 view 直接套用（動畫照事件播，畫面播完再對齊）；被擋或網路錯誤就重抓 */
   const act = useCallback(async (kind: "cut" | "redeal" | "play" | "choose", input: Record<string, unknown>): Promise<{ ok: boolean; error?: string; sv?: number }> => {
-    const b = ids();
-    if (!b) return { ok: false, error: "no_join" };
+    const j = joinRef.current;
+    if (!j) return { ok: false, error: "no_join" };
+    // 回應到的時候已經離房、換房或同房重新入座（join 換了一個）：舊請求的結果一律不碰現在的畫面、關房狀態、事件（審伯 R1）
+    const stale = () => joinRef.current !== j;
     try {
-      const r = await post<{ sv?: number; closed?: boolean; view?: PrGameView | null; record?: PrRecord }>(`/api/pickred/${kind}`, { ...b, ...input });
+      const r = await post<{ sv?: number; closed?: boolean; view?: PrGameView | null; record?: PrRecord }>(`/api/pickred/${kind}`, { roomId: j.roomId, playerId: j.playerId, ...input });
+      if (stale()) return { ok: false, error: "stale" };
       if (r.status === 200) {
         if (typeof r.body.sv === "number") flushIfRef.current(r.body.sv);
         if (r.body.view) applyGame(r.body.view);
@@ -280,13 +283,13 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
         return { ok: true, sv: r.body.sv };
       }
       if (r.status === 410) {
-        const j = joinRef.current!;
         setClosedRoom({ roomId: j.roomId, message: "這場已經結束", record: r.body.record ?? null, endReason: r.body.record?.endReason ?? null });
         return { ok: false, error: "ended" };
       }
       kick();
       return { ok: false, error: r.body.error ?? `http_${r.status}` };
     } catch {
+      if (stale()) return { ok: false, error: "stale" };
       kick();
       return { ok: false, error: "network" };
     }

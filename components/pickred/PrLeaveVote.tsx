@@ -3,8 +3,11 @@
 //   ・別人發起：同意／不同意（投過的顯示「已同意」「已不同意」，可以改票：伺服器每人只留最後一票）
 //   ・自己發起：等其他人；每 10 秒送一次「重新確認」（有人卡住超過 3 分鐘就不計他的票，伺服器重新判斷）
 //   ・卡住的人列在下面「輪到他超過 3 分鐘未動作，不計票」
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PrLeaveVote as Vote } from "./usePickredRoom";
+
+/** 發起者重新確認的間隔 */
+const CHECK_MS = 10000;
 
 export default function PrLeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
   vote: Vote; myId: string; mySeat: number;
@@ -14,11 +17,14 @@ export default function PrLeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
   const mine = vote.requesterSeat === mySeat;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // 呼叫端每次重畫都會給新的 onCheck（5 秒輪詢、動畫都會重畫）：放進 ref，計時器只跟著「是不是我發起的」建一次，不會被一直延後（審伯 R2）
+  const checkRef = useRef(onCheck);
+  useEffect(() => { checkRef.current = onCheck; }, [onCheck]);
   useEffect(() => {
     if (!mine) return;
-    const t = setInterval(() => { if (!document.hidden) void onCheck(); }, 10000);
+    const t = setInterval(() => { if (!document.hidden) void checkRef.current(); }, CHECK_MS);
     return () => clearInterval(t);
-  }, [mine, onCheck]);
+  }, [mine]);
   const voted = vote.approvedIds.includes(myId) ? "yes" : vote.deniedIds.includes(myId) ? "no" : null;
   const mins = Math.round((vote.idleAfterSec ?? 180) / 60);
   const cast = async (approve: boolean) => {
