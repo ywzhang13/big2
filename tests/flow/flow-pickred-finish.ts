@@ -9,6 +9,7 @@ import { setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
 import { addUser, db as cardDb } from "../support/stub-roomcard-store";
+import { pickredPromo } from "../../lib/roomCard/rules";
 import { seeded } from "../support/pickred-sim";
 import { POST as createRoute } from "../../app/api/pickred/create/route";
 import { POST as joinRoute } from "../../app/api/pickred/join/route";
@@ -30,6 +31,7 @@ function eq(a: unknown, e: unknown, msg: string) {
 }
 const pr = await setupThirteenDb();
 const cards = await cardDb();
+pickredPromo.free = false; // 這支測原本的扣卡規則（限時免費開關關掉）；開關打開的情況在 flow-pickred-promo.ts
 const KEYS = ["a", "b", "c", "d"];
 const U = Object.fromEntries(KEYS.map((k, i) => [k, `00000000-0000-4000-8000-0000000000${(0xa1 + i).toString(16)}`]));
 for (const k of KEYS) { tokens[`tk-${k}`] = { id: U[k], displayName: k, pictureUrl: null, isGuest: false }; await addUser(U[k], `玩家${k}`); }
