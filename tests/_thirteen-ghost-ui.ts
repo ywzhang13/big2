@@ -2,7 +2,8 @@
 //   U1 牌面：JK1／JK2／JK3 照 GHOST_COLOR 用紅、藍紫（檔名 blue）、綠 v2；手機 .m、桌機原圖都在；不拿 suit／rank 拼檔名；鬼牌不會變金卡
 //   U2 跨過桌機斷點：鬼牌網址也會換尺寸
 //   U3 開房選項：設定卡最後一張「模式」，彩金模式（預設）／鬼牌模式；只有鬼牌房才送 mode: "ghost"
-//   U4 牌型名稱、大字、配音：頭墩三鬼＝「鬼衝三」播鬼衝三大字、唸衝三；鬼五龍（cat 16）播五龍大字、唸五龍；都是大牌（多佔 0.3 秒，和伺服器一樣）
+//   U4 牌型名稱、大字、配音：頭墩三鬼＝「鬼衝三」播鬼衝三大字、唸鬼衝三（cat17）；鬼五龍（cat 16）播鬼五龍、唸鬼五龍（cat16）；1～2 鬼湊的衝三唸衝三；都是大牌（多佔 0.3 秒，和伺服器一樣）
+//   （第四版五龍、鬼五龍的墩上演出見 tests/_thirteen-wulong4.ts）
 //   U5 鬼衝三圖沒載好就整段播一般衝三：沒開始載、載到一半、下載失敗、解碼失敗 → 衝三；下載＋解碼成功 → 鬼衝三；失敗後再叫會重試
 //   U6 快捷鈕：用到鬼的五龍、鬼衝三也找得到
 import { existsSync, readFileSync } from "node:fs";
@@ -76,11 +77,18 @@ const LAY = await import("../components/thirteen/fanLayout");
   ok(ghost3.cat === L.GHOST_CAT.GHOST_THREE && ghost5.cat === L.GHOST_CAT.GHOST_FIVE && real5.cat === L.CAT.FIVE_KIND, "U4 前提：三鬼＝cat 17、9999＋鬼＝cat 16、真五龍 cat 11");
   ok(A.rowCatName("front", ghost3.cat) === "鬼衝三" && A.rowCatName("middle", ghost5.cat) === "鬼五龍" && A.rowCatName("back", ghost5.cat) === "鬼五龍",
     "U4 牌型名稱：頭墩「鬼衝三」、中尾墩「鬼五龍」");
-  ok(T.patternFx("front", ghost3) === "ghostchongsan" && T.patternFx("middle", ghost5) === "wulong" && T.patternFx("back", ghost5) === "wulong" && T.patternFx("middle", real5) === "wulong",
-    "U4 大字：鬼衝三播鬼衝三；鬼五龍先播舊五龍（等小宜第四版，決策 88）");
+  ok(T.patternFx("front", ghost3) === "ghostchongsan" && T.patternFx("middle", ghost5) === "ghostwulong" && T.patternFx("back", ghost5) === "ghostwulong" && T.patternFx("middle", real5) === "wulong",
+    "U4 大字：鬼衝三播鬼衝三；鬼五龍播鬼五龍（第四版，決策 89）、真五龍播五龍");
   ok(T.isBigPattern("front", ghost3) && T.isBigPattern("middle", ghost5) && T.isBigPattern("back", ghost5), "U4 鬼衝三、鬼五龍都是大牌（多佔 0.3 秒，和伺服器 revealDurationMs 同一個判斷）");
-  ok(S.voiceSrc("front", ghost3) === S.voiceSrc("front", L.evalThree(L.parseCards("9S 9H 9D"))) && S.voiceSrc("middle", ghost5) === S.voiceSrc("middle", real5),
-    "U4 配音：鬼衝三唸「衝三」、鬼五龍唸「五龍」（沒有另外錄）");
+  const g1 = L.evalThree([L.makeGhost(1), ...L.parseCards("9S 9H")]), g2 = L.evalThree([L.makeGhost(1), L.makeGhost(2), ...L.parseCards("9S")]);
+  ok(S.voiceSrc("front", ghost3) === "/tiles/thirteen/voice/th-voice-cat17.v1.mp3" && S.voiceSrc("middle", ghost5) === "/tiles/thirteen/voice/th-voice-cat16.v1.mp3"
+    && S.voiceSrc("back", ghost5) === "/tiles/thirteen/voice/th-voice-cat16.v1.mp3" && S.voiceSrc("middle", real5) === "/tiles/thirteen/voice/th-voice-cat11.v1.mp3"
+    && existsSync("public/tiles/thirteen/voice/th-voice-cat16.v1.mp3") && existsSync("public/tiles/thirteen/voice/th-voice-cat17.v1.mp3"),
+    "U4 配音：鬼衝三唸 cat17、鬼五龍唸 cat16（老闆 2026-12-10 另錄，決策 90）、真五龍照舊 cat11；檔案都在");
+  ok(g1.cat === L.CAT.THREE_KIND && g2.cat === L.CAT.THREE_KIND && S.voiceSrc("front", g1) === "/tiles/thirteen/voice/th-voice-chongsan.v1.mp3" && S.voiceSrc("front", g2) === S.voiceSrc("front", g1)
+    && T.patternFx("front", g1) === "chongsan", "U4 頭墩 1～2 張鬼湊的三條＝一般衝三：播衝三大字、唸「衝三」");
+  ok(!S.voiceList().some((u) => /cat1[67]/.test(u)) && S.ghostVoiceList().join() === "/tiles/thirteen/voice/th-voice-cat16.v1.mp3,/tiles/thirteen/voice/th-voice-cat17.v1.mp3",
+    "U4 鬼牌兩段配音不在全部房間都載的 voiceList（彩金房不多下載），鬼牌房由 preloadGhostFx 載");
   ok(T.badgeOf("front", ghost3).label === "鬼衝三" && T.badgeOf("front", ghost3).bonus, "U4 看板徽章：鬼衝三、紅金（大牌）");
   const wG = LAY.fxWidth("top", "ghostchongsan"), wC = LAY.fxWidth("top", "chongsan");
   ok(Math.abs(wG / wC - 1.3) < 0.005 && JSON.stringify(F.FX_AR.ghostchongsan) === "[660,358]" && F.fxSrc("ghostchongsan", "m") === "/tiles/thirteen/fx/th-fx-ghostchongsan.v2.m.webp"

@@ -29,7 +29,7 @@ const F = await import("../components/thirteen/ThRevealFx");
 
 // ---- E1 清單 ----
 {
-  const voices = S.voiceList();
+  const voices = [...S.voiceList(), ...S.ghostVoiceList()]; // 鬼牌模式的兩段只在鬼牌房載（preloadGhostFx），合起來＝資料夾全部
   const files = readdirSync("public/tiles/thirteen/voice").filter((f) => f.endsWith(".mp3")).map((f) => `/tiles/thirteen/voice/${f}`).sort();
   ok(JSON.stringify([...voices].sort()) === JSON.stringify(files), `E1 牌型配音 ${voices.length} 段＝voice 資料夾全部 ${files.length} 個檔`);
   const list = S.preloadList();

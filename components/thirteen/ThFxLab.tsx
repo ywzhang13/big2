@@ -1,11 +1,12 @@
 "use client";
 // 十三支特效測試頁（app/thirteen/preview/fx）：四家牌全部亮開的牌桌上，按鈕觸發各種特效；元件和正式牌局同一套（ThTable、ThRevealFx）
 import { useEffect, useMemo, useState } from "react";
+import { CAT, GHOST_CAT, type HandValue, type Row } from "@/lib/thirteen";
 import ThTable from "./ThTable";
 import ThRevealFx, { FX_FINAL, preloadGhostFx, preloadRevealFx, type FxTrial } from "./ThRevealFx";
 import { allOpen, MS, type PatternFx, type Step, type ThReveal } from "./revealTimeline";
 import { applyFelt, FELTS, isFelt, loadFelt, type FeltKey } from "./feltTheme";
-import { BIG_SFX, HR_AFTER, HR_AFTER_DEFAULT, IHR_DEFAULT, IHR_SFX, loadBigSfx, loadHrAfter, loadIhrSfx, playSfx, playSrc, saveBigSfx, saveHrAfter, saveIhrSfx, sfxSrc, useRevealSfx, type HrAfterPick, type IhrPick, type IhrSfxKey } from "./sfx";
+import { BIG_SFX, HR_AFTER, HR_AFTER_DEFAULT, IHR_DEFAULT, IHR_SFX, loadBigSfx, loadHrAfter, loadIhrSfx, playSfx, playSrc, saveBigSfx, saveHrAfter, saveIhrSfx, sfxSrc, useRevealSfx, voiceList, type HrAfterPick, type IhrPick, type IhrSfxKey } from "./sfx";
 import type { ThGameView } from "./useThirteenRoom";
 import { loadBuffer } from "./thAudio";
 import "./thRoom.css";
@@ -15,8 +16,16 @@ const NAMES = ["老闆", "小明", "阿明", "小華"];
 export type LabFx = "start" | PatternFx | "gun" | "gun3" | "homerun" | "insidehr";
 const FX_LIST: { key: LabFx; name: string }[] = [
   { key: "start", name: "開始比牌" }, { key: "chongsan", name: "衝三" }, { key: "tiezhi", name: "鐵支" }, { key: "tonghuashun", name: "同花順" },
-  { key: "wulong", name: "五龍（新）" }, { key: "jpchongsan", name: "彩金衝三" }, { key: "jphulu", name: "彩金葫蘆" }, { key: "jptiezhi", name: "彩金鐵支" }, { key: "ghostchongsan", name: "鬼衝三" }, { key: "ghostwulong", name: "鬼五龍" }, { key: "gun", name: "打槍" }, { key: "gun3", name: "被打三槍" }, { key: "homerun", name: "全壘打" }, { key: "insidehr", name: "場內全壘打" },
+  { key: "wulong", name: "正五龍（新版）" }, { key: "jpchongsan", name: "彩金衝三" }, { key: "jphulu", name: "彩金葫蘆" }, { key: "jptiezhi", name: "彩金鐵支" }, { key: "ghostchongsan", name: "鬼衝三" }, { key: "ghostwulong", name: "鬼五龍" }, { key: "gun", name: "打槍" }, { key: "gun3", name: "被打三槍" }, { key: "homerun", name: "全壘打" }, { key: "insidehr", name: "場內全壘打" },
 ];
+/** 按牌型特效按鈕時，那一家那一墩當成這個牌型：配音照正式牌局同一條路唸（voiceSrc）。鬼衝三唸 cat17、鬼五龍唸 cat16（決策 90） */
+const FX_CAT: Record<PatternFx, number> = { chongsan: CAT.THREE_KIND, tiezhi: CAT.FOUR_KIND, tonghuashun: CAT.STRAIGHT_FLUSH, wulong: CAT.FIVE_KIND,
+  jpchongsan: CAT.LUCKY_THREE, jphulu: CAT.LUCKY_FULL_HOUSE, jptiezhi: CAT.LUCKY_FOUR, ghostchongsan: GHOST_CAT.GHOST_THREE, ghostwulong: GHOST_CAT.GHOST_FIVE };
+/** 實驗頁的牌型：照牌桌的假牌，只把播特效那一家那一墩換成按鈕的牌型（其他照舊） */
+export function labValues(values: Record<Row, HandValue>[], steps: Step[]): Record<Row, HandValue>[] | undefined {
+  const f = steps.find((s): s is Extract<Step, { kind: "fx" }> => s.kind === "fx");
+  return f && values.map((v, seat) => (seat === f.seat ? { ...v, [f.row]: { ...v[f.row], cat: FX_CAT[f.fx] } } : v));
+}
 const SEATS = ["自己", "右家", "對家", "左家"]; // 自己坐 0 號：1 號在右、2 號對家、3 號在左（同 ThTable）
 const isFx = (v: unknown): v is LabFx => FX_LIST.some((f) => f.key === v);
 
@@ -62,6 +71,7 @@ export default function ThFxLab({ rv, initial }: { rv: ThReveal; initial: { fx: 
     const f = isFelt(initial.felt) ? initial.felt : loadFelt();
     setFelt(f); applyFelt(f, isFelt(initial.felt));
     // 特效圖都載好才播（第一次打開圖還在下載）；網址有 fx 就自動播一次
+    for (const src of voiceList()) void loadBuffer(src); // 配音先載：第一次按就唸得出來
     void preloadGhostFx(); // 鬼衝三、鬼五龍圖不在 FX_NAMES 裡（只有鬼牌房載）：實驗頁一開就載，按「鬼衝三」「鬼五龍」才看得到新圖
     void preloadRevealFx().then(() => { if (isFx(initial.fx)) setPlay({ n: 1, at: Date.now() + 300, steps: labSteps(initial.fx, seat) }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,7 +107,8 @@ export default function ThFxLab({ rv, initial }: { rv: ThReveal; initial: { fx: 
   // 彈孔留著（每槍 0.26 秒中彈）；重播或換特效才清掉
   const shot = [0, 1, 2, 3].map((seat) => steps.filter((s) => s.kind === "gun" && s.to === seat && t >= s.t0 + 260).length);
   const frame = { ...allOpen(), shot };
-  useRevealSfx(steps, play ? t : 0, 0, undefined, labSfx);
+  const values = useMemo(() => labValues(rv.result.values, steps), [steps, rv]);
+  useRevealSfx(steps, play ? t : 0, 0, values, labSfx);
 
   return (
     <>

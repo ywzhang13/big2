@@ -76,8 +76,10 @@ const FX_AREA: Record<FxKind, number> = { wulong: 1, tonghuashun: 0.7, tiezhi: 0
 const REF_RATIO = 2.6987;
 /** 中央看板（v12）與大字放大到最大的倍數 */
 export const BOARD_RECT = [366, 143, 112, 84] as const, FX_PEAK = 1.08;
+/** 大字的基準寬（五龍舊圖照面積當 100% 的那個寬）：自己 270、其他家 210。第四版五龍／鬼五龍的 W 就是這個（小宜 2026-12-10 §2「自己 270、其他家 210」） */
+export const fxBaseWidth = (pos: Pos) => (pos === "bottom" ? 270 : 210);
 export function fxWidth(pos: Pos, kind: FxKind): number {
-  const w0 = pos === "bottom" ? 270 : 210;
+  const w0 = fxBaseWidth(pos);
   return w0 * Math.sqrt((FX_AREA[kind] * FX_RATIO[kind]) / REF_RATIO);
 }
 /** 大字中心（牌桌座標）：那一家中墩中間那張牌；左右家往外移，最大瞬間也離看板 4px（算出來比原本更靠內就不移）。

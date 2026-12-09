@@ -192,10 +192,10 @@ function race<T>(p: Promise<T>, deadline: number, signal?: AbortSignal): Promise
 /** 牌型配音（老闆 2026-11-18 用 ElevenLabs 錄的 13 段＋2026-11-19 彩金 3 段，來源見 public/tiles/thirteen/voice/SOURCE.txt）：
  *  檔名照計分程式的 CAT（同花一對、同花兩對照實唸）；頭墩三條唸「衝三」、彩金三條唸「彩金衝三」。
  *  v4：黑桃同花順唸「同花順」（老闆：沿用）；中尾墩的彩金三條沒有錄，唸「三條」 */
-//  鬼牌模式（決策 85）：沒有另外錄，鬼五龍唸「五龍」、鬼衝三唸「衝三」
-const VOICE_ALIAS: Partial<Record<number, number>> = { [CAT.SPADE_STRAIGHT_FLUSH]: CAT.STRAIGHT_FLUSH, [CAT.LUCKY_THREE]: CAT.THREE_KIND, [GHOST_CAT.GHOST_FIVE]: CAT.FIVE_KIND };
+//  鬼牌模式（決策 90）：老闆 2026-12-10 另錄鬼五龍（cat16）、鬼衝三（cat17，頭墩三張鬼）；頭墩用 1～2 張鬼湊的三條是一般衝三，唸「衝三」
+const VOICE_ALIAS: Partial<Record<number, number>> = { [CAT.SPADE_STRAIGHT_FLUSH]: CAT.STRAIGHT_FLUSH, [CAT.LUCKY_THREE]: CAT.THREE_KIND };
 export const voiceSrc = (row: Row, v: HandValue) => {
-  const name = row === "front" && (v.cat === CAT.THREE_KIND || v.cat === GHOST_CAT.GHOST_THREE) ? "chongsan" : row === "front" && v.cat === CAT.LUCKY_THREE ? "luckychongsan" : `cat${VOICE_ALIAS[v.cat] ?? v.cat}`;
+  const name = row === "front" && v.cat === CAT.THREE_KIND ? "chongsan" : row === "front" && v.cat === CAT.LUCKY_THREE ? "luckychongsan" : `cat${VOICE_ALIAS[v.cat] ?? v.cat}`;
   return `/tiles/thirteen/voice/th-voice-${name}.v1.mp3`;
 };
 /** 全部牌型配音（等人房就先載，阿妍〈預先載入素材〉卡 C：亮牌前還不知道誰拿什麼牌型，約 0.34MB 全載） */
@@ -204,6 +204,8 @@ export function voiceList(): string[] {
   const cats = Object.values(CAT) as number[];
   return [...new Set([...cats.map((c) => voiceSrc("middle", hv(c))), voiceSrc("front", hv(CAT.THREE_KIND)), voiceSrc("front", hv(CAT.LUCKY_THREE))])];
 }
+/** 鬼牌模式的兩段配音（鬼五龍 cat16、鬼衝三 cat17）：不放進 voiceList（彩金房不多下載），鬼牌房由 preloadGhostFx 載 */
+export const ghostVoiceList = (): string[] => [voiceSrc("middle", { cat: GHOST_CAT.GHOST_FIVE } as HandValue), voiceSrc("front", { cat: GHOST_CAT.GHOST_THREE } as HandValue)];
 export type SfxEvent = { t: number; k: SfxKey | "voice"; volume?: number; src?: string };
 /** 大字特效對應的大牌音效：彩金三種沿用對應一般牌型的音效（老闆沒有另外給彩金音效；彩金葫蘆用衝三那個） */
 const FX_SFX: Record<PatternFx, SfxKey> = { chongsan: "chongsan", tiezhi: "tiezhi", tonghuashun: "tonghuashun", wulong: "wulong", jpchongsan: "chongsan", jphulu: "chongsan", jptiezhi: "tiezhi", ghostchongsan: "chongsan", ghostwulong: "wulong" };
