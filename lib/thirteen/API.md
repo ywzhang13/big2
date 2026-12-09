@@ -334,3 +334,91 @@ targetHand: { seat: number; handNo: number; hand: Card[]; arrangement: { front: 
 | 404／410 | | 房間不在（同其他十三支 API） |
 
 測試：`tests/flow/flow-thirteen-draft.ts`（D1–D9），`flow-thirteen-room.ts` P3、`flow-thirteen-deal16.ts` F6。
+
+## 鬼牌模式（老柯 2026-12-10；老闆決策 85、12-10 更正決策 86）
+
+規則定案檔：`.tmp/thirteen-ghost-2026-12-10/鬼牌模式-規則定案-2026-12-10.md`。彩金房、之前開的房、舊局存檔的行為和意思**完全不變**（`tests/_thirteen-ghost.ts` G12 對照 74108e8 的 300 局結果逐局一樣）。沒有動資料庫 schema：模式記在 `th_rooms.game_state.settings` 裡（jsonb），不用 migration。
+
+### 開房參數 `POST /api/thirteen/create`
+
+```ts
+{ hostId, arrangeSec, totalHands, baseScore?, mode?: "lucky" | "ghost" }   // mode 沒帶＝"lucky"（彩金模式）
+```
+
+- `mode: "ghost"` → 房間設定記 `settings.mode = "ghost"`；彩金房設定裡**不寫** `mode`（和之前開的房一樣）。
+- 其他值 → `400 { error: "bad_mode", message: "模式只能選 lucky（彩金）或 ghost（鬼牌）" }`。
+- 鬼牌房的 `scoreRule` 一樣是 `"v5"`：打槍、全壘打、倒水、局數、理牌時間、房卡都和彩金房一樣。
+
+### 哪裡看得到模式 `mode: "lucky" | "ghost"`
+
+| 地方 | 欄位 |
+|---|---|
+| 等人畫面 `GET /api/thirteen/state`（`status: "waiting"`） | `mode`、`settings.mode` |
+| 牌局狀態（理牌、亮牌） | `mode`、`settings.mode` |
+| 亮牌內容 `reveal`、`th_reveal` 廣播、410 的 `record.finalHand` | `mode` |
+| 對局紀錄 `match_records.settings` | 鬼牌房才有 `mode: "ghost"` |
+
+### 牌組、發牌
+
+- 68 張＝52 張＋第二組黑桃 13 張＋3 張鬼牌；每人 **17 張**，剛好發完，挑 13 張排三墩，另外 **4 張**不用。
+- 沒有彩金牌：`luckyCard` 一律 `null`（狀態、`th_hand_start`、`reveal`）；沒有彩金牌型、彩金分（`luckyPoints` 全 0）。
+- `unusedCards` 每家 4 張；`me.hand` 17 張。
+
+### 鬼牌在回傳裡怎麼表示
+
+```ts
+{ id: "JK1", suit: "S", rank: 0, deck: 1, ghost: true }   // 第 1 張鬼（紅）
+{ id: "JK2", suit: "S", rank: 0, deck: 2, ghost: true }   // 第 2 張鬼（藍紫）
+{ id: "JK3", suit: "S", rank: 0, deck: 3, ghost: true }   // 第 3 張鬼（綠）
+```
+
+- **判斷是不是鬼牌一律看 `ghost === true`**（或 `isGhost(card)`）。鬼牌的 `suit`、`rank` 沒有意義，固定是 `"S"`、`0`，不要拿來找牌面圖。一般牌沒有 `ghost` 欄位。
+- 三張鬼的 id 都不一樣，68 張沒有重複。理牌、拖曳、送出都用 id，和一般牌一樣。
+- **牌面顏色**（老闆 12-10 給的三張人物圖，原圖在 `.tmp/thirteen-ghost-2026-12-10/老闆素材-2026-12-10/鬼牌人物-紅／藍紫／綠.jpeg`）：
+  `GHOST_COLOR = { JK1: "red", JK2: "purple", JK3: "green" }`（`lib/thirteen/cards.ts`）。只影響畫面，三張比大小完全一樣。
+- `sortCards` 把鬼牌排在最前面（rank 0），依序 JK1、JK2、JK3。
+- 測試、除錯：`parseCards("JK JK 5H")` 的 `"JK"` 依序變成 JK1～JK3。
+
+### 鬼牌怎麼算
+
+- 萬能牌：可當任何點數、任何花色（可以和手上的牌重複）。每一墩**各自**算成最大的牌型，倒水也用算完的牌型判斷。
+- `evalFive`／`evalThree`／`checkArrangement`／`validateSubmission`／`autoArrange` 都直接認得鬼牌，**不用另外帶規則參數**：鬼牌房照 v5 帶 `handRuleOf("v5", null)`（＝沒有彩金牌）就好。
+- 回傳的 `{ cat, keys }` 是算完的結果，例如 `9S 9H 9D JK 2C` → 鐵支 `{ cat: 9, keys: [9, 2] }`，和真的 9 鐵支 `keys` 一樣（平手）。
+
+### 新牌型代號和名稱（`GHOST_CAT`；不放進 `CAT`，彩金房的牌型表、規則頁不受影響）
+
+| cat | `GHOST_CAT` | `CAT_NAME` | 條件 | 大小（`CAT_RANK`） |
+|---|---|---|---|---|
+| 16 | `GHOST_FIVE` | 鬼五龍 | 五張同點、有用到鬼 | 正五龍(11) ＞ **鬼五龍(16)** ＞ 非黑桃同花順(10) ＞ 黑桃同花順(12) ＞ 鐵支 … |
+| 17 | `GHOST_THREE` | 鬼衝三 | **只在頭墩**：三張都是鬼 | **鬼衝三(17)** ＞ 三條(3)（最大的衝三，大過 AAA；比順子小） |
+
+- 頭墩用 1～2 張鬼湊成的三條是一般三條 `cat 3`（衝三），和同點數的真三條平手。
+- 鬼五龍之間比點數（鬼五龍 A ＞ 鬼五龍 2）；正五龍 2 也贏鬼五龍 A。
+- 除了五龍分正／鬼，其他牌型有沒有用鬼都一樣大，點數也一樣就平手。
+- 因為鬼衝三比三條大，頭墩放鬼衝三時中墩要順子以上，不然倒水。
+- 比大小請一律用 `compareValue`（或 `CAT_RANK[cat] ?? cat`），不要直接比 cat 數字。
+
+### 加分（`SCORING.BONUS_V5`；一樣是「那一墩被你贏過的人各付你」）
+
+| 墩 | 牌型 | 每贏一家 | 贏三家合計 |
+|---|---|---|---|
+| 頭墩 | 鬼衝三 | **5** | 15（決策 86 更正：不是每家 15） |
+| 頭墩 | 衝三（含用 1～2 張鬼） | 1 | 3 |
+| 中墩 | 鬼五龍 | 4 | 12 |
+| 尾墩 | 鬼五龍 | 2 | 6 |
+| 其他 | | 照 v5（中墩黑桃同花順 2、鐵支 2、非黑桃同花順 3、正五龍 10；尾墩 1、1、2、5） | |
+
+結算明細 `stats[].bonuses[].name`（同名正負合併）：頭墩 **「鬼衝三」**、**「中墩鬼五龍」**、**「尾墩鬼五龍」**；其他名稱不變。
+例：頭墩鬼衝三贏三家 → 自己 `{ name: "鬼衝三", points: 15 }`、三家各 `{ name: "鬼衝三", points: -5 }`（再 × 底分見 `scored`）。四家總分合計一定是 0。
+
+### 前端要注意（老馬）
+
+- 牌面：`ghost === true` 就畫鬼牌，顏色照 `GHOST_COLOR[card.id]`；`cardSrc()` 現在不認得鬼牌（rank 0 會拼出不存在的檔名），要先判斷。
+- 牌型名稱、配音、特效對照表加 cat 16（鬼五龍）、17（鬼衝三，只會在頭墩）。`arrangeState.ts` 頭墩標籤目前 cat 17 會走 `CAT_NAME` 得到「鬼衝三」，cat 3 才是「衝三」。
+- 理牌畫面的推薦排法、倒水檢查：鬼牌房帶 `handRuleOf(state.scoreRule, null)`（`luckyCard` 是 null，現有寫法 `state.luckyCard?.rank ?? null` 就對）。
+- 手牌、`unusedCards` 張數不要寫死 16／3：鬼牌房是 17／4。
+
+### 系統代排、推薦排法的速度
+
+- 判準不變（先比加分合計，再比尾、中、頭）。沒有鬼牌的手照原本的做法；有鬼牌的手改用分枝定界（`arrange.ts` 的 `autoArrangeGhost`），結果和原本的做法、窮舉都一樣（`_thirteen-ghost.ts` G9）。
+- 量測（本機 Apple Silicon、單次 CPU 時間，`_thirteen-ghost.ts` G11）：17 選 13 含 3 鬼，掃 3,000 手找出的最慢手剛啟動時（記憶表空的）約 **56 毫秒**；隨機 300 手 3 鬼平均約 4 毫秒、最慢約 43 毫秒；1、2 張鬼最慢約 17、18 毫秒。原本的做法同一批 3 鬼手平均 267、最慢 601 毫秒。

@@ -3,14 +3,24 @@
 //
 // 每張牌有唯一 id，分得出第一副、第二副：例如 "SA1"（第一副黑桃 A）、"SA2"（第二副黑桃 A）、"HT1"（紅心 10）。
 // 比大小只看點數和牌型，不看是哪一副，也不比花色。
+// 鬼牌模式（老闆 2026-12-10 決策 85）：65 張再加 3 張鬼牌共 68 張，每人 17 張。鬼牌 id "JK1"～"JK3"、ghost: true（suit、rank 沒有意義：固定 "S"、0）。
 
 export type Suit = "S" | "H" | "D" | "C"; // 黑桃、紅心、方塊、梅花
 export interface Card {
   id: string;     // 唯一 id：花色＋點數字母＋第幾副，例如 "SA2"
   suit: Suit;
   rank: number;   // 2～14（11=J、12=Q、13=K、14=A）
-  deck: 1 | 2;    // 第幾副；只有黑桃有第 2 副
+  deck: 1 | 2 | 3; // 第幾副；只有黑桃有第 2 副（鬼牌是第幾張鬼 1～3）
+  ghost?: true;   // 鬼牌（萬能牌）；一般牌沒有這個欄位
 }
+
+/** 開房模式：彩金模式（沒帶＝這個）／鬼牌模式 */
+export type ThirteenMode = "lucky" | "ghost";
+export const GHOST_COUNT = 3;
+export const isGhost = (c: Card): boolean => c.ghost === true;
+export const makeGhost = (n: 1 | 2 | 3): Card => ({ id: `JK${n}`, suit: "S", rank: 0, deck: n, ghost: true });
+/** 三張鬼牌的牌面顏色（老闆 12-10 給的三張人物圖＝決策 86）：JK1 紅、JK2 藍紫、JK3 綠。只影響畫面，比大小三張完全一樣 */
+export const GHOST_COLOR = { JK1: "red", JK2: "purple", JK3: "green" } as const;
 
 export const RANK_CHARS = "23456789TJQKA";
 export const rankChar = (rank: number) => RANK_CHARS[rank - 2];
@@ -20,11 +30,12 @@ export function makeCard(suit: Suit, rank: number, deck: 1 | 2): Card {
   return { id: `${suit}${rankChar(rank)}${deck}`, suit, rank, deck };
 }
 
-/** 65 張：四種花色 2～A 各一張（第一副），再加黑桃 2～A 第二副 */
-export function buildDeck(): Card[] {
+/** 65 張：四種花色 2～A 各一張（第一副），再加黑桃 2～A 第二副；鬼牌模式再加 3 張鬼牌＝68 張 */
+export function buildDeck(mode: ThirteenMode = "lucky"): Card[] {
   const out: Card[] = [];
   for (const suit of SUITS) for (let r = 2; r <= 14; r++) out.push(makeCard(suit, r, 1));
   for (let r = 2; r <= 14; r++) out.push(makeCard("S", r, 2));
+  if (mode === "ghost") for (const n of [1, 2, 3] as const) out.push(makeGhost(n));
   return out;
 }
 
@@ -58,7 +69,7 @@ export function shuffle<T>(xs: readonly T[], rng?: () => number): T[] {
   return a;
 }
 
-/** 顯示順序（老闆 2026-11-19）：A、2、3…J、Q、K；同點數照黑桃、紅心、方塊、梅花，黑桃第 1 副在前。只影響回傳的順序，比大小 A 照樣最大 */
+/** 顯示順序（老闆 2026-11-19）：A、2、3…J、Q、K；同點數照黑桃、紅心、方塊、梅花，黑桃第 1 副在前（鬼牌 rank 0，排最前面）。只影響回傳的順序，比大小 A 照樣最大 */
 export function sortCards(cards: Card[]): Card[] {
   const key = (c: Card) => (c.rank === 14 ? 1 : c.rank) * 100 + SUITS.indexOf(c.suit) * 10 + c.deck;
   return [...cards].sort((a, b) => key(a) - key(b));
@@ -66,16 +77,23 @@ export function sortCards(cards: Card[]): Card[] {
 
 /** 每人發幾張（老闆 2026-11-18 拍板：加一色每人 16 張，自己挑 13 張理牌，另外 3 張不用、不公開） */
 export const HAND_SIZE = 16;
+/** 鬼牌模式每人 17 張（68 張剛好發完，挑 13 張、4 張不用） */
+export const GHOST_HAND_SIZE = 17;
 
-/** 洗 65 張、4 家各發 16 張；剩下 1 張收起（不公開、不續用）。rng 同 shuffle，只給測試用 */
-export function deal(rng?: () => number): { hands: Card[][]; rest: Card[] } {
-  const d = shuffle(buildDeck(), rng);
-  return { hands: [0, 1, 2, 3].map((i) => d.slice(i * HAND_SIZE, (i + 1) * HAND_SIZE)), rest: d.slice(4 * HAND_SIZE) };
+/** 洗 65 張、4 家各發 16 張；剩下 1 張收起（不公開、不續用）。鬼牌模式洗 68 張、各發 17 張、rest 是空的。rng 同 shuffle，只給測試用 */
+export function deal(rng?: () => number, mode: ThirteenMode = "lucky"): { hands: Card[][]; rest: Card[] } {
+  const d = shuffle(buildDeck(mode), rng);
+  const size = mode === "ghost" ? GHOST_HAND_SIZE : HAND_SIZE;
+  return { hands: [0, 1, 2, 3].map((i) => d.slice(i * size, (i + 1) * size)), rest: d.slice(4 * size) };
 }
 
-/** 文字寫法 → 牌（測試、除錯用）："AS" "TD" "9H"；同一手裡第二次出現的黑桃自動當第 2 副 */
+/** 文字寫法 → 牌（測試、除錯用）："AS" "TD" "9H"；同一手裡第二次出現的黑桃自動當第 2 副；"JK"＝鬼牌（依序 JK1～JK3） */
 export function parseCards(text: string, used: Set<string> = new Set()): Card[] {
   return text.trim().split(/\s+/).map((t) => {
+    if (t.toUpperCase() === "JK") {
+      for (const n of [1, 2, 3] as const) if (!used.has(`JK${n}`)) { used.add(`JK${n}`); return makeGhost(n); }
+      throw new Error("鬼牌只有 3 張");
+    }
     const rank = RANK_CHARS.indexOf(t[0].toUpperCase()) + 2;
     const suit = t[1].toUpperCase() as Suit;
     if (rank < 2 || !SUITS.includes(suit)) throw new Error(`看不懂的牌：${t}`);

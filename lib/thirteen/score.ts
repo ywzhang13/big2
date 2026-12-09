@@ -5,7 +5,7 @@
 // 打槍：v4 以前三道全贏；v5（2026-11-20）沒有一道輸給他、至少贏一道（平手不影響）。被打槍的人再付 GUN_PENALTY；
 // 一家打槍另外三家＝全壘打，三家各再付全壘打分（v4 2、舊規則 3；和打槍疊加）。四人總分一定是 0。
 import { checkArrangement, type Arrangement } from "./arrange";
-import { CAT, compareValue, V4_NO_LUCKY, type HandRule, type HandValue } from "./hand";
+import { CAT, compareValue, GHOST_CAT, V4_NO_LUCKY, type HandRule, type HandValue } from "./hand";
 
 export type Row = "front" | "middle" | "back";
 export const ROWS: Row[] = ["front", "middle", "back"];
@@ -26,21 +26,23 @@ export const SCORING = {
   } as Record<Row, Partial<Record<number, number>>>,
   /** v4（老闆 2026-11-19 定案，新開的房）：這一道被你贏過的人各付你這個數字；表上沒有＝0（一道的輸贏本身不算分） */
   BONUS_V4: {
-    front: { [CAT.THREE_KIND]: 1, [CAT.LUCKY_THREE]: 2 },                                                           // 衝三 1、彩金衝三 2
-    middle: { [CAT.LUCKY_FULL_HOUSE]: 1, [CAT.SPADE_STRAIGHT_FLUSH]: 2, [CAT.FOUR_KIND]: 2, [CAT.STRAIGHT_FLUSH]: 3,
+    front: { [CAT.THREE_KIND]: 1, [CAT.LUCKY_THREE]: 2, [GHOST_CAT.GHOST_THREE]: 5 },                              // 衝三 1、彩金衝三 2（鬼牌牌型同 v5，見下）
+    middle: { [GHOST_CAT.GHOST_FIVE]: 4, [CAT.LUCKY_FULL_HOUSE]: 1, [CAT.SPADE_STRAIGHT_FLUSH]: 2, [CAT.FOUR_KIND]: 2, [CAT.STRAIGHT_FLUSH]: 3,
       [CAT.LUCKY_FOUR]: 6, [CAT.FIVE_KIND]: 10 },                                                                   // 彩金葫蘆 1、黑桃同花順 2、鐵支 2、非黑桃同花順 3、彩金鐵支 6、五龍 10
-    back: { [CAT.LUCKY_FULL_HOUSE]: 0, [CAT.SPADE_STRAIGHT_FLUSH]: 1, [CAT.FOUR_KIND]: 1, [CAT.STRAIGHT_FLUSH]: 2,
+    back: { [GHOST_CAT.GHOST_FIVE]: 2, [CAT.LUCKY_FULL_HOUSE]: 0, [CAT.SPADE_STRAIGHT_FLUSH]: 1, [CAT.FOUR_KIND]: 1, [CAT.STRAIGHT_FLUSH]: 2,
       [CAT.LUCKY_FOUR]: 3, [CAT.FIVE_KIND]: 5 },                                                                    // 彩金葫蘆 0、黑桃同花順 1、鐵支 1、非黑桃同花順 2、彩金鐵支 3、五龍 5
   } as Record<Row, Partial<Record<number, number>>>,
   /**
    * v5（老闆 2026-11-20 彩金新規則，新開的房）：和 BONUS_V4 只差彩金牌型——頭墩彩金衝三照衝三 1；
    * 中墩彩金三條 0、彩金葫蘆 1、彩金鐵支 9；尾墩彩金三條 0、彩金葫蘆 0、彩金鐵支 4。一樣只向那一道被你贏過的人收、每贏一家收一次
+   * 鬼牌模式（老闆 2026-12-10 決策 85，scoreRule 一樣是 v5）：頭墩鬼衝三 5（每贏一家收 5，贏三家共 15；老闆 12-10 更正＝決策 86）、中墩鬼五龍 4、尾墩鬼五龍 2；其他照上面。
+   * 鬼牌牌型只會出現在鬼牌房；BONUS_V4 也列同樣數字，是給帶 HandRule 的呼叫（推薦排法、亮牌長度）用——v4、v5 在鬼牌房用得到的牌型數字完全一樣
    */
   BONUS_V5: {
-    front: { [CAT.THREE_KIND]: 1, [CAT.LUCKY_THREE]: 1 },
-    middle: { [CAT.LUCKY_THREE]: 0, [CAT.LUCKY_FULL_HOUSE]: 1, [CAT.SPADE_STRAIGHT_FLUSH]: 2, [CAT.FOUR_KIND]: 2, [CAT.STRAIGHT_FLUSH]: 3,
+    front: { [CAT.THREE_KIND]: 1, [CAT.LUCKY_THREE]: 1, [GHOST_CAT.GHOST_THREE]: 5 },
+    middle: { [GHOST_CAT.GHOST_FIVE]: 4, [CAT.LUCKY_THREE]: 0, [CAT.LUCKY_FULL_HOUSE]: 1, [CAT.SPADE_STRAIGHT_FLUSH]: 2, [CAT.FOUR_KIND]: 2, [CAT.STRAIGHT_FLUSH]: 3,
       [CAT.LUCKY_FOUR]: 9, [CAT.FIVE_KIND]: 10 },
-    back: { [CAT.LUCKY_THREE]: 0, [CAT.LUCKY_FULL_HOUSE]: 0, [CAT.SPADE_STRAIGHT_FLUSH]: 1, [CAT.FOUR_KIND]: 1, [CAT.STRAIGHT_FLUSH]: 2,
+    back: { [GHOST_CAT.GHOST_FIVE]: 2, [CAT.LUCKY_THREE]: 0, [CAT.LUCKY_FULL_HOUSE]: 0, [CAT.SPADE_STRAIGHT_FLUSH]: 1, [CAT.FOUR_KIND]: 1, [CAT.STRAIGHT_FLUSH]: 2,
       [CAT.LUCKY_FOUR]: 4, [CAT.FIVE_KIND]: 5 },
   } as Record<Row, Partial<Record<number, number>>>,
   /** v5 彩金分：一道擺了 LUCKY_ROW_MIN 張以上彩金點數，不管那道輸贏，另外三家各付 LUCKY_POINT（老闆 2026-11-20） */

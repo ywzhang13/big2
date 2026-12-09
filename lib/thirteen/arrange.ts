@@ -1,5 +1,5 @@
 // 排牌：倒水檢查、送出檢查、逾時自動排牌（規則書 2.3、2.4、2.6）。
-import type { Card } from "./cards";
+import { isGhost, type Card } from "./cards";
 import { compareValue, evalFive, evalThree, V4_NO_LUCKY, type HandRule, type HandValue } from "./hand";
 import { bonusOf } from "./score";
 
@@ -151,6 +151,12 @@ function complete(all5: Pick[], all3: Pick[], used: number, fixed: { front?: Pic
 export function autoArrange(cards: Card[], rule: HandRule = V4_NO_LUCKY): Arrangement {
   if (cards.length < 13) throw new Error("自動排牌至少要 13 張");
   if (cards.length > 30) throw new Error("自動排牌最多 30 張");
+  // 鬼牌模式另走分枝定界（見下面 autoArrangeGhost）；沒有鬼牌的手（彩金房）照原本的做法，結果完全不變
+  return cards.some(isGhost) ? autoArrangeGhost(cards, rule) : autoArrangeByEnumeration(cards, rule);
+}
+
+/** 原本的做法（列舉每墩的加分組合，說明見 autoArrange）。對鬼牌也是對的，只是 3 張鬼時太慢；正式流程只給沒有鬼牌的手用，測試拿它對照鬼牌的結果 */
+export function autoArrangeByEnumeration(cards: Card[], rule: HandRule = V4_NO_LUCKY): Arrangement {
   const all5 = combos(cards, 5, rule), all3 = combos(cards, 3, rule);
   const special5 = all5.filter((x) => bonusOf("middle", x.value, rule) > 0 || bonusOf("back", x.value, rule) > 0);
   const trips = all3.filter((x) => bonusOf("front", x.value, rule) > 0);
@@ -177,4 +183,87 @@ export function autoArrange(cards: Card[], rule: HandRule = V4_NO_LUCKY): Arrang
   }
   if (!best) throw new Error("排不出不倒水的三墩（不應該發生）");
   return { front: best.front.pick, middle: best.middle.pick, back: best.back.pick };
+}
+
+// ---- 鬼牌模式的自動排牌（老柯 2026-12-10，決策 85）----
+// 判準和 autoArrange 完全一樣（先比加分合計，再比尾、中、頭）。原本的做法要把「每墩指定一個加分組合」的搭配全部列出來，
+// 有 3 張鬼時加分組合有好幾百個（兩張鬼配任何一對就是鐵支），搭配數上百萬，太慢；這裡改成分枝定界：
+//   1. 鬼牌彼此沒有差別，組合只記「用了哪幾張真牌（mask）＋幾張鬼（g）」，同一組真牌配不同的鬼只算一次；
+//   2. 尾墩由大到小、中墩（不大於尾墩）由大到小列舉，頭墩取剩下的牌裡不大於中墩的最大三張；
+//   3. 用「這墩以後最多還拿得到多少加分」當上界（頭墩只算放得進去的：不大於中墩、尾墩），不可能贏過目前最好的就整段跳過。
+// 頭墩取「最大的三張」同時就是加分最多的三張：鬼牌房頭墩加分隨牌型變大只增不減（鬼衝三 5 > 衝三 1 > 其他 0）。
+// 已和原本的做法、窮舉所有排法對照過結果相同（tests/_thirteen-ghost.ts）。
+type GPick = { pick: Card[]; value: HandValue; mask: number; g: number };
+function ghostCombos(reals: Card[], ghosts: Card[], k: 3 | 5, rule: HandRule): GPick[] {
+  const out: GPick[] = [];
+  const idx: number[] = [];
+  const rec = (start: number, need: number, g: number) => {
+    if (idx.length === need) {
+      const pick = [...idx.map((i) => reals[i]), ...ghosts.slice(0, g)];
+      out.push({ pick, value: k === 5 ? evalFive(pick, rule) : evalThree(pick, rule), mask: idx.reduce((m, i) => m | (1 << i), 0), g });
+      return;
+    }
+    for (let i = start; i < reals.length; i++) { idx.push(i); rec(i + 1, need, g); idx.pop(); }
+  };
+  for (let g = 0; g <= Math.min(ghosts.length, k); g++) if (k - g <= reals.length) rec(0, k - g, g);
+  return out.sort((a, b) => compareValue(b.value, a.value));
+}
+
+function autoArrangeGhost(cards: Card[], rule: HandRule): Arrangement {
+  const ghosts = cards.filter(isGhost), reals = cards.filter((c) => !isGhost(c));
+  const G = ghosts.length;
+  const all5 = ghostCombos(reals, ghosts, 5, rule), all3 = ghostCombos(reals, ghosts, 3, rule);
+  const bm = all5.map((x) => bonusOf("middle", x.value, rule)), bb = all5.map((x) => bonusOf("back", x.value, rule));
+  const bf = all3.map((x) => bonusOf("front", x.value, rule));
+  const n5 = all5.length;
+  // gs[i]：和 all5[i] 一樣大的第一個（中墩從這裡開始列，才不會比尾墩大）；fs[j]：all3 裡第一個不大於 all5[j] 的
+  const gs = new Array<number>(n5), fs = new Array<number>(n5);
+  for (let i = 0, k = 0; i < n5; i++) {
+    gs[i] = i > 0 && compareValue(all5[i].value, all5[i - 1].value) === 0 ? gs[i - 1] : i;
+    while (k < all3.length && compareValue(all3[k].value, all5[i].value) > 0) k++;
+    fs[i] = k;
+  }
+  // midSuf[j]：all5[j..] 裡中墩加分最大值；frontUB(j, g)：頭墩不大於 all5[j]、最多用 g 張鬼時的加分最大值（frontSuf 是 all3 由後往前的最大值）；
+  // backUB[i]：尾墩從 i 往後選，三墩加分上界
+  const midSuf = new Array<number>(n5 + 1).fill(0);
+  for (let j = n5 - 1; j >= 0; j--) midSuf[j] = Math.max(midSuf[j + 1], bm[j]);
+  const frontSuf: number[][] = Array.from({ length: all3.length + 1 }, () => [0, 0, 0, 0]);
+  for (let k = all3.length - 1; k >= 0; k--) for (let g = 0; g <= 3; g++) frontSuf[k][g] = Math.max(frontSuf[k + 1][g], all3[k].g <= g ? bf[k] : 0);
+  const frontUB = (j: number, g: number) => frontSuf[fs[j]][g];
+  const backUB = new Array<number>(n5 + 1).fill(-Infinity);
+  for (let i = n5 - 1; i >= 0; i--) backUB[i] = Math.max(backUB[i + 1], bb[i] + midSuf[gs[i]] + frontUB(i, G));
+
+  let best: { B: number; back: GPick; middle: GPick; front: GPick } | null = null;
+  // 上界 ub 還有沒有機會贏 best：加分更多才行；加分一樣時看尾、中墩（cmpBack、cmpMid＝目前這組和 best 比，未定＝1）
+  const hopeless = (ub: number, cmpBack: number, cmpMid = 1) =>
+    best !== null && (ub < best.B || (ub === best.B && (cmpBack < 0 || (cmpBack === 0 && cmpMid < 0))));
+  for (let i = 0; i < n5; i++) {
+    const back = all5[i];
+    let cmpBack = best ? compareValue(back.value, best.back.value) : 1;
+    if (hopeless(backUB[i], cmpBack)) break; // 後面的尾墩只會更小、上界不會更高
+    if (hopeless(bb[i] + midSuf[gs[i]] + frontUB(i, G - back.g), cmpBack)) continue;
+    for (let j = gs[i]; j < n5; j++) {
+      const mid = all5[j];
+      const cmpMid = best && cmpBack === 0 ? compareValue(mid.value, best.middle.value) : 1;
+      if (hopeless(bb[i] + midSuf[j] + frontUB(j, G - back.g), cmpBack, cmpMid)) break; // 後面的中墩只會更小
+      if ((mid.mask & back.mask) || mid.g + back.g > G) continue;
+      const gLeft = G - back.g - mid.g;
+      if (hopeless(bb[i] + bm[j] + frontUB(j, gLeft), cmpBack, cmpMid)) continue;
+      const used = back.mask | mid.mask;
+      let k = fs[j];
+      while (k < all3.length && ((all3[k].mask & used) || all3[k].g > gLeft)) k++;
+      if (k === all3.length) continue;
+      const front = all3[k], B = bb[i] + bm[j] + bf[k];
+      if (!best || B > best.B || (B === best.B && (cmpBack || cmpMid || compareValue(front.value, best.front.value)) > 0)) {
+        best = { B, back, middle: mid, front };
+        cmpBack = 0; // best 換成這個尾墩了，之後的中墩要跟它比
+      }
+    }
+  }
+  if (!best) throw new Error("排不出不倒水的三墩（不應該發生）");
+  // 組合裡的鬼是代表張數的替身，換成真的鬼牌：尾墩先拿、中墩、頭墩依序拿剩下的
+  const queue = [...ghosts];
+  const withGhosts = (p: GPick) => [...p.pick.filter((c) => !isGhost(c)), ...queue.splice(0, p.g)];
+  const back = withGhosts(best.back), middle = withGhosts(best.middle), front = withGhosts(best.front);
+  return { front, middle, back };
 }

@@ -3,16 +3,16 @@
 // 時間一律由伺服器判定：送出要在截止「之前」才收，截止「之後」才代排，同一個時間點只會有一邊成立。
 // 安全：給玩家的畫面（viewFor）亮牌前只有本人的手牌和三墩；別人只看得到「送出了沒」。
 // 65 張發完剩下的 1 張：v4 的房是這一局的彩金牌（luckyCard，開局就公開）；舊規則房照舊不給。別人沒用到的牌（unusedCards）亮牌後才給。
-import { deal, sortCards, type Card } from "./cards";
+import { deal, sortCards, type Card, type ThirteenMode } from "./cards";
 import { autoArrange, validateSubmission, type ArrangeError, type Arrangement } from "./arrange";
 import { bonusOf, handRuleOf, homeRunPenaltyOf, isV4Family, revealOrder, ROWS, rowPoints, scoreRound, SCORING, type Row, type RoundResult, type ScoreRule } from "./score";
-import { CAT, CAT_NAME, type HandRule } from "./hand";
+import { CAT, CAT_NAME, GHOST_CAT, type HandRule } from "./hand";
 import type { ThirteenGameState, ThirteenHandResult, ThirteenSettings, ThPlayer } from "./db";
 
 /** 伺服器時間（毫秒）；測試會換掉 */
 export const clock = { now: () => Date.now() };
-/** 發牌（正式：計分引擎的安全洗牌）；測試會換成固定的牌 */
-export const dealer = { deal: (): { hands: Card[][]; rest: Card[] } => deal() };
+/** 發牌（正式：計分引擎的安全洗牌；鬼牌房 68 張每人 17 張）；測試會換成固定的牌 */
+export const dealer = { deal: (mode: ThirteenMode = "lucky"): { hands: Card[][]; rest: Card[] } => deal(undefined, mode) };
 // ---- 亮牌 → 結算 → 下一局（阿哲 2026-11-18 拍板）----
 // 亮牌時伺服器記三個時間（伺服器毫秒）：revealedAt 亮牌動畫起點（＝決定亮牌那一刻＋LEAD_MS）、settleAt 結算面板出現（＝revealedAt＋亮牌演出長度）、
 // nextHandAt 自動開下一局（＝settleAt＋30 秒）。四家都按確認就馬上開；有人沒按（例如斷線）到 nextHandAt 自動開。
@@ -64,7 +64,8 @@ export interface HandStat {
   total: number;
 }
 const ROW_LABEL: Record<Row, string> = { front: "頭墩", middle: "中墩", back: "尾墩" };
-const bonusName = (row: Row, cat: number) => (row === "front" ? (cat === CAT.LUCKY_THREE ? "彩金衝三" : "衝三") : ROW_LABEL[row] + CAT_NAME[cat]);
+const bonusName = (row: Row, cat: number) =>
+  (row === "front" ? (cat === CAT.LUCKY_THREE ? "彩金衝三" : cat === GHOST_CAT.GHOST_THREE ? "鬼衝三" : "衝三") : ROW_LABEL[row] + CAT_NAME[cat]);
 /** 這局每家的明細（依座位） */
 export function handStats(result: RoundResult, rule: ScoreRule = "v4"): HandStat[] {
   return [0, 1, 2, 3].map((seat) => {
@@ -169,7 +170,7 @@ export function seatPlayers(s: ThirteenGameState, seats: ThPlayer[], avatarUrls:
 
 /** 發這一局的牌、設理牌截止時間 */
 export function startHand(s: ThirteenGameState, now: number): void {
-  const { hands, rest } = dealer.deal();
+  const { hands, rest } = dealer.deal(modeOf(s.settings));
   s.handNo += 1;
   s.phase = "arranging";
   s.startedAt ??= new Date(now).toISOString();
@@ -218,8 +219,11 @@ export const baseScoreOf = (settings: ThirteenSettings): number => settings.base
 /** 這房的計分規則（審伯 2026-11-19 必修）：開房時記了 scoreRule "jia" 才是甲案；上線前開的房沒有這個欄位，整場照舊規則 v1 */
 export const scoreRuleOf = (settings: ThirteenSettings): ScoreRule =>
   settings.scoreRule === "v5" ? "v5" : settings.scoreRule === "v4" ? "v4" : settings.scoreRule === "jia" ? "jia" : "v1"; // v5：2026-11-20 起開的房（打槍新規則）；v4：11-19 定案後開的房
-/** 這一局的彩金牌（v4 的房：65 張發完剩下的那 1 張，開局就公開）；舊規則房沒有彩金牌（剩下的那張照舊不給）＝null */
-export const luckyCardOf = (s: ThirteenGameState): Card | null => (isV4Family(scoreRuleOf(s.settings)) ? s.rest?.[0] ?? null : null);
+/** 這房的模式（老闆 2026-12-10 決策 85）：開房記了 mode "ghost" 才是鬼牌模式；沒有＝彩金模式（之前開的房都是） */
+export const modeOf = (settings: ThirteenSettings): ThirteenMode => (settings.mode === "ghost" ? "ghost" : "lucky");
+/** 這一局的彩金牌（v4 的房：65 張發完剩下的那 1 張，開局就公開）；舊規則房沒有彩金牌（剩下的那張照舊不給）、鬼牌房沒有彩金牌＝null */
+export const luckyCardOf = (s: ThirteenGameState): Card | null =>
+  (isV4Family(scoreRuleOf(s.settings)) && modeOf(s.settings) === "lucky" ? s.rest?.[0] ?? null : null);
 /** 這一局的牌型判斷規則（v4 含彩金點數） */
 export const handRuleFor = (s: ThirteenGameState): HandRule => handRuleOf(scoreRuleOf(s.settings), luckyCardOf(s)?.rank ?? null);
 /** 一局四家的分數＝墩數 × 底分；更早存的局沒有 scores 欄位就照當時的底分補算 */
@@ -297,7 +301,7 @@ export function advance(s: ThirteenGameState, now: number): { autoSeats: number[
  */
 export function revealPayload(s: ThirteenGameState): {
   handNo: number; order: Record<Row, number[][]>; arrangements: Arrangement[]; unusedCards: Card[][]; luckyCard: Card | null; autoArranged: number[];
-  result: RoundResult; stats: (HandStat & { gunEach: number; scored: ScoredStat })[]; scoreRule: ScoreRule; baseScore: number; scores: number[];
+  result: RoundResult; stats: (HandStat & { gunEach: number; scored: ScoredStat })[]; scoreRule: ScoreRule; mode: ThirteenMode; baseScore: number; scores: number[];
   rowDeltas: Record<Row, number[]>; playerScores: number[]; over: boolean;
   revealedAt: number | null; settleAt: number | null; nextHandAt: number | null;
 } {
@@ -319,6 +323,7 @@ export function revealPayload(s: ThirteenGameState): {
     // stats 是墩數（不乘，給出牌動畫）；gunEach＝每一槍的分數（GUN_PENALTY × 底分）；scored＝左欄明細的乘好版本
     stats: (last.stats ?? handStats(last.result, rule)).map((st) => ({ ...st, gunEach: SCORING.GUN_PENALTY * base, scored: scoredStat(st, base) })),
     scoreRule: rule,
+    mode: modeOf(s.settings),
     baseScore: base,
     scores: handScores(last, s.settings),
     rowDeltas: rowDeltas(last.result, base, rule),
@@ -340,6 +345,7 @@ export function viewFor(s: ThirteenGameState, playerId: string | null, now: numb
     settings: s.settings,
     baseScore: baseScoreOf(s.settings),
     scoreRule: scoreRuleOf(s.settings),
+    mode: modeOf(s.settings),
     luckyCard: s.phase === "waiting" ? null : luckyCardOf(s), // v4：開局就公開；舊規則房 null
     serverNow: now,
     arrangeDeadline: s.arrangeDeadline,

@@ -6,7 +6,7 @@ import type { StartConfirm } from "@/lib/lobby/startConfirm";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import type { Member } from "@/lib/mahjong/effects/members";
 import type { MatchRecordInput, EndReason, MatchRecordSummary } from "@/lib/records/types";
-import type { Card } from "./cards";
+import type { Card, ThirteenMode } from "./cards";
 import type { Arrangement } from "./arrange";
 import type { RoundResult } from "./score";
 import { baseScoreOf, matchStats, type HandStat } from "./flow";
@@ -31,11 +31,16 @@ export const isBaseScore = (x: unknown): x is BaseScore =>
   typeof x === "number" && Number.isInteger(x) && x >= BASE_SCORE_MIN && x <= BASE_SCORE_MAX;
 export const BASE_SCORE_MESSAGE = "底分要是 10～100000 的整數";
 
+/** 開房模式（老闆 2026-12-10 決策 85）：彩金模式 "lucky"（沒帶＝這個）／鬼牌模式 "ghost" */
+export const isThirteenMode = (x: unknown): x is ThirteenMode => x === "lucky" || x === "ghost";
+export const MODE_MESSAGE = "模式只能選 lucky（彩金）或 ghost（鬼牌）";
+
 export interface ThirteenSettings {
   arrangeSec: ArrangeSec; // 理牌時間
   totalHands: number;     // 這場打幾局
   scoreRule?: "jia" | "v4" | "v5"; // 計分規則：2026-11-20 起開房記 "v5"（打槍新規則）；"v4"＝11-19～20 開的房；"jia"＝甲案時期；沒有＝更早的房（v1）。整場不變（見 flow.ts scoreRuleOf）
   baseScore?: BaseScore;  // 底分（2026-11-19 起開房必有；更早的房沒有＝1，見 flow.ts baseScoreOf）
+  mode?: "ghost";         // 鬼牌模式的房才有（2026-12-10 起）；沒有＝彩金模式（見 flow.ts modeOf）
 }
 
 export interface ThirteenPlayerState {
@@ -44,7 +49,7 @@ export interface ThirteenPlayerState {
   seat: number;
   userId: string | null;
   avatarUrl?: string | null;        // LINE 大頭照網址（開局時查一次；遊客、沒頭像、2026-11-19 前開局的牌局是 null／沒有）
-  hand: Card[];                     // 這局發到的 13 張（亮牌前只能給本人看）
+  hand: Card[];                     // 這局發到的牌（彩金 16 張、鬼牌 17 張；亮牌前只能給本人看）
   arrangement: Arrangement | null;  // 送出的三墩（已通過 validateSubmission）；還沒送出＝null
   autoArranged: boolean;            // 理牌時間到了由系統自動排（autoArrange）
 }
@@ -66,7 +71,7 @@ export interface ThirteenGameState {
   startedAt: string | null;         // 這場開局時間（寫紀錄用）
   arrangeDeadline: number | null;   // 這局理牌截止時間（伺服器時間，毫秒）；過了就對還沒送出的人自動排
   players: ThirteenPlayerState[];   // 開局後才有，依座位排
-  rest: Card[];                     // 65 張發完剩下的 1 張：v4 的房是這一局的彩金牌（公開，見 flow.ts luckyCardOf）；舊規則房只存伺服器，不給前端
+  rest: Card[];                     // 65 張發完剩下的 1 張：v4 的房是這一局的彩金牌（公開，見 flow.ts luckyCardOf）；舊規則房只存伺服器，不給前端；鬼牌房 68 張發完，空的
   hands: ThirteenHandResult[];      // 每局結果
   playerScores: number[];           // 多局累計（依座位）
   nextReady?: string[];             // 這局亮牌後按了「下一局」的玩家 id
@@ -268,7 +273,7 @@ export function buildThirteenRecord(roomId: string, roomCode: string, s: Thirtee
     basePoints: null,
     fanPoints: null,
     // stats：整場累計（每家打槍、被打槍、全壘打、被全壘打次數和總分），總結算畫面和對局紀錄用（2026-11-18）
-    settings: { arrangeSec: s.settings.arrangeSec, totalHands: s.settings.totalHands, baseScore: baseScoreOf(s.settings), stats: matchStats(s) },
+    settings: { arrangeSec: s.settings.arrangeSec, totalHands: s.settings.totalHands, baseScore: baseScoreOf(s.settings), ...(s.settings.mode === "ghost" ? { mode: "ghost" } : {}), stats: matchStats(s) },
     handsPlayed: s.hands.length,
     players: s.players.map((p) => ({
       seat: p.seat,
