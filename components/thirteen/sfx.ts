@@ -206,7 +206,7 @@ export function voiceList(): string[] {
 }
 export type SfxEvent = { t: number; k: SfxKey | "voice"; volume?: number; src?: string };
 /** 大字特效對應的大牌音效：彩金三種沿用對應一般牌型的音效（老闆沒有另外給彩金音效；彩金葫蘆用衝三那個） */
-const FX_SFX: Record<PatternFx, SfxKey> = { chongsan: "chongsan", tiezhi: "tiezhi", tonghuashun: "tonghuashun", wulong: "wulong", jpchongsan: "chongsan", jphulu: "chongsan", jptiezhi: "tiezhi", ghostchongsan: "chongsan" };
+const FX_SFX: Record<PatternFx, SfxKey> = { chongsan: "chongsan", tiezhi: "tiezhi", tonghuashun: "tonghuashun", wulong: "wulong", jpchongsan: "chongsan", jphulu: "chongsan", jptiezhi: "tiezhi", ghostchongsan: "chongsan", ghostwulong: "wulong" };
 
 /** 一段時間軸裡每個音效的時間點（毫秒，從開始比牌算）；bigId＝選了哪個大牌音效：衝三、鐵支、同花順、五龍都播那個檔（src）。
  *  values＝每家每墩的牌型（伺服器的 result.values）：有給就在每一墩牌落定時唸那一家的牌型；大牌和大字同時開始唸 */

@@ -41,7 +41,7 @@ export interface ThReveal {
 }
 
 /** ghostchongsan＝鬼牌模式頭墩三張鬼（老闆 2026-12-10 決策 85～87）；鬼五龍（cat 16）先播舊五龍，等小宜第四版（決策 88） */
-export type PatternFx = "chongsan" | "tiezhi" | "tonghuashun" | "wulong" | "jpchongsan" | "jphulu" | "jptiezhi" | "ghostchongsan";
+export type PatternFx = "chongsan" | "tiezhi" | "tonghuashun" | "wulong" | "jpchongsan" | "jphulu" | "jptiezhi" | "ghostchongsan" | "ghostwulong";
 /** 新節奏（老闆 2026-11-18 定案、照參考影片；小宜 v12 §5、老柯伺服器公式：1.7＋3×6.0＋0.3×大牌＋1.5×槍＋3.2×全壘打＋1.2）。
  *  伺服器常數（start、play、wait、special、gun、homerun、settle）直接讀 REVEAL_TIMING，兩邊一起變；其他是前端畫面用的：
  *  startWord「開始比牌」大字；flip 牌翻面移到出牌區；pop 牌型在看板跳出；scoreDelay 第四家牌型跳完到加分出現；
@@ -71,7 +71,8 @@ export type Step =
  *  只有「大牌」（isBigPattern）才會真的播，時間軸照這個挑 */
 export function patternFx(row: Row, v: HandValue): PatternFx | null {
   if (row === "front") return v.cat === CAT.THREE_KIND ? "chongsan" : v.cat === CAT.LUCKY_THREE ? "jpchongsan" : v.cat === GHOST_CAT.GHOST_THREE ? "ghostchongsan" : null;
-  if (v.cat === CAT.FIVE_KIND || v.cat === GHOST_CAT.GHOST_FIVE) return "wulong";
+  if (v.cat === CAT.FIVE_KIND) return "wulong";
+  if (v.cat === GHOST_CAT.GHOST_FIVE) return "ghostwulong"; // 鬼五龍（決策 89）：第四版墩上演出；圖沒好就照舊五龍播
   if (v.cat === CAT.STRAIGHT_FLUSH || v.cat === CAT.SPADE_STRAIGHT_FLUSH) return "tonghuashun";
   if (v.cat === CAT.LUCKY_FOUR) return "jptiezhi";
   if (v.cat === CAT.LUCKY_FULL_HOUSE) return "jphulu";

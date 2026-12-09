@@ -80,9 +80,10 @@ export function fxWidth(pos: Pos, kind: FxKind): number {
   const w0 = pos === "bottom" ? 270 : 210;
   return w0 * Math.sqrt((FX_AREA[kind] * FX_RATIO[kind]) / REF_RATIO);
 }
-/** 大字中心（牌桌座標）：那一家中墩中間那張牌；左右家往外移，最大瞬間也離看板 4px（算出來比原本更靠內就不移） */
-export function fxCenter(pos: Pos, kind: FxKind): [number, number] {
-  const g = SEAT_GEO[pos], w = fxWidth(pos, kind);
+/** 大字中心（牌桌座標）：那一家中墩中間那張牌；左右家往外移，最大瞬間也離看板 4px（算出來比原本更靠內就不移）。
+ *  span＝演出的整體寬（第四版五龍：正五龍 1.15W、鬼五龍 0.9W，W＝五龍大字寬）；沒給就是大字本身的寬 */
+export function fxCenter(pos: Pos, kind: FxKind, span?: number): [number, number] {
+  const g = SEAT_GEO[pos], w = span ?? fxWidth(pos, kind);
   let [x] = toStage(g, 0, g.off);
   const y = toStage(g, 0, g.off)[1];
   if (pos === "right") x = Math.max(x, BOARD_RECT[0] + BOARD_RECT[2] + 4 + (w * FX_PEAK) / 2);

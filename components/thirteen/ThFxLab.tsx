@@ -15,7 +15,7 @@ const NAMES = ["老闆", "小明", "阿明", "小華"];
 export type LabFx = "start" | PatternFx | "gun" | "gun3" | "homerun" | "insidehr";
 const FX_LIST: { key: LabFx; name: string }[] = [
   { key: "start", name: "開始比牌" }, { key: "chongsan", name: "衝三" }, { key: "tiezhi", name: "鐵支" }, { key: "tonghuashun", name: "同花順" },
-  { key: "wulong", name: "五龍" }, { key: "jpchongsan", name: "彩金衝三" }, { key: "jphulu", name: "彩金葫蘆" }, { key: "jptiezhi", name: "彩金鐵支" }, { key: "ghostchongsan", name: "鬼衝三" }, { key: "gun", name: "打槍" }, { key: "gun3", name: "被打三槍" }, { key: "homerun", name: "全壘打" }, { key: "insidehr", name: "場內全壘打" },
+  { key: "wulong", name: "五龍（新）" }, { key: "jpchongsan", name: "彩金衝三" }, { key: "jphulu", name: "彩金葫蘆" }, { key: "jptiezhi", name: "彩金鐵支" }, { key: "ghostchongsan", name: "鬼衝三" }, { key: "ghostwulong", name: "鬼五龍" }, { key: "gun", name: "打槍" }, { key: "gun3", name: "被打三槍" }, { key: "homerun", name: "全壘打" }, { key: "insidehr", name: "場內全壘打" },
 ];
 const SEATS = ["自己", "右家", "對家", "左家"]; // 自己坐 0 號：1 號在右、2 號對家、3 號在左（同 ThTable）
 const isFx = (v: unknown): v is LabFx => FX_LIST.some((f) => f.key === v);
@@ -28,7 +28,7 @@ export function labSteps(fx: LabFx, seat: number): Step[] {
   if (fx === "gun3") return [1, 2, 3].map((k, n) => ({ kind: "gun" as const, t0: n * MS.gun, dur: MS.gun, from: (seat + k) % 4, to: seat, n }));
   if (fx === "homerun") return [{ kind: "homerun", t0: 0, dur: MS.homerun, seat }];
   if (fx === "insidehr") return [{ kind: "insidehr", t0: 0, dur: MS.insidehr, seat }]; // 選的那家是被三家打槍的人（只播場內全壘打這一段）
-  return [{ kind: "fx", t0: 0, dur: MS.fx, row: fx === "chongsan" || fx === "jpchongsan" || fx === "ghostchongsan" ? "front" : "middle", seat, fx }];
+  return [{ kind: "fx", t0: 0, dur: MS.fx, row: fx === "chongsan" || fx === "jpchongsan" || fx === "ghostchongsan" ? "front" : fx === "ghostwulong" ? "back" : "middle", seat, fx }];
 }
 
 export default function ThFxLab({ rv, initial }: { rv: ThReveal; initial: { fx: string | null; seat: number; felt: string | null; ui: boolean } }) {
@@ -62,7 +62,7 @@ export default function ThFxLab({ rv, initial }: { rv: ThReveal; initial: { fx: 
     const f = isFelt(initial.felt) ? initial.felt : loadFelt();
     setFelt(f); applyFelt(f, isFelt(initial.felt));
     // 特效圖都載好才播（第一次打開圖還在下載）；網址有 fx 就自動播一次
-    void preloadGhostFx(); // 鬼衝三圖不在 FX_NAMES 裡（只有鬼牌房載）：實驗頁一開就載，按「鬼衝三」才看得到新圖
+    void preloadGhostFx(); // 鬼衝三、鬼五龍圖不在 FX_NAMES 裡（只有鬼牌房載）：實驗頁一開就載，按「鬼衝三」「鬼五龍」才看得到新圖
     void preloadRevealFx().then(() => { if (isFx(initial.fx)) setPlay({ n: 1, at: Date.now() + 300, steps: labSteps(initial.fx, seat) }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
