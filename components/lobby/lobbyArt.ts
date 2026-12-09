@@ -22,8 +22,9 @@ export const LOBBY_BG = {
   big2: { src: "/lobby/lobby-big2.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1814", sign: box(1916, 821, 832, 50, 1098, 120) },
   mahjong: { src: "/lobby/lobby-mahjong.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1713", sign: box(1916, 821, 836, 45, 1098, 116) },
   thirteen: { src: "/lobby/lobby-thirteen.v1.webp", ar: 1774 / 887, cap: 0.16, ay: 0, base: "#171413", sign: box(1774, 887, 730, 32, 1044, 95) },
-  // 撿紅點（2026-12-09，小宜 assets-ready README §3 量的數值）：構圖同十三支，匾額比較寬、比較高
-  pickred: { src: "/lobby/lobby-pickred.v1.webp", ar: 1774 / 887, cap: 0.16, ay: 0, base: "#1b1614", sign: box(1774, 887, 706, 16, 1071, 90) },
+  // 撿紅點（2026-12-09）：v2＝老闆新圖「古風酒館牌局與五張公牌」縮成 1774×879；招牌內框從原圖金框量（內框 702～1082、10～96）、
+  // 四邊各縮 9／7／9／6 px（和 v1 同樣的內縮）再照 1774/1782 換算。v1 檔案保留（長期快取不刪）
+  pickred: { src: "/lobby/lobby-pickred.v2.webp", ar: 1774 / 879, cap: 0.16, ay: 0, base: "#1b1614", sign: box(1774, 879, 707, 16, 1068, 90) },
 } satisfies Record<string, LobbyBg>;
 
 /** 標題字圖（老闆的書法字，小宜去背、做金色）：金色用在娛樂城大廳，墨色寫在遊戲大廳招牌上 */
