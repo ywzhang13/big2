@@ -25,6 +25,8 @@ ok(periods === "today:今天,week:本週,month:本月,all:全部" && /class="on"
 const t = data.periods.today;
 ok(html.includes(`data-rv-topup="${t.topup}"`) && html.includes(`data-rv-money="${t.topup}">$${t.topup.toLocaleString("en-US")}<`) && html.includes(`data-rv-used="${t.used.total}"`) && html.includes(`data-rv-used-mj="${t.used.mahjong}"`) && html.includes(`data-rv-used-th="${t.used.thirteen}"`),
   `V 今天兩格：加卡 ${t.topup}（$${t.topup}）、扣卡 ${t.used.total}（麻將 ${t.used.mahjong}・十三支 ${t.used.thirteen}）和 API 一樣`);
+ok(html.includes(`data-rv-used-pr="${t.used.pickred}"`) && t.used.pickred === 0 && /麻將 <em[^>]*>\d+<\/em>・<\/span><span>十三支 <em[^>]*>\d+<\/em>・<\/span><span>撿紅點 <em/.test(html),
+  "V 扣卡分項照順序麻將・十三支・撿紅點；假資料沒有撿紅點（限時免費）顯示 0");
 const al = data.periods.all;
 ok(PRICE === 1 && al.topup === 539 && al.used.total === 622 && al.used.mahjong === 420 && al.used.thirteen === 202, `V 假資料「全部」：加卡 ${al.topup}（＝$${al.topup * PRICE}）、扣卡 ${al.used.total}（麻將 ${al.used.mahjong}・十三支 ${al.used.thirteen}）`);
 const cells = [...html.matchAll(/<div class="cell \w+"><span>([^<]+)</g)].map((m) => m[1]).join();
