@@ -3,7 +3,7 @@
 //   每個音效有 a、b 兩個候選，SFX_PICK 改一個字就換；大牌（衝三、鐵支、同花順、五龍）共用一個，在特效測試頁選（BIG_SFX）。
 //   音量、靜音是三款共用的設定（≡ →「設定」→ 聲音：互動音效），播放走 Web Audio（thAudio.ts）
 import { useEffect, useRef } from "react";
-import { CAT, type HandValue, type Row } from "@/lib/thirteen";
+import { CAT, GHOST_CAT, type HandValue, type Row } from "@/lib/thirteen";
 import { MS, scoreWindows, type PatternFx, type Step } from "./revealTimeline";
 import { getPrefs, normalizePrefs, onPrefsChange, setPrefs } from "@/lib/mahjong/prefs";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
@@ -192,9 +192,10 @@ function race<T>(p: Promise<T>, deadline: number, signal?: AbortSignal): Promise
 /** 牌型配音（老闆 2026-11-18 用 ElevenLabs 錄的 13 段＋2026-11-19 彩金 3 段，來源見 public/tiles/thirteen/voice/SOURCE.txt）：
  *  檔名照計分程式的 CAT（同花一對、同花兩對照實唸）；頭墩三條唸「衝三」、彩金三條唸「彩金衝三」。
  *  v4：黑桃同花順唸「同花順」（老闆：沿用）；中尾墩的彩金三條沒有錄，唸「三條」 */
-const VOICE_ALIAS: Partial<Record<number, number>> = { [CAT.SPADE_STRAIGHT_FLUSH]: CAT.STRAIGHT_FLUSH, [CAT.LUCKY_THREE]: CAT.THREE_KIND };
+//  鬼牌模式（決策 85）：沒有另外錄，鬼五龍唸「五龍」、鬼衝三唸「衝三」
+const VOICE_ALIAS: Partial<Record<number, number>> = { [CAT.SPADE_STRAIGHT_FLUSH]: CAT.STRAIGHT_FLUSH, [CAT.LUCKY_THREE]: CAT.THREE_KIND, [GHOST_CAT.GHOST_FIVE]: CAT.FIVE_KIND };
 export const voiceSrc = (row: Row, v: HandValue) => {
-  const name = row === "front" && v.cat === CAT.THREE_KIND ? "chongsan" : row === "front" && v.cat === CAT.LUCKY_THREE ? "luckychongsan" : `cat${VOICE_ALIAS[v.cat] ?? v.cat}`;
+  const name = row === "front" && (v.cat === CAT.THREE_KIND || v.cat === GHOST_CAT.GHOST_THREE) ? "chongsan" : row === "front" && v.cat === CAT.LUCKY_THREE ? "luckychongsan" : `cat${VOICE_ALIAS[v.cat] ?? v.cat}`;
   return `/tiles/thirteen/voice/th-voice-${name}.v1.mp3`;
 };
 /** 全部牌型配音（等人房就先載，阿妍〈預先載入素材〉卡 C：亮牌前還不知道誰拿什麼牌型，約 0.34MB 全載） */
@@ -205,7 +206,7 @@ export function voiceList(): string[] {
 }
 export type SfxEvent = { t: number; k: SfxKey | "voice"; volume?: number; src?: string };
 /** 大字特效對應的大牌音效：彩金三種沿用對應一般牌型的音效（老闆沒有另外給彩金音效；彩金葫蘆用衝三那個） */
-const FX_SFX: Record<PatternFx, SfxKey> = { chongsan: "chongsan", tiezhi: "tiezhi", tonghuashun: "tonghuashun", wulong: "wulong", jpchongsan: "chongsan", jphulu: "chongsan", jptiezhi: "tiezhi" };
+const FX_SFX: Record<PatternFx, SfxKey> = { chongsan: "chongsan", tiezhi: "tiezhi", tonghuashun: "tonghuashun", wulong: "wulong", jpchongsan: "chongsan", jphulu: "chongsan", jptiezhi: "tiezhi", ghostchongsan: "chongsan" };
 
 /** 一段時間軸裡每個音效的時間點（毫秒，從開始比牌算）；bigId＝選了哪個大牌音效：衝三、鐵支、同花順、五龍都播那個檔（src）。
  *  values＝每家每墩的牌型（伺服器的 result.values）：有給就在每一墩牌落定時唸那一家的牌型；大牌和大字同時開始唸 */

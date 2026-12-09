@@ -7,7 +7,7 @@
 //   - 狀態一律以 GET /api/thirteen/state 的完整快照為準（手牌、截止時間都來自伺服器）；後送先回的舊回應不套用
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import type { Arrangement, Card } from "@/lib/thirteen";
+import type { Arrangement, Card, ThirteenMode } from "@/lib/thirteen";
 import { getRealtimeClient } from "@/lib/realtime/client";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
@@ -23,6 +23,8 @@ export interface ThWaitingView {
   code: string;
   hostId: string;
   settings: ThSettings;
+  /** 鬼牌模式（老柯 2026-12-10，API.md 鬼牌模式）："ghost"＝鬼牌房；彩金房、舊伺服器是 "lucky" 或不帶 */
+  mode?: ThirteenMode;
   /** 這房的底分（老柯 2026-11-19：讀最上層；舊房伺服器補 1） */
   baseScore?: number;
   /** avatarUrl：LINE 大頭照（老柯 API；沒有就是 null，座位照舊顯示名字第一個字） */
@@ -57,6 +59,8 @@ export interface ThGameView {
   scoreRule?: "v1" | "jia" | "v4" | "v5";
   /** 這一局的彩金牌（v4 房開始理牌就公開；舊規則房、等人時 null） */
   luckyCard?: Card | null;
+  /** 鬼牌模式："ghost"＝鬼牌房（68 張、每人 17 張、沒有彩金牌）；彩金房、舊伺服器是 "lucky" 或不帶 */
+  mode?: ThirteenMode;
   /** 四家各有幾個人在觀戰（playerId → 人數；老柯 2026-12-03）。查不到時不帶 */
   spectatorCounts?: Record<string, number>;
 }

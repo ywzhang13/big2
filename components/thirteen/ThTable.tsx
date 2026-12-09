@@ -11,7 +11,7 @@ import type { Card } from "@/lib/thirteen";
 import { CARD_BACK_SRC, cardSrc, isGold } from "./cardArt";
 import { badgeOf, plateScore, ROW_NAME, ROWS, rowDisplayOrder, type RevealFrame, type ThReveal } from "./revealTimeline";
 import type { ThGameView } from "./useThirteenRoom";
-import { holdRevealEarly, preloadRevealFx } from "./ThRevealFx";
+import { holdRevealEarly, preloadGhostFx, preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
 import GamePlate, { type PlateSeat } from "../GamePlate";
 import SpectateBadge from "../mahjong/spectate/SpectateBadge";
@@ -144,7 +144,9 @@ export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true
   const watching = watchSeat !== undefined;
   const revealed = !!reveal || view.phase === "revealed" || view.status === "finished";
   const left = view.arrangeDeadline !== null ? view.arrangeDeadline - (now + clockSkew) : 0;
-  useEffect(() => { void preloadRevealFx(); return holdRevealEarly(); }, []); // 等其他人送出的時候先載特效圖；比牌要用的音效接著持有，離開牌桌才放手（審伯 R1）
+  useEffect(() => { void preloadRevealFx(); return holdRevealEarly(); }, []);
+  const ghostRoom = view.mode === "ghost";
+  useEffect(() => { if (ghostRoom) void preloadGhostFx(); }, [ghostRoom]); // 鬼牌房才載鬼衝三圖（彩金房不多下載） // 等其他人送出的時候先載特效圖；比牌要用的音效接著持有，離開牌桌才放手（審伯 R1）
   useStageScale();
 
   function rowsFor(seat: number): RowView[] {

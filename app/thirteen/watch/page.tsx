@@ -23,7 +23,7 @@ import { revealClock, revealScreen, syncShow, type RevealShow } from "@/componen
 import { arrangingHand, useThirteenWatch, type ThWatchTarget } from "@/components/thirteen/useThirteenWatch";
 import type { ThGameView } from "@/components/thirteen/useThirteenRoom";
 import { clearWatch, loadWatch, resumeDecision, saveWatch } from "@/components/thirteen/watchResume";
-import { cardSrc, deckSrcs } from "@/components/thirteen/cardArt";
+import { cardSrc, deckSrcs, ghostSrcs } from "@/components/thirteen/cardArt";
 import { warmImages } from "@/lib/perf/tableFirst";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
 import { thirteenIsLastHand, useBgm } from "@/lib/bgm";
@@ -169,6 +169,8 @@ export default function ThirteenWatchPage() {
   const onPick = useCallback((seat: number) => void pickRef.current(seat), []);
 
   useEffect(() => { if (target) warmImages(deckSrcs(buildDeck())); }, [target]);
+  const ghostRoom = view?.mode === "ghost";
+  useEffect(() => { if (ghostRoom) warmImages(ghostSrcs()); }, [ghostRoom]); // 鬼牌房：三張鬼牌牌面先在背景載（鬼衝三大字由 ThTable 載）
   const luckyRank = view?.luckyCard?.rank ?? null;
   useEffect(() => { if (luckyRank !== null) warmImages(buildDeck().filter((c) => c.rank === luckyRank).map((c) => cardSrc(c, luckyRank))); }, [luckyRank]);
   const arranging = view?.phase === "arranging" && !closed;

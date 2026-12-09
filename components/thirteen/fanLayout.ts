@@ -66,10 +66,12 @@ export const backY = (g: SeatGeo) => toLocal(g, g.strip[0], g.strip[1])[1];
  *  素材寬高比＝v3 去背圖的像素寬÷高（小宜〈十三支大牌特效-去背-檔案清單-2026-11-20〉） */
 export const FX_RATIO = {
   chongsan: 990 / 622, tiezhi: 1070 / 590, tonghuashun: 1600 / 596, wulong: 1398 / 722,
-  jpchongsan: 1320 / 698, jphulu: 1375 / 731, jptiezhi: 1378 / 675,
+  jpchongsan: 1320 / 698, jphulu: 1375 / 731, jptiezhi: 1378 / 675, ghostchongsan: 1320 / 715,
 } as const;
 export type FxKind = keyof typeof FX_RATIO;
-const FX_AREA: Record<FxKind, number> = { wulong: 1, tonghuashun: 0.7, tiezhi: 0.641, chongsan: 0.49, jpchongsan: 0.6, jphulu: 0.75, jptiezhi: 0.8 };
+const FX_AREA: Record<FxKind, number> = { wulong: 1, tonghuashun: 0.7, tiezhi: 0.641, chongsan: 0.49, jpchongsan: 0.6, jphulu: 0.75, jptiezhi: 0.8,
+  /** 鬼衝三寬＝衝三的 1.3 倍（小宜鬼牌 README）：面積 0.49 × 1.3² × (衝三寬高比 ÷ 鬼衝三寬高比) */
+  ghostchongsan: 0.49 * 1.69 * (990 / 622) / (1320 / 715) };
 /** 舊圖五龍的寬高比：面積基準（寬 210 ÷ 高 ＝ 面積 210² ÷ 2.6987） */
 const REF_RATIO = 2.6987;
 /** 中央看板（v12）與大字放大到最大的倍數 */

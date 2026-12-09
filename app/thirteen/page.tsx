@@ -5,7 +5,7 @@
 // 登入沿用麻將（LINE／測試用遊客）；資料同步見 components/thirteen/useThirteenRoom.ts
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildDeck, handRuleOf, type Arrangement } from "@/lib/thirteen";
+import { buildDeck, handRuleOf, type Arrangement, type ThirteenMode } from "@/lib/thirteen";
 import { useMjAuth } from "@/hooks/useMjAuth";
 import { bindPrefsAccount } from "@/lib/mahjong/prefs";
 import { migrateOldSfxSwitch } from "@/components/thirteen/sfx";
@@ -27,7 +27,8 @@ import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { clearLastJoin, confirmView, finalSeen, loadLastJoin, loadSeatIds, markFinalSeen, revealClock, revealScreen, saveLastJoin, saveSeatIds, sendConfirm, syncShow, type ConfirmState, type RevealShow } from "@/components/thirteen/roomScreen";
 import { toServerArrangeSec } from "@/components/thirteen/arrangeTime";
 import { apiJson, useThirteenRoom, type ThGameView, type ThJoin } from "@/components/thirteen/useThirteenRoom";
-import { cardSrc, deckSrcs } from "@/components/thirteen/cardArt";
+import { cardSrc, deckSrcs, ghostSrcs } from "@/components/thirteen/cardArt";
+import { preloadGhostFx } from "@/components/thirteen/ThRevealFx";
 import { warmImages } from "@/lib/perf/tableFirst";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
 import { thirteenIsLastHand, useBgm } from "@/lib/bgm";
@@ -141,10 +142,10 @@ function ThirteenScreens() {
     } finally { setBusy(false); }
   }, [guest, router]);
 
-  async function doCreate(arrangeSec: number, totalHands: number, baseScore: number, name: string) {
+  async function doCreate(arrangeSec: number, totalHands: number, baseScore: number, name: string, mode: ThirteenMode) {
     setBusy(true); setError("");
     try {
-      const c = await apiJson<{ roomId: string; code: string }>("/api/thirteen/create", { method: "POST", body: JSON.stringify({ hostId: playerId(), arrangeSec: toServerArrangeSec(arrangeSec), totalHands, baseScore }) });
+      const c = await apiJson<{ roomId: string; code: string }>("/api/thirteen/create", { method: "POST", body: JSON.stringify({ hostId: playerId(), arrangeSec: toServerArrangeSec(arrangeSec), totalHands, baseScore, ...(mode === "ghost" ? { mode } : {}) }) }); // 彩金房不帶 mode（和改之前送的一樣）
       if (c.status !== 200) {
         const block = blockedFrom(c.body);
         if (block) { setBlocked(block); refreshMyCards(); } else setError(c.body.message ?? "開房失敗");
@@ -188,6 +189,9 @@ function ThirteenScreens() {
   const arranging = !!view && view.status !== "waiting" && view.phase === "arranging";
   const luckyRank = view && view.status !== "waiting" ? view.luckyCard?.rank ?? null : null;
   // 牌優先：彩金點數每局才定，知道了就先載這個點數的 4 張金卡（自己手上和亮牌時別家的），不用等到亮出來才下載
+  // 鬼牌房（老闆 2026-12-10 決策 85）：等人時就先載三張鬼牌牌面和鬼衝三大字（彩金房不載）
+  const ghostRoom = view?.mode === "ghost";
+  useEffect(() => { if (ghostRoom) { warmImages(ghostSrcs()); void preloadGhostFx(); } }, [ghostRoom]);
   useEffect(() => { if (luckyRank !== null) warmImages(buildDeck().filter((c) => c.rank === luckyRank).map((c) => cardSrc(c, luckyRank))); }, [luckyRank]);
   useEffect(() => {
     if (!arranging) return;

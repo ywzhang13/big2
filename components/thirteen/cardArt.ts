@@ -2,7 +2,7 @@
 // J／Q／K v5／gold.v2＝加角落雲紋竹葉（小宜 2026-11-26 乙案，從黑桃 A 取出、縮 60%；老闆：風格統一），A～10 照舊 v4／gold.v1。
 // 放在 public/tiles/thirteen/（tiles 是長期快取目錄，換圖一律換檔名，見 lib/staticCache.ts）。
 // 兩副黑桃（id 結尾 1／2）共用同一張圖。
-import { buildDeck, type Card } from "@/lib/thirteen";
+import { buildDeck, GHOST_COLOR, isGhost, type Card } from "@/lib/thirteen";
 import { warmImages } from "@/lib/perf/tableFirst";
 import type { FeltKey } from "./feltTheme";
 
@@ -19,12 +19,23 @@ const sz = () => (desktopMq && !desktopMq.matches ? ".m" : "");
 /** lucky＝這一局彩金牌的點數：點數一樣的牌用金卡圖（小宜 v15 §1：整張變金，不是疊框；金卡 v1 由 v4 白底照 §8 算出來）。
  *  J／Q／K 用加角落裝飾的 v5／gold.v2（小宜 2026-11-26） */
 export function cardSrc(card: Card, lucky: number | null = null): string {
+  if (isGhost(card)) return ghostSrc(card);
   const face = card.rank === 14 ? "a" : card.rank === 13 ? "k" : card.rank === 12 ? "q" : card.rank === 11 ? "j" : String(card.rank);
   const faceCard = card.rank >= 11 && card.rank <= 13;
   const ver = isGold(card, lucky) ? (faceCard ? "gold.v2" : "gold.v1") : (faceCard ? "v5" : "v4");
   return `${DIR}/card-front-${SUIT_NAME[card.suit]}-${face}.${ver}${sz()}.webp`;
 }
-export const isGold = (card: Card, lucky: number | null) => lucky !== null && card.rank === lucky;
+export const isGold = (card: Card, lucky: number | null) => lucky !== null && !isGhost(card) && card.rank === lucky;
+
+/** 鬼牌牌面（老闆 2026-12-10 決策 86、87；小宜 v2：角標只寫 JOKER、人物和 J／Q／K 差不多大）：照 GHOST_COLOR 分紅、藍紫、綠三張。
+ *  鬼牌的 suit、rank 沒有意義（固定 "S"、0），不能拿來拼檔名（API.md 鬼牌模式）。藍紫那張的檔名是 blue */
+const GHOST_FILE = { red: "red", purple: "blue", green: "green" } as const;
+function ghostSrc(card: Card): string {
+  const color = GHOST_COLOR[card.id as keyof typeof GHOST_COLOR] ?? "red";
+  return `${DIR}/card-front-joker-${GHOST_FILE[color]}.v2${sz()}.webp`;
+}
+/** 三張鬼牌牌面（鬼牌房開局先在背景載） */
+export const ghostSrcs = (): string[] => (["JK1", "JK2", "JK3"] as const).map((id) => ghostSrc({ id, suit: "S", rank: 0, deck: 1, ghost: true }));
 
 // 牌背跟著桌布換（老闆 2026-11-26 四神獸）：青龍綠、朱雀紅、白虎灰、玄武藍，各一張 v1（500×700＋手機 240×336 .m）。
 // 開頁先用原本的 card-back.v2 頂著（第一把不多載）；等牌面載完（feltTheme.ts 掛桌布圖那一刻）才換成神獸牌背：
@@ -43,7 +54,7 @@ export const deckSrcs = (deck: readonly Card[]): string[] => [...deck.map((c) =>
 //   ・牌背換成目前尺寸；之後畫的牌面、金卡由 cardSrc 每次讀目前尺寸
 //   ・畫面上已經畫好的十三支牌圖（牌面、金卡、牌背）直接換網址，不等下一個遊戲事件才重畫；React 之後重畫給的也是同一個網址
 //   ・用目前尺寸重新背景預載整副（預載來源和畫面一致；金卡等知道彩金點數時由頁面照常預載）
-const CARD_IMG = /^(.*\/tiles\/thirteen\/card-(?:front-[a-z]+-[0-9akqj]+\.(?:v4|v5|gold\.v1|gold\.v2)|back\.v2|back-[a-z]+\.v1))(?:\.m)?\.webp$/; // v5／gold.v2＝J／Q／K 加角落裝飾；back-*.v1＝神獸牌背
+const CARD_IMG = /^(.*\/tiles\/thirteen\/card-(?:front-[a-z]+-[0-9akqj]+\.(?:v4|v5|gold\.v1|gold\.v2)|front-joker-[a-z]+\.v2|back\.v2|back-[a-z]+\.v1))(?:\.m)?\.webp$/; // v5／gold.v2＝J／Q／K 加角落裝飾；back-*.v1＝神獸牌背
 /** 十三支牌圖網址換成指定尺寸（不是牌圖就原樣回傳） */
 export function sizedCardUrl(url: string, desktop: boolean): string {
   const m = CARD_IMG.exec(url);

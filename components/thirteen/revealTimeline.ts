@@ -4,7 +4,7 @@
 //   → 打槍（每槍 1.5 秒）→ 場內全壘打（5.0 秒，被三家打槍的那一家；老闆 2026-11-28）→ 全壘打（5.0 秒，2026-11-28 從 3.2 拉長）→ 停 1.2 秒 → 本局結算面板
 // 長度和伺服器同一套（lib/thirteen/flow.ts REVEAL_TIMING、revealDurationMs）：結算面板出現的時間＝伺服器的 settleAt，四家同步
 // 起點用伺服器的亮牌時間 revealedAt：四家看到的進度一樣，重新整理也接得上（不會從頭再播）
-import { CAT, SCORING, bonusOf, rowPoints, type Card, type Arrangement, type HandValue, type RoundResult, type Row } from "@/lib/thirteen";
+import { CAT, GHOST_CAT, SCORING, bonusOf, rowPoints, type Card, type Arrangement, type HandValue, type RoundResult, type Row } from "@/lib/thirteen";
 import { rowCatName, rowDisplayOrder } from "./arrangeState";
 import { insideHomeRunOf, REVEAL_TIMING, type HandStat, type ScoredStat } from "@/lib/thirteen/flow";
 
@@ -40,7 +40,8 @@ export interface ThReveal {
   nextHandAt: number | null;
 }
 
-export type PatternFx = "chongsan" | "tiezhi" | "tonghuashun" | "wulong" | "jpchongsan" | "jphulu" | "jptiezhi";
+/** ghostchongsan＝鬼牌模式頭墩三張鬼（老闆 2026-12-10 決策 85～87）；鬼五龍（cat 16）先播舊五龍，等小宜第四版（決策 88） */
+export type PatternFx = "chongsan" | "tiezhi" | "tonghuashun" | "wulong" | "jpchongsan" | "jphulu" | "jptiezhi" | "ghostchongsan";
 /** 新節奏（老闆 2026-11-18 定案、照參考影片；小宜 v12 §5、老柯伺服器公式：1.7＋3×6.0＋0.3×大牌＋1.5×槍＋3.2×全壘打＋1.2）。
  *  伺服器常數（start、play、wait、special、gun、homerun、settle）直接讀 REVEAL_TIMING，兩邊一起變；其他是前端畫面用的：
  *  startWord「開始比牌」大字；flip 牌翻面移到出牌區；pop 牌型在看板跳出；scoreDelay 第四家牌型跳完到加分出現；
@@ -69,8 +70,8 @@ export type Step =
  *  同花順（黑桃和非黑桃共用，老闆 2026-11-19）、五龍；中墩彩金葫蘆（尾墩彩金葫蘆不加分、不是大牌，所以沒有大字）。
  *  只有「大牌」（isBigPattern）才會真的播，時間軸照這個挑 */
 export function patternFx(row: Row, v: HandValue): PatternFx | null {
-  if (row === "front") return v.cat === CAT.THREE_KIND ? "chongsan" : v.cat === CAT.LUCKY_THREE ? "jpchongsan" : null;
-  if (v.cat === CAT.FIVE_KIND) return "wulong";
+  if (row === "front") return v.cat === CAT.THREE_KIND ? "chongsan" : v.cat === CAT.LUCKY_THREE ? "jpchongsan" : v.cat === GHOST_CAT.GHOST_THREE ? "ghostchongsan" : null;
+  if (v.cat === CAT.FIVE_KIND || v.cat === GHOST_CAT.GHOST_FIVE) return "wulong";
   if (v.cat === CAT.STRAIGHT_FLUSH || v.cat === CAT.SPADE_STRAIGHT_FLUSH) return "tonghuashun";
   if (v.cat === CAT.LUCKY_FOUR) return "jptiezhi";
   if (v.cat === CAT.LUCKY_FULL_HOUSE) return "jphulu";

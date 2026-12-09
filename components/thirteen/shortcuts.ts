@@ -1,7 +1,7 @@
 // 理牌的牌型快捷鈕：從還在手牌裡的牌找出某種牌型的所有組合，由大到小排好給按鈕輪選。
 // 牌型判斷和大小比較用計分引擎（lib/thirteen 的 evalFive／evalThree／compareValue），這裡只負責列舉和去重。
 // 唯一例外是「對子」：兩張同點數（見下面 pair 那段的理由）。
-import { CAT, compareValue, evalFive, evalThree, type Card, type HandRule, type HandValue } from "@/lib/thirteen";
+import { CAT, GHOST_CAT, compareValue, evalFive, evalThree, type Card, type HandRule, type HandValue } from "@/lib/thirteen";
 
 export type ShortcutKind = "fiveKind" | "straightFlush" | "fourKind" | "fullHouse" | "flush" | "straight" | "threeKind" | "pair";
 
@@ -18,7 +18,7 @@ export const SHORTCUTS: { kind: ShortcutKind; label: string }[] = [
 
 /** 五張牌型對應的引擎等級。同花包含同花一對、同花兩對（都是五張同花色）；v4 的黑桃同花順、彩金鐵支、彩金葫蘆歸在同一顆鈕 */
 const FIVE_CATS: Partial<Record<ShortcutKind, number[]>> = {
-  fiveKind: [CAT.FIVE_KIND],
+  fiveKind: [CAT.FIVE_KIND, GHOST_CAT.GHOST_FIVE], // 鬼牌房：用到鬼的五龍（鬼五龍）也在這顆
   straightFlush: [CAT.STRAIGHT_FLUSH, CAT.SPADE_STRAIGHT_FLUSH],
   fourKind: [CAT.FOUR_KIND, CAT.LUCKY_FOUR],
   fullHouse: [CAT.FULL_HOUSE, CAT.LUCKY_FULL_HOUSE],
@@ -57,7 +57,7 @@ export function findCombos(hand: Card[], kind: ShortcutKind, rule?: HandRule): C
   } else if (kind === "threeKind") {
     for (const s of subsets(hand, 3)) {
       const value = evalThree(s, rule);
-      if (value.cat === CAT.THREE_KIND || value.cat === CAT.LUCKY_THREE) found.push({ cards: s, value });
+      if (value.cat === CAT.THREE_KIND || value.cat === CAT.LUCKY_THREE || value.cat === GHOST_CAT.GHOST_THREE) found.push({ cards: s, value });
     }
   } else {
     // 對子＝兩張同點數（阿哲 2026-11-18 拍板保留的例外）：快捷鈕只是「幫忙選牌」，不決定牌型。

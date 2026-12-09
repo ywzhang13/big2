@@ -6,7 +6,7 @@
 // 每段特效掛上去時記下「已經播了幾毫秒」當負的 animation-delay：重新整理、晚一點才看到也從對的那一刻接著播。
 // 位置照牌桌上四家那組牌的實際中心算（DOM 量），手機、桌機一樣。
 import { useLayoutEffect, useState } from "react";
-import type { Step } from "./revealTimeline";
+import type { PatternFx, Step } from "./revealTimeline";
 import { POS_BY_OFFSET, type Pos } from "./ThTable";
 import { CARD_BACK_SRC } from "./cardArt";
 import { whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
@@ -19,7 +19,7 @@ const FX = "/tiles/thirteen/fx";
 const DESKTOP = "(min-width: 1100px) and (min-height: 700px)";
 
 /** 素材版本：去黑底實心的是 v2，其他 v1；大牌大字 v3＝老闆 2026-11-20 新圖（去背、四邊羽化，彩金三種是新增的；彩金牌外框 8-jp-frame 試過不加） */
-const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", homerun: "v2", ball: "v2", hrbatter: "v2", gun: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；gun v2＝老闆 2026-11-28 漫畫風黑手套握左輪（去背）；hrfield、hrstar、hrready 是 v1
+const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", ghostchongsan: "v2", homerun: "v2", ball: "v2", hrbatter: "v2", gun: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；gun v2＝老闆 2026-11-28 漫畫風黑手套握左輪（去背）；hrfield、hrstar、hrready 是 v1
 export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${VER[name] ?? "v1"}.${size}.webp`;
 /** 每張特效圖的長寬比（.m 的像素；.d 同比例，差不到 1%）。老馬 2026-11-22 修「大字只出現一半、偏到下半部」：
  *  特效的 CSS 只給寬、高跟著圖，動畫用 translate(-50%,-50%) 置中。圖還沒載完時高度是 0，iPhone Safari 在動畫開始那一刻
@@ -27,7 +27,7 @@ export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${V
  *  先給長寬比，圖還沒載完就有正確的高度。換素材時要一起改這裡（tests/_thirteen-fx-aspect.ts 會比對實際檔案） */
 export const FX_AR: Record<string, [number, number]> = {
   start: [1400, 515], chongsan: [990, 622], tiezhi: [1000, 551], tonghuashun: [1000, 372], wulong: [1000, 516],
-  jpchongsan: [1000, 529], jphulu: [1000, 532], jptiezhi: [1000, 490], gun: [440, 200], muzzle: [336, 232], bullet: [1024, 191],
+  jpchongsan: [1000, 529], jphulu: [1000, 532], jptiezhi: [1000, 490], ghostchongsan: [660, 358], gun: [440, 200], muzzle: [336, 232], bullet: [1024, 191],
   hrready: [458, 640], ball: [1200, 450], homerun: [1500, 562],
   burst: [1600, 893], fireworks: [1600, 893], hrfield: [1376, 768], hrbatter: [980, 1080], hrstar: [360, 360],
   ihrfield: [1376, 768], ihrstand: [640, 894], ihrkneel: [900, 1012], ihrword: [1500, 556],
@@ -104,6 +104,36 @@ export function holdRevealEarly(): () => void {
     });
   };
 }
+/** 鬼衝三圖（鬼牌房才載，不放進 FX_NAMES：彩金房不多下載）：下載完而且解碼成功才算好。
+ *  播的那一刻還沒好（還在下載、下載失敗、解碼失敗）就整段照一般衝三播，不會空白、半張圖或中途換圖（審伯 23e5d7c R2 的標準） */
+const fxDecoded = new Set<string>();
+const fxLoading = new Map<string, Promise<boolean>>();
+const loadDecoded = (src: string) => new Promise<boolean>((done) => {
+  const img = new Image();
+  img.onload = () => { img.decode().then(() => done(true), () => done(false)); };
+  img.onerror = () => done(false);
+  img.src = src;
+});
+const ghostSrcNow = () => fxSrc("ghostchongsan", isDesktop() ? "d" : "m");
+/** 開始下載這台裝置尺寸的鬼衝三圖；失敗的下次再叫會重試 */
+export function preloadGhostFx(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  const src = ghostSrcNow();
+  if (fxDecoded.has(src)) return Promise.resolve(true);
+  let p = fxLoading.get(src);
+  if (!p) {
+    p = loadDecoded(src).then((ok) => { fxLoading.delete(src); if (ok) fxDecoded.add(src); return ok; });
+    fxLoading.set(src, p);
+  }
+  return p;
+}
+/** 鬼衝三圖這台裝置的尺寸已經載好、解碼好 */
+export const ghostFxReady = () => typeof window !== "undefined" && fxDecoded.has(ghostSrcNow());
+/** 實際要播哪張大字：鬼衝三圖沒好就退回一般衝三（掛上去那一刻決定，整段不換） */
+export const fxToPlay = (fx: PatternFx): PatternFx => (fx === "ghostchongsan" && !ghostFxReady() ? "chongsan" : fx);
+/** 測試用：清掉鬼衝三圖的載入狀態 */
+export const __resetGhostFx = () => { fxDecoded.clear(); fxLoading.clear(); };
+
 let preloaded: Promise<void> | null = null;
 /** 先把特效圖和牌背載好（理牌畫面一打開就呼叫）：第一次播的時候圖才不會還沒下載完、整段看不到。只載這台裝置那一套（手機 .m／桌機 .d） */
 export function preloadRevealFx(): Promise<void> {
@@ -159,19 +189,20 @@ function StartFx({ elapsed: elapsed0 }: { elapsed: number }) {
  *  中心＝那一家中墩中間那張牌，左右家往外移到最大瞬間也離看板 4px（fanLayout.fxCenter）。牌桌座標照 .th-table 的實際位置和倍數換成畫面座標 */
 function PatternFxView({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
+  const [fx] = useState(() => fxToPlay(step.fx)); // 鬼衝三圖沒載好就整段播一般衝三（掛上去那一刻決定）
   const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
   const at = useMount(() => {
     const s = stageScale(); // v8-A：特效尺寸跟著牌桌倍數放大
-    const w = fxWidth(pos, step.fx) * s;
+    const w = fxWidth(pos, fx) * s;
     const t = document.querySelector(".th-table")?.getBoundingClientRect();
     if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, w }; }
-    const [cx, cy] = fxCenter(pos, step.fx), k = t.width / 844;
+    const [cx, cy] = fxCenter(pos, fx), k = t.width / 844;
     return { x: t.left + cx * k, y: t.top + cy * k, w };
   });
   if (!at) return null;
   return (
-    <div className="th-fx-at th-fx-pat-at" style={{ left: at.x, top: at.y }} data-th-fx={step.fx} data-th-fx-seat={step.seat} data-th-fx-pos={pos}>
-      <Pic name={step.fx} className="th-fx th-fx-pat" style={{ animationDelay: `${-elapsed}ms`, width: at.w }} />
+    <div className="th-fx-at th-fx-pat-at" style={{ left: at.x, top: at.y }} data-th-fx={fx} data-th-fx-want={step.fx} data-th-fx-seat={step.seat} data-th-fx-pos={pos}>
+      <Pic name={fx} className="th-fx th-fx-pat" style={{ animationDelay: `${-elapsed}ms`, width: at.w }} />
     </div>
   );
 }

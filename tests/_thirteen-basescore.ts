@@ -28,7 +28,7 @@ const { ThRoundResult } = await import("../components/thirteen/ThResult");
   const shell = (name: string) => renderToStaticMarkup(createElement(CreateRoomShell, { brand: null, sections: TH_SECTIONS, initialName: { name, fromLine: false }, busy: false, error: "", onCreate: () => {}, onBack: () => {} })).replace(/<!-- -->/g, "");
   const created = shell("老闆");
   const cardTitles = [...created.matchAll(/<h4>([^<]*)<\/h4>/g)].map((m) => m[1]);
-  ok(JSON.stringify(cardTitles) === JSON.stringify(["理牌時間", "局數", "底分"]) && /data-gl-opt="base:30"[\s\S]*data-gl-opt="base:200"[\s\S]*data-gl-custom-on="base"[^>]*>自訂</.test(created)
+  ok(JSON.stringify(cardTitles) === JSON.stringify(["理牌時間", "局數", "底分", "模式"]) && /data-gl-opt="base:30"[\s\S]*data-gl-opt="base:200"[\s\S]*data-gl-custom-on="base"[^>]*>自訂</.test(created)
     && /data-gl-opt="base:100"[^>]*aria-pressed="true"/.test(created) && !/4 人|65 張|～|基本分/.test(created),
     `L2 開房用共用外框：設定卡 ${cardTitles.join("／")}（照設計稿順序）、底分 30／50／100／200＋自訂、預設 100，卡片只有標題沒有副標`);
   const cases = ["10", "100000", "300", "9", "100001", "", " ", "12.5", "abc", "0", "1e3", "-50"].map((t) => [t, parseBaseScore(t)]);
@@ -43,7 +43,7 @@ const { ThRoundResult } = await import("../components/thirteen/ThResult");
   const onChange = /data-gl-custom=[\s\S]*?onChange=\{\(e\) => set\(\{ text: ([^}]*) \}\)\}/.exec(shellSrc)?.[1] ?? "";
   ok(onChange !== "" && !/replace/.test(onChange) && parseBaseScore("12.5") === null && parseBaseScore("1e3") === null,
     `L6 自訂底分輸入不偷刪字元（${onChange}）：打「12.5」照原樣留著 → 不合法、不能開房（之前會被刪成 125）`);
-  ok(/JSON\.stringify\(\{ hostId: playerId\(\), arrangeSec: toServerArrangeSec\(arrangeSec\), totalHands, baseScore \}\)/.test(page), "L5 開房時把底分用 baseScore 送給 /api/thirteen/create");
+  ok(/JSON\.stringify\(\{ hostId: playerId\(\), arrangeSec: toServerArrangeSec\(arrangeSec\), totalHands, baseScore(, \.\.\.\(mode === "ghost" \? \{ mode \} : \{\}\))? \}\)/.test(page), "L5 開房時把底分用 baseScore 送給 /api/thirteen/create");
 }
 
 // ---- W 等人畫面（老柯 API：讀最上層的 baseScore，舊房伺服器補 1）----

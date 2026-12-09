@@ -5,7 +5,8 @@ const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"}
 const L = await import("../components/thirteen/fanLayout");
 const T = await import("../components/thirteen/revealTimeline");
 const S = await import("../components/thirteen/sfx");
-const KINDS = Object.keys(L.FX_RATIO) as (keyof typeof L.FX_RATIO)[];
+// 鬼衝三（鬼牌模式 2026-12-10，v2 圖）另外在 _thirteen-ghost-ui 測
+const KINDS = (Object.keys(L.FX_RATIO) as (keyof typeof L.FX_RATIO)[]).filter((k) => k !== "ghostchongsan");
 const tsx = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
 ok(KINDS.length === 7 && KINDS.every((k) => new RegExp(`${k}: "v3"`).test(tsx) && ["m", "d"].every((z) => existsSync(`public/tiles/thirteen/fx/th-fx-${k}.v3.${z}.webp`))),
   "X1 7 種大字（衝三、鐵支、同花順、五龍、彩金衝三、彩金葫蘆、彩金鐵支）都用 v3 新圖，手機 .m、桌機 .d 都在；彩金三種不借用一般版");
