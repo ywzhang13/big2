@@ -129,6 +129,18 @@ ok([2, 5, 8].every((r) => cv("H", r) === r && cv("D", r) === r) && cv("H", 9) ==
 ok(PR.total === 280 && PR.par === 70 && PR.tongshaAt === 250 && PR.doubleAt === 130 && PR.handsPerRound === 4 && pr.includes(`${PR.doubleAt} 分加倍`),
   `R 常數照 score.ts／match.ts：總分 ${PR.total}、基準 ${PR.par}、通殺 ${PR.tongshaAt}、加倍 ${PR.doubleAt}、每輪 ${PR.handsPerRound} 局`);
 ok(pr.includes("data-grp-pr-points") && pr.includes("出牌、翻牌都算") && pr.includes("解散房間"), "R 和程式核對後改的兩處：紅五「出牌、翻牌都算」、解散寫「解散房間」");
+// R1（審伯 31acb38）：「一定重洗」照 forcedRedeal——紅 5 一對、黑 5 一對各自單獨就重洗（不是兩對同時）；三張同點只限 5、10、J、Q、K
+const { forcedRedeal } = await import("../lib/pickred/redeal");
+const sea = (...xs: [("C" | "S" | "H" | "D"), number][]) => xs.map(([su, r]) => makeCard(su, r));
+const forcedNote = /data-grp-row="一定重洗"[\s\S]*?<\/div>/.exec(pr)?.[0] ?? "";
+ok(forcedRedeal(sea(["H", 5], ["D", 5], ["S", 2], ["C", 9])) === "seaRedFives" && forcedNote.includes("紅心 5 和方塊 5 都在") && !forcedNote.includes("同時有兩張紅 5、兩張黑 5"),
+  "R1-a 海底只有紅 5 一對（沒有黑 5 對）就一定重洗，說明寫成單獨一種條件");
+ok(forcedRedeal(sea(["S", 5], ["C", 5], ["H", 2], ["D", 9])) === "seaBlackFives" && forcedNote.includes("黑桃 5 和梅花 5 都在"),
+  "R1-b 海底只有黑 5 一對（沒有紅 5 對）就一定重洗，說明寫成單獨一種條件");
+const tripleHit = [5, 10, 11, 12, 13].every((r) => forcedRedeal(sea(["S", r], ["C", r], ["H", r], ["D", 2])) === "seaTriple");
+const tripleMiss = [2, 3, 4, 6, 7, 8, 9, 14].every((r) => forcedRedeal(sea(["S", r], ["C", r], ["H", r], ["D", 10])) === null);
+ok(tripleHit && tripleMiss && forcedNote.includes("5、10、J、Q、K 有三張以上") && forcedNote.includes("其他點數三張不算"),
+  "R1-c 三張同點只限 5、10、J、Q、K（2～4、6～9、A 三張不重洗），說明有寫範圍");
 ok(!pr.includes("⚠️") && pr.includes('class="grp-card bg"') && pr.includes("data-grp-close"), "R 外觀和十三支同一套：底圖、關閉鈕、沒有 ⚠️");
 
 // ── U 外觀改版 ──
