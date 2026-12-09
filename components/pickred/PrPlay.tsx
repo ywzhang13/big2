@@ -32,7 +32,7 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const desk = usePrDesk({ fast: initial.fast, dealer: () => handRef.current!.dealer });
   const {
     stage, ms, frame, ui, setUi, uiRef, pops, setPops, ts, setTs, finaleStop, pileFx, setPileFx,
-    dispRef, viewerRef, tokRef, tsShownRef, red5Ref, holdRef, keyRef, startFx, nextTok, finale, sleep, put, runEvents,
+    dispRef, viewerRef, tokRef, tsShownRef, holdRef, keyRef, startFx, nextTok, finale, sleep, put, runEvents,
   } = desk;
 
   const [mode, setModeState] = useState<ViewMode>(initial.mode);
@@ -68,7 +68,6 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
     handRef.current = hand;
     cutIndexRef.current = cutIndex;
     tsShownRef.current = false;
-    red5Ref.current.clear();
     setTs(null);
     setPops({});
     viewerRef.current = pickViewer(hand);

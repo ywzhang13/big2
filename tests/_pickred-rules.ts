@@ -12,7 +12,7 @@
 //   R10 整場：1～4 輪剛好 4／8／12／16 局、每輪四家各當莊一次、整場總和 0；建房設定驗證（底分 1～100、130 預設關）
 //   R11 沒有計時器、沒有代打：等某人時，別人的任何動作都被擋、狀態不會自己往前走
 import * as pr from "../lib/pickred";
-import { answerRedeal, buildDeck, canPair, choose, createMatch, cut, cutDeck, forcedRedeal, parseCard, parseCards, play, points, recordHand, redealReasons, settleHand, startHand, validateSettings, viewFor, type Card, type HandState, type Seat } from "../lib/pickred";
+import { answerRedeal, buildDeck, canPair, choose, createMatch, cut, cutDeck, forcedRedeal, isRedFivePair, parseCard, parseCards, play, points, recordHand, redealReasons, settleHand, startHand, validateSettings, viewFor, type Card, type HandState, type Seat } from "../lib/pickred";
 import { layout, playOut, seeded, stackedHand } from "./support/pickred-sim";
 
 const results: string[] = [];
@@ -165,6 +165,11 @@ function newHandFor(dealer: Seat, seed: number) {
   eq(S([0, 80, 100, 100], 2, o(5)).final, [950, -450, -50, -450], "R6 零分＋別家雙紅五：(+210-20, -70-20, -70+60, -70-20) × 5");
   eq(S([250, 10, 10, 10], 0, o(1)).final, [270, -90, -90, -90], "R6 通殺＋同一家雙紅五：主結算＋獨立追加 60／-20");
   eq(S([150, 60, 40, 30], 1, o(1, true)).final, [140, 40, -80, -100], "R6 加倍＋雙紅五：雙紅五的 60／-20 不跟著加倍");
+  // 老闆決策 76：拚零分只看自己吃到的牌分是 0，雙紅五追加把結果扣到 0 不算
+  const zr = S([90, 70, 60, 60], 1);
+  eq([zr.kind, zr.final[0], zr.items.some((it) => it.key === "zero" || it.key === "doubleZero")], ["normal", 0, false], "R6 牌分 90、付雙紅五 20 後結果剛好 0 → 不算拚零分，走一般結算");
+  const zt = S([0, 90, 90, 100], 1);
+  eq([zt.kind, zt.items[0], zt.final], ["zero", { key: "zero", seat: 0 }, [190, -10, -90, -90]], "R6 牌分真的 0 → 拚零分（再另外付雙紅五 20）");
   eq(S([120, 80, 50, 30], null, o(1)).items, [], "R6 沒觸發任何特殊規則 → items 是空的（結算畫面不列）");
   eq(S([150, 60, 40, 30], 3, o(1, true)).items, [{ key: "double130" }, { key: "redFive", seat: 3 }], "R6 items 只列有觸發的：130 加倍、雙紅五");
   let sumBad = 0;
@@ -195,6 +200,12 @@ function newHandFor(dealer: Seat, seed: number) {
   const a4 = must(play(a3, 0, { cardId: "S2" })).state;
   const a5 = must(play(a4, 1, { cardId: "D5" })).state;
   eq([a5.redFive, a5.captured[1].filter((c) => c.rank === 5 && (c.suit === "H" || c.suit === "D")).length], [null, 2], "R7 同一家分兩次拿到 ♥5、♦5 → 不算雙紅五");
+  // 老闆決策 75：♥5 出牌吃 ♠5，同一手翻出 ♦5 吃 ♣5 → 四張 5 都在同一家，但紅五沒互吃 → 不算
+  const s4 = layout({ dealer: 0, hands: ["S2 S3", "H5 HK", "C3 C4", "S4 S6"], sea: "S5 C5 C8", pile: "D5 S8 C9" });
+  const b = must(play(s4, 1, { cardId: "H5", targetId: "S5" })).state;
+  eq([b.redFive, b.captured[1].filter((c) => c.rank === 5).length], [null, 4], "R7 ♥5 吃黑 5、翻出 ♦5 另吃黑 5，四張 5 都在同一家 → 不算雙紅五");
+  const [h5, d5, s5] = parseCards("H5 D5 S5");
+  eq([isRedFivePair(h5, d5), isRedFivePair(d5, h5), isRedFivePair(h5, s5), isRedFivePair(s5, d5)], [true, true, false, false], "R7 isRedFivePair：只有 ♥5、♦5 互吃才是（前端演出也用這個判斷）");
 }
 
 // ---------- R8 重洗條件 ----------

@@ -75,7 +75,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
 
   const dealerRef = useRef<Seat>(view?.hand?.dealer ?? 0);
   const desk = usePrDesk({ fast, dealer: () => dealerRef.current });
-  const { stage, frame, ui, setUi, pops, setPops, ts, setTs, pileFx, setPileFx, dispRef, viewerRef, tokRef, tsShownRef, red5Ref, keyRef, nextTok, finale, sleep, put, runEvents, ms, finaleStop } = desk;
+  const { stage, frame, ui, setUi, pops, setPops, ts, setTs, pileFx, setPileFx, dispRef, viewerRef, tokRef, tsShownRef, keyRef, nextTok, finale, sleep, put, runEvents, ms, finaleStop } = desk;
   useLayoutEffect(() => { viewerRef.current = me; }, [me, viewerRef]);
 
   const viewRef = useRef(view);
@@ -148,7 +148,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       if (type === "hand_start") {
         tok = nextTok();
         setRes(null); setNextSent(null); setNextErr("");
-        tsShownRef.current = false; red5Ref.current.clear(); setTs(null); setPops({});
+        tsShownRef.current = false; setTs(null); setPops({});
         setUi({ ...UI0 });
         dealerRef.current = payload.dealer as Seat;
         capturedRef.current = [[], [], [], []];
@@ -187,7 +187,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       setUi({ note: null });
       setRes({ r, captured: capturedRef.current.map((c) => [...c]), totals: recorded ? t.map((n, s) => n - r.final[s]) : t, handNo });
     }
-  }, [me, nextTok, put, setUi, setPileFx, setPops, setTs, sleep, ms, runEvents, finale, keyRef, red5Ref, tsShownRef, tokRef, join.roomId]);
+  }, [me, nextTok, put, setUi, setPileFx, setPops, setTs, sleep, ms, runEvents, finale, keyRef, tsShownRef, tokRef, join.roomId]);
 
   const pump = useCallback(async () => {
     if (running.current) return;

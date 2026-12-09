@@ -59,5 +59,8 @@ export function points(c: Card): number {
 
 export const sumPoints = (cards: readonly Card[]): number => cards.reduce((n, c) => n + points(c), 0);
 
+/** 雙紅五（老闆決策 75）：同一次吃牌裡 ♥5、♦5 互吃才算；同一家分兩次拿到兩張紅 5 不算 */
+export const isRedFivePair = (a: Card, b: Card): boolean => (a.id === "H5" && b.id === "D5") || (a.id === "D5" && b.id === "H5");
+
 /** 海底裡能被 card 配對吃掉的牌 */
 export const matchesIn = (card: Card, sea: readonly Card[]): Card[] => sea.filter((s) => canPair(card, s));

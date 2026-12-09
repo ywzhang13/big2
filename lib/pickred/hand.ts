@@ -7,7 +7,7 @@
 // events 的 to 是 "all"（公開頻道）或某個座位（只送那個人的私人頻道）。
 // 機密：deck（切牌前整副）、pile（公共牌堆）、cutCard、別人的手牌只在 state 裡；給玩家的資料一律經過 view.ts 的 viewFor。
 
-import { canPair, matchesIn, shuffledDeck, sumPoints, type Card } from "./cards";
+import { canPair, isRedFivePair, matchesIn, shuffledDeck, sumPoints, type Card } from "./cards";
 import { forcedRedeal, redealReasons, type ForcedReason, type RedealReason } from "./redeal";
 import { SEATS, settleHand, type HandResult, type Seat } from "./score";
 
@@ -171,8 +171,7 @@ function resolve(s: HandState, seat: Seat, card: Card, target: Card | null) {
   s.sea = s.sea.filter((c) => c.id !== target.id);
   s.captured[seat].push(card, target);
   s.lastCapture = { seat, cardId: card.id };
-  const ids = [card.id, target.id];
-  if (ids.includes("H5") && ids.includes("D5")) s.redFive = seat; // 雙紅五只看這一次配對
+  if (isRedFivePair(card, target)) s.redFive = seat; // 雙紅五只看這一次配對
 }
 
 /** 決定 card 要吃哪一張：targetId 有給就要是合法選項；沒給時只有一張可吃就自動吃，兩張以上回 "choose" */

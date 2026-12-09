@@ -274,6 +274,12 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
 }
 
 console.log(results.join("\n"));
+// ---------- 雙紅五演出只看這一手互吃（老闆決策 75） ----------
+{
+  const desk = readFileSync("components/pickred/desk.tsx", "utf8");
+  check(/const red5 = isRedFivePair\(c, t\);/.test(desk) && !/red5Ref/.test(desk), "U15 雙紅五演出＝這一手 ♥5、♦5 互吃（isRedFivePair），不再記『同一家拿到兩張紅 5』");
+}
+
 const fails = results.filter((r) => r.startsWith("❌")).length;
 console.log(`\n${results.length - fails} 通過，${fails} 失敗`);
 if (fails) process.exit(1);

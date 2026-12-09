@@ -3,7 +3,7 @@
 //   畫面狀態（disp）、事件動畫（切牌、發牌、重洗、出牌、翻牌、吃牌、收牌）、音效、吃 A／雙紅五特效、通殺／拚零分演出。
 //   誰要動手、什麼時候結算由各自的頁面決定；這裡只負責「照事件把畫面一步一步演出來」。
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { points, type Card, type HandResult, type PrEvent, type RedealReason, type Seat } from "@/lib/pickred";
+import { isRedFivePair, points, type Card, type HandResult, type PrEvent, type RedealReason, type Seat } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import { makeCard } from "@/lib/thirteen";
 import type { Card as ThCard } from "@/lib/thirteen";
@@ -94,8 +94,6 @@ export function usePrDesk(opts: { fast: boolean; dealer: () => Seat }) {
   const viewerRef = useRef<Seat>(0);
   const tokRef = useRef(0);
   const tsShownRef = useRef(false);
-  /** 紅心 5、方塊 5 各被誰吃走（雙紅五＝同一家吃進第二張紅 5 的那一手，fx README §4）；每局清掉 */
-  const red5Ref = useRef(new Map<string, Seat>());
   const lateFxRef = useRef(false);
   const ateRef = useRef<Seat | null>(null); // 這一回合出牌吃到的那家（翻牌又吃到就說「再吃」）
   const holdRef = useRef<(() => void) | null>(null);
@@ -281,9 +279,8 @@ export function usePrDesk(opts: { fast: boolean; dealer: () => Seat }) {
     //    出牌 0.44（原本 0.22 的兩倍）；翻牌／選完從牌堆飛過去 0.44
     d.sea = seaTake(d.sea, t.id);
     d.floats = { ...d.floats, [t.id]: { card: t, at: tp, z: 31, flash: true }, [c.id]: { card: c, at: onTop(12, 12), z: 32, flash: true } };
-    // 雙紅五＝同一家吃進第二張紅 5 的那一手（不一定是紅心 5 配方塊 5）
-    for (const x of [c, t]) if (x.id === "H5" || x.id === "D5") red5Ref.current.set(x.id, e.seat);
-    const red5 = [c.id, t.id].some((id) => id === "H5" || id === "D5") && red5Ref.current.get("H5") === e.seat && red5Ref.current.get("D5") === e.seat;
+    // 雙紅五＝這一手 ♥5、♦5 互吃（出牌或翻牌都算）；同一家分兩次拿到兩張紅 5 不演（老闆決策 75）
+    const red5 = isRedFivePair(c, t);
     // 疊上去那一刻：「吃」／「再吃」＋金幣，吃 A、雙紅五只播配音（決策 41、48、55、60）＋特效；牌在飛的時候不出聲
     //   「再吃」＝同一家這一回合出牌已經吃到，翻開的牌又吃到
     const fly = e.type === "play" ? TIMING.play : TIMING.flipFly;
@@ -317,7 +314,7 @@ export function usePrDesk(opts: { fast: boolean; dealer: () => Seat }) {
 
   return {
     stage, ms, frame, ui, setUi, uiRef, pops, setPops, ts, setTs, fx, fxSkip, finaleStop, pileFx, setPileFx,
-    dispRef, viewerRef, tokRef, tsShownRef, red5Ref, lateFxRef, ateRef, holdRef, keyRef,
+    dispRef, viewerRef, tokRef, tsShownRef, lateFxRef, ateRef, holdRef, keyRef,
     alive, startFx, nextTok, finale, sleep, show, put, runEvents,
   };
 }
