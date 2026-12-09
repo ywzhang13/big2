@@ -16,6 +16,7 @@ import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 import { refreshMyCards } from "@/components/roomCard/useMyCards";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
+import { useBgm } from "@/lib/bgm";
 import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
 import PrLobby, { PrBrand, type PrCreate } from "@/components/pickred/PrLobby";
 import PrWaiting from "@/components/pickred/PrWaiting";
@@ -68,6 +69,9 @@ function PickredScreens() {
   const sinkRef = useRef<((b: PrBatch) => void) | null>(null);
   const onBatch = useCallback((b: PrBatch) => sinkRef.current?.(b), []);
   const room = usePickredRoom(join, onBatch);
+  // 背景音樂（lib/bgm.ts，老闆決策 77）：牌桌那層（PrRoom）掛著時交給它，其他畫面（登入、大廳、開房、等人）播大廳 A；從總大廳點進來 A 接著播
+  const inTable = auth.status === "in" && !!auth.user && !!join && ((!!room.view && room.view.status !== "waiting") || !!room.closed);
+  useBgm(inTable ? null : "lobby");
   const loggedIn = auth.status === "in" && !!auth.user;
   const prefsUserId = auth.status === "in" ? auth.user?.id ?? null : null;
   const prefsGuest = !!auth.user?.isGuest;

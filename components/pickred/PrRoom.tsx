@@ -14,6 +14,7 @@ import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
 import { GEO } from "./layout";
 import { play, preloadSfx } from "./sfx";
+import { useBgm } from "@/lib/bgm";
 import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
 import { ABORT, DeskOverlays, preloadFaces, UI0, usePrDesk } from "./desk";
 import PrLeaveVote from "./PrLeaveVote";
@@ -301,6 +302,8 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const handNo = res?.handNo ?? view?.hand?.handNo ?? 1;
   const totalHands = view?.match?.totalHands ?? metaRef.current.totalHands;
   const last = handNo >= totalHands;
+  // 背景音樂（lib/bgm.ts，老闆決策 77：和麻將、十三支同一套）：牌局 B，最後一局 C，整場結算（含解散）D 播一次
+  useBgm(finalOn ? "end" : last ? "final" : "game");
   const onNext = async () => {
     if (last) { setFinalOn(true); return; }
     if (nextSent === handNo) return;
