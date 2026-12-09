@@ -137,9 +137,13 @@
 .pr-fvt-glow { left: -150px; top: 0; width: 300px; height: auto; mix-blend-mode: screen; opacity: 0; animation: pr-fvt-glow 750ms linear both; }
 .pr-fvt-swirl { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; box-sizing: border-box; border: 3px solid #fff; border-right-color: transparent; border-radius: 50%; animation: pr-fvt-swirl 700ms linear both; }
 .pr-fvt-coin, .pr-fv-suck { position: absolute; left: 0; top: 0; z-index: 80; opacity: 0; animation: pr-fv-suck 380ms cubic-bezier(.55,0,.9,.5) both; }
-.pr-fvt-coin img, .pr-fv-suck img { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; --lift: -40px; --s1: .67; animation: pr-fv-arc 380ms both; }
+.pr-fvt-coin img, .pr-fv-suck img { position: absolute; width: 26px; height: auto; margin: -13px 0 0 -13px; --lift: -40px; --s1: .67; animation: pr-fv-arc 380ms both; }
 .pr-fv-suck { animation-duration: 420ms; }
-.pr-fv-suck img { width: 22px; height: 22px; margin: -11px 0 0 -11px; --lift: -34px; --s1: .55; animation-duration: 420ms; }
+.pr-fv-suck img { --lift: -34px; --s1: 1; animation-duration: 420ms; } /* 吸進碗：古錢 26px、不縮（fx-v2/README §3） */
+@media (min-width: 1100px) { .pr-fv-suck img { width: 39px; margin: -19.5px 0 0 -19.5px; } }
+/* 古錢、元寶（決策 78，fx-v2/README §3）：最小 26px；古錢原圖偏暗，顯示時提亮＋陰影（圖檔沒改色）；元寶只加陰影 */
+.pr-coin { filter: brightness(1.35) saturate(1.3) drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.pr-ingot { filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
 @keyframes pr-fvt-glow { 0% { opacity: 0; transform: translateY(-50%) scale(.25); filter: brightness(1.3); } 6% { opacity: 1; } 80% { opacity: 1; transform: translateY(-50%) scale(.7); filter: brightness(1.7); } 100% { opacity: 0; transform: translateY(-50%) scale(.75); filter: brightness(1.7); } }
 @keyframes pr-fvt-swirl { 0% { opacity: 1; transform: rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: rotate(720deg); } }
 @keyframes pr-fv-suck { 0% { opacity: 0; transform: translate(var(--x0), var(--y0)); } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x1), var(--y1)); } }
