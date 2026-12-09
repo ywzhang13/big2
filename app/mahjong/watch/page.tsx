@@ -5,6 +5,7 @@
 //   → 觀戰（頂部「觀戰中・○○視角」、右側視角抽屜切換、離開觀戰）→ 被收回：先清掉手牌再顯示提示
 // 觀戰中牌桌用一般牌桌元件畫，但所有操作都不接（不出牌、不吃碰槓胡、不眼牌）。
 // 聊天、語音、互動（2026-11-13）：看得到、聽得到（名牌旁泡泡、互動動畫、聊天室），不能說、不能丟，聊天室寫「觀戰中，僅能觀看」。
+import MjFixedRatio from "@/components/mahjong/MjFixedRatio";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Tile } from "@/lib/mahjong/tiles";
 import type { MjHandReveal } from "@/hooks/useMahjong";
@@ -161,7 +162,7 @@ export function buildMidDrawView(oldView: SpectateView, tile: Tile): SpectateVie
   return { ...oldView, myHand: [...oldView.myHand, tile], drawnTileId: tile.id };
 }
 
-export default function MahjongWatchPage() {
+function MahjongWatchPageInner() {
   const auth = useMjAuth();
   const mobile = useMobileLandscape();
   // 手機橫拿：和打牌頁一樣標動態島在哪邊，沒有動態島那一側只留 10px（右側填滿，老闆 2026-11-29；觀戰漏套 2026-12-09）
@@ -642,4 +643,9 @@ export default function MahjongWatchPage() {
       } : null}
     />
   );
+}
+
+// 電腦版固定比例（決策 80）：電腦上整頁用手機橫拿版面再整塊放大；手機、平板照舊
+export default function MahjongWatchPage() {
+  return <MjFixedRatio><MahjongWatchPageInner /></MjFixedRatio>;
 }

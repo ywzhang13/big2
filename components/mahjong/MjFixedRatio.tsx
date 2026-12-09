@@ -1,0 +1,171 @@
+"use client";
+// 麻將電腦版固定比例（老闆決策 80）：電腦上把整頁當成手機橫拿的「虛擬視窗」排，再整塊放大；手機、平板完全不動
+//   規則（算法在 lib/mahjong/fixedRatio.ts）：倍率＝視窗高÷424、寬跟著視窗延伸；比 16:9 窄時寬 754、高最多 500，再多上下補背景
+//   做法（同一份程式，不用 iframe）：
+//     1. <html> zoom＝倍率；<body> 變成虛擬視窗大小的框（transform 讓 position: fixed 的東西都以它為準，彈窗、特效也在裡面）
+//     2. 樣式表：跟視窗大小有關的 media query 改用虛擬視窗判斷（例：max-height: 500px 成立→手機橫拿版面）；vw／vh 改讀虛擬視窗的變數
+//     3. 量測：getBoundingClientRect、滑鼠座標、innerWidth／innerHeight、matchMedia、elementFromPoint、devicePixelRatio 換成虛擬視窗的座標，
+//        特效、聊天、選單照手機的算法定位就會對；canvas 用 倍率×原 dpr 畫，放大後不糊
+//   Ctrl＋滾輪：視窗的 CSS 寬高跟著變，倍率重算，兩個抵銷，螢幕上大小不變
+//   離開麻將頁（卸載）全部還原；?fr=off 可以關掉（對照現況用）
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { evalMedia, frStage, rewriteViewportUnits, type FrStage } from "@/lib/mahjong/fixedRatio";
+
+const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const LETTERBOX = "#06140c";
+
+/** 電腦＝主要指標是滑鼠或觸控板、而且完全沒有觸控（iPad 接觸控板、觸控筆電都照舊） */
+export function frWanted(win: Window = window): boolean {
+  if (new URLSearchParams(win.location.search).get("fr") === "off") return false;
+  return win.matchMedia("(hover: hover) and (pointer: fine)").matches && !win.matchMedia("(any-pointer: coarse)").matches && !(win.navigator.maxTouchPoints > 0);
+}
+
+export default function MjFixedRatio({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useIsoLayout(() => {
+    const off = frWanted() ? activateFixedRatio() : null;
+    setReady(true);
+    return () => off?.();
+  }, []);
+  // 先套好再畫子元件：子元件第一次 render 就讀到虛擬視窗（手機橫拿版面），不會先畫一次電腦版再跳
+  return ready ? <>{children}</> : null;
+}
+
+type Getter = { obj: object; key: string; desc: PropertyDescriptor | undefined };
+
+/** 套用固定比例，回傳還原函式 */
+export function activateFixedRatio(): () => void {
+  const html = document.documentElement, body = document.body;
+  const origHtml = html.getAttribute("style"), origBody = body.getAttribute("style");
+  const origMM = window.matchMedia, realMM = origMM.bind(window);
+  let st: FrStage = { s: 1, w: 0, h: 0, oy: 0 };
+  const saved: Getter[] = [];
+  // 量測都在原本的 getter 上換算，記下來還原
+  const patch = (obj: object, key: string, make: (orig: PropertyDescriptor) => PropertyDescriptor) => {
+    let o: object | null = obj, desc: PropertyDescriptor | undefined;
+    while (o && !(desc = Object.getOwnPropertyDescriptor(o, key))) o = Object.getPrototypeOf(o);
+    if (!desc) return;
+    saved.push({ obj, key, desc: Object.getOwnPropertyDescriptor(obj, key) });
+    Object.defineProperty(obj, key, { ...make(desc), configurable: true });
+  };
+  const getter = (fn: (this: unknown, orig: () => number) => number) => (d: PropertyDescriptor): PropertyDescriptor =>
+    ({ get(this: unknown) { return fn.call(this, () => (d.get ? d.get.call(this) : d.value)); }, enumerable: d.enumerable });
+
+  const X = (v: number) => v / st.s, Y = (v: number) => v / st.s - st.oy;
+  const origRect = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    const r = origRect.call(this);
+    return new DOMRect(X(r.x), Y(r.y), r.width / st.s, r.height / st.s);
+  };
+  for (const k of ["clientX", "pageX", "x"]) patch(MouseEvent.prototype, k, getter(function (o) { return X(o()); }));
+  for (const k of ["clientY", "pageY", "y"]) patch(MouseEvent.prototype, k, getter(function (o) { return Y(o()); }));
+  if (typeof Touch !== "undefined") {
+    for (const k of ["clientX", "pageX"]) patch(Touch.prototype, k, getter(function (o) { return X(o()); }));
+    for (const k of ["clientY", "pageY"]) patch(Touch.prototype, k, getter(function (o) { return Y(o()); }));
+  }
+  patch(window, "innerWidth", getter(() => st.w));
+  patch(window, "innerHeight", getter(() => st.h));
+  patch(window, "devicePixelRatio", getter((o) => o() * st.s));
+  if (window.visualViewport && typeof VisualViewport !== "undefined") {
+    patch(VisualViewport.prototype, "width", getter(() => st.w));
+    patch(VisualViewport.prototype, "height", getter(() => st.h));
+    for (const k of ["offsetLeft", "offsetTop", "pageLeft", "pageTop"]) patch(VisualViewport.prototype, k, getter(() => 0));
+  }
+  const origEFP = document.elementFromPoint, origEsFP = document.elementsFromPoint;
+  document.elementFromPoint = (x: number, y: number) => origEFP.call(document, x * st.s, (y + st.oy) * st.s);
+  document.elementsFromPoint = (x: number, y: number) => origEsFP.call(document, x * st.s, (y + st.oy) * st.s);
+  const realLeaf = (q: string) => realMM(q).matches;
+  window.matchMedia = (q: string) => {
+    const v = evalMedia(q, st.w, st.h, realLeaf);
+    return v === null ? realMM(q) : realMM(v ? "all" : "not all");
+  };
+
+  // 樣式表：media query 記下原文、照虛擬視窗改成 all／not all；vw／vh 改讀變數（改寫是一次性的，沒設變數時等於原值）
+  const media = new Map<CSSMediaRule, string>();
+  const seen = new WeakSet<CSSRule>();
+  const walk = (rules: CSSRuleList) => {
+    for (const r of Array.from(rules)) {
+      if (r instanceof CSSMediaRule && !media.has(r)) {
+        const text = r.media.mediaText;
+        if (evalMedia(text, 1, 1, () => true) !== null) media.set(r, text);
+      }
+      if (!seen.has(r)) {
+        seen.add(r);
+        const style = (r as CSSStyleRule).style as CSSStyleDeclaration | undefined;
+        if (style) {
+          const fix: [string, string, string][] = [];
+          for (let i = 0; i < style.length; i++) {
+            const name = style[i], nv = rewriteViewportUnits(style.getPropertyValue(name));
+            if (nv) fix.push([name, nv, style.getPropertyPriority(name)]);
+          }
+          for (const [n, v, pr] of fix) style.setProperty(n, v, pr);
+        }
+      }
+      const kids = (r as CSSGroupingRule).cssRules;
+      if (kids) walk(kids);
+    }
+  };
+  const scan = () => {
+    for (const sh of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try { rules = sh.cssRules; } catch { continue; } // 跨網域的樣式表讀不到，略過
+      walk(rules);
+    }
+  };
+  const applyMedia = () => {
+    for (const [r, text] of media) {
+      const v = evalMedia(text, st.w, st.h, realLeaf);
+      const want = v ? "all" : "not all";
+      if (r.media.mediaText !== want) r.media.mediaText = want;
+    }
+  };
+
+  const layout = () => {
+    html.style.zoom = "1"; // 先量原本的視窗大小
+    const vw = html.clientWidth, vh = html.clientHeight;
+    st = frStage(vw, vh);
+    html.style.zoom = String(st.s);
+    html.style.setProperty("--mj-fr-vw", `${st.w / 100}px`);
+    html.style.setProperty("--mj-fr-vh", `${st.h / 100}px`);
+    html.style.setProperty("--mj-fr-vmin", `${Math.min(st.w, st.h) / 100}px`);
+    html.style.setProperty("--mj-fr-vmax", `${Math.max(st.w, st.h) / 100}px`);
+    html.dataset.mjFr = `${st.s.toFixed(4)}`;
+    Object.assign(body.style, {
+      position: "fixed", left: "0px", top: `${st.oy}px`, width: `${st.w}px`, height: `${st.h}px`,
+      margin: "0", overflow: "hidden", transform: "translateZ(0)",
+    });
+    applyMedia();
+  };
+  Object.assign(html.style, { overflow: "hidden", background: LETTERBOX });
+  scan();
+  layout();
+
+  // 之後才載入的樣式表（換頁、動態載入的元件）也要改
+  let queued = false;
+  const rescan = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; scan(); applyMedia(); }); };
+  const mo = new MutationObserver((recs) => {
+    for (const rec of recs) for (const n of Array.from(rec.addedNodes)) {
+      if (n instanceof HTMLLinkElement) n.addEventListener("load", rescan, { once: true });
+      if (n instanceof HTMLLinkElement || n instanceof HTMLStyleElement) rescan();
+    }
+  });
+  mo.observe(document.head, { childList: true, subtree: true });
+  const onResize = () => layout();
+  window.addEventListener("resize", onResize, true); // 先於頁面自己的 resize 處理：它們讀到的已經是新的虛擬視窗
+
+  return () => {
+    mo.disconnect();
+    window.removeEventListener("resize", onResize, true);
+    for (const [r, text] of media) r.media.mediaText = text;
+    Element.prototype.getBoundingClientRect = origRect;
+    document.elementFromPoint = origEFP; document.elementsFromPoint = origEsFP;
+    window.matchMedia = origMM;
+    for (const g of saved.reverse()) {
+      if (g.desc) Object.defineProperty(g.obj, g.key, g.desc);
+      else delete (g.obj as Record<string, unknown>)[g.key];
+    }
+    if (origHtml === null) html.removeAttribute("style"); else html.setAttribute("style", origHtml);
+    if (origBody === null) body.removeAttribute("style"); else body.setAttribute("style", origBody);
+    delete html.dataset.mjFr;
+  };
+}

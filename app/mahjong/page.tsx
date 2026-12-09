@@ -1,5 +1,6 @@
 "use client";
 
+import MjFixedRatio from "@/components/mahjong/MjFixedRatio";
 import MjLeaveVoteStatus from "@/components/mahjong/MjLeaveVoteStatus";
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import { useMahjong, getMjId, type MjJoinInfo, type MjConfirmInfo } from "@/hooks/useMahjong";
@@ -108,7 +109,7 @@ function Brand() {
   );
 }
 
-export default function MahjongPage() {
+function MahjongPageInner() {
   const auth = useMjAuth();
   // 大廳背景圖和招牌字一開頁就抓（伺服器產生的 HTML 就帶 <link rel="preload">），不用等程式下載、執行完才由 <img> 去要（阿妍〈預先載入素材〉卡 A）
   preload(LOBBY_BG.mahjong.src, { as: "image", fetchPriority: "high" });
@@ -1129,4 +1130,9 @@ function MjStartConfirm({ players, myId, isHost, info, onAgree, onCancel, onTime
       )}
     </>
   );
+}
+
+// 電腦版固定比例（決策 80）：電腦上整頁用手機橫拿版面再整塊放大；手機、平板照舊
+export default function MahjongPage() {
+  return <MjFixedRatio><MahjongPageInner /></MjFixedRatio>;
 }
