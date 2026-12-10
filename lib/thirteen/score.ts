@@ -45,6 +45,8 @@ export const SCORING = {
     back: { [GHOST_CAT.GHOST_FIVE]: 2, [CAT.LUCKY_THREE]: 0, [CAT.LUCKY_FULL_HOUSE]: 0, [CAT.SPADE_STRAIGHT_FLUSH]: 1, [CAT.FOUR_KIND]: 1, [CAT.STRAIGHT_FLUSH]: 2,
       [CAT.LUCKY_FOUR]: 4, [CAT.FIVE_KIND]: 5 },
   } as Record<Row, Partial<Record<number, number>>>,
+  /** 鬼牌房（settings.mode="ghost"）尾墩同花順：黑桃、非黑桃、有沒有用鬼牌都一樣，每贏一家收 1（老闆 2026-12-10 決策 112）；中墩照 BONUS_V5 */
+  GHOST_BACK_STRAIGHT_FLUSH: 1,
   /** v5 彩金分：一道擺了 LUCKY_ROW_MIN 張以上彩金點數，不管那道輸贏，另外三家各付 LUCKY_POINT（老闆 2026-11-20） */
   LUCKY_ROW_MIN: 3,
   LUCKY_POINT: 1,
@@ -69,9 +71,11 @@ const isV4 = (rule: ScoreRule | HandRule) => typeof rule === "object" || rule ==
 export const handRuleOf = (rule: ScoreRule, lucky: number | null = null): HandRule => (isV4Family(rule) ? { lucky } : "legacy");
 /**
  * 贏家那一道的特殊牌型數字（0＝一般牌型）。rule 給計分規則：v5 用 BONUS_V5、v4 用 BONUS_V4、v1／jia 用舊表；
- * 給牌型判斷規則（{ lucky }，推薦排法、亮牌長度用）照 BONUS_V4——v4、v5 哪些牌型 > 0 完全一樣，只差數字大小
+ * 給牌型判斷規則（{ lucky }，推薦排法、亮牌長度用）照 BONUS_V4——v4、v5 哪些牌型 > 0 完全一樣，只差數字大小。
+ * ghost＝鬼牌房：尾墩同花順（含黑桃）一律 SCORING.GHOST_BACK_STRAIGHT_FLUSH，其他照表
  */
-export const bonusOf = (row: Row, v: HandValue, rule: ScoreRule | HandRule = "v4") =>
+export const bonusOf = (row: Row, v: HandValue, rule: ScoreRule | HandRule = "v4", ghost = false) =>
+  ghost && row === "back" && (v.cat === CAT.STRAIGHT_FLUSH || v.cat === CAT.SPADE_STRAIGHT_FLUSH) ? SCORING.GHOST_BACK_STRAIGHT_FLUSH :
   ((rule === "v5" ? SCORING.BONUS_V5 : isV4(rule) ? SCORING.BONUS_V4 : SCORING.BONUS)[row][v.cat] ?? 0);
 /** 贏下一道時，輸家這一道付贏家多少：bonus＝贏家那道特殊牌型的數字（0＝一般牌型） */
 export const rowPoints = (bonus: number, rule: ScoreRule): number => (isV4Family(rule) ? bonus : rule === "jia" ? (bonus > 0 ? bonus : 1) : 1 + bonus);
@@ -103,14 +107,14 @@ export interface RoundResult {
 
 type Values = Record<Row, HandValue>;
 
-function scorePair(a: number, b: number, va: Values, vb: Values, rule: ScoreRule): PairResult {
+function scorePair(a: number, b: number, va: Values, vb: Values, rule: ScoreRule, ghost: boolean): PairResult {
   const rows = {} as PairResult["rows"];
   let points = 0, aWins = 0, bWins = 0;
   for (const row of ROWS) {
     const c = compareValue(va[row], vb[row]);
     if (c === 0) { rows[row] = { winner: null, bonus: 0 }; continue; }
     const aWin = c > 0;
-    const bonus = bonusOf(row, aWin ? va[row] : vb[row], rule);
+    const bonus = bonusOf(row, aWin ? va[row] : vb[row], rule, ghost);
     rows[row] = { winner: aWin ? a : b, bonus };
     points += (aWin ? 1 : -1) * rowPoints(bonus, rule);
     if (aWin) aWins++; else bWins++;
@@ -121,8 +125,8 @@ function scorePair(a: number, b: number, va: Values, vb: Values, rule: ScoreRule
   return { a, b, rows, gunner, points };
 }
 
-/** 四家排好的牌 → 這局結算。每家的排法都要先通過倒水檢查（倒水的排法丟錯，不該走到這裡） */
-export function scoreRound(arrangements: Arrangement[], rule: ScoreRule = "v4", lucky: number | null = null): RoundResult {
+/** 四家排好的牌 → 這局結算。每家的排法都要先通過倒水檢查（倒水的排法丟錯，不該走到這裡）。ghost＝鬼牌房（尾墩同花順加分不同，見 bonusOf） */
+export function scoreRound(arrangements: Arrangement[], rule: ScoreRule = "v4", lucky: number | null = null, ghost = false): RoundResult {
   if (arrangements.length !== 4) throw new Error("十三支要 4 家");
   const values = arrangements.map((a, seat) => {
     const c = checkArrangement(a, handRuleOf(rule, lucky));
@@ -133,7 +137,7 @@ export function scoreRound(arrangements: Arrangement[], rule: ScoreRule = "v4", 
   const pairs: PairResult[] = [];
   const guns = [0, 0, 0, 0]; // 每家打槍了幾家
   for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
-    const p = scorePair(a, b, values[a], values[b], rule);
+    const p = scorePair(a, b, values[a], values[b], rule, ghost);
     pairs.push(p);
     totals[a] += p.points;
     totals[b] -= p.points;

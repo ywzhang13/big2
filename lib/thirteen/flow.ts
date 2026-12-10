@@ -268,7 +268,7 @@ export function scoredStat(st: HandStat, base: number): ScoredStat {
 export function revealIfReady(s: ThirteenGameState, now: number): boolean {
   if (s.phase !== "arranging" || s.players.some((p) => !p.arrangement)) return false;
   const rule = scoreRuleOf(s.settings);
-  const result = scoreRound(s.players.map((p) => p.arrangement!), rule, luckyCardOf(s)?.rank ?? null);
+  const result = scoreRound(s.players.map((p) => p.arrangement!), rule, luckyCardOf(s)?.rank ?? null, modeOf(s.settings) === "ghost");
   const scores = result.totals.map((x) => x * baseScoreOf(s.settings));
   s.hands.push({ handNo: s.handNo, result, stats: handStats(result, rule), scores });
   s.playerScores = s.playerScores.map((x, i) => x + scores[i]);

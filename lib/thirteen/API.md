@@ -406,7 +406,11 @@ targetHand: { seat: number; handNo: number; hand: Card[]; arrangement: { front: 
 | 頭墩 | 衝三（含用 1～2 張鬼） | 1 | 3 |
 | 中墩 | 鬼五龍 | 4 | 12 |
 | 尾墩 | 鬼五龍 | 2 | 6 |
-| 其他 | | 照 v5（中墩黑桃同花順 2、鐵支 2、非黑桃同花順 3、正五龍 10；尾墩 1、1、2、5） | |
+| 尾墩 | 同花順（黑桃、非黑桃、有沒有用鬼都一樣） | **1** | 3（決策 112，2026-12-10；彩金房尾墩仍是黑桃 1、非黑桃 2） |
+| 其他 | | 照 v5（中墩黑桃同花順 2、鐵支 2、非黑桃同花順 3、正五龍 10；尾墩鐵支 1、正五龍 5） | |
+
+- 程式：`SCORING.GHOST_BACK_STRAIGHT_FLUSH = 1`；`bonusOf(row, v, rule, ghost)`、`scoreRound(arr, rule, lucky, ghost)` 多一個 `ghost` 參數（預設 false），`flow.ts revealIfReady` 用 `modeOf(settings) === "ghost"` 帶進去。存下來的 `pairs[].rows.back.bonus` 和 `stats[].bonuses`（名稱照舊「尾墩同花順」「尾墩黑桃同花順」）已經是 1，結算畫面照讀就對（`_thirteen-ghost.ts` G13～G15）。
+- 理牌標籤（`arrangeState.ts rowLabel`）沒有帶 `ghost`，鬼牌房尾墩同花順目前會顯示 +2：要改成 `bonusOf(row, v, rule, view.mode === "ghost")`。系統代排、推薦排法仍用舊數字（尾墩同花順 2）挑排法，計分不受影響。
 
 結算明細 `stats[].bonuses[].name`（同名正負合併）：頭墩 **「鬼衝三」**、**「中墩鬼五龍」**、**「尾墩鬼五龍」**；其他名稱不變。
 例：頭墩鬼衝三贏三家 → 自己 `{ name: "鬼衝三", points: 15 }`、三家各 `{ name: "鬼衝三", points: -5 }`（再 × 底分見 `scored`）。四家總分合計一定是 0。

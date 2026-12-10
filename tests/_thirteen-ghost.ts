@@ -11,13 +11,17 @@
 //   G10 有機會就留鬼衝三：三張鬼＋中尾墩排得出順子以上，頭墩就是三張鬼
 //   G11 速度：17 選 13 含 3 張鬼（和 1、2 張鬼）的最慢手，單次 CPU 時間 < 1 秒（量 CPU 時間，平行跑測試也不受影響）
 //   G12 彩金房結果和改之前完全一樣：300 局固定種子的排牌、v5／舊規則計分、明細、亮牌長度，逐局雜湊等於 origin/main 74108e8（tests/fixtures/thirteen-lucky-golden-2026-12-10.json）
+//   G13 鬼牌房尾墩同花順一律 +1（決策 112）：非黑桃、黑桃、用 1 張鬼湊成的同花順，贏一家 +1、贏三家 +3；同一副牌在一般 v5 房非黑桃同花順仍 +2、黑桃 +1
+//   G14 鬼牌房中墩非黑桃同花順仍 +3（每贏一家），尾墩同花順同時 +1
+//   G15 實際亮牌結算（revealIfReady）：鬼牌房尾墩同花順存進結果是 +1、明細「尾墩同花順」3；彩金 v5 房同一副牌是 +2、明細 6
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { buildDeck, deal, GHOST_COLOR, isGhost, parseCards, shuffle, type Card } from "../lib/thirteen/cards";
 import { autoArrange, autoArrangeByEnumeration, checkArrangement, type Arrangement } from "../lib/thirteen/arrange";
 import { CAT, CAT_NAME, compareValue, evalFive, evalThree, GHOST_CAT, V4_NO_LUCKY } from "../lib/thirteen/hand";
 import { bonusOf, scoreRound } from "../lib/thirteen/score";
-import { handStats, revealDurationMs } from "../lib/thirteen/flow";
+import { handStats, revealDurationMs, revealIfReady, seatPlayers, startHand } from "../lib/thirteen/flow";
+import { newRoomState } from "../lib/thirteen/db";
 import { bestTripleByBruteForce, cmpBonusTriple, type Triple } from "./support/thirteen-best-ref";
 
 const results: string[] = [];
@@ -231,6 +235,50 @@ const sum = (xs: number[]) => xs.reduce((x, y) => x + y, 0);
   }
   const diff = got.map((h, i) => (h === golden.hashes[i] ? -1 : i)).filter((i) => i >= 0);
   eq([golden.hashes.length, diff], [300, []], "G12 彩金房 300 局（排牌、v5 和舊規則計分、明細、亮牌長度）逐局和 origin/main 74108e8 完全一樣");
+}
+
+// G13、G14（決策 112）：只看座位 0 從那一墩收到多少（同墩平手不算贏）
+{
+  const L = () => A("4C 6D 9S", "8C 8D 3S 5H 7C", "2H 3D 4S 5C 6H");   // 尾墩順子：輸給同花順
+  const recv = (r: ReturnType<typeof scoreRound>, row: "middle" | "back") => sum(r.pairs.filter((p) => p.a === 0 && p.rows[row].winner === 0).map((p) => p.rows[row].bonus));
+  const cases: [string, string, string][] = [   // [名稱, 座位 0 尾墩, 和它一樣大的尾墩（平手）]
+    ["非黑桃同花順", "9H TH JH QH KH", "9D TD JD QD KD"],
+    ["黑桃同花順", "9S TS JS QS KS", "JK 9S TS JS QS"],
+    ["用 1 張鬼湊成的同花順", "JK TH JH QH KH", "TD JD QD KD AD"],
+  ];
+  const got: number[][] = [];
+  for (const [, back, tie] of cases) {
+    const me = A("3C 4D 6S", "2C 2D 5S 7H 9C", back);
+    const three = scoreRound([me, L(), L(), L()], "v5", null, true);
+    const one = scoreRound([me, L(), A("4C 6D 9S", "8C 8D 3S 5H 7C", tie), A("4C 6D 9S", "8C 8D 3S 5H 7C", tie)], "v5", null, true);
+    const plain = scoreRound([me, L(), L(), L()], "v5", null);
+    got.push([recv(one, "back"), recv(three, "back"), sum(three.totals), recv(plain, "back")]);
+  }
+  eq(got, [[1, 3, 0, 6], [1, 3, 0, 3], [1, 3, 0, 6]],
+    "G13 鬼牌房尾墩同花順（非黑桃／黑桃／含鬼）贏一家 +1、贏三家 +3、合計 0；一般 v5 房同一副牌：非黑桃 2×3＝6、黑桃 1×3＝3");
+  const me = A("3C 4D 6S", "9H TH JH QH KH", "TD JD QD KD AD");
+  const r = scoreRound([me, L(), L(), L()], "v5", null, true);
+  eq([recv(r, "middle"), recv(r, "back"), handStats(r, "v5")[0].bonuses, bonusOf("middle", f5("9H TH JH QH KH"), "v5", true), bonusOf("back", f5("9S TS JS QS KS"), "v5", true)],
+    [9, 3, [{ name: "中墩同花順", points: 9 }, { name: "尾墩同花順", points: 3 }], 3, 1],
+    "G14 鬼牌房中墩非黑桃同花順仍每贏一家 +3（三家 9）、尾墩同花順 +1（三家 3）；明細名稱照舊");
+}
+
+// G15
+{
+  const L = () => A("4C 6D 9S", "8C 8D 3S 5H 7C", "2H 3D 4S 5C 6H");
+  const run = (mode?: "ghost") => {
+    const s = newRoomState({ arrangeSec: 30, totalHands: 8, scoreRule: "v5", ...(mode ? { mode } : {}) });
+    seatPlayers(s, [0, 1, 2, 3].map((seat) => ({ id: `s${seat}`, room_id: "r", player_id: `p${seat}`, name: `p${seat}`, seat, user_id: null })));
+    startHand(s, 1_000_000);
+    s.rest = [];   // 不看彩金牌（只比尾墩同花順加分）
+    const arrs = [A("3C 4D 6S", "2C 2D 5S 7H 9C", "9H TH JH QH KH"), L(), L(), L()];
+    s.players.forEach((p, i) => { p.arrangement = arrs[i]; });
+    revealIfReady(s, 1_010_000);
+    const h = s.hands[0];
+    return [h.result.pairs[0].rows.back.bonus, h.stats?.[0].bonuses];
+  };
+  eq([run("ghost"), run()], [[1, [{ name: "尾墩同花順", points: 3 }]], [2, [{ name: "尾墩同花順", points: 6 }]]],
+    "G15 實際亮牌結算：鬼牌房尾墩同花順每家 +1（明細 3）；彩金 v5 房同一副牌 +2（明細 6）");
 }
 
 console.log(results.join("\n"));
