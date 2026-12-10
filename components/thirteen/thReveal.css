@@ -432,7 +432,7 @@
 
 /* 光暈（程式畫） */
 .th5-halo { left: calc(var(--W) * -.7); top: calc(var(--W) * -.38); width: calc(var(--W) * 1.4); height: calc(var(--W) * .76); border-radius: 50%; animation-name: th5-halo; }
-.th5-wulong .th5-halo { background: radial-gradient(closest-side, rgba(255, 200, 70, .75), rgba(255, 170, 40, .35) 55%, rgba(255, 170, 40, 0)); }
+.th5-wulong .th5-halo { left: calc(var(--W) * -.8); top: calc(var(--W) * -.64); width: calc(var(--W) * 1.6); height: calc(var(--W) * 1.15); background: radial-gradient(closest-side, rgba(255, 200, 70, .6), rgba(255, 170, 40, .3) 55%, rgba(255, 170, 40, 0)); }
 /* 鬼五龍第七版：暗靛紫底（決策 95 跟著圖縮 20%），青綠龍疊在綠色桌布、白色牌面上都看得清楚 */
 .th5-ghost .th5-halo { left: calc(var(--W) * -.544); top: calc(var(--W) * -.48); width: calc(var(--W) * 1.088); height: calc(var(--W) * .72); background: radial-gradient(closest-side, rgba(16, 8, 40, .78), rgba(40, 20, 90, .55) 60%, rgba(40, 20, 90, 0)); }
 @keyframes th5-halo {
@@ -443,26 +443,9 @@
   100% { transform: scale(1.1); opacity: 0; }
 }
 
-/* 正五龍：爆光（K4，screen）。只放大、淡出，不轉：原本一路往右轉到 16 度，兩側雲朵跟著歪，老闆看起來整個往右斜（決策 93） */
-.th5-burst { left: calc(var(--W) * -.65); top: calc(var(--W) * -.37); width: calc(var(--W) * 1.3); mix-blend-mode: screen; animation-name: th5-burst; }
-@keyframes th5-burst {
-  0%, 5.3% { transform: scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  30% { transform: scale(1); opacity: .85; }
-  74.4% { transform: scale(1.06); opacity: .55; }
-  100% { transform: scale(1.12); opacity: 0; }
-}
-/* 正五龍：五條金龍圍成一圈（K3），繞著那一點旋進來；落定（30%）後保持 0 度，只放大、淡出（決策 93：原本落定後還往右轉到 2 度） */
-.th5-ring { left: calc(var(--W) * -.575); top: calc(var(--W) * -.37); width: calc(var(--W) * 1.15); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .55)); animation-name: th5-ring; }
-@keyframes th5-ring {
-  0% { transform: scale(.5) rotate(-12deg); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  10% { opacity: 1; }
-  30% { transform: scale(1) rotate(0deg); opacity: 1; animation-timing-function: ease-in-out; }
-  74.4% { transform: scale(1.03) rotate(0deg); opacity: 1; animation-timing-function: ease-in; }
-  100% { transform: scale(1.07) rotate(0deg); opacity: 0; }
-}
 /* 字：一開始就從上面彈下來，0.27 秒落定（老闆 2026-12-10「字下來的時間有點晚」，決策 91；原規格 0.22 秒才開始掉、0.57 秒落定） */
 .th5-word { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .6)); animation-name: th5-word; }
-.th5-wulong .th5-word { left: calc(var(--W) * -.3); top: calc(var(--W) * -.15); width: calc(var(--W) * .6); }
+.th5-wulong .th5-word { left: calc(var(--W) * -.3); top: calc(var(--W) * -.1); width: calc(var(--W) * .6); }   /* 字不動（決策 106）：補空隙改成龍整組往下移 0.16W */
 .th5-ghost .th5-word { left: calc(var(--W) * -.31); top: calc(var(--W) * -.03); width: calc(var(--W) * .62); }
 @keyframes th5-word {
   0% { transform: translateY(-45%) scale(1.8); opacity: 0; animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
@@ -473,14 +456,79 @@
   74.4% { transform: translateY(0) scale(1); opacity: 1; }
   100% { transform: translateY(0) scale(1); opacity: 0; }
 }
-/* 正五龍：金粉往外散（程式畫，10 顆） */
-.th5-spark { left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff3c4; box-shadow: 0 0 6px 2px rgba(255, 200, 70, .9); animation-name: th5-spark; }
-@keyframes th5-spark {
-  0%, 24% { transform: translate(0, 0) scale(.4); opacity: 0; }
-  25% { transform: translate(0, 0) scale(1); opacity: 1; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  66% { transform: translate(calc(var(--dx) * var(--W)), calc(var(--dy) * var(--W))) scale(.9); opacity: .9; }
-  80%, 100% { transform: translate(calc(var(--dx) * var(--W) * 1.08), calc(var(--dy) * var(--W) * 1.08 + 6px)) scale(.3); opacity: 0; }
+/* ===== 正五龍第九版「五龍聚首」（決策 104）：老闆的三張長身金龍，五條各自一層、各自進場。全部 1.5 秒；沒有任何 rotate、沒有墩外框 =====
+   取代 thReveal.css 裡正五龍的 .th5-wulong .th5-halo、.th5-wulong .th5-word、.th5-burst、.th5-ring、.th5-spark（和吐金乙版的 th5-al／ac／ar）。
+   th5-halo、th5-word 的關鍵格沿用現有的（字 0.27 秒落定）。th5-flash 外觀和吐金乙版一樣、最亮改到 270；爆光 th5-hit、金粉 th5-dust 決策 107 拿掉。
+   層的順序（由下到上）：th5-halo、th5-k-ol、th5-k-or、th5-k-il、th5-k-ir、th5-k-c、th5-flash、th5-word
+   左邊兩條（ol、il）用同一張圖左右翻：翻的是裡面的 img（scaleX(-1)），外面的 div 負責動 */
+.th5-k { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); }
+.th5-k-flip img { transform: scaleX(-1); }
+.th5-k-ol { left: calc(var(--W) * -0.73); top: calc(var(--W) * -0.186); width: calc(var(--W) * 0.64); filter: brightness(0.9) drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); animation-name: th5-k-ol; }
+.th5-k-or { left: calc(var(--W) * 0.09); top: calc(var(--W) * -0.186); width: calc(var(--W) * 0.64); filter: brightness(0.9) drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); animation-name: th5-k-or; }
+.th5-k-il { left: calc(var(--W) * -0.63); top: calc(var(--W) * -0.405); width: calc(var(--W) * 0.56); filter: brightness(0.95) drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); animation-name: th5-k-il; }
+.th5-k-ir { left: calc(var(--W) * 0.07); top: calc(var(--W) * -0.405); width: calc(var(--W) * 0.56); filter: brightness(0.95) drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); animation-name: th5-k-ir; }
+.th5-k-c { left: calc(var(--W) * -0.47); top: calc(var(--W) * -0.498); width: calc(var(--W) * 0.9); animation-name: th5-k-c; transform-origin: 50% 85%; }
+@keyframes th5-k-ol {
+  0%, 0% { transform: translate(51.25%, 0%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  3% { opacity: 1; }
+  7% { transform: translate(0, 0) scale(1.08); opacity: 1; animation-timing-function: ease-in-out; }
+  10% { transform: translate(0, 0) scale(1); opacity: 1; }
+  21.33% { transform: translate(0, 0) scale(1); animation-timing-function: ease-out; }
+  24.67% { transform: translate(-4%, -2%) scale(1.03); animation-timing-function: ease-in-out; }
+  32% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  53.33% { transform: translate(0, -1.5%) scale(1); animation-timing-function: ease-in-out; }
+  74.4% { transform: translate(0, 0) scale(1.01); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.04); opacity: 0; }
 }
+@keyframes th5-k-or {
+  0%, 2.67% { transform: translate(-51.25%, 0%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  5.67% { opacity: 1; }
+  9.67% { transform: translate(0, 0) scale(1.08); opacity: 1; animation-timing-function: ease-in-out; }
+  12.67% { transform: translate(0, 0) scale(1); opacity: 1; }
+  21.33% { transform: translate(0, 0) scale(1); animation-timing-function: ease-out; }
+  24.67% { transform: translate(4%, -2%) scale(1.03); animation-timing-function: ease-in-out; }
+  32% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  53.33% { transform: translate(0, 1.5%) scale(1); animation-timing-function: ease-in-out; }
+  74.4% { transform: translate(0, 0) scale(1.01); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.04); opacity: 0; }
+}
+@keyframes th5-k-il {
+  0%, 5.33% { transform: translate(50%, 40.38%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  8.33% { opacity: 1; }
+  12.33% { transform: translate(0, 0) scale(1.08); opacity: 1; animation-timing-function: ease-in-out; }
+  15.33% { transform: translate(0, 0) scale(1); opacity: 1; }
+  20% { transform: translate(0, 0) scale(1); animation-timing-function: ease-out; }
+  23.33% { transform: translate(-4%, -2%) scale(1.03); animation-timing-function: ease-in-out; }
+  30.67% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  52% { transform: translate(0, 1.5%) scale(1); animation-timing-function: ease-in-out; }
+  74.4% { transform: translate(0, 0) scale(1.01); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.04); opacity: 0; }
+}
+@keyframes th5-k-ir {
+  0%, 8% { transform: translate(-50%, 40.38%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  11% { opacity: 1; }
+  15% { transform: translate(0, 0) scale(1.08); opacity: 1; animation-timing-function: ease-in-out; }
+  18% { transform: translate(0, 0) scale(1); opacity: 1; }
+  20% { transform: translate(0, 0) scale(1); animation-timing-function: ease-out; }
+  23.33% { transform: translate(4%, -2%) scale(1.03); animation-timing-function: ease-in-out; }
+  30.67% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  52% { transform: translate(0, -1.5%) scale(1); animation-timing-function: ease-in-out; }
+  74.4% { transform: translate(0, 0) scale(1.01); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.04); opacity: 0; }
+}
+/* 中間那條（決策 108）：和「五龍」字同一刻出現、同一刻落定。0 出現、80 完全不透明、270 落定，曲線和 th5-word 一模一樣（衝過頭再回來，約 150 就先到位）。
+   起點拉近：往上 30%（＝0.167W，和字的下砸距離 0.172W 差不多）、1.5 倍。落定後不另外壓扁，衝過頭那一下就是重量 */
+@keyframes th5-k-c {
+  0% { transform: translateY(-30%) scale(1.5); opacity: 0; animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+  5.3% { opacity: 1; }
+  18% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  52% { transform: translateY(-1%) scale(1.015); animation-timing-function: ease-in-out; }
+  74.4% { transform: translateY(0) scale(1.01); opacity: 1; }
+  100% { transform: translateY(0) scale(1.05); opacity: 0; }
+}
+/* 重拍的白金閃光（程式畫的一團光，只有 0.1 秒）：外觀不變，最亮的時間跟著落定改到 270（原本 300） */
+.th5-flash { left: calc(var(--W) * -.5); top: calc(var(--W) * -.2); width: var(--W); height: calc(var(--W) * .5); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 250, 225, .95), rgba(255, 215, 120, .5) 50%, rgba(255, 200, 80, 0)); animation-name: th5-flash; }
+@keyframes th5-flash { 0%, 16% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 27%, 100% { transform: scale(1.3); opacity: 0; } }
 
 /* ===== 鬼五龍第七版（小宜 2026-12-10 work/v7/fx.css，決策 94）：鬼面丑角馭五龍（老闆的圖拆成四層：青綠龍、藍紫龍、紅龍、丑角） =====
    全部只有位移、縮放、透明度，沒有任何 rotate：停住時整張是正的（老闆嫌過正五龍往右歪） */

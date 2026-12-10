@@ -2,11 +2,12 @@
 //   W1 時間：演出長度＝MS.fx 1.5 秒（CSS 每層都是 1.5s）；中墩五龍、尾墩最後一家五龍且沒打槍、同一墩連續兩家五龍（含鬼五龍）：
 //      整段播的時候都還在畫面上（active）、結算前播完；前端時間軸長度和伺服器 revealDurationMs 一樣（時間軸、伺服器都沒改）
 //   W2 載好才播：新五龍、鬼五龍的圖全部下載＋解碼好才播第四版；沒開始載、載一半、其中一張失敗、解碼失敗 → 照舊五龍大字（不會空白、半張圖）
-//   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；那一墩不畫外框（決策 96）；不是滿版
+//   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.46W、鬼五龍 1.2W）；那一墩不畫外框（決策 96）；不是滿版
 //   W4 實驗頁：「正五龍（新版）」「鬼五龍」「鬼衝三」按鈕，鬼衝三在頭墩、正五龍在中墩、鬼五龍在尾墩；按了照正式牌局同一條路唸配音（cat17／cat16）
 //   W3b 字：0 秒開始掉、0.3 秒內落定（決策 91）
-//   W3c 正五龍不往右歪：龍圈落定後 0 度、爆光不轉（決策 93）
+//   W3c 正五龍不往右歪：第九版五條龍（th5-k-*）和閃光全程不轉（決策 93、104）
 //   W5 素材：圖 .d／.m 都在、登記長期快取
+//   W7 正五龍第九版「五龍聚首」（決策 104～108）：八層順序、左邊兩條翻面、中間龍和字同時 0 出現 270 落定、沒有爆光／金粉、對家 WULONG_TOP 0.54、吐金乙版素材退休
 //   W6 鬼五龍第七版（決策 94）：青綠龍＋藍紫龍＋紅龍＋丑角＋字，每一層都不轉；第六版（gold-l／gold-r／spirit／burst）、K5 鬼火龍（dragon-ghost）、第五版暫代圖（finale.v0）都不能回來
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
@@ -86,12 +87,12 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   void F.preloadFxSet("wulong"); await sleep(30);
   ok(F.fxToPlay("wulong") === "wulong", "W2 載到一半：照舊五龍");
   F.__resetGhostFx(); behavior.clear(); behavior.set(parts("wulong")[1], "err");
-  ok(!(await F.preloadFxSet("wulong")) && F.fxToPlay("wulong") === "wulong", "W2 三張裡一張下載失敗：照舊五龍（不會少一層、留空白）");
+  ok(!(await F.preloadFxSet("wulong")) && F.fxToPlay("wulong") === "wulong", "W2 正五龍 4 個圖檔（中間、內側、外側、字；畫面上 6 張圖）裡一張下載失敗：照舊五龍（不會少一層、留空白）");
   F.__resetGhostFx(); behavior.clear(); behavior.set(parts("ghostwulong")[0], "bad");
   ok(!(await F.preloadFxSet("ghostwulong")) && F.fxToPlay("ghostwulong") === "wulong", "W2 鬼五龍的龍下載好但解碼失敗：照舊五龍");
   behavior.clear();
   ok(await F.preloadFxSet("ghostwulong") && F.fxToPlay("ghostwulong") === "ghostwulong4" && F.fxToPlay("wulong") === "wulong", "W2 失敗後再叫會重試；鬼五龍全好 → 第四版鬼五龍（正五龍還沒載，照舊）");
-  ok(await F.preloadFxSet("wulong") && F.fxToPlay("wulong") === "wulong4", "W2 正五龍三張都下載＋解碼好 → 第四版正五龍");
+  ok(await F.preloadFxSet("wulong") && F.fxToPlay("wulong") === "wulong4", "W2 正五龍 4 個圖檔都下載＋解碼好 → 第四版正五龍");
   const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
   ok(/const \[fx\] = useState\(\(\) => fxToPlay\(step\.fx\)\);/.test(src) && /fx === "wulong4" \|\| fx === "ghostwulong4"\) return <Wulong4Fx/.test(src),
     "W2 掛上去那一刻決定播哪一種（useState），整段不換；第四版才走 Wulong4Fx，其他照一張大字圖");
@@ -104,17 +105,17 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const W = LAY.fxBaseWidth("bottom"), Wr = LAY.fxBaseWidth("right");
   ok(W === 270 && Wr === 210 && LAY.fxBaseWidth("left") === 210 && LAY.fxBaseWidth("top") === 210 && /w0 = fxBaseWidth\(pos\)/.test(readFileSync("components/thirteen/ThRevealFx.tsx", "utf8")),
     `W3 W＝大字基準寬：自己 ${W}、其他家 ${Wr}（規格 270／210），乘牌桌倍數`);
-  const [x0] = LAY.fxCenter("right", "wulong"), [x1] = LAY.fxCenter("right", "wulong", Wr * 1.15), [x2] = LAY.fxCenter("right", "wulong", Wr * 1.2);
-  const [l1] = LAY.fxCenter("left", "wulong", Wr * 1.15), [l2] = LAY.fxCenter("left", "wulong", Wr * 1.2);
+  const [x0] = LAY.fxCenter("right", "wulong"), [x1] = LAY.fxCenter("right", "wulong", Wr * 1.46), [x2] = LAY.fxCenter("right", "wulong", Wr * 1.2);
+  const [l1] = LAY.fxCenter("left", "wulong", Wr * 1.46), [l2] = LAY.fxCenter("left", "wulong", Wr * 1.2);
   const board = LAY.BOARD_RECT;
-  ok(x1 - (Wr * 1.15 * LAY.FX_PEAK) / 2 >= board[0] + board[2] + 4 - 0.01 && l1 + (Wr * 1.15 * LAY.FX_PEAK) / 2 <= board[0] - 4 + 0.01 && x1 >= x0
-    && x2 - (Wr * 1.2 * LAY.FX_PEAK) / 2 >= board[0] + board[2] + 4 - 0.01 && l2 + (Wr * 1.2 * LAY.FX_PEAK) / 2 <= board[0] - 4 + 0.01 && /w0 \* \(ghost \? 1\.2 : 1\.15\)/.test(readFileSync("components/thirteen/ThRevealFx.tsx", "utf8")),
-    "W3 左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）：最大的時候也離中央看板 4px");
-  ok(JSON.stringify(LAY.fxCenter("bottom", "wulong", W * 1.15)) === JSON.stringify(LAY.fxCenter("bottom", "wulong")), "W3 自己那一家位置和其他大字同一點（中墩中間那張牌）");
+  ok(x1 - (Wr * 1.46 * LAY.FX_PEAK) / 2 >= board[0] + board[2] + 4 - 0.01 && l1 + (Wr * 1.46 * LAY.FX_PEAK) / 2 <= board[0] - 4 + 0.01 && x1 >= x0
+    && x2 - (Wr * 1.2 * LAY.FX_PEAK) / 2 >= board[0] + board[2] + 4 - 0.01 && l2 + (Wr * 1.2 * LAY.FX_PEAK) / 2 <= board[0] - 4 + 0.01 && /w0 \* \(ghost \? 1\.2 : 1\.46\)/.test(readFileSync("components/thirteen/ThRevealFx.tsx", "utf8")),
+    "W3 左右家往外推照整體寬（正五龍 1.46W、鬼五龍 1.2W）：最大的時候也離中央看板 4px");
+  ok(JSON.stringify(LAY.fxCenter("bottom", "wulong", W * 1.46)) === JSON.stringify(LAY.fxCenter("bottom", "wulong")), "W3 自己那一家位置和其他大字同一點（中墩中間那張牌）");
   const css = readFileSync("components/thirteen/thReveal.css", "utf8");
-  ok(/\.th5-ring \{ left: calc\(var\(--W\) \* -\.575\);[^}]*width: calc\(var\(--W\) \* 1\.15\)/.test(css) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.48\); top: calc\(var\(--W\) \* -\.408\); width: calc\(var\(--W\) \* \.96\)/.test(css) && /\.th5-ghost \.th5-word \{ left: calc\(var\(--W\) \* -\.31\); top: calc\(var\(--W\) \* -\.03\); width: calc\(var\(--W\) \* \.62\)/.test(css)
+  ok(/\.th5-k-c \{ left: calc\(var\(--W\) \* -0\.47\); top: calc\(var\(--W\) \* -0\.498\); width: calc\(var\(--W\) \* 0\.9\)/.test(css) && /\.th5-k-ol \{ left: calc\(var\(--W\) \* -0\.73\);[^}]*width: calc\(var\(--W\) \* 0\.64\)/.test(css) && /\.th5-k-or \{ left: calc\(var\(--W\) \* 0\.09\);[^}]*width: calc\(var\(--W\) \* 0\.64\)/.test(css) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.48\); top: calc\(var\(--W\) \* -\.408\); width: calc\(var\(--W\) \* \.96\)/.test(css) && /\.th5-ghost \.th5-word \{ left: calc\(var\(--W\) \* -\.31\); top: calc\(var\(--W\) \* -\.03\); width: calc\(var\(--W\) \* \.62\)/.test(css)
     && !/\.th5-[a-z]+ \{[^}]*(100vw|100vh|inset: 0)/.test(css),
-    "W3 每一層都用 W 的倍數（龍圈 1.15W、鬼五龍四層 0.96W＝縮 20%、字仍 0.62W），沒有滿版的層");
+    "W3 每一層都用 W 的倍數（正五龍中間龍 0.9W、外側 0.64W，整組 −0.73～＋0.73＝1.46W；鬼五龍四層 0.96W＝縮 20%、字仍 0.62W），沒有滿版的層");
   const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
   const frame = [/th5-row/.test(src) && "ThRevealFx.tsx 的 th5-row", /th5-row/.test(css) && "thReveal.css 的 th5-row", /data-th-row="\$\{step\.row\}"/.test(src) && "又去量那一墩牌的外框",
     /data-th5-row/.test(src) && "又畫了墩外框元素"].filter(Boolean);
@@ -141,11 +142,11 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
     return [...kf.matchAll(/([\d.%, ]+?) \{([^}]*)\}/g)].flatMap((m) => m[1].split(",").map((p) => ({ pct: parseFloat(p), body: m[2] })));
   };
   const deg = (body: string) => { const m = /rotate\((-?[\d.]+)deg\)/.exec(body); return m ? parseFloat(m[1]) : 0; };
-  const ring = frames("th5-ring").filter((f) => /transform:/.test(f.body)), settled = ring.filter((f) => f.pct >= 30);
-  ok(settled.length >= 3 && settled.some((f) => f.pct === 30) && settled.some((f) => f.pct === 100) && settled.every((f) => deg(f.body) === 0),
-    `W3c 龍圈落定（30%）到結束都是 0 度：${settled.map((f) => `${f.pct}%→${deg(f.body)}°`).join("、")}`);
-  const burst = frames("th5-burst").filter((f) => /transform:/.test(f.body));
-  ok(burst.length >= 3 && burst.every((f) => deg(f.body) === 0), `W3c 正五龍爆光不轉（兩側雲朵不會跟著歪）：${burst.map((f) => `${f.pct}%→${deg(f.body)}°`).join("、")}`);
+  const layers = ["th5-k-ol", "th5-k-or", "th5-k-il", "th5-k-ir", "th5-k-c", "th5-flash", "th5-word"].map((k) => ({ k, f: frames(k).filter((x) => /transform:/.test(x.body)) }));
+  const css0 = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const wl = css0.slice(css0.indexOf(".th5-wulong .th5-halo"), css0.indexOf("@keyframes th5-flash"));
+  ok(layers.every((l) => l.f.length >= 3 && l.f.every((x) => deg(x.body) === 0)) && !/rotate/.test(wl),
+    `W3c 正五龍第九版每一層全程 0 度（五條龍、閃光、字都沒有 rotate）：${layers.map((l) => `${l.k.slice(4)} ${l.f.length} 格`).join("、")}`);
 }
 
 // ---- W4 實驗頁 ----
@@ -195,7 +196,7 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const spun = layers.filter((k) => { const body = kf(k); return !body || /rotate/.test(body) || /rotate/.test(rule(`.${k}`)); });
   ok(spun.length === 0 && !/rotate/.test(rule(".th5-ghost .th5-halo")) && !/rotate/.test(kf("th5-halo") ?? "rotate"),
     `W6 鬼五龍每一層都有動畫、都沒有 rotate（停住時是正的）${spun.length ? "：" + spun.join("、") : ""}`);
-  ok(F.GHOST_TOP >= 0.408 * 1.07 && F.GHOST_TOP <= 0.5 && /y: ghost \? Math\.max\(y, GHOST_TOP \* W \+ 4\) : y/.test(src) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.48\); top: calc\(var\(--W\) \* -\.408\)/.test(css),
+  ok(F.GHOST_TOP >= 0.408 * 1.07 && F.GHOST_TOP <= 0.5 && /y: Math\.max\(y, \(ghost \? GHOST_TOP : WULONG_TOP\) \* W \+ 4\)/.test(src) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.48\); top: calc\(var\(--W\) \* -\.408\)/.test(css),
     `W6 對家鬼五龍不被畫面上緣切掉：中心點至少在 ${F.GHOST_TOP}W＋4px（圖頂 −0.408W、最後放大約 1.07 倍）`);
   // 決策 95：四層進場要緊湊——起跳間隔 ≤ 30ms、最晚起跳 ≤ 90ms、300ms 內全部到位（translateY(0) scale(1)）
   const ms = (pct: number) => Math.round((pct * 1500) / 100);
@@ -220,6 +221,33 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const retired = readFileSync("scripts/retired-assets.json", "utf8");
   ok(["dragon-ghost", "ghostwulong-gold-l", "ghostwulong-gold-r", "ghostwulong-spirit", "ghostwulong-burst"].every((n) => ["d", "m"].every((s) => retired.includes(`/tiles/thirteen/fx/th-fx-${n}.v1.${s}.webp`))),
     "W6 K5 和第六版四張圖的檔名都記進退休清單（以後不能再用同名放別的內容）");
+}
+
+// ---- W7 正五龍第九版「五龍聚首」（決策 104～108）----
+{
+  const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8"), css = readFileSync("components/thirteen/thReveal.css", "utf8");
+  const css0 = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const body = src.slice(src.indexOf(") : (", src.indexOf("function Wulong4Fx")), src.indexOf(")}", src.indexOf(") : (", src.indexOf("function Wulong4Fx"))));
+  const order = [...body.matchAll(/className="([^"]+)"/g)].map((m) => m[1]);
+  ok(JSON.stringify(order) === JSON.stringify(["th5-k th5-k-ol th5-k-flip", "th5-k th5-k-or", "th5-k th5-k-il th5-k-flip", "th5-k th5-k-ir", "th5-k th5-k-c", "th5-flash", "th5-word"])
+    && /<div className="th5-halo" style=\{d\} \/>\s*\{ghost \?/.test(src),
+    `W7 正五龍八層由下到上：光暈、左外、右外、左內、右內、中間、閃光、字（左邊兩條 th5-k-flip）：${order.join("｜")}`);
+  ok(/\.th5-k-flip img \{ transform: scaleX\(-1\); \}/.test(css0) && [["ol", "outer"], ["or", "outer"], ["il", "inner"], ["ir", "inner"], ["c", "center"]].every(([k, n]) => new RegExp(`th5-k-${k}[^"]*" style=\\{d\\}><Pic name=\\{V4_PARTS\\.wulong\\.${n}\\} />`).test(body)),
+    "W7 左邊兩條翻的是裡面的 img（外面的 div 負責動），左右共用同一張圖");
+  ok(!/th5-(hit|dust|ac|al|ar|ring|burst|spark)\b|wulong-(arch|hit|dust|finale|burst)/.test(src) && !/\.th5-(hit|dust|ac|al|ar|ring|burst|spark)\b|@keyframes th5-(hit|dust|ac|aside|ring|burst|spark)\b/.test(css0),
+    "W7 沒有爆光 th5-hit、金粉 th5-dust，也沒有吐金乙版的拱形三塊、舊龍圈／爆光／火星（決策 107）");
+  ok(F.WULONG_TOP === 0.54 && F.WULONG_TOP >= 0.53, `W7 對家正五龍中心至少在 ${F.WULONG_TOP}W＋4px（龍頂 −0.498W，重拍淡出最多到 −0.53W）`);
+  const kf = (name: string) => { const i = css0.indexOf(`@keyframes ${name} {`); return i < 0 ? "" : css0.slice(i, css0.indexOf("}\n}", i) + 3); };
+  const c = kf("th5-k-c"), w = kf("th5-word"), fl = kf("th5-flash");
+  const pctOf = (k: string, re: RegExp) => { const m = [...k.matchAll(/([\d.]+)% \{([^}]*)\}/g)].find((x) => re.test(x[2])); return m ? parseFloat(m[1]) : NaN; };
+  const landC = pctOf(c, /translateY\(0\) scale\(1\);/), landW = pctOf(w, /translateY\(0\) scale\(1\)/);
+  ok(/^@keyframes th5-k-c \{\s*0% \{ transform: translateY\(-30%\) scale\(1\.5\); opacity: 0; animation-timing-function: cubic-bezier\(\.34, 1\.56, \.64, 1\); \}/.test(c) && landC === landW && Math.round((landC * 1500) / 100) === 270,
+    `W7 中間龍和字同一刻 0 出現、同一刻 ${Math.round((landC * 1500) / 100)}ms 落定（決策 108，曲線一樣）`);
+  ok(/0%, 16% \{ transform: scale\(\.4\); opacity: 0; \} 18% \{ transform: scale\(1\); opacity: 1; \}/.test(fl), "W7 白金閃光最亮在 270ms（18%）");
+  const fxDir = readdirSync("public/tiles/thirteen/fx"), reg = readFileSync("scripts/immutable-assets.json", "utf8"), retired = readFileSync("scripts/retired-assets.json", "utf8");
+  const gone = ["arch-c", "arch-l", "arch-r", "hit", "dust", "finale", "burst"];
+  ok(gone.every((n) => ["d", "m"].every((x) => retired.includes(`/tiles/thirteen/fx/th-fx-wulong-${n}.v1.${x}.webp`) && !fxDir.includes(`th-fx-wulong-${n}.v1.${x}.webp`) && !reg.includes(`th-fx-wulong-${n}.v1.${x}.webp`))),
+    "W7 吐金乙版（拱形三塊、爆光、金粉）和第五版（finale、burst）14 個檔都不在 public、不在長期快取清單，檔名記進退休清單");
 }
 
 console.log(results.join("\n"));

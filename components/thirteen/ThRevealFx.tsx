@@ -31,13 +31,13 @@ export const FX_AR: Record<string, [number, number]> = {
   hrready: [458, 640], ball: [1200, 450], homerun: [1500, 562],
   burst: [1600, 893], fireworks: [1600, 893], hrfield: [1376, 768], hrbatter: [980, 1080], hrstar: [360, 360],
   ihrfield: [1376, 768], ihrstand: [640, 894], ihrkneel: [900, 1012], ihrword: [1500, 556],
-  "wulong-finale": [800, 441], "wulong-burst": [800, 455], "wulong-word": [500, 319], "ghostwulong-word": [700, 294],
+  "wulong-center": [720, 445], "wulong-inner": [620, 432], "wulong-outer": [660, 383], "wulong-word": [500, 319], "ghostwulong-word": [700, 294],
   "ghostwulong-green": [800, 453], "ghostwulong-purple": [800, 453], "ghostwulong-red": [800, 453], "ghostwulong-jester": [800, 453],
 };
-/** 第四版五龍墩上演出（小宜規格 2026-12-10 §3，決策 88～90）用的圖。鬼五龍是第七版（決策 94）：
+/** 第四版五龍墩上演出（小宜規格 2026-12-10 §3，決策 88～90）用的圖。正五龍是第九版「五龍聚首」（決策 104～108）：老闆的三張長身金龍（中間、內側、外側；內外側左邊那條是同一張翻面），五條各自一層，加字；鬼五龍是第七版（決策 94）：
  *  老闆的「鬼面丑角馭五龍」原圖拆成青綠龍、藍紫龍、紅龍、丑角四層（畫布一樣大，疊起來就是原圖），加字 */
 export const V4_PARTS = {
-  wulong: { ring: "wulong-finale", burst: "wulong-burst", word: "wulong-word" },
+  wulong: { center: "wulong-center", inner: "wulong-inner", outer: "wulong-outer", word: "wulong-word" },
   ghostwulong: { dg: "ghostwulong-green", dp: "ghostwulong-purple", dr: "ghostwulong-red", jk: "ghostwulong-jester", word: "ghostwulong-word" },
 } as const;
 /** 手機用 .m、桌機用 .d（同一套 CSS 尺寸，桌機圖比較大）。aspect-ratio 用 auto：圖載完照圖本身的比例，載完前用 FX_AR */
@@ -241,14 +241,14 @@ function PatternWordFx({ step, elapsed: elapsed0, mySeat, fx }: { step: Extract<
   );
 }
 
-/** 正五龍金粉 10 顆（每 36 度一顆，飛 0.55W～0.79W，上下 ×0.6）、鬼五龍鬼火 6 顆（x −0.42W～+0.43W、y 交錯）：小宜 §3-1 ⑤、§3-2 ④ */
-const SPARKS = Array.from({ length: 10 }, (_, i) => { const a = ((i * 36 + 12) * Math.PI) / 180, r = 0.55 + (i % 3) * 0.12; return { dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.6 }; });
 /** 鬼火：龍兩側三對（小宜第七版 §3 ⑧） */
 const WISPS = [[-0.5, -0.05], [0.5, -0.05], [-0.3, -0.33], [0.3, -0.33], [-0.14, -0.47], [0.14, -0.47]].map(([wx, wy]) => ({ wx, wy }));
 /** 鬼五龍第七版四層圖的頂端離中心點多遠（W 的倍數）：.th5-dg 等 top −0.408W（決策 95 縮成 0.96W），紅龍最後往上飄、放大約 1.07 倍，留到 0.44W */
 export const GHOST_TOP = 0.44;
+/** 正五龍第九版的中間龍頂端在 −0.498W，重拍、淡出放大約 1.05 倍再浮 1%，最多到 −0.53W：對家中心至少放在 0.54W＋4px（小宜第九版規格 §5） */
+export const WULONG_TOP = 0.54;
 /** 第四版五龍／鬼五龍（小宜 2026-12-10 §3）：位置、長度和其他大字一樣（fxCenter、1.5 秒），W＝大字基準寬（fxBaseWidth：自己 270、其他家 210）×牌桌倍數；
- *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；那一墩不畫外框（決策 96 老闆：不用方框） */
+ *  左右家往外推照整體寬（正五龍 1.46W、鬼五龍 1.2W）；那一墩不畫外框（決策 96 老闆：不用方框） */
 function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number; ghost: boolean }) {
   const [elapsed] = useState(elapsed0);
   const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
@@ -256,10 +256,10 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
     const s = stageScale(), w0 = fxBaseWidth(pos); // W：自己 270、其他家 210（規格 §2；舊五龍大字實際寬 fxWidth 是 229／178）
     const t = document.querySelector(".th-table")?.getBoundingClientRect();
     if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, W: w0 * s }; }
-    const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 1.2 : 1.15)), k = t.width / 844, W = w0 * s;
-    // 鬼五龍第七版的圖頂在 −0.408W、最後放大到約 1.07 倍：對家那一墩貼著畫面上緣，紅龍頭會被切掉，所以往下推到圖頂留 4px（其他家不會碰到）
+    const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 1.2 : 1.46)), k = t.width / 844, W = w0 * s;
+    // 對家那一墩貼著畫面上緣，圖頂會被切掉，所以往下推到圖頂留 4px（其他家不會碰到）：鬼五龍圖頂 −0.408W×約 1.07、正五龍圖頂 −0.498W 最多到 −0.53W
     const y = t.top + cy * k;
-    return { x: t.left + cx * k, y: ghost ? Math.max(y, GHOST_TOP * W + 4) : y, W };
+    return { x: t.left + cx * k, y: Math.max(y, (ghost ? GHOST_TOP : WULONG_TOP) * W + 4), W };
   });
   if (!at) return null;
   const d = { animationDelay: `${-elapsed}ms` };
@@ -280,9 +280,12 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
           </>
         ) : (
           <>
-            <div className="th5-burst" style={d}><Pic name={V4_PARTS.wulong.burst} /></div>
-            <div className="th5-ring" style={d}><Pic name={V4_PARTS.wulong.ring} /></div>
-            {SPARKS.map((p, i) => <div key={i} className="th5-spark" style={{ ...d, "--dx": p.dx, "--dy": p.dy } as React.CSSProperties} />)}
+            <div className="th5-k th5-k-ol th5-k-flip" style={d}><Pic name={V4_PARTS.wulong.outer} /></div>
+            <div className="th5-k th5-k-or" style={d}><Pic name={V4_PARTS.wulong.outer} /></div>
+            <div className="th5-k th5-k-il th5-k-flip" style={d}><Pic name={V4_PARTS.wulong.inner} /></div>
+            <div className="th5-k th5-k-ir" style={d}><Pic name={V4_PARTS.wulong.inner} /></div>
+            <div className="th5-k th5-k-c" style={d}><Pic name={V4_PARTS.wulong.center} /></div>
+            <div className="th5-flash" style={d} />
             <div className="th5-word" style={d}><Pic name={V4_PARTS.wulong.word} /></div>
           </>
         )}
