@@ -2,12 +2,12 @@
 //   W1 時間：演出長度＝MS.fx 1.5 秒（CSS 每層都是 1.5s）；中墩五龍、尾墩最後一家五龍且沒打槍、同一墩連續兩家五龍（含鬼五龍）：
 //      整段播的時候都還在畫面上（active）、結算前播完；前端時間軸長度和伺服器 revealDurationMs 一樣（時間軸、伺服器都沒改）
 //   W2 載好才播：新五龍、鬼五龍的圖全部下載＋解碼好才播第四版；沒開始載、載一半、其中一張失敗、解碼失敗 → 照舊五龍大字（不會空白、半張圖）
-//   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.18W）；那一墩外框發光；不是滿版
+//   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；那一墩外框發光；不是滿版
 //   W4 實驗頁：「正五龍（新版）」「鬼五龍」「鬼衝三」按鈕，鬼衝三在頭墩、正五龍在中墩、鬼五龍在尾墩；按了照正式牌局同一條路唸配音（cat17／cat16）
 //   W3b 字：0 秒開始掉、0.3 秒內落定（決策 91）
 //   W3c 正五龍不往右歪：龍圈落定後 0 度、爆光不轉（決策 93）
 //   W5 素材：圖 .d／.m 都在、登記長期快取
-//   W6 鬼五龍第六版（決策 92）：左金龍＋右金龍＋鬼龍＋鬼火爆光＋字；K5 鬼火龍（dragon-ghost）和第五版暫代圖（finale.v0）不能回來
+//   W6 鬼五龍第七版（決策 94）：青綠龍＋藍紫龍＋紅龍＋丑角＋字，每一層都不轉；第六版（gold-l／gold-r／spirit／burst）、K5 鬼火龍（dragon-ghost）、第五版暫代圖（finale.v0）都不能回來
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 const results: string[] = [];
@@ -104,17 +104,17 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const W = LAY.fxBaseWidth("bottom"), Wr = LAY.fxBaseWidth("right");
   ok(W === 270 && Wr === 210 && LAY.fxBaseWidth("left") === 210 && LAY.fxBaseWidth("top") === 210 && /w0 = fxBaseWidth\(pos\)/.test(readFileSync("components/thirteen/ThRevealFx.tsx", "utf8")),
     `W3 W＝大字基準寬：自己 ${W}、其他家 ${Wr}（規格 270／210），乘牌桌倍數`);
-  const [x0] = LAY.fxCenter("right", "wulong"), [x1] = LAY.fxCenter("right", "wulong", Wr * 1.15), [x2] = LAY.fxCenter("right", "wulong", Wr * 1.18);
-  const [l1] = LAY.fxCenter("left", "wulong", Wr * 1.15), [l2] = LAY.fxCenter("left", "wulong", Wr * 1.18);
+  const [x0] = LAY.fxCenter("right", "wulong"), [x1] = LAY.fxCenter("right", "wulong", Wr * 1.15), [x2] = LAY.fxCenter("right", "wulong", Wr * 1.2);
+  const [l1] = LAY.fxCenter("left", "wulong", Wr * 1.15), [l2] = LAY.fxCenter("left", "wulong", Wr * 1.2);
   const board = LAY.BOARD_RECT;
   ok(x1 - (Wr * 1.15 * LAY.FX_PEAK) / 2 >= board[0] + board[2] + 4 - 0.01 && l1 + (Wr * 1.15 * LAY.FX_PEAK) / 2 <= board[0] - 4 + 0.01 && x1 >= x0
-    && x2 - (Wr * 1.18 * LAY.FX_PEAK) / 2 >= board[0] + board[2] + 4 - 0.01 && l2 + (Wr * 1.18 * LAY.FX_PEAK) / 2 <= board[0] - 4 + 0.01 && /w0 \* \(ghost \? 1\.18 : 1\.15\)/.test(readFileSync("components/thirteen/ThRevealFx.tsx", "utf8")),
-    "W3 左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.18W）：最大的時候也離中央看板 4px");
+    && x2 - (Wr * 1.2 * LAY.FX_PEAK) / 2 >= board[0] + board[2] + 4 - 0.01 && l2 + (Wr * 1.2 * LAY.FX_PEAK) / 2 <= board[0] - 4 + 0.01 && /w0 \* \(ghost \? 1\.2 : 1\.15\)/.test(readFileSync("components/thirteen/ThRevealFx.tsx", "utf8")),
+    "W3 左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）：最大的時候也離中央看板 4px");
   ok(JSON.stringify(LAY.fxCenter("bottom", "wulong", W * 1.15)) === JSON.stringify(LAY.fxCenter("bottom", "wulong")), "W3 自己那一家位置和其他大字同一點（中墩中間那張牌）");
   const css = readFileSync("components/thirteen/thReveal.css", "utf8");
-  ok(/\.th5-ring \{ left: calc\(var\(--W\) \* -\.575\);[^}]*width: calc\(var\(--W\) \* 1\.15\)/.test(css) && /\.th5-gl, \.th5-gr, \.th5-sp \{ left: calc\(var\(--W\) \* -\.59\); top: calc\(var\(--W\) \* -\.433\); width: calc\(var\(--W\) \* 1\.18\)/.test(css)
+  ok(/\.th5-ring \{ left: calc\(var\(--W\) \* -\.575\);[^}]*width: calc\(var\(--W\) \* 1\.15\)/.test(css) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.6\); top: calc\(var\(--W\) \* -\.51\); width: calc\(var\(--W\) \* 1\.2\)/.test(css)
     && !/\.th5-[a-z]+ \{[^}]*(100vw|100vh|inset: 0)/.test(css),
-    "W3 每一層都用 W 的倍數（龍圈 1.15W、鬼五龍三層龍 1.18W），沒有滿版的層");
+    "W3 每一層都用 W 的倍數（龍圈 1.15W、鬼五龍四層 1.2W），沒有滿版的層");
   const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
   ok(/\[data-th-pos="\$\{pos\}"\] \[data-th-row="\$\{step\.row\}"\] img/.test(src) && /className=\{`th5-row \$\{kind\}`\}/.test(src) && /\.th5-row\.th5-wulong \{ box-shadow: 0 0 0 2px #ffd666/.test(css) && /\.th5-row\.th5-ghost \{ box-shadow: 0 0 0 2px #5ef2c8/.test(css),
     "W3 那一墩五張牌外框發光（量那一家那一墩牌的實際外框；正五龍金、鬼五龍青綠）");
@@ -176,21 +176,35 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   ok(names.every((n) => Array.isArray(F.FX_AR[n])) && F.fxSrc("wulong-word", "m") === "/tiles/thirteen/fx/th-fx-wulong-word.v4.m.webp", "W5 每張都有長寬比（圖還沒畫出來也不跳）；五龍字用 v4");
 }
 
-// ---- W6 鬼五龍第六版，不能退回 K5／暫代圖 ----
+// ---- W6 鬼五龍第七版（決策 94），不能退回第六版／K5／暫代圖，任何一層都不能轉 ----
 {
   const g = F.V4_PARTS.ghostwulong as Record<string, string>;
-  ok(JSON.stringify(g) === JSON.stringify({ gl: "ghostwulong-gold-l", gr: "ghostwulong-gold-r", sp: "ghostwulong-spirit", burst: "ghostwulong-burst", word: "ghostwulong-word" }),
-    "W6 鬼五龍那一組是左金龍、右金龍、鬼龍、鬼火爆光、字（整組載好才播）");
+  ok(JSON.stringify(g) === JSON.stringify({ dg: "ghostwulong-green", dp: "ghostwulong-purple", dr: "ghostwulong-red", jk: "ghostwulong-jester", word: "ghostwulong-word" })
+    && ["green", "purple", "red", "jester"].every((n) => F.fxSrc(`ghostwulong-${n}`, "m") === `/tiles/thirteen/fx/th-fx-ghostwulong-${n}.v2.m.webp`),
+    "W6 鬼五龍那一組是青綠龍、藍紫龍、紅龍、丑角（v2）加字（整組載好才播）");
   const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8"), css = readFileSync("components/thirteen/thReveal.css", "utf8");
-  ok(["gl", "gr", "sp", "burst", "word"].every((k) => src.includes(`<Pic name={V4_PARTS.ghostwulong.${k}} />`)) && /className="th5-gshade"/.test(src)
-    && ["th5-gshade", "th5-gburst", "th5-gl", "th5-gr", "th5-sp", "th5-wisp"].every((k) => new RegExp(`@keyframes ${k} \\{`).test(css)),
-    "W6 鬼五龍畫面有暗紫底、鬼火爆光、左右金龍、鬼龍、鬼火、字（每層都有動畫）");
+  const ghostJsx = src.slice(src.indexOf("{ghost ? ("), src.indexOf(") : (", src.indexOf("{ghost ? (")));
+  const order = [...ghostJsx.matchAll(/className="(th5-[a-z]+)"/g)].map((m) => m[1]).filter((k, i, a) => a.indexOf(k) === i);
+  ok(JSON.stringify(order) === JSON.stringify(["th5-gshade", "th5-dg", "th5-dp", "th5-dr", "th5-jk", "th5-wisp", "th5-word"])
+    && ["dg", "dp", "dr", "jk", "word"].every((k) => ghostJsx.includes(`<Pic name={V4_PARTS.ghostwulong.${k}} />`)),
+    `W6 鬼五龍的層由下到上：暗紫底、青綠龍、藍紫龍、紅龍、丑角、鬼火、字（${order.join("、")}）`);
+  const kf = (name: string) => { const i = css.indexOf(`@keyframes ${name} {`); return i < 0 ? null : css.slice(i, css.indexOf("}\n}", i) + 3); };
+  const rule = (sel: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].split(",").map((s) => s.trim()).includes(sel)).map((m) => m[2]).join(";");
+  const layers = ["th5-gshade", "th5-dg", "th5-dp", "th5-dr", "th5-jk", "th5-wisp", "th5-word"];
+  const spun = layers.filter((k) => { const body = kf(k); return !body || /rotate/.test(body) || /rotate/.test(rule(`.${k}`)); });
+  ok(spun.length === 0 && !/rotate/.test(rule(".th5-ghost .th5-halo")) && !/rotate/.test(kf("th5-halo") ?? "rotate"),
+    `W6 鬼五龍每一層都有動畫、都沒有 rotate（停住時是正的）${spun.length ? "：" + spun.join("、") : ""}`);
+  const bad6 = /ghostwulong-(gold-l|gold-r|spirit|burst)|th5-(gl|gr|sp|gburst)\b/;
+  ok(!bad6.test(src) && !bad6.test(css), "W6 第六版的四張圖和四個層（gl／gr／sp／gburst）已從程式拿掉");
+  const W = /const WISPS = \[([^\n]+)\]\.map/.exec(src)?.[1] ?? "";
+  ok(W === "[-0.5, -0.05], [0.5, -0.05], [-0.3, -0.33], [0.3, -0.33], [-0.14, -0.47], [0.14, -0.47]", "W6 鬼火 6 顆照第七版位置（±0.5W／±0.3W／±0.14W）");
   const fxDir = readdirSync("public/tiles/thirteen/fx"), reg = readFileSync("scripts/immutable-assets.json", "utf8");
-  const bad = /dragon-ghost|ghostwulong-finale|th5-dragon/;
+  const bad = /dragon-ghost|ghostwulong-finale|th5-dragon|ghostwulong-(gold-l|gold-r|spirit|burst)/;
   const hits = [...fxDir.filter((n) => bad.test(n)), ...(bad.test(src) ? ["ThRevealFx.tsx"] : []), ...(bad.test(css) ? ["thReveal.css"] : []), ...(bad.test(reg) ? ["immutable-assets.json"] : [])];
-  ok(hits.length === 0, `W6 K5 鬼火龍（dragon-ghost）和暫代圖（ghostwulong-finale）沒有留在會上線的路徑${hits.length ? "：" + hits.join("、") : ""}`);
+  ok(hits.length === 0, `W6 第六版圖、K5 鬼火龍（dragon-ghost）和暫代圖（ghostwulong-finale）都沒有留在會上線的路徑${hits.length ? "：" + hits.join("、") : ""}`);
   const retired = readFileSync("scripts/retired-assets.json", "utf8");
-  ok(retired.includes("/tiles/thirteen/fx/th-fx-dragon-ghost.v1.d.webp") && retired.includes("/tiles/thirteen/fx/th-fx-dragon-ghost.v1.m.webp"), "W6 K5 的檔名記進退休清單（以後不能再用同名放別的內容）");
+  ok(["dragon-ghost", "ghostwulong-gold-l", "ghostwulong-gold-r", "ghostwulong-spirit", "ghostwulong-burst"].every((n) => ["d", "m"].every((s) => retired.includes(`/tiles/thirteen/fx/th-fx-${n}.v1.${s}.webp`))),
+    "W6 K5 和第六版四張圖的檔名都記進退休清單（以後不能再用同名放別的內容）");
 }
 
 console.log(results.join("\n"));

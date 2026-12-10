@@ -439,7 +439,8 @@
 /* 光暈（程式畫） */
 .th5-halo { left: calc(var(--W) * -.7); top: calc(var(--W) * -.38); width: calc(var(--W) * 1.4); height: calc(var(--W) * .76); border-radius: 50%; animation-name: th5-halo; }
 .th5-wulong .th5-halo { background: radial-gradient(closest-side, rgba(255, 200, 70, .75), rgba(255, 170, 40, .35) 55%, rgba(255, 170, 40, 0)); }
-.th5-ghost .th5-halo { transform-origin: 50% 50%; left: calc(var(--W) * -.66); top: calc(var(--W) * -.46); width: calc(var(--W) * 1.32); height: calc(var(--W) * .8); background: radial-gradient(closest-side, rgba(80, 230, 190, .45), rgba(90, 40, 150, .5) 55%, rgba(90, 40, 150, 0)); }
+/* 鬼五龍第七版：暗靛紫底，青綠龍疊在綠色桌布、白色牌面上都看得清楚 */
+.th5-ghost .th5-halo { left: calc(var(--W) * -.68); top: calc(var(--W) * -.6); width: calc(var(--W) * 1.36); height: calc(var(--W) * .9); background: radial-gradient(closest-side, rgba(16, 8, 40, .78), rgba(40, 20, 90, .55) 60%, rgba(40, 20, 90, 0)); }
 @keyframes th5-halo {
   0% { transform: scale(.4); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
   20% { transform: scale(1); opacity: 1; animation-timing-function: ease-in-out; }
@@ -487,55 +488,62 @@
   80%, 100% { transform: translate(calc(var(--dx) * var(--W) * 1.08), calc(var(--dy) * var(--W) * 1.08 + 6px)) scale(.3); opacity: 0; }
 }
 
-/* ===== 鬼五龍第六版（小宜 2026-12-10 work/v6/fx.css，決策 92）：左右各兩條金龍＋上方一條鬼龍抱鬼火珠 ===== */
-/* 鬼龍後面的暗紫底：鬼龍是半透明的冷色，直接疊在白色牌面上會看不清楚，先墊一塊暗的 */
-.th5-gshade { left: calc(var(--W) * -.36); top: calc(var(--W) * -.5); width: calc(var(--W) * .72); height: calc(var(--W) * .62); border-radius: 50%; background: radial-gradient(closest-side, rgba(22, 8, 44, .82), rgba(22, 8, 44, .6) 55%, rgba(22, 8, 44, 0)); animation-name: th5-gshade; }
+/* ===== 鬼五龍第七版（小宜 2026-12-10 work/v7/fx.css，決策 94）：鬼面丑角馭五龍（老闆的圖拆成四層：青綠龍、藍紫龍、紅龍、丑角） =====
+   全部只有位移、縮放、透明度，沒有任何 rotate：停住時整張是正的（老闆嫌過正五龍往右歪） */
+/* 丑角後面的暗紫底（程式畫）：丑角還沒彈出來時，龍的圖中間是挖空的，先墊一塊暗的，丑角像從暗處冒出來 */
+.th5-gshade { left: calc(var(--W) * -.27); top: calc(var(--W) * -.39); width: calc(var(--W) * .54); height: calc(var(--W) * .5); border-radius: 50%; background: radial-gradient(closest-side, rgba(22, 8, 44, .85), rgba(22, 8, 44, .6) 55%, rgba(22, 8, 44, 0)); animation-name: th5-gshade; }
 @keyframes th5-gshade {
-  0%, 8.6% { transform: scale(.6); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  30% { transform: scale(1); opacity: 1; }
+  0% { transform: scale(.5); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  16% { transform: scale(1); opacity: 1; }
   74.4% { transform: scale(1.03); opacity: 1; }
   100% { transform: scale(1.06); opacity: 0; }
 }
-/* 鬼火爆光（screen）：墊在鬼龍和鬼火珠後面，比正五龍的爆光小、暗 */
-.th5-gburst { left: calc(var(--W) * -.42); top: calc(var(--W) * -.37); width: calc(var(--W) * .84); mix-blend-mode: screen; animation-name: th5-gburst; }
-@keyframes th5-gburst {
-  0%, 8% { transform: scale(.4) rotate(0deg); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  36% { transform: scale(1) rotate(-3deg); opacity: .55; }
-  74.4% { transform: scale(1.04) rotate(-8deg); opacity: .38; }
-  100% { transform: scale(1.08) rotate(-10deg); opacity: 0; }
+/* 四層共用同一個外框（四張圖畫布一樣大 1600×906，疊在一起就是原圖） */
+.th5-dg, .th5-dp, .th5-dr, .th5-jk { left: calc(var(--W) * -.6); top: calc(var(--W) * -.51); width: calc(var(--W) * 1.2); }
+.th5-dg, .th5-dp, .th5-dr { filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .5)); }
+/* 最外兩條青綠龍：最先從中間往兩邊張開（0～300） */
+.th5-dg { transform-origin: 50% 72%; animation-name: th5-dg; }
+@keyframes th5-dg {
+  0% { transform: translateY(6%) scale(.5); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  7% { opacity: 1; }
+  20% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  47% { transform: translateY(0) scale(1.015); opacity: .86; animation-timing-function: ease-in-out; }
+  74.4% { transform: translateY(0) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1.05); opacity: 0; }
 }
-/* 三層共用同一個外框（三張圖畫布一樣大，疊在一起就是原圖） */
-.th5-gl, .th5-gr, .th5-sp { left: calc(var(--W) * -.59); top: calc(var(--W) * -.433); width: calc(var(--W) * 1.18); }
-.th5-gl, .th5-gr { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .5)); }
-/* 左邊兩條金龍：從左邊滑進來 */
-.th5-gl { transform-origin: 20% 55%; animation-name: th5-gl; }
-@keyframes th5-gl {
-  0% { transform: translateX(-16%) rotate(-5deg) scale(.9); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  9% { opacity: 1; }
-  22% { transform: translateX(0) rotate(0deg) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
-  74.4% { transform: translateX(1.2%) rotate(.6deg) scale(1.01); opacity: 1; }
-  100% { transform: translateX(2%) rotate(1deg) scale(1.02); opacity: 0; }
+/* 兩條藍紫龍：第二個冒出來（70～370） */
+.th5-dp { transform-origin: 50% 62%; animation-name: th5-dp; }
+@keyframes th5-dp {
+  0%, 4.6% { transform: translateY(12%) scale(.5); opacity: 0; }
+  4.7% { transform: translateY(12%) scale(.5); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  11.7% { opacity: 1; }
+  24.7% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  52% { transform: translateY(0) scale(1.015); opacity: .86; animation-timing-function: ease-in-out; }
+  74.4% { transform: translateY(0) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1.05); opacity: 0; }
 }
-/* 右邊兩條金龍：從右邊滑進來（左邊的鏡像） */
-.th5-gr { transform-origin: 80% 55%; animation-name: th5-gr; }
-@keyframes th5-gr {
-  0% { transform: translateX(16%) rotate(5deg) scale(.9); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  9% { opacity: 1; }
-  22% { transform: translateX(0) rotate(0deg) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
-  74.4% { transform: translateX(-1.2%) rotate(-.6deg) scale(1.01); opacity: 1; }
-  100% { transform: translateX(-2%) rotate(-1deg) scale(1.02); opacity: 0; }
+/* 上方紅龍：第三個，從丑角背後往上升（140～440） */
+.th5-dr { transform-origin: 50% 40%; animation-name: th5-dr; }
+@keyframes th5-dr {
+  0%, 9.2% { transform: translateY(24%) scale(.6); opacity: 0; }
+  9.3% { transform: translateY(24%) scale(.6); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  16.3% { opacity: 1; }
+  29.3% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  57% { transform: translateY(-1%) scale(1.02); opacity: .88; animation-timing-function: ease-in-out; }
+  74.4% { transform: translateY(-1%) scale(1.03); opacity: 1; }
+  100% { transform: translateY(-3%) scale(1.06); opacity: 0; }
 }
-/* 鬼龍抱鬼火珠：最後從上面降下來，停住後忽明忽暗 */
-.th5-sp { transform-origin: 50% 32%; filter: drop-shadow(0 0 7px rgba(94, 242, 200, .55)); animation-name: th5-sp; }
-@keyframes th5-sp {
-  0%, 8.6% { transform: translateY(-24%) scale(.8); opacity: 0; }
-  8.7% { transform: translateY(-24%) scale(.8); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  18% { opacity: 1; }
-  35% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
-  48% { transform: translateY(-1%) scale(1.02); opacity: .8; animation-timing-function: ease-in-out; }
-  61% { transform: translateY(-1.5%) scale(1.03); opacity: 1; animation-timing-function: ease-in-out; }
-  74.4% { transform: translateY(-2%) scale(1.04); opacity: .88; }
-  100% { transform: translateY(-6%) scale(1.06); opacity: 0; }
+/* 鬼面丑角：最後彈出來亮牌（230～500，回彈），停住後脹一下 */
+.th5-jk { transform-origin: 50% 80%; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .6)); animation-name: th5-jk; }
+@keyframes th5-jk {
+  0%, 15.2% { transform: translateY(10%) scale(.5); opacity: 0; }
+  15.3% { transform: translateY(10%) scale(.5); opacity: 0; animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+  19.3% { opacity: 1; }
+  33.3% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  44% { transform: translateY(0) scale(1.04); opacity: 1; animation-timing-function: ease-in-out; }
+  55% { transform: translateY(0) scale(1); opacity: 1; }
+  74.4% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(0) scale(1.03); opacity: 0; }
 }
 /* 鬼五龍：鬼火往上飄（程式畫，6 顆） */
 .th5-wisp { left: calc(var(--wx) * var(--W)); top: calc(var(--wy) * var(--W)); width: 5px; height: 7px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #b8ffe9; box-shadow: 0 0 7px 3px rgba(94, 242, 200, .8), 0 0 12px 5px rgba(150, 90, 230, .4); animation-name: th5-wisp; }

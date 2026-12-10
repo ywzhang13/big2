@@ -19,7 +19,7 @@ const FX = "/tiles/thirteen/fx";
 const DESKTOP = "(min-width: 1100px) and (min-height: 700px)";
 
 /** 素材版本：去黑底實心的是 v2，其他 v1；大牌大字 v3＝老闆 2026-11-20 新圖（去背、四邊羽化，彩金三種是新增的；彩金牌外框 8-jp-frame 試過不加） */
-const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", ghostchongsan: "v2", "wulong-word": "v4", homerun: "v2", ball: "v2", hrbatter: "v2", gun: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；gun v2＝老闆 2026-11-28 漫畫風黑手套握左輪（去背）；hrfield、hrstar、hrready 是 v1
+const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", ghostchongsan: "v2", "ghostwulong-green": "v2", "ghostwulong-purple": "v2", "ghostwulong-red": "v2", "ghostwulong-jester": "v2", "wulong-word": "v4", homerun: "v2", ball: "v2", hrbatter: "v2", gun: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；gun v2＝老闆 2026-11-28 漫畫風黑手套握左輪（去背）；hrfield、hrstar、hrready 是 v1
 export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${VER[name] ?? "v1"}.${size}.webp`;
 /** 每張特效圖的長寬比（.m 的像素；.d 同比例，差不到 1%）。老馬 2026-11-22 修「大字只出現一半、偏到下半部」：
  *  特效的 CSS 只給寬、高跟著圖，動畫用 translate(-50%,-50%) 置中。圖還沒載完時高度是 0，iPhone Safari 在動畫開始那一刻
@@ -32,13 +32,13 @@ export const FX_AR: Record<string, [number, number]> = {
   burst: [1600, 893], fireworks: [1600, 893], hrfield: [1376, 768], hrbatter: [980, 1080], hrstar: [360, 360],
   ihrfield: [1376, 768], ihrstand: [640, 894], ihrkneel: [900, 1012], ihrword: [1500, 556],
   "wulong-finale": [800, 441], "wulong-burst": [800, 455], "wulong-word": [500, 319], "ghostwulong-word": [700, 294],
-  "ghostwulong-gold-l": [800, 452], "ghostwulong-gold-r": [800, 452], "ghostwulong-spirit": [800, 452], "ghostwulong-burst": [800, 455],
+  "ghostwulong-green": [800, 453], "ghostwulong-purple": [800, 453], "ghostwulong-red": [800, 453], "ghostwulong-jester": [800, 453],
 };
-/** 第四版五龍墩上演出（小宜規格 2026-12-10 §3，決策 88～90）用的圖。鬼五龍是第六版（決策 92）：
- *  老闆的四金龍＋一鬼龍原圖拆成左金龍、右金龍、鬼龍三層（畫布一樣大，疊起來就是原圖），加鬼火爆光和字 */
+/** 第四版五龍墩上演出（小宜規格 2026-12-10 §3，決策 88～90）用的圖。鬼五龍是第七版（決策 94）：
+ *  老闆的「鬼面丑角馭五龍」原圖拆成青綠龍、藍紫龍、紅龍、丑角四層（畫布一樣大，疊起來就是原圖），加字 */
 export const V4_PARTS = {
   wulong: { ring: "wulong-finale", burst: "wulong-burst", word: "wulong-word" },
-  ghostwulong: { gl: "ghostwulong-gold-l", gr: "ghostwulong-gold-r", sp: "ghostwulong-spirit", burst: "ghostwulong-burst", word: "ghostwulong-word" },
+  ghostwulong: { dg: "ghostwulong-green", dp: "ghostwulong-purple", dr: "ghostwulong-red", jk: "ghostwulong-jester", word: "ghostwulong-word" },
 } as const;
 /** 手機用 .m、桌機用 .d（同一套 CSS 尺寸，桌機圖比較大）。aspect-ratio 用 auto：圖載完照圖本身的比例，載完前用 FX_AR */
 function Pic({ name, className, style }: { name: string; className?: string; style?: React.CSSProperties }) {
@@ -243,10 +243,10 @@ function PatternWordFx({ step, elapsed: elapsed0, mySeat, fx }: { step: Extract<
 
 /** 正五龍金粉 10 顆（每 36 度一顆，飛 0.55W～0.79W，上下 ×0.6）、鬼五龍鬼火 6 顆（x −0.42W～+0.43W、y 交錯）：小宜 §3-1 ⑤、§3-2 ④ */
 const SPARKS = Array.from({ length: 10 }, (_, i) => { const a = ((i * 36 + 12) * Math.PI) / 180, r = 0.55 + (i % 3) * 0.12; return { dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.6 }; });
-/** 鬼火：鬼龍兩側三對（小宜第六版 §3-2 ⑧） */
-const WISPS = [[-0.2, -0.36], [0.2, -0.36], [-0.12, -0.12], [0.12, -0.12], [-0.26, -0.2], [0.26, -0.2]].map(([wx, wy]) => ({ wx, wy }));
+/** 鬼火：龍兩側三對（小宜第七版 §3 ⑧） */
+const WISPS = [[-0.5, -0.05], [0.5, -0.05], [-0.3, -0.33], [0.3, -0.33], [-0.14, -0.47], [0.14, -0.47]].map(([wx, wy]) => ({ wx, wy }));
 /** 第四版五龍／鬼五龍（小宜 2026-12-10 §3）：位置、長度和其他大字一樣（fxCenter、1.5 秒），W＝大字基準寬（fxBaseWidth：自己 270、其他家 210）×牌桌倍數；
- *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.18W）；拿到五龍的那一墩五張牌外框發光（照那一墩牌的實際外框量） */
+ *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；拿到五龍的那一墩五張牌外框發光（照那一墩牌的實際外框量） */
 function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number; ghost: boolean }) {
   const [elapsed] = useState(elapsed0);
   const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
@@ -256,7 +256,7 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
     const row = cards.length ? { l: Math.min(...cards.map((r) => r.left)), t: Math.min(...cards.map((r) => r.top)), r: Math.max(...cards.map((r) => r.right)), b: Math.max(...cards.map((r) => r.bottom)) } : null;
     const t = document.querySelector(".th-table")?.getBoundingClientRect();
     if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, W: w0 * s, row }; }
-    const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 1.18 : 1.15)), k = t.width / 844;
+    const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 1.2 : 1.15)), k = t.width / 844;
     return { x: t.left + cx * k, y: t.top + cy * k, W: w0 * s, row };
   });
   if (!at) return null;
@@ -270,10 +270,10 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
         {ghost ? (
           <>
             <div className="th5-gshade" style={d} />
-            <div className="th5-gburst" style={d}><Pic name={V4_PARTS.ghostwulong.burst} /></div>
-            <div className="th5-gl" style={d}><Pic name={V4_PARTS.ghostwulong.gl} /></div>
-            <div className="th5-gr" style={d}><Pic name={V4_PARTS.ghostwulong.gr} /></div>
-            <div className="th5-sp" style={d}><Pic name={V4_PARTS.ghostwulong.sp} /></div>
+            <div className="th5-dg" style={d}><Pic name={V4_PARTS.ghostwulong.dg} /></div>
+            <div className="th5-dp" style={d}><Pic name={V4_PARTS.ghostwulong.dp} /></div>
+            <div className="th5-dr" style={d}><Pic name={V4_PARTS.ghostwulong.dr} /></div>
+            <div className="th5-jk" style={d}><Pic name={V4_PARTS.ghostwulong.jk} /></div>
             {WISPS.map((p, i) => <div key={i} className="th5-wisp" style={{ ...d, "--wx": p.wx, "--wy": p.wy } as React.CSSProperties} />)}
             <div className="th5-word" style={d}><Pic name={V4_PARTS.ghostwulong.word} /></div>
           </>
