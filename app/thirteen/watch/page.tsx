@@ -247,7 +247,7 @@ export default function ThirteenWatchPage() {
         <ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={clockSkew} watch={{ seat: target.seat, onLeave: leave, onPick }} viewers={view.spectatorCounts} />
         {th && (
           <ThWatchHand hand={th.hand} rows={draft?.rows ?? null} snap={draft?.snap ?? true}
-            rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null}
+            rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} ghost={ghostRoom} lucky={view.luckyCard ?? null}
             target={plate(th.seat)} others={[1, 2, 3].map((k) => plate((th.seat + k) % 4))}
             left={view.arrangeDeadline !== null ? Math.max(0, Math.ceil((view.arrangeDeadline - (now + clockSkew)) / 1000)) : 0} onPick={onPick} />
         )}

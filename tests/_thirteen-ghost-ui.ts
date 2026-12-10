@@ -6,6 +6,7 @@
 //   （第四版五龍、鬼五龍的墩上演出見 tests/_thirteen-wulong4.ts）
 //   U5 鬼衝三圖沒載好就整段播一般衝三：沒開始載、載到一半、下載失敗、解碼失敗 → 衝三；下載＋解碼成功 → 鬼衝三；失敗後再叫會重試
 //   U6 快捷鈕：用到鬼的五龍、鬼衝三也找得到
+//   U7 理牌墩標籤（決策 112）：鬼牌房尾墩同花順、黑桃同花順、用鬼湊的同花順都標「+1」；中墩同花順照舊 +3；彩金房尾墩照舊非黑桃 +2、黑桃 +1；鬼牌房旗標由 view.mode 帶進理牌、觀戰看牌
 import { existsSync, readFileSync } from "node:fs";
 
 const results: string[] = [];
@@ -131,6 +132,29 @@ const LAY = await import("../components/thirteen/fanLayout");
   const five = Sc.findCombos(hand, "fiveKind"), three = Sc.findCombos(hand, "threeKind");
   ok(five.length > 0 && five.every((c) => [L.CAT.FIVE_KIND, L.GHOST_CAT.GHOST_FIVE].includes(L.evalFive(c).cat as 11)), `U6 五龍鈕找得到用鬼湊的五龍（${five.length} 組）`);
   ok(three.some((c) => c.every(L.isGhost)), "U6 三條鈕找得到三張鬼（鬼衝三）");
+}
+
+// ---- U7 理牌墩標籤：鬼牌房尾墩同花順 +1（決策 112）----
+{
+  const { rowLabel } = await import("../components/thirteen/arrangeState");
+  const { parseCards } = await import("../lib/thirteen/cards");
+  const { handRuleOf } = await import("../lib/thirteen/score");
+  const rule = handRuleOf("v5", null);
+  const L = (row: "middle" | "back", cards: string, ghost: boolean) => rowLabel(row, parseCards(cards), rule, ghost);
+  const ghostBack = [L("back", "9H TH JH QH KH", true), L("back", "9S TS JS QS KS", true), L("back", "JK TH JH QH KH", true)];
+  const luckyBack = [L("back", "9H TH JH QH KH", false), L("back", "9S TS JS QS KS", false), L("back", "JK TH JH QH KH", false)];
+  const mid = [L("middle", "9H TH JH QH KH", true), L("middle", "9H TH JH QH KH", false)];
+  ok(ghostBack.every((x) => /同花順 \+1$/.test(x ?? "")) && ghostBack[0] === "同花順 +1" && ghostBack[1] === "黑桃同花順 +1" && ghostBack[2] === "同花順 +1",
+    `U7 鬼牌房尾墩：非黑桃、黑桃、用鬼湊的同花順都標 +1（${ghostBack.join("／")}）`);
+  ok(luckyBack[0] === "同花順 +2" && luckyBack[1] === "黑桃同花順 +1", `U7 彩金房（不是鬼牌房）尾墩照舊：非黑桃 +2、黑桃 +1（${luckyBack.join("／")}）`);
+  ok(mid[0] === "同花順 +3" && mid[1] === "同花順 +3", `U7 中墩同花順鬼牌房、彩金房都照舊 +3（${mid.join("／")}）`);
+  ok(L("back", "5S 5H 5D 5C 2H", true) === L("back", "5S 5H 5D 5C 2H", false) && rowLabel("back", parseCards("9H TH JH QH KH"), rule) === "同花順 +2",
+    "U7 其他牌型鬼牌房、彩金房一樣；沒帶旗標＝不是鬼牌房");
+  const page = readFileSync("app/thirteen/page.tsx", "utf8"), watch = readFileSync("app/thirteen/watch/page.tsx", "utf8");
+  const arr = readFileSync("components/thirteen/ThArrange.tsx", "utf8"), wh = readFileSync("components/thirteen/ThWatchHand.tsx", "utf8");
+  ok(/const ghostRoom = view\?\.mode === "ghost"/.test(page) && /<ThArrange [^>]*ghost=\{ghostRoom\}/.test(page) && /const ghostRoom = view\?\.mode === "ghost"/.test(watch) && /<ThWatchHand [^>]*ghost=\{ghostRoom\}/.test(watch)
+    && /rowLabel\(r, arrangement\[r\], state\.rule, ghost\)/.test(arr) && /rowLabel\(r, arrangement\[r\], rule, ghost\)/.test(wh),
+    "U7 理牌畫面、觀戰看牌都用 view.mode === \"ghost\" 帶鬼牌房旗標進墩標籤");
 }
 
 console.log(results.join("\n"));

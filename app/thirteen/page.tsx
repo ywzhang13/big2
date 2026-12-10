@@ -433,7 +433,7 @@ function ThirteenScreens() {
     return (
       <>
         <ThArrange key={`${view.handNo}-${arrangeKey}`} cards={me.hand} deadline={view.arrangeDeadline - room.clockSkew - SUBMIT_EARLY_MS} onSubmit={onSubmitArr}
-          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} lucky={view.luckyCard ?? null} spectate={spectateMenu} onRowsChange={draft.onRowsChange} />
+          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} ghost={ghostRoom} lucky={view.luckyCard ?? null} spectate={spectateMenu} onRowsChange={draft.onRowsChange} />
         {notice && <div className="th-toast" role="alert">{notice}</div>}
         {social("arrange")}
         {spectate("arrange")}

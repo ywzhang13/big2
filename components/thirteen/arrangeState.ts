@@ -89,11 +89,11 @@ export function derive(s: ArrangeState) {
 /** 頭墩三條叫「衝三」、彩金三條叫「彩金衝三」（老柯 v4 API）；其他照引擎的牌型名 */
 export const rowCatName = (row: Row, cat: number) =>
   row === "front" && cat === CAT.THREE_KIND ? "衝三" : row === "front" && cat === CAT.LUCKY_THREE ? "彩金衝三" : CAT_NAME[cat];
-/** 一墩排滿時的標籤：牌型和加分都由引擎判斷（evalRow、bonusOf，照這一局的規則） */
-export function rowLabel(row: Row, cards: Card[], rule: HandRule = V4_NO_LUCKY): string | null {
+/** 一墩排滿時的標籤：牌型和加分都由引擎判斷（evalRow、bonusOf，照這一局的規則）；ghost＝鬼牌房（尾墩同花順一律 +1，決策 112，和伺服器結算同一個 bonusOf） */
+export function rowLabel(row: Row, cards: Card[], rule: HandRule = V4_NO_LUCKY, ghost = false): string | null {
   if (cards.length !== ROW_SIZE[row]) return null;
   const v = evalRow(cards, rule);
-  const bonus = bonusOf(row, v, rule);
+  const bonus = bonusOf(row, v, rule, ghost);
   const name = rowCatName(row, v.cat);
   return bonus ? `${name} +${bonus}` : name;
 }

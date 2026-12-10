@@ -24,6 +24,8 @@ export interface ThArrangeProps {
   onSubmit: (a: Arrangement) => void;
   /** 這一局的牌型規則（handRuleOf(scoreRule, 彩金牌點數)，跟伺服器同一套）；沒給＝新房、沒有彩金牌 */
   rule?: HandRule;
+  /** 鬼牌房（view.mode === "ghost"）：墩上加分標籤照鬼牌房算（尾墩同花順 +1，決策 112） */
+  ghost?: boolean;
   /** 這一局的彩金牌（v4 房開始理牌就公開）：三墩左邊亮出來，手牌裡點數一樣的牌變金卡（小宜 v15 §1～2） */
   lucky?: Card | null;
   /** ☰ 裡的觀戰管理 */
@@ -32,7 +34,7 @@ export interface ThArrangeProps {
   onRowsChange?: (rows: Rows) => void;
 }
 
-export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = null, spectate, onRowsChange }: ThArrangeProps) {
+export default function ThArrange({ cards, deadline, onSubmit, rule, ghost = false, lucky = null, spectate, onRowsChange }: ThArrangeProps) {
   const lr = lucky?.rank ?? null;
   const gold = (c: Card) => (isGold(c, lr) ? " is-gold" : "");
   const [state, dispatch] = useReducer(arrangeReducer, { cards, rule }, (x) => initArrange(x.cards, x.rule));
@@ -135,7 +137,7 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, lucky = nul
       <div className="th-arr-main">
         <div className="th-rows">
           {ROWS.map((r) => {
-            const label = rowLabel(r, arrangement[r], state.rule);
+            const label = rowLabel(r, arrangement[r], state.rule, ghost);
             const over = drag?.moving && drag.over?.zone === r;
             return (
               <div key={r} className={`th-row th-row-${r}${foulRows.has(r) ? " is-foul" : ""}`}>

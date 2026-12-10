@@ -46,6 +46,8 @@ export interface ThWatchHandProps {
   /** 剛進來、重連補到的排列：直接擺好，不滑 */
   snap: boolean;
   rule?: HandRule;
+  /** 鬼牌房：墩上加分標籤照鬼牌房算（決策 112） */
+  ghost?: boolean;
   lucky: Card | null;
   /** 被看的玩家 */
   target: { seat: number; name: string; score: number; avatarUrl: string | null };
@@ -63,7 +65,7 @@ const Check = () => (
   </span>
 );
 
-export default function ThWatchHand({ hand, rows, snap, rule, lucky, target, others, left, onPick }: ThWatchHandProps) {
+export default function ThWatchHand({ hand, rows, snap, rule, ghost = false, lucky, target, others, left, onPick }: ThWatchHandProps) {
   useStageScale();
   const lr = lucky?.rank ?? null;
   const shown: Rows = rows ?? EMPTY_ROWS;
@@ -87,7 +89,7 @@ export default function ThWatchHand({ hand, rows, snap, rule, lucky, target, oth
             </div>
           )}
           {ROWS.map((r) => {
-            const label = rowLabel(r, arrangement[r], rule);
+            const label = rowLabel(r, arrangement[r], rule, ghost);
             return (
               <div key={r}>
                 <div className="th-row-name th-wh-name" style={{ left: NAME_X, top: ROW_AT[r].y }}>
