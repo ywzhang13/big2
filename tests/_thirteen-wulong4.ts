@@ -112,9 +112,9 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
     "W3 左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）：最大的時候也離中央看板 4px");
   ok(JSON.stringify(LAY.fxCenter("bottom", "wulong", W * 1.15)) === JSON.stringify(LAY.fxCenter("bottom", "wulong")), "W3 自己那一家位置和其他大字同一點（中墩中間那張牌）");
   const css = readFileSync("components/thirteen/thReveal.css", "utf8");
-  ok(/\.th5-ring \{ left: calc\(var\(--W\) \* -\.575\);[^}]*width: calc\(var\(--W\) \* 1\.15\)/.test(css) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.6\); top: calc\(var\(--W\) \* -\.51\); width: calc\(var\(--W\) \* 1\.2\)/.test(css)
+  ok(/\.th5-ring \{ left: calc\(var\(--W\) \* -\.575\);[^}]*width: calc\(var\(--W\) \* 1\.15\)/.test(css) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.48\); top: calc\(var\(--W\) \* -\.408\); width: calc\(var\(--W\) \* \.96\)/.test(css) && /\.th5-ghost \.th5-word \{ left: calc\(var\(--W\) \* -\.31\); top: calc\(var\(--W\) \* -\.03\); width: calc\(var\(--W\) \* \.62\)/.test(css)
     && !/\.th5-[a-z]+ \{[^}]*(100vw|100vh|inset: 0)/.test(css),
-    "W3 每一層都用 W 的倍數（龍圈 1.15W、鬼五龍四層 1.2W），沒有滿版的層");
+    "W3 每一層都用 W 的倍數（龍圈 1.15W、鬼五龍四層 0.96W＝縮 20%、字仍 0.62W），沒有滿版的層");
   const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
   ok(/\[data-th-pos="\$\{pos\}"\] \[data-th-row="\$\{step\.row\}"\] img/.test(src) && /className=\{`th5-row \$\{kind\}`\}/.test(src) && /\.th5-row\.th5-wulong \{ box-shadow: 0 0 0 2px #ffd666/.test(css) && /\.th5-row\.th5-ghost \{ box-shadow: 0 0 0 2px #5ef2c8/.test(css),
     "W3 那一墩五張牌外框發光（量那一家那一墩牌的實際外框；正五龍金、鬼五龍青綠）");
@@ -194,8 +194,20 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const spun = layers.filter((k) => { const body = kf(k); return !body || /rotate/.test(body) || /rotate/.test(rule(`.${k}`)); });
   ok(spun.length === 0 && !/rotate/.test(rule(".th5-ghost .th5-halo")) && !/rotate/.test(kf("th5-halo") ?? "rotate"),
     `W6 鬼五龍每一層都有動畫、都沒有 rotate（停住時是正的）${spun.length ? "：" + spun.join("、") : ""}`);
-  ok(F.GHOST_TOP >= 0.51 * 1.06 && /y: ghost \? Math\.max\(y, GHOST_TOP \* W \+ 4\) : y/.test(src) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.6\); top: calc\(var\(--W\) \* -\.51\)/.test(css),
-    `W6 對家鬼五龍不被畫面上緣切掉：中心點至少在 ${F.GHOST_TOP}W＋4px（圖頂 −0.51W、最後放大約 1.06 倍）`);
+  ok(F.GHOST_TOP >= 0.408 * 1.07 && F.GHOST_TOP <= 0.5 && /y: ghost \? Math\.max\(y, GHOST_TOP \* W \+ 4\) : y/.test(src) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.48\); top: calc\(var\(--W\) \* -\.408\)/.test(css),
+    `W6 對家鬼五龍不被畫面上緣切掉：中心點至少在 ${F.GHOST_TOP}W＋4px（圖頂 −0.408W、最後放大約 1.07 倍）`);
+  // 決策 95：四層進場要緊湊——起跳間隔 ≤ 30ms、最晚起跳 ≤ 90ms、300ms 內全部到位（translateY(0) scale(1)）
+  const ms = (pct: number) => Math.round((pct * 1500) / 100);
+  const entry = ["th5-dg", "th5-dp", "th5-dr", "th5-jk"].map((k) => {
+    const body = kf(k) ?? "";
+    const fr = [...body.matchAll(/([\d.%, ]+?) \{([^}]*)\}/g)].flatMap((m) => m[1].split(",").map((p) => ({ pct: parseFloat(p), body: m[2] })));
+    const start = Math.max(0, ...fr.filter((f) => /opacity: 0;/.test(f.body) && /transform:/.test(f.body) && f.pct < 50).map((f) => f.pct));
+    const land = fr.find((f) => /transform: translateY\(0\) scale\(1\);/.test(f.body))?.pct ?? 100;
+    return { k, start: ms(start), land: ms(land) };
+  });
+  const gaps = entry.slice(1).map((e, i) => e.start - entry[i].start);
+  ok(entry[0].start === 0 && gaps.every((g) => g > 0 && g <= 30) && entry.at(-1)!.start <= 90 && entry.every((e) => e.land <= 300 && e.land > e.start),
+    `W6 鬼五龍四層進場緊湊（決策 95）：${entry.map((e) => `${e.k.slice(4)} ${e.start}→${e.land}ms`).join("、")}`);
   const bad6 = /ghostwulong-(gold-l|gold-r|spirit|burst)|th5-(gl|gr|sp|gburst)\b/;
   ok(!bad6.test(src) && !bad6.test(css), "W6 第六版的四張圖和四個層（gl／gr／sp／gburst）已從程式拿掉");
   const W = /const WISPS = \[([^\n]+)\]\.map/.exec(src)?.[1] ?? "";

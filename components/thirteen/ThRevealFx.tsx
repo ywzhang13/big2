@@ -245,8 +245,8 @@ function PatternWordFx({ step, elapsed: elapsed0, mySeat, fx }: { step: Extract<
 const SPARKS = Array.from({ length: 10 }, (_, i) => { const a = ((i * 36 + 12) * Math.PI) / 180, r = 0.55 + (i % 3) * 0.12; return { dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.6 }; });
 /** 鬼火：龍兩側三對（小宜第七版 §3 ⑧） */
 const WISPS = [[-0.5, -0.05], [0.5, -0.05], [-0.3, -0.33], [0.3, -0.33], [-0.14, -0.47], [0.14, -0.47]].map(([wx, wy]) => ({ wx, wy }));
-/** 鬼五龍第七版四層圖的頂端離中心點多遠（W 的倍數）：.th5-dg 等 top −0.51W，紅龍最後往上飄、放大，留到 0.55W */
-export const GHOST_TOP = 0.55;
+/** 鬼五龍第七版四層圖的頂端離中心點多遠（W 的倍數）：.th5-dg 等 top −0.408W（決策 95 縮成 0.96W），紅龍最後往上飄、放大約 1.07 倍，留到 0.44W */
+export const GHOST_TOP = 0.44;
 /** 第四版五龍／鬼五龍（小宜 2026-12-10 §3）：位置、長度和其他大字一樣（fxCenter、1.5 秒），W＝大字基準寬（fxBaseWidth：自己 270、其他家 210）×牌桌倍數；
  *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；拿到五龍的那一墩五張牌外框發光（照那一墩牌的實際外框量） */
 function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number; ghost: boolean }) {
@@ -259,7 +259,7 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
     const t = document.querySelector(".th-table")?.getBoundingClientRect();
     if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, W: w0 * s, row }; }
     const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 1.2 : 1.15)), k = t.width / 844, W = w0 * s;
-    // 鬼五龍第七版的圖頂在 −0.51W、最後放大到約 1.05 倍：對家那一墩貼著畫面上緣，紅龍頭會被切掉，所以往下推到圖頂留 4px（其他家不會碰到）
+    // 鬼五龍第七版的圖頂在 −0.408W、最後放大到約 1.07 倍：對家那一墩貼著畫面上緣，紅龍頭會被切掉，所以往下推到圖頂留 4px（其他家不會碰到）
     const y = t.top + cy * k;
     return { x: t.left + cx * k, y: ghost ? Math.max(y, GHOST_TOP * W + 4) : y, W, row };
   });
