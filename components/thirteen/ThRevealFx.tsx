@@ -31,13 +31,14 @@ export const FX_AR: Record<string, [number, number]> = {
   hrready: [458, 640], ball: [1200, 450], homerun: [1500, 562],
   burst: [1600, 893], fireworks: [1600, 893], hrfield: [1376, 768], hrbatter: [980, 1080], hrstar: [360, 360],
   ihrfield: [1376, 768], ihrstand: [640, 894], ihrkneel: [900, 1012], ihrword: [1500, 556],
-  "wulong-finale": [800, 441], "wulong-burst": [800, 455], "wulong-word": [500, 319], "dragon-ghost": [700, 371], "ghostwulong-word": [700, 294],
+  "wulong-finale": [800, 441], "wulong-burst": [800, 455], "wulong-word": [500, 319], "ghostwulong-word": [700, 294],
+  "ghostwulong-gold-l": [800, 452], "ghostwulong-gold-r": [800, 452], "ghostwulong-spirit": [800, 452], "ghostwulong-burst": [800, 455],
 };
-/** 第四版五龍墩上演出（小宜規格 2026-12-10 §3，決策 88～90）用的圖。鬼五龍是暫代圖（小宜重新設計中）：
- *  新圖到了只換這裡的檔名（和 VER、FX_AR），動畫結構（Wulong4Fx、thReveal.css 的 th5-）不用改 */
+/** 第四版五龍墩上演出（小宜規格 2026-12-10 §3，決策 88～90）用的圖。鬼五龍是第六版（決策 92）：
+ *  老闆的四金龍＋一鬼龍原圖拆成左金龍、右金龍、鬼龍三層（畫布一樣大，疊起來就是原圖），加鬼火爆光和字 */
 export const V4_PARTS = {
   wulong: { ring: "wulong-finale", burst: "wulong-burst", word: "wulong-word" },
-  ghostwulong: { dragon: "dragon-ghost", word: "ghostwulong-word" },
+  ghostwulong: { gl: "ghostwulong-gold-l", gr: "ghostwulong-gold-r", sp: "ghostwulong-spirit", burst: "ghostwulong-burst", word: "ghostwulong-word" },
 } as const;
 /** 手機用 .m、桌機用 .d（同一套 CSS 尺寸，桌機圖比較大）。aspect-ratio 用 auto：圖載完照圖本身的比例，載完前用 FX_AR */
 function Pic({ name, className, style }: { name: string; className?: string; style?: React.CSSProperties }) {
@@ -242,9 +243,10 @@ function PatternWordFx({ step, elapsed: elapsed0, mySeat, fx }: { step: Extract<
 
 /** 正五龍金粉 10 顆（每 36 度一顆，飛 0.55W～0.79W，上下 ×0.6）、鬼五龍鬼火 6 顆（x −0.42W～+0.43W、y 交錯）：小宜 §3-1 ⑤、§3-2 ④ */
 const SPARKS = Array.from({ length: 10 }, (_, i) => { const a = ((i * 36 + 12) * Math.PI) / 180, r = 0.55 + (i % 3) * 0.12; return { dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.6 }; });
-const WISPS = Array.from({ length: 6 }, (_, i) => ({ wx: -0.42 + i * 0.17, wy: 0.12 - (i % 2) * 0.1 }));
+/** 鬼火：鬼龍兩側三對（小宜第六版 §3-2 ⑧） */
+const WISPS = [[-0.2, -0.36], [0.2, -0.36], [-0.12, -0.12], [0.12, -0.12], [-0.26, -0.2], [0.26, -0.2]].map(([wx, wy]) => ({ wx, wy }));
 /** 第四版五龍／鬼五龍（小宜 2026-12-10 §3）：位置、長度和其他大字一樣（fxCenter、1.5 秒），W＝大字基準寬（fxBaseWidth：自己 270、其他家 210）×牌桌倍數；
- *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 0.9W）；拿到五龍的那一墩五張牌外框發光（照那一墩牌的實際外框量） */
+ *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.18W）；拿到五龍的那一墩五張牌外框發光（照那一墩牌的實際外框量） */
 function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number; ghost: boolean }) {
   const [elapsed] = useState(elapsed0);
   const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
@@ -254,7 +256,7 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
     const row = cards.length ? { l: Math.min(...cards.map((r) => r.left)), t: Math.min(...cards.map((r) => r.top)), r: Math.max(...cards.map((r) => r.right)), b: Math.max(...cards.map((r) => r.bottom)) } : null;
     const t = document.querySelector(".th-table")?.getBoundingClientRect();
     if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, W: w0 * s, row }; }
-    const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 0.9 : 1.15)), k = t.width / 844;
+    const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 1.18 : 1.15)), k = t.width / 844;
     return { x: t.left + cx * k, y: t.top + cy * k, W: w0 * s, row };
   });
   if (!at) return null;
@@ -267,7 +269,11 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
         <div className="th5-halo" style={d} />
         {ghost ? (
           <>
-            <div className="th5-dragon" style={d}><Pic name={V4_PARTS.ghostwulong.dragon} /></div>
+            <div className="th5-gshade" style={d} />
+            <div className="th5-gburst" style={d}><Pic name={V4_PARTS.ghostwulong.burst} /></div>
+            <div className="th5-gl" style={d}><Pic name={V4_PARTS.ghostwulong.gl} /></div>
+            <div className="th5-gr" style={d}><Pic name={V4_PARTS.ghostwulong.gr} /></div>
+            <div className="th5-sp" style={d}><Pic name={V4_PARTS.ghostwulong.sp} /></div>
             {WISPS.map((p, i) => <div key={i} className="th5-wisp" style={{ ...d, "--wx": p.wx, "--wy": p.wy } as React.CSSProperties} />)}
             <div className="th5-word" style={d}><Pic name={V4_PARTS.ghostwulong.word} /></div>
           </>
