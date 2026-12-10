@@ -14,7 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 
-const { MJ_TAI_GROUPS, MJ_MONEY, TH_RANKING, TH_BONUS, TH_BONUS_CATS, TH_EXTRA, BIG2_RANKS, BIG2_SUITS, big2Penalty, rulesShown, RULES_SHOWN, RULES_GAMES } = await import("../components/gameRules/rulesData");
+const { MJ_TAI_GROUPS, MJ_MONEY, TH_RANKING, TH_BONUS, TH_BONUS_CATS, TH_EXTRA, TH_GHOST, BIG2_RANKS, BIG2_SUITS, big2Penalty, rulesShown, RULES_SHOWN, RULES_GAMES } = await import("../components/gameRules/rulesData");
 const { CAT } = await import("../lib/thirteen/hand");
 const { SCORING } = await import("../lib/thirteen/score");
 const { GameRulesCard } = await import("../components/gameRules/GameRulesPanel");
@@ -151,7 +151,9 @@ const finger = (h: string) => { const t = bodyText(h); return `${t.length}:${cre
 ok(finger(mj) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條（${finger(mj)}）`);
 ok(!mj.includes("門風＝圈風") && !items.some((t) => t.name.includes("門風＝圈風")), "U 麻將說明裡沒有「門風＝圈風」（老闆 12-08）");
 ok(["門風", "圈風", "小四喜", "大四喜"].join() === MJ_TAI_GROUPS.find((g) => g.title.startsWith("風牌"))?.items.map((t) => t.name).join(), "U 風牌小節只剩門風、圈風、小四喜、大四喜");
-ok(finger(th) === "931:fda0b10b76779408", `U 十三支文字和 6e921dd 一字不差（${finger(th)}）`);
+// 鬼牌模式（決策 113）是加在最後的新段落：拿掉那一段，一般房／彩金房的文字仍和 6e921dd 一字不差
+const thNoGhost = th.replace(/<section class="grp-sec"><h3>鬼牌模式<\/h3>[\s\S]*?<\/section>/, "");
+ok(thNoGhost !== th && finger(thNoGhost) === "931:fda0b10b76779408", `U 十三支文字（不含新加的鬼牌模式段落）和 6e921dd 一字不差（${finger(thNoGhost)}）`);
 const vOf = (h: string, name: string) => new RegExp(`data-grp-row="${name}"><dt><b>[^<]*</b><span class="([^"]*)" data-grp-v`).exec(h)?.[1];
 const hiWrong = items.filter((t) => (vOf(mj, t.name)?.split(" ").includes("hi") ?? false) !== (t.tai >= 8)).map((t) => t.name);
 ok(hiWrong.length === 0 && vOf(mj, "天胡") === "v hi" && vOf(mj, "自摸") === "v", `U 麻將 8 台以上金底、其他線框（錯：${hiWrong.join("、") || "無"}）`);
@@ -183,6 +185,21 @@ ok(/for \(const w of winners\) \{\s*const payment = basePoints \+ w\.score\.tota
 const thScoreSrc = readFileSync(new URL("../lib/thirteen/score.ts", import.meta.url), "utf8");
 ok(/for \(let s = 0; s < 4; s\+\+\) for \(const row of ROWS\) \{\s*if \(arrangements\[s\]\[row\]\.filter\(\(c\) => c\.rank === lucky\)\.length < SCORING\.LUCKY_ROW_MIN\) continue;/.test(thScoreSrc)
   && th.includes("每一墩分開算，兩墩都擺到就收 2 次"), "C3 彩金每一墩分開算：兩墩都滿就收 2 次（文字已補）");
+
+// ── G 十三支鬼牌模式（決策 85、86、112，〈鬼牌模式規則定案〉2026-12-10）：數字從規則常數來，改常數這裡會紅 ──
+ok(TH_GHOST.ghostThree === 5 && TH_GHOST.ghostFiveMiddle === 4 && TH_GHOST.ghostFiveBack === 2 && TH_GHOST.backStraightFlush === 1,
+  `G 鬼衝三 +5、鬼五龍中墩 +4／尾墩 +2、鬼牌房尾墩同花順 +1（${JSON.stringify(TH_GHOST)}）`);
+ok(TH_GHOST.base === 65 && TH_GHOST.deck === 68 && TH_GHOST.ghosts === 3 && TH_GHOST.hand === 17 && TH_GHOST.unused === 4, "G 65＋3 張鬼牌＝68 張，每人 17 張挑 13、4 張不用");
+{
+  const sec = th.slice(th.indexOf("<h3>鬼牌模式</h3>"));
+  const v = (name: string) => new RegExp(`data-grp-row="${name}"><dt><b>${name}</b><span[^>]*>([^<]*)</span>`).exec(sec)?.[1];
+  ok(th.includes("<h3>鬼牌模式</h3>") && sec.includes("data-grp-th-ghost") && v("鬼衝三") === `＋${TH_GHOST.ghostThree} 墩` && v("鬼五龍") === `中 ＋${TH_GHOST.ghostFiveMiddle}／尾 ＋${TH_GHOST.ghostFiveBack}`
+    && v("尾墩同花順") === `＋${TH_GHOST.backStraightFlush} 墩` && sec.includes(`一共 ${TH_GHOST.deck} 張`) && sec.includes(`每人 ${TH_GHOST.hand} 張`) && sec.includes("紅、藍紫、綠"),
+    `G 十三支分頁有「鬼牌模式」段落，畫面上的數字和規則常數一樣（鬼衝三 ${v("鬼衝三")}、鬼五龍 ${v("鬼五龍")}、尾墩同花順 ${v("尾墩同花順")}）`);
+  const order = ["牌和三墩", "牌的大小", "牌型大小（由大到小）", "怎麼算輸贏", "鬼牌模式"].map((h) => th.indexOf(`<h3>${h}</h3>`));
+  ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])) && th.indexOf("鬼") > order[3] && !mj.includes("鬼牌模式") && !draw("pickred").includes("鬼牌模式"),
+    "G 鬼牌模式放在十三支最後一段；前面一般房／彩金房的內容沒提到鬼牌，麻將、撿紅點分頁也沒有");
+}
 
 console.log(results.join("\n"));
 const failed = results.filter((r) => r.startsWith("❌")).length;

@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/mahjong/MjIcons";
 import {
-  BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_RANKING,
+  BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
   type MjTai, type RuleRow, type RulesGame,
 } from "./rulesData";
 import "./gameRules.css";
@@ -223,6 +223,20 @@ function ThirteenRules() {
           </div>
         </Two>
         <Plain>這一局的輸贏＝加起來的墩數 × 底分。</Plain>
+      </Sec>
+      <Sec title="鬼牌模式">
+        <Plain>開房時可以選「鬼牌模式」。沒寫到的規則都和上面一樣，只有下面這幾點不同。</Plain>
+        <div data-grp-th-ghost>
+          <Rows rows={[
+            { name: "牌", note: `一般的 ${TH_GHOST.base} 張再加 ${TH_GHOST.ghosts} 張鬼牌（紅、藍紫、綠三種 JOKER），一共 ${TH_GHOST.deck} 張。沒有彩金牌，也不算彩金` },
+            { name: "發牌", note: `每人 ${TH_GHOST.hand} 張，挑 13 張來排，剩下 ${TH_GHOST.unused} 張不用` },
+            { name: "鬼牌", note: "可以當任何點數、任何花色。系統會把每一墩各自算成最大的牌型" },
+            { name: "鬼衝三", value: `＋${TH_GHOST.ghostThree} 墩`, note: `頭墩三張都是鬼牌，比 AAA 還大，是最大的衝三。用它贏一家，那一家付你 ${TH_GHOST.ghostThree} 墩。頭墩只用 1～2 張鬼湊成的三條算一般衝三` },
+            { name: "鬼五龍", value: `中 ＋${TH_GHOST.ghostFiveMiddle}／尾 ＋${TH_GHOST.ghostFiveBack}`, note: `五張點數一樣、有用到鬼牌。比五龍小，比其他牌型都大。中墩贏一家付 ${TH_GHOST.ghostFiveMiddle} 墩，尾墩付 ${TH_GHOST.ghostFiveBack} 墩` },
+            { name: "尾墩同花順", value: `＋${TH_GHOST.backStraightFlush} 墩`, note: `不管是不是黑桃、有沒有用鬼牌，尾墩的同花順贏一家都是 ${TH_GHOST.backStraightFlush} 墩。中墩的同花順照上面的加墩表` },
+            { name: "其他牌型", note: "有沒有用鬼牌都一樣大，點數也一樣就是平手" },
+          ]} />
+        </div>
       </Sec>
     </>
   );

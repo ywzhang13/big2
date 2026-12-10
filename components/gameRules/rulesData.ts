@@ -3,7 +3,8 @@
 //   ・十三支、大老二：牌型大小、加墩數、花色點數、扣分倍數直接從規則常數算出來（lib/thirteen/hand.ts、score.ts；lib/constants.ts）
 //   ・麻將：台數寫在算分程式裡（lib/mahjong/scoring.ts 的 fans.push、gameLogic.ts），沒有可以引用的表，所以這裡另列一份；
 //     tests/_game-rules.ts 會讀算分程式的原始碼，核對每一種台的台數和這裡一樣、算分程式有的台這裡都有列
-import { CAT, CAT_NAME, CAT_RANK } from "@/lib/thirteen/hand";
+import { CAT, CAT_NAME, CAT_RANK, GHOST_CAT } from "@/lib/thirteen/hand";
+import { buildDeck, GHOST_COUNT, GHOST_HAND_SIZE } from "@/lib/thirteen/cards";
 import { SCORING } from "@/lib/thirteen/score";
 import { RANK_VALUE, SUIT_VALUE } from "@/lib/constants";
 import { makeCard, points, type Suit } from "@/lib/pickred/cards";
@@ -138,6 +139,21 @@ export const TH_EXTRA = {
   homeRun: SCORING.HOME_RUN_PENALTY_V4,
   luckyRowMin: SCORING.LUCKY_ROW_MIN,
   luckyPoint: SCORING.LUCKY_POINT,
+};
+/**
+ * 鬼牌模式（老闆決策 85、86、112；〈鬼牌模式規則定案〉2026-12-10）：張數照 buildDeck／GHOST_HAND_SIZE，
+ * 加墩照 BONUS_V5 的 GHOST_CAT 兩格和 SCORING.GHOST_BACK_STRAIGHT_FLUSH（tests/_game-rules.ts 核對）
+ */
+export const TH_GHOST = {
+  ghosts: GHOST_COUNT,
+  base: buildDeck().length,
+  deck: buildDeck("ghost").length,
+  hand: GHOST_HAND_SIZE,
+  unused: GHOST_HAND_SIZE - 13,
+  ghostThree: v5.front[GHOST_CAT.GHOST_THREE] ?? 0,
+  ghostFiveMiddle: v5.middle[GHOST_CAT.GHOST_FIVE] ?? 0,
+  ghostFiveBack: v5.back[GHOST_CAT.GHOST_FIVE] ?? 0,
+  backStraightFlush: SCORING.GHOST_BACK_STRAIGHT_FLUSH,
 };
 
 // ───────── 大老二 ─────────
