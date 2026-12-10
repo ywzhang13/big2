@@ -248,27 +248,24 @@ const WISPS = [[-0.5, -0.05], [0.5, -0.05], [-0.3, -0.33], [0.3, -0.33], [-0.14,
 /** 鬼五龍第七版四層圖的頂端離中心點多遠（W 的倍數）：.th5-dg 等 top −0.408W（決策 95 縮成 0.96W），紅龍最後往上飄、放大約 1.07 倍，留到 0.44W */
 export const GHOST_TOP = 0.44;
 /** 第四版五龍／鬼五龍（小宜 2026-12-10 §3）：位置、長度和其他大字一樣（fxCenter、1.5 秒），W＝大字基準寬（fxBaseWidth：自己 270、其他家 210）×牌桌倍數；
- *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；拿到五龍的那一墩五張牌外框發光（照那一墩牌的實際外框量） */
+ *  左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；那一墩不畫外框（決策 96 老闆：不用方框） */
 function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number; ghost: boolean }) {
   const [elapsed] = useState(elapsed0);
   const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
   const at = useMount(() => {
     const s = stageScale(), w0 = fxBaseWidth(pos); // W：自己 270、其他家 210（規格 §2；舊五龍大字實際寬 fxWidth 是 229／178）
-    const cards = [...document.querySelectorAll(`.th-table [data-th-pos="${pos}"] [data-th-row="${step.row}"] img`)].map((e) => e.getBoundingClientRect());
-    const row = cards.length ? { l: Math.min(...cards.map((r) => r.left)), t: Math.min(...cards.map((r) => r.top)), r: Math.max(...cards.map((r) => r.right)), b: Math.max(...cards.map((r) => r.bottom)) } : null;
     const t = document.querySelector(".th-table")?.getBoundingClientRect();
-    if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, W: w0 * s, row }; }
+    if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, W: w0 * s }; }
     const [cx, cy] = fxCenter(pos, "wulong", w0 * (ghost ? 1.2 : 1.15)), k = t.width / 844, W = w0 * s;
     // 鬼五龍第七版的圖頂在 −0.408W、最後放大到約 1.07 倍：對家那一墩貼著畫面上緣，紅龍頭會被切掉，所以往下推到圖頂留 4px（其他家不會碰到）
     const y = t.top + cy * k;
-    return { x: t.left + cx * k, y: ghost ? Math.max(y, GHOST_TOP * W + 4) : y, W, row };
+    return { x: t.left + cx * k, y: ghost ? Math.max(y, GHOST_TOP * W + 4) : y, W };
   });
   if (!at) return null;
   const d = { animationDelay: `${-elapsed}ms` };
   const kind = ghost ? "th5-ghost" : "th5-wulong";
   return (
     <>
-      {at.row && <div className={`th5-row ${kind}`} style={{ ...d, left: at.row.l - 3, top: at.row.t - 3, width: at.row.r - at.row.l + 6, height: at.row.b - at.row.t + 6 }} data-th5-row={step.row} />}
       <div className={`th-fx-at th5-at ${kind}`} style={{ left: at.x, top: at.y, "--W": `${at.W}px` } as React.CSSProperties} data-th-fx={ghost ? "ghostwulong4" : "wulong4"} data-th-fx-want={step.fx} data-th-fx-seat={step.seat} data-th-fx-pos={pos}>
         <div className="th5-halo" style={d} />
         {ghost ? (

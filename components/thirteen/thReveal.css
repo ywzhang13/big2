@@ -425,16 +425,10 @@
 
 /* ---- 第四版正五龍／鬼五龍 墩上演出（小宜 2026-12-10 §3，work/v4/fx.css 照抄；決策 88～90）----
    全部 1.5 秒，和 th-pat 一樣長；--W＝大字基準寬（fxBaseWidth：自己 270、其他家 210）×牌桌倍數。外層用 .th-fx-at（position: fixed 的 0×0 點，放在 fxCenter）。
-   改了兩處：墩外框改 position: fixed（座標是畫面座標，量那一墩牌的實際外框）；加「減少動態效果」只播字 */
-.th5-at > div, .th5-row { position: absolute; pointer-events: none; animation-duration: 1.5s; animation-fill-mode: both; animation-timing-function: linear; }
-.th5-row { position: fixed; }
+   改了一處：加「減少動態效果」只播字。那一墩的外框已拿掉（決策 96 老闆：那一墩不用方框） */
+.th5-at > div { position: absolute; pointer-events: none; animation-duration: 1.5s; animation-fill-mode: both; animation-timing-function: linear; }
 .th5-at picture { display: block; }
 .th5-at img { display: block; width: 100%; height: auto; max-width: none; }
-/* 那一墩的五張牌外框發光 */
-.th5-row { border-radius: 7px; animation-name: th5-row; }
-.th5-row.th5-wulong { box-shadow: 0 0 0 2px #ffd666, 0 0 12px 4px rgba(255, 196, 64, .85); }
-.th5-row.th5-ghost { box-shadow: 0 0 0 2px #5ef2c8, 0 0 12px 4px rgba(94, 242, 200, .7); }
-@keyframes th5-row { 0% { opacity: 0; } 13.3% { opacity: 1; } 40% { opacity: .65; } 60% { opacity: 1; } 74.4% { opacity: .8; } 100% { opacity: 0; } }
 
 /* 光暈（程式畫） */
 .th5-halo { left: calc(var(--W) * -.7); top: calc(var(--W) * -.38); width: calc(var(--W) * 1.4); height: calc(var(--W) * .76); border-radius: 50%; animation-name: th5-halo; }
@@ -557,7 +551,7 @@
 
 /* 系統開了「減少動態效果」：只顯示字，0.2 秒淡入、停住、最後 0.38 秒淡出（小宜 §3 共通） */
 @media (prefers-reduced-motion: reduce) {
-  .th5-at > div:not(.th5-word), .th5-row { display: none; }
+  .th5-at > div:not(.th5-word) { display: none; }
   .th5-at .th5-word { animation-name: th5-word-rm; }
 }
 @keyframes th5-word-rm { 0% { opacity: 0; } 13.3% { opacity: 1; } 74.4% { opacity: 1; } 100% { opacity: 0; } }

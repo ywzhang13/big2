@@ -2,7 +2,7 @@
 //   W1 時間：演出長度＝MS.fx 1.5 秒（CSS 每層都是 1.5s）；中墩五龍、尾墩最後一家五龍且沒打槍、同一墩連續兩家五龍（含鬼五龍）：
 //      整段播的時候都還在畫面上（active）、結算前播完；前端時間軸長度和伺服器 revealDurationMs 一樣（時間軸、伺服器都沒改）
 //   W2 載好才播：新五龍、鬼五龍的圖全部下載＋解碼好才播第四版；沒開始載、載一半、其中一張失敗、解碼失敗 → 照舊五龍大字（不會空白、半張圖）
-//   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；那一墩外框發光；不是滿版
+//   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.2W）；那一墩不畫外框（決策 96）；不是滿版
 //   W4 實驗頁：「正五龍（新版）」「鬼五龍」「鬼衝三」按鈕，鬼衝三在頭墩、正五龍在中墩、鬼五龍在尾墩；按了照正式牌局同一條路唸配音（cat17／cat16）
 //   W3b 字：0 秒開始掉、0.3 秒內落定（決策 91）
 //   W3c 正五龍不往右歪：龍圈落定後 0 度、爆光不轉（決策 93）
@@ -45,7 +45,7 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
 {
   const css = readFileSync("components/thirteen/thReveal.css", "utf8");
   const th5 = css.slice(css.indexOf("第四版正五龍／鬼五龍"));
-  ok(T.MS.fx === 1500 && /\.th5-at > div, \.th5-row \{[^}]*animation-duration: 1\.5s;/.test(th5) && !/animation-delay/.test(th5) && !/animation-duration: (?!1\.5s)/.test(th5),
+  ok(T.MS.fx === 1500 && /\.th5-at > div \{[^}]*animation-duration: 1\.5s;/.test(th5) && !/animation-delay/.test(th5) && !/animation-duration: (?!1\.5s)/.test(th5),
     "W1 每一層都是 1.5 秒（＝MS.fx，和衝三、鐵支一樣長），CSS 沒有另外的延遲");
   // 其他三家：沒打槍、彼此也沒有三墩全贏（頭墩都比 0 號大，中尾墩比 0 號小）
   const others = [arr("AS KH 3C", "3C 3D 6S 8H JD", "4C 4D 4H KS QS"), arr("AH QH 4C", "7C 7D 2S 9H TD", "6C 6D 6H 2D 3S"), arr("AD JH 6C", "5C 5D 8S TH JC", "8C 8D 8H 5S 7S")];
@@ -116,9 +116,10 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
     && !/\.th5-[a-z]+ \{[^}]*(100vw|100vh|inset: 0)/.test(css),
     "W3 每一層都用 W 的倍數（龍圈 1.15W、鬼五龍四層 0.96W＝縮 20%、字仍 0.62W），沒有滿版的層");
   const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
-  ok(/\[data-th-pos="\$\{pos\}"\] \[data-th-row="\$\{step\.row\}"\] img/.test(src) && /className=\{`th5-row \$\{kind\}`\}/.test(src) && /\.th5-row\.th5-wulong \{ box-shadow: 0 0 0 2px #ffd666/.test(css) && /\.th5-row\.th5-ghost \{ box-shadow: 0 0 0 2px #5ef2c8/.test(css),
-    "W3 那一墩五張牌外框發光（量那一家那一墩牌的實際外框；正五龍金、鬼五龍青綠）");
-  ok(/@media \(prefers-reduced-motion: reduce\)[^@]*\.th5-at > div:not\(\.th5-word\), \.th5-row \{ display: none; \}/.test(css), "W3 減少動態效果：只留字");
+  const frame = [/th5-row/.test(src) && "ThRevealFx.tsx 的 th5-row", /th5-row/.test(css) && "thReveal.css 的 th5-row", /data-th-row="\$\{step\.row\}"/.test(src) && "又去量那一墩牌的外框",
+    /data-th5-row/.test(src) && "又畫了墩外框元素"].filter(Boolean);
+  ok(frame.length === 0, `W3 正五龍、鬼五龍的那一墩都不畫外框（決策 96）${frame.length ? "：" + frame.join("、") : ""}`);
+  ok(/@media \(prefers-reduced-motion: reduce\)[^@]*\.th5-at > div:not\(\.th5-word\) \{ display: none; \}/.test(css), "W3 減少動態效果：只留字");
 }
 
 // ---- W3b 字落下的時間（決策 91：老闆說字下來太晚）----
