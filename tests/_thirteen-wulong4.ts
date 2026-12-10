@@ -194,6 +194,8 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const spun = layers.filter((k) => { const body = kf(k); return !body || /rotate/.test(body) || /rotate/.test(rule(`.${k}`)); });
   ok(spun.length === 0 && !/rotate/.test(rule(".th5-ghost .th5-halo")) && !/rotate/.test(kf("th5-halo") ?? "rotate"),
     `W6 鬼五龍每一層都有動畫、都沒有 rotate（停住時是正的）${spun.length ? "：" + spun.join("、") : ""}`);
+  ok(F.GHOST_TOP >= 0.51 * 1.06 && /y: ghost \? Math\.max\(y, GHOST_TOP \* W \+ 4\) : y/.test(src) && /\.th5-dg, \.th5-dp, \.th5-dr, \.th5-jk \{ left: calc\(var\(--W\) \* -\.6\); top: calc\(var\(--W\) \* -\.51\)/.test(css),
+    `W6 對家鬼五龍不被畫面上緣切掉：中心點至少在 ${F.GHOST_TOP}W＋4px（圖頂 −0.51W、最後放大約 1.06 倍）`);
   const bad6 = /ghostwulong-(gold-l|gold-r|spirit|burst)|th5-(gl|gr|sp|gburst)\b/;
   ok(!bad6.test(src) && !bad6.test(css), "W6 第六版的四張圖和四個層（gl／gr／sp／gburst）已從程式拿掉");
   const W = /const WISPS = \[([^\n]+)\]\.map/.exec(src)?.[1] ?? "";
