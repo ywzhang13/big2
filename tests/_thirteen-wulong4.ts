@@ -5,6 +5,7 @@
 //   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.15W、鬼五龍 1.18W）；那一墩外框發光；不是滿版
 //   W4 實驗頁：「正五龍（新版）」「鬼五龍」「鬼衝三」按鈕，鬼衝三在頭墩、正五龍在中墩、鬼五龍在尾墩；按了照正式牌局同一條路唸配音（cat17／cat16）
 //   W3b 字：0 秒開始掉、0.3 秒內落定（決策 91）
+//   W3c 正五龍不往右歪：龍圈落定後 0 度、爆光不轉（決策 93）
 //   W5 素材：圖 .d／.m 都在、登記長期快取
 //   W6 鬼五龍第六版（決策 92）：左金龍＋右金龍＋鬼龍＋鬼火爆光＋字；K5 鬼火龍（dragon-ghost）和第五版暫代圖（finale.v0）不能回來
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -129,6 +130,21 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const firstMove = frames[0];
   ok(!!land && land.at <= 300 && firstMove.at === 0 && /cubic-bezier\(\.34, 1\.56/.test(firstMove.body) && frames.at(-1)!.at === T.MS.fx,
     `W3b 「五龍／鬼五龍」字從 0 秒開始彈下來、${land?.at.toFixed(0)}ms 落定（要 0.3 秒內），總長仍 1.5 秒`);
+}
+
+// ---- W3c 正五龍不往右歪（決策 93：龍圈落定後還往右轉 2 度、爆光一路轉到 16 度，看起來整個往右斜）----
+{
+  const css = readFileSync("components/thirteen/thReveal.css", "utf8");
+  const frames = (name: string) => {
+    const i = css.indexOf(`@keyframes ${name} {`), kf = css.slice(i, css.indexOf("}\n}", i) + 3);
+    return [...kf.matchAll(/([\d.%, ]+?) \{([^}]*)\}/g)].flatMap((m) => m[1].split(",").map((p) => ({ pct: parseFloat(p), body: m[2] })));
+  };
+  const deg = (body: string) => { const m = /rotate\((-?[\d.]+)deg\)/.exec(body); return m ? parseFloat(m[1]) : 0; };
+  const ring = frames("th5-ring").filter((f) => /transform:/.test(f.body)), settled = ring.filter((f) => f.pct >= 30);
+  ok(settled.length >= 3 && settled.some((f) => f.pct === 30) && settled.some((f) => f.pct === 100) && settled.every((f) => deg(f.body) === 0),
+    `W3c 龍圈落定（30%）到結束都是 0 度：${settled.map((f) => `${f.pct}%→${deg(f.body)}°`).join("、")}`);
+  const burst = frames("th5-burst").filter((f) => /transform:/.test(f.body));
+  ok(burst.length >= 3 && burst.every((f) => deg(f.body) === 0), `W3c 正五龍爆光不轉（兩側雲朵不會跟著歪）：${burst.map((f) => `${f.pct}%→${deg(f.body)}°`).join("、")}`);
 }
 
 // ---- W4 實驗頁 ----
