@@ -81,13 +81,13 @@ const LAY = await import("../components/thirteen/fanLayout");
     "U4 大字：鬼衝三播鬼衝三；鬼五龍播鬼五龍（第四版，決策 89）、真五龍播五龍");
   ok(T.isBigPattern("front", ghost3) && T.isBigPattern("middle", ghost5) && T.isBigPattern("back", ghost5), "U4 鬼衝三、鬼五龍都是大牌（多佔 0.3 秒，和伺服器 revealDurationMs 同一個判斷）");
   const g1 = L.evalThree([L.makeGhost(1), ...L.parseCards("9S 9H")]), g2 = L.evalThree([L.makeGhost(1), L.makeGhost(2), ...L.parseCards("9S")]);
-  ok(S.voiceSrc("front", ghost3) === "/tiles/thirteen/voice/th-voice-cat17.v1.mp3" && S.voiceSrc("middle", ghost5) === "/tiles/thirteen/voice/th-voice-cat16.v1.mp3"
-    && S.voiceSrc("back", ghost5) === "/tiles/thirteen/voice/th-voice-cat16.v1.mp3" && S.voiceSrc("middle", real5) === "/tiles/thirteen/voice/th-voice-cat11.v1.mp3"
-    && existsSync("public/tiles/thirteen/voice/th-voice-cat16.v1.mp3") && existsSync("public/tiles/thirteen/voice/th-voice-cat17.v1.mp3"),
+  ok(S.voiceSrc("front", ghost3) === "/tiles/thirteen/voice/th-voice-cat17.v1.mp3" && S.voiceSrc("middle", ghost5) === "/tiles/thirteen/voice/th-voice-cat16.v2.mp3"
+    && S.voiceSrc("back", ghost5) === "/tiles/thirteen/voice/th-voice-cat16.v2.mp3" && S.voiceSrc("middle", real5) === "/tiles/thirteen/voice/th-voice-cat11.v1.mp3"
+    && existsSync("public/tiles/thirteen/voice/th-voice-cat16.v2.mp3") && existsSync("public/tiles/thirteen/voice/th-voice-cat17.v1.mp3"),
     "U4 配音：鬼衝三唸 cat17、鬼五龍唸 cat16（老闆 2026-12-10 另錄，決策 90）、真五龍照舊 cat11；檔案都在");
   ok(g1.cat === L.CAT.THREE_KIND && g2.cat === L.CAT.THREE_KIND && S.voiceSrc("front", g1) === "/tiles/thirteen/voice/th-voice-chongsan.v1.mp3" && S.voiceSrc("front", g2) === S.voiceSrc("front", g1)
     && T.patternFx("front", g1) === "chongsan", "U4 頭墩 1～2 張鬼湊的三條＝一般衝三：播衝三大字、唸「衝三」");
-  ok(!S.voiceList().some((u) => /cat1[67]/.test(u)) && S.ghostVoiceList().join() === "/tiles/thirteen/voice/th-voice-cat16.v1.mp3,/tiles/thirteen/voice/th-voice-cat17.v1.mp3",
+  ok(!S.voiceList().some((u) => /cat1[67]/.test(u)) && S.ghostVoiceList().join() === "/tiles/thirteen/voice/th-voice-cat16.v2.mp3,/tiles/thirteen/voice/th-voice-cat17.v1.mp3",
     "U4 鬼牌兩段配音不在全部房間都載的 voiceList（彩金房不多下載），鬼牌房由 preloadGhostFx 載");
   ok(T.badgeOf("front", ghost3).label === "鬼衝三" && T.badgeOf("front", ghost3).bonus, "U4 看板徽章：鬼衝三、紅金（大牌）");
   const wG = LAY.fxWidth("top", "ghostchongsan"), wC = LAY.fxWidth("top", "chongsan");

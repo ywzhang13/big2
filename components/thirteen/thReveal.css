@@ -465,16 +465,16 @@
   74.4% { transform: scale(1.03) rotate(1.5deg); opacity: 1; animation-timing-function: ease-in; }
   100% { transform: scale(1.07) rotate(2deg); opacity: 0; }
 }
-/* 字：晚一點從上面彈下來 */
+/* 字：一開始就從上面彈下來，0.27 秒落定（老闆 2026-12-10「字下來的時間有點晚」，決策 91；原規格 0.22 秒才開始掉、0.57 秒落定） */
 .th5-word { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .6)); animation-name: th5-word; }
 .th5-wulong .th5-word { left: calc(var(--W) * -.3); top: calc(var(--W) * -.15); width: calc(var(--W) * .6); }
 .th5-ghost .th5-word { left: calc(var(--W) * -.32); top: calc(var(--W) * -.075); width: calc(var(--W) * .64); }
 @keyframes th5-word {
-  0%, 14.6% { transform: translateY(-45%) scale(1.8); opacity: 0; }
-  14.7% { transform: translateY(-45%) scale(1.8); opacity: 0; animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
-  20% { opacity: 1; }
-  38% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
-  56% { transform: translateY(0) scale(1.04); opacity: 1; animation-timing-function: ease-in-out; }
+  0% { transform: translateY(-45%) scale(1.8); opacity: 0; animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+  5.3% { opacity: 1; }
+  18% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  36% { transform: translateY(0) scale(1.04); opacity: 1; animation-timing-function: ease-in-out; }
+  56% { transform: translateY(0) scale(1); opacity: 1; }
   74.4% { transform: translateY(0) scale(1); opacity: 1; }
   100% { transform: translateY(0) scale(1); opacity: 0; }
 }

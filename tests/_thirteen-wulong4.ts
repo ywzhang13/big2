@@ -4,6 +4,7 @@
 //   W2 載好才播：新五龍、鬼五龍的圖全部下載＋解碼好才播第四版；沒開始載、載一半、其中一張失敗、解碼失敗 → 照舊五龍大字（不會空白、半張圖）
 //   W3 位置和大小：W＝大字基準寬（fxBaseWidth：自己 270、其他家 210，規格 §2）；左右家往外推照整體寬（正五龍 1.15W、鬼五龍 0.9W）；那一墩外框發光；不是滿版
 //   W4 實驗頁：「正五龍（新版）」「鬼五龍」「鬼衝三」按鈕，鬼衝三在頭墩、正五龍在中墩、鬼五龍在尾墩；按了照正式牌局同一條路唸配音（cat17／cat16）
+//   W3b 字：0 秒開始掉、0.3 秒內落定（決策 91）
 //   W5 素材：五張圖 .d／.m 都在、登記長期快取；鬼五龍是暫代圖，換圖只改 V4_PARTS
 import { existsSync, readFileSync } from "node:fs";
 
@@ -117,6 +118,17 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   ok(/@media \(prefers-reduced-motion: reduce\)[^@]*\.th5-at > div:not\(\.th5-word\), \.th5-row \{ display: none; \}/.test(css), "W3 減少動態效果：只留字");
 }
 
+// ---- W3b 字落下的時間（決策 91：老闆說字下來太晚）----
+{
+  const css = readFileSync("components/thirteen/thReveal.css", "utf8");
+  const kf = css.slice(css.indexOf("@keyframes th5-word {"), css.indexOf("}\n}", css.indexOf("@keyframes th5-word {")) + 3);
+  const frames = [...kf.matchAll(/([\d.]+)% \{([^}]*)\}/g)].map((m) => ({ at: (parseFloat(m[1]) / 100) * T.MS.fx, body: m[2] }));
+  const land = frames.find((f) => /translateY\(0\) scale\(1\)/.test(f.body));
+  const firstMove = frames[0];
+  ok(!!land && land.at <= 300 && firstMove.at === 0 && /cubic-bezier\(\.34, 1\.56/.test(firstMove.body) && frames.at(-1)!.at === T.MS.fx,
+    `W3b 「五龍／鬼五龍」字從 0 秒開始彈下來、${land?.at.toFixed(0)}ms 落定（要 0.3 秒內），總長仍 1.5 秒`);
+}
+
 // ---- W4 實驗頁 ----
 {
   const lab = readFileSync("components/thirteen/ThFxLab.tsx", "utf8");
@@ -129,7 +141,7 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
     const steps = LAB.labSteps(fx, seat);
     return S.sfxEvents(steps, 0, null, LAB.labValues(base, steps)).filter((e) => e.k === "voice").map((e) => e.src).join();
   };
-  ok(voiceOf("ghostchongsan", 0) === "/tiles/thirteen/voice/th-voice-cat17.v1.mp3" && voiceOf("ghostwulong", 1) === "/tiles/thirteen/voice/th-voice-cat16.v1.mp3" && voiceOf("wulong", 2) === "/tiles/thirteen/voice/th-voice-cat11.v1.mp3",
+  ok(voiceOf("ghostchongsan", 0) === "/tiles/thirteen/voice/th-voice-cat17.v1.mp3" && voiceOf("ghostwulong", 1) === "/tiles/thirteen/voice/th-voice-cat16.v2.mp3" && voiceOf("wulong", 2) === "/tiles/thirteen/voice/th-voice-cat11.v1.mp3",
     "W4 按了同時唸配音（和正式牌局同一條路）：鬼衝三 cat17、鬼五龍 cat16、正五龍 cat11");
   ok(/for \(const src of voiceList\(\)\) void loadBuffer\(src\)/.test(lab) && /void preloadGhostFx\(\)/.test(readFileSync("components/thirteen/ThFxLab.tsx", "utf8")), "W4 實驗頁一打開就先載配音（含鬼牌兩段）和新圖：第一次按就有");
 }
@@ -141,7 +153,7 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const names = [...Object.values(F.V4_PARTS.wulong), ...Object.values(F.V4_PARTS.ghostwulong)];
   const files = names.flatMap((n) => [F.fxSrc(n, "m"), F.fxSrc(n, "d")]);
   ok(files.every((u) => existsSync(`public${u}`) && keys.includes(u)), `W5 五張圖 .m／.d 都在、都登記長期快取（${files.length} 個檔）`);
-  ok(["/tiles/thirteen/voice/th-voice-cat16.v1.mp3", "/tiles/thirteen/voice/th-voice-cat17.v1.mp3", "/tiles/thirteen/voice/SOURCE-ghost.txt"].every((u) => existsSync(`public${u}`) && keys.includes(u)),
+  ok(["/tiles/thirteen/voice/th-voice-cat16.v2.mp3", "/tiles/thirteen/voice/th-voice-cat17.v1.mp3", "/tiles/thirteen/voice/SOURCE-ghost.txt"].every((u) => existsSync(`public${u}`) && keys.includes(u)),
     "W5 鬼五龍、鬼衝三配音和來源說明都在、都登記長期快取");
   ok(names.every((n) => Array.isArray(F.FX_AR[n])) && F.fxSrc("wulong-word", "m") === "/tiles/thirteen/fx/th-fx-wulong-word.v4.m.webp", "W5 每張都有長寬比（圖還沒畫出來也不跳）；五龍字用 v4");
 }
