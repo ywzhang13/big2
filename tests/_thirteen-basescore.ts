@@ -51,7 +51,7 @@ const { ThRoundResult } = await import("../components/thirteen/ThResult");
   const view = (baseScore?: number): ThWaitingView => ({ status: "waiting", code: "1234", hostId: "p0", settings: { arrangeSec: 60, totalHands: 8, ...(baseScore && baseScore > 1 ? { baseScore } : {}) }, ...(baseScore !== undefined ? { baseScore } : {}), seats: [{ seat: 0, name: "老闆", playerId: "p0" }] });
   const h = (v: ThWaitingView) => renderToStaticMarkup(createElement(ThWaiting, { view: v, myPlayerId: "p0", onStart: async () => ({ ok: true }), onLeave: async () => ({ ok: true }) })).replace(/<!-- -->/g, "");
   const withBase = h(view(500)), legacy = h(view(1)), none = h(view());
-  ok(/<div class="gl-chips"><span>8局<\/span><span>理牌 60 秒<\/span><span>底分 500<\/span><\/div>/.test(withBase), "W1 有底分的房：等人畫面的設定摘要「8局」「理牌 60 秒」「底分 500」（讀最上層的 baseScore）");
+  ok(/<div class="gl-chips"><span>8局<\/span><span>理牌 60 秒<\/span><span>底分 500<\/span><span>彩金模式<\/span><\/div>/.test(withBase), "W1 有底分的房：等人畫面的設定摘要「8局」「理牌 60 秒」「底分 500」（讀最上層的 baseScore），最後是模式（決策 115）");
   ok(!/底分/.test(legacy) && !/底分/.test(none), "W2 舊房（伺服器補 baseScore=1）或沒有這個欄位：不顯示底分，畫面和改之前一樣");
 }
 

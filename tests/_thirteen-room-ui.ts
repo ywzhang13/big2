@@ -7,11 +7,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { autoArrange, parseCards } from "../lib/thirteen";
-import ThWaiting from "../components/thirteen/ThWaiting";
+import ThWaiting, { MODE_LABEL } from "../components/thirteen/ThWaiting";
 import ThTable from "../components/thirteen/ThTable";
 import { closedFor, type ThGameView, type ThWaitingView } from "../components/thirteen/useThirteenRoom";
 import { minusArrangeSec, normalizeArrangeSec, plusArrangeSec, toServerArrangeSec } from "../components/thirteen/arrangeTime";
-import ThLobby from "../components/thirteen/ThLobby";
+import ThLobby, { TH_SECTIONS } from "../components/thirteen/ThLobby";
 
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
@@ -32,6 +32,12 @@ const w = (n: number, me: string) => renderToStaticMarkup(createElement(ThWaitin
     && /退出房間/.test(h4) && !/座位 \d|\(你\)|等待中|房間碼|等待玩家加入/.test(plain(h4)),
     "W4 房號＋複製邀請連結、設定摘要、自己金色（me）、房主膠囊、退出房間；不寫「座位 N」「(你)」「等待中...」「房間碼」、沒有標題");
   ok(/class="gl wait gl-st mjl"/.test(h4) && count(h4, /data-gl-seat=/g) === 4, "W5 用三款共用的等人畫面（components/gameLobby 的 .gl wait，十三支大廳背景 gl-st），四列座位");
+  // W6 房間模式標籤（決策 115）：鬼牌房「鬼牌模式」、彩金房和沒帶 mode 的舊房「彩金模式」，放在設定摘要最後；文字和大廳開房選項一樣
+  const chips = (mode?: "ghost" | "lucky") => /<div class="gl-chips">([\s\S]*?)<\/div>/.exec(renderToStaticMarkup(createElement(ThWaiting, { view: { ...waiting(4), ...(mode ? { mode } : {}) }, myPlayerId: "p0", onStart: async () => ({ ok: true }), onLeave: async () => ({ ok: true }) })).replace(/<!-- -->/g, ""))?.[1] ?? "";
+  const lobbyLabels = TH_SECTIONS.find((s) => s.key === "mode") as { labels?: Record<number, string> } | undefined;
+  ok(chips("ghost") === "<span>2局</span><span>理牌 60 秒</span><span>鬼牌模式</span>" && chips("lucky") === "<span>2局</span><span>理牌 60 秒</span><span>彩金模式</span>" && chips() === chips("lucky")
+    && JSON.stringify(MODE_LABEL) === JSON.stringify(lobbyLabels?.labels),
+    `W6 等人畫面顯示房間模式：鬼牌房「鬼牌模式」、彩金房和舊房「彩金模式」，文字和大廳開房選項一樣（${chips("ghost")}）`);
 }
 
 // ---- T 牌桌 ----

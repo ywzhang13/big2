@@ -12,9 +12,12 @@ import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { holdRevealEarly } from "./ThRevealFx";
 import type { ThWaitingView } from "./useThirteenRoom";
 
-/** 設定摘要：舊房（伺服器補 baseScore 1）不顯示底分 */
+/** 房間模式的名稱（和大廳開房選項 ThLobby TH_SECTIONS「模式」的 labels 一樣，tests/_thirteen-room-ui.ts 核對） */
+export const MODE_LABEL: Record<number, string> = { 0: "彩金模式", 1: "鬼牌模式" };
+/** 設定摘要：舊房（伺服器補 baseScore 1）不顯示底分；最後是房間模式（決策 115，文字同大廳開房選項；沒帶 mode 的舊房＝彩金模式） */
 export function waitingSummary(view: ThWaitingView): string[] {
-  return [`${view.settings.totalHands}局`, `理牌 ${view.settings.arrangeSec} 秒`, ...(view.baseScore !== undefined && view.baseScore > 1 ? [`底分 ${view.baseScore}`] : [])];
+  return [`${view.settings.totalHands}局`, `理牌 ${view.settings.arrangeSec} 秒`, ...(view.baseScore !== undefined && view.baseScore > 1 ? [`底分 ${view.baseScore}`] : []),
+    MODE_LABEL[view.mode === "ghost" ? 1 : 0]];
 }
 
 /** 開局確認的四家小牌子：照座位順序，誰按了同意（readyIds） */
