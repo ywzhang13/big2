@@ -292,8 +292,11 @@ console.log(results.join("\n"));
   check(!/is-turn/.test(tbl + css), "U16 整排手牌金暈 is-turn 已拿掉（決策 120）");
   check(/createTurnReminder\(prRemind\)/.test(tr) && /from "@\/lib\/mahjong\/tableSound"/.test(tr), "U16 計時共用麻將 createTurnReminder（同 REMIND_MS 6 秒、最多 REMIND_MAX 3 次）");
   check(SFX.remind === "/mahjong-fx/s/turn-remind.mp3" && /play\("remind", 1\)/.test(tr) && /gameVibrate\(REMIND_VIBRATE_MS\)/.test(tr), "U16 提醒音＝麻將 turn-remind.mp3（走共用互動音效）、手機短震跟共用震動開關");
-  check(/shakeHandForRemind\(`\[\$\{MY_TURN_ATTR\}\]`, SHAKE_CLASS\)/.test(tr) && /\.pr-card\.pr-remind-shake > img \{ animation: mj-remind-buzz/.test(css)
-    && /prefers-reduced-motion: reduce\) \{ \.pr-card\.pr-remind-shake > img \{ animation: none !important; \}/.test(css), "U16 手牌輕抖（只抖牌面圖）；減少動態效果不抖");
+  const buzz = /@keyframes pr-remind-buzz \{([^}]*\}){3}/.exec(css)?.[0] ?? "";
+  check(/shakeHandForRemind\(`\[\$\{MY_TURN_ATTR\}\]`, SHAKE_CLASS\)/.test(tr) && /\.pr-card\.pr-remind-shake:not\(\.is-dragging\) \{ animation: pr-remind-buzz \.45s linear both; \}/.test(css)
+    && !/pr-remind-shake > img/.test(css) && /translate: -2px 0/.test(buzz) && /translate: 2px 0/.test(buzz) && !/transform/.test(buzz)
+    && /prefers-reduced-motion: reduce\) \{ \.pr-card\.pr-remind-shake \{ animation: none !important; \}/.test(css),
+    "U16 手牌輕抖套在整張牌上（連 is-gold 金框一起，決策 121）：用 translate 疊在位置 transform 上、±2px .45 秒同麻將；拖曳中不抖；減少動態效果不抖");
   check(/shakeHandForRemind\(selector = "\[data-mj-myhand\]", cls = CLASS\)/.test(shake) && /const CLASS = "mj-remind-shake";/.test(shake), "U16 麻將不帶參數照舊抖 [data-mj-myhand]、mj-remind-shake");
 }
 
