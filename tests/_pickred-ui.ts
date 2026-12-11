@@ -287,14 +287,30 @@ console.log(results.join("\n"));
   const tr = readFileSync("components/pickred/turnRemind.ts", "utf8");
   const shake = readFileSync("lib/mahjong/remindShake.ts", "utf8");
   const { SFX } = await import("../components/pickred/sfx");
-  check(/d\.handDim \? "is-dim" : d\.handTap \? "is-turn" : ""/.test(tbl) && /turn: d\.handTap/.test(tbl) && /usePrTurnRemind\(d\.handTap\)/.test(tbl),
-    "U16 金暈和提醒只在 handTap（真人、出牌階段、輪到自己）；輪到別人、出完牌就沒有");
-  check(/\.pr-card\.is-turn \{[^}]*box-shadow/.test(css), "U16 手牌金暈 is-turn");
+  check(/turn: d\.handTap/.test(tbl) && /usePrTurnRemind\(d\.handTap\)/.test(tbl),
+    "U16 提醒只在 handTap（真人、出牌階段、輪到自己）；輪到別人、出完牌就沒有");
+  check(!/is-turn/.test(tbl + css), "U16 整排手牌金暈 is-turn 已拿掉（決策 120）");
   check(/createTurnReminder\(prRemind\)/.test(tr) && /from "@\/lib\/mahjong\/tableSound"/.test(tr), "U16 計時共用麻將 createTurnReminder（同 REMIND_MS 6 秒、最多 REMIND_MAX 3 次）");
   check(SFX.remind === "/mahjong-fx/s/turn-remind.mp3" && /play\("remind", 1\)/.test(tr) && /gameVibrate\(REMIND_VIBRATE_MS\)/.test(tr), "U16 提醒音＝麻將 turn-remind.mp3（走共用互動音效）、手機短震跟共用震動開關");
   check(/shakeHandForRemind\(`\[\$\{MY_TURN_ATTR\}\]`, SHAKE_CLASS\)/.test(tr) && /\.pr-card\.pr-remind-shake > img \{ animation: mj-remind-buzz/.test(css)
     && /prefers-reduced-motion: reduce\) \{ \.pr-card\.pr-remind-shake > img \{ animation: none !important; \}/.test(css), "U16 手牌輕抖（只抖牌面圖）；減少動態效果不抖");
   check(/shakeHandForRemind\(selector = "\[data-mj-myhand\]", cls = CLASS\)/.test(shake) && /const CLASS = "mj-remind-shake";/.test(shake), "U16 麻將不帶參數照舊抖 [data-mj-myhand]、mj-remind-shake");
+}
+
+// ---------- 能吃的手牌金框（老闆決策 120） ----------
+{
+  const { eatableHand, liftCard } = await import("../components/pickred/disp");
+  const tbl = readFileSync("components/pickred/PrTable.tsx", "utf8");
+  const C = (id: string): Card => ({ id, suit: id[0] as Card["suit"], rank: ({ A: 14, K: 13, Q: 12, J: 11, T: 10 } as Record<string, number>)[id.slice(1)] ?? Number(id.slice(1)) });
+  const base = { ...emptyDisp(0, 0), hand: ["S3", "H7", "DK", "C9", "SA"].map(C), sea: [C("D7"), null, C("SK"), C("H3"), C("C2")], handTap: true };
+  // 海底 7、K、3、2：手牌 3＋7、7＋3、K＝K、9 吃不到（要 1＝A，海底沒有）、A 要 9（海底沒有）
+  check(eatableHand(base).join() === "S3,H7,DK", `U17 輪到自己：只有海底有牌可吃的手牌加金框（${eatableHand(base).join()}）`);
+  check(eatableHand({ ...base, sea: [C("C4"), C("SQ")] }).length === 0, "U17 桌上沒牌可吃：整排都沒框");
+  check(eatableHand({ ...base, handTap: false }).length === 0, "U17 不是自己回合（別人出牌、翻牌、觀看、出完牌）都沒有金框");
+  const two = { ...base, sea: [C("D7"), C("S7"), C("SK")] };
+  const lifted = liftCard(two, C("S3"))!;
+  check(eatableHand(two).join() === "S3,DK" && !!lifted && eatableHand(lifted).length === 0, "U17 多張可吃點了浮起來時，只留浮起那張的金框，其他手牌不搶");
+  check(/const eatable = drag \? \[\] : eatableHand\(d\)/.test(tbl) && /cls: lifted \|\| eatable\.includes\(c\.id\) \? "is-gold"/.test(tbl), "U17 金框沿用 is-gold；拖曳中不標手牌（只看拖的那張對海底的金框）");
 }
 
 const fails = results.filter((r) => r.startsWith("❌")).length;

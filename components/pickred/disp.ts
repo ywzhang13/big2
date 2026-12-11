@@ -66,6 +66,14 @@ export function dispFromView(v: PrView, prev: Disp | null, human: boolean): Disp
   return d;
 }
 
+/** 輪到自己出牌時「海底有牌可以吃」的手牌（老闆決策 120：這幾張加金框，吃不到的不加）。
+ *  只在 handTap（真人、出牌階段、輪到自己）；已經浮起一張（多張可吃、等選海底）時不標，免得和浮起那張的金框搶 */
+export function eatableHand(d: Disp): string[] {
+  if (!d.handTap || d.lift) return [];
+  const sea = d.sea.filter((c): c is Card => !!c);
+  return d.hand.filter((c) => matchesIn(c, sea).length > 0).map((c) => c.id);
+}
+
 /** 點了一張手牌：多張可吃 → 浮起來、海底可吃的加金框（回傳新 disp）；0／1 張可吃 → null（直接出） */
 export function liftCard(d: Disp, card: Card): Disp | null {
   const sea = d.sea.filter((c): c is Card => !!c);

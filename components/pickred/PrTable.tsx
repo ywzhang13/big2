@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { matchesIn, points, type Card } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import type { Card as ThCard } from "@/lib/thirteen";
-import type { Disp } from "./disp";
+import { eatableHand, type Disp } from "./disp";
 import { GEO, handPose, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
 import { SEAT_NAMES } from "./previewGame";
 import PrFeltMenu from "./PrFeltMenu";
@@ -69,10 +69,11 @@ export default function PrTable(p: TableProps) {
     return [id, points(c) + points(t)];
   })) : d.gains;
   const items: CardItem[] = [];
+  const eatable = drag ? [] : eatableHand(d); // 能吃的手牌金框（決策 120）；拖曳中只看拖的那張對海底的金框
   d.hand.forEach((c, i) => {
     const lifted = d.lift === c.id;
     items.push({ key: c.id, card: c, pose: handPose(o, i, d.hand.length, lifted ? 14 : 0), z: lifted ? 26 : 20,
-      cls: lifted ? "is-gold" : d.handDim ? "is-dim" : d.handTap ? "is-turn" : "", onTap: d.handTap ? () => p.onHand(c) : undefined, drag: d.handTap, turn: d.handTap });
+      cls: lifted || eatable.includes(c.id) ? "is-gold" : d.handDim ? "is-dim" : "", onTap: d.handTap ? () => p.onHand(c) : undefined, drag: d.handTap, turn: d.handTap });
   });
   d.sea.forEach((c, i) => {
     if (!c) return;
@@ -85,7 +86,7 @@ export default function PrTable(p: TableProps) {
   }
   if (d.cutTip && !d.floats[d.cutTip.id]) items.push({ key: d.cutTip.id, card: d.cutTip, pose: tipPose(o), z: 5, cls: "" });
   const order = [...items].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)); // DOM 順序固定（見檔頭）
-  // 輪到自己出牌（決策 115）：手牌金暈（is-turn）；太久沒出牌照麻將響「滴滴」、手牌輕抖
+  // 輪到自己出牌（決策 115）：太久沒出牌照麻將響「滴滴」、手牌輕抖（整排金暈已依決策 120 拿掉，改成能吃的牌金框）
   usePrTurnRemind(d.handTap);
 
   // ── 位置變了就補動畫（FLIP：先畫在新位置，再從舊位置動回來） ──
