@@ -37,6 +37,10 @@
 .pr-card.is-hover { box-shadow: 0 0 0 4px #FFD34D, 0 0 0 6px rgba(42,20,8,.7), 0 0 24px 10px rgba(255,211,77,.95); animation: none; }
 .pr-card:not(.is-tap):not(.is-cand) { pointer-events: none; } /* 不能點的牌讓點擊穿過去（例如莊家看切到的牌時，點牌本身也算點遮罩） */
 /* 翻牌可以吃（決策 34）：只有柔光、沒有金框實線，跟選牌（is-cand）、拖曳（is-hover）的金框分開 */
+/* 輪到自己出牌（決策 115）：手牌金暈；太久沒出牌「滴滴」時手牌輕抖（只抖牌面圖：牌本身的位置是 transform，同麻將 mj-remind-buzz） */
+.pr-card.is-turn { box-shadow: 0 0 0 2px rgba(255,225,138,.85), 0 0 14px 4px rgba(240,200,90,.6), -1px 2px 4px rgba(0,0,0,.5); }
+.pr-card.pr-remind-shake > img { animation: mj-remind-buzz .45s linear both; }
+@media (prefers-reduced-motion: reduce) { .pr-card.pr-remind-shake > img { animation: none !important; } }
 .pr-card.is-glow { box-shadow: 0 0 14px 4px rgba(255,236,170,.75); animation: pr-glow 0.9s ease-in-out infinite; }
 @keyframes pr-glow { 50% { box-shadow: 0 0 26px 10px rgba(255,236,170,.95); } }
 @keyframes pr-breath { 50% { box-shadow: 0 0 0 3px #FFE18A, 0 0 8px 2px rgba(240,214,138,.5); } }

@@ -14,6 +14,7 @@ import { SEAT_NAMES } from "./previewGame";
 import PrFeltMenu from "./PrFeltMenu";
 import GamePlate from "@/components/GamePlate";
 import { dropTarget } from "./layout";
+import { MY_TURN_ATTR, usePrTurnRemind } from "./turnRemind";
 
 export const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 export const EASE_IO = "ease-in-out";
@@ -28,7 +29,7 @@ export const cardTransform = (p: Pose, sx = p.w / BW) => `translate(${p.x - BW /
 const same = (a: Pose, b: Pose) => Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.a - b.a) < .5 && Math.abs(a.w - b.w) < .5 && Math.abs(a.h - b.h) < .5 && a.up === b.up;
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-interface CardItem { key: string; card: Card | null; pose: Pose; z: number; cls: string; onTap?: () => void; drag?: boolean }
+interface CardItem { key: string; card: Card | null; pose: Pose; z: number; cls: string; onTap?: () => void; drag?: boolean; turn?: boolean }
 
 export interface TableProps {
   disp: Disp;
@@ -71,7 +72,7 @@ export default function PrTable(p: TableProps) {
   d.hand.forEach((c, i) => {
     const lifted = d.lift === c.id;
     items.push({ key: c.id, card: c, pose: handPose(o, i, d.hand.length, lifted ? 14 : 0), z: lifted ? 26 : 20,
-      cls: lifted ? "is-gold" : d.handDim ? "is-dim" : "", onTap: d.handTap ? () => p.onHand(c) : undefined, drag: d.handTap });
+      cls: lifted ? "is-gold" : d.handDim ? "is-dim" : d.handTap ? "is-turn" : "", onTap: d.handTap ? () => p.onHand(c) : undefined, drag: d.handTap, turn: d.handTap });
   });
   d.sea.forEach((c, i) => {
     if (!c) return;
@@ -84,6 +85,8 @@ export default function PrTable(p: TableProps) {
   }
   if (d.cutTip && !d.floats[d.cutTip.id]) items.push({ key: d.cutTip.id, card: d.cutTip, pose: tipPose(o), z: 5, cls: "" });
   const order = [...items].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)); // DOM 順序固定（見檔頭）
+  // 輪到自己出牌（決策 115）：手牌金暈（is-turn）；太久沒出牌照麻將響「滴滴」、手牌輕抖
+  usePrTurnRemind(d.handTap);
 
   // ── 位置變了就補動畫（FLIP：先畫在新位置，再從舊位置動回來） ──
   const els = useRef(new Map<string, HTMLDivElement>());
@@ -265,7 +268,7 @@ export default function PrTable(p: TableProps) {
         <div key={it.key} ref={(el) => { if (el) els.current.set(it.key, el); else els.current.delete(it.key); }}
           className={`pr-card ${it.pose.up ? "" : "is-down"} ${it.cls} ${it.onTap ? "is-tap" : ""} ${it.drag ? "is-drag" : ""} ${drag?.id === it.key ? (drag.hover ? "is-dragging is-over" : "is-dragging") : ""}`}
           style={{ transform: cardTransform(it.pose), zIndex: it.z }}
-          data-card={it.card?.id ?? undefined} data-where={it.key.startsWith("deal") ? "deal" : undefined}
+          data-card={it.card?.id ?? undefined} data-where={it.key.startsWith("deal") ? "deal" : undefined} {...(it.turn ? { [MY_TURN_ATTR]: "" } : {})}
           onPointerDown={onDown(it)} onPointerMove={it.drag ? onMove : undefined} onPointerUp={onUp(it)} onPointerCancel={onCancel(it)}
           onClick={() => { if (clickBlock.current) { clickBlock.current = false; return; } it.onTap?.(); }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

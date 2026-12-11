@@ -30,6 +30,7 @@ export const SFX = {
   zReveal: "/tiles/pickred/sfx/pr-sfx-zero-a-reveal.v1.mp3",     // 咻
   zCoins: "/tiles/pickred/sfx/pr-sfx-zero-a-coins.v1.mp3",       // 金幣掃走
   thud: "/tiles/thirteen/sfx/th-sfx-ihrthud-b.v1.mp3",           // 十三支場內全壘打的「咚」（拚零分字樣落地）
+  remind: "/mahjong-fx/s/turn-remind.mp3",                       // 輪到自己太久沒出牌的「滴滴」：麻將同一檔（決策 115，turnRemind.ts）
 } as const;
 export type SfxName = keyof typeof SFX;
 

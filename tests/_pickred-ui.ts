@@ -234,7 +234,7 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   const parts = (["tongsha", "zero"] as const).flatMap((k) => FINALE_PARTS.flatMap((p) => [finaleSrc(k, p), finaleSrc(k, p, true)]));
   const files = [...new Set([...Object.values(SFX), ...(Object.keys(FX_MS) as (keyof typeof FX_MS)[]).flatMap((k) => [fxSrc(k), fxSrc(k, true)]), ...parts])];
   const miss = files.filter((f) => !existsSync(new URL(`../public${f}`, import.meta.url)) || !(f in imm));
-  check(files.length === 19 + 12 + 20 && miss.length === 0, `U12 音效 19、特效 12＋分鏡 20 個檔都在 public 且登記長期快取（缺 ${miss.join("、") || "0"}）`);
+  check(files.length === 20 + 12 + 20 && miss.length === 0, `U12 音效 20、特效 12＋分鏡 20 個檔都在 public 且登記長期快取（缺 ${miss.join("、") || "0"}）`);
   const lic = readFileSync(new URL("../public/tiles/pickred/sfx/Freesound-CC0-License.txt", import.meta.url), "utf8");
   const fs = Object.values(SFX).filter((f) => /coin20|tongsha|zero/.test(f)).map((f) => f.split("/").pop()!);
   check(fs.length === 7 && fs.every((f) => lic.includes(f)) && /CC0/.test(lic), "U12 新加的 7 個 Freesound 音效都列在授權檔裡（CC0）");
@@ -278,6 +278,23 @@ console.log(results.join("\n"));
 {
   const desk = readFileSync("components/pickred/desk.tsx", "utf8");
   check(/const red5 = isRedFivePair\(c, t\);/.test(desk) && !/red5Ref/.test(desk), "U15 雙紅五演出＝這一手 ♥5、♦5 互吃（isRedFivePair），不再記『同一家拿到兩張紅 5』");
+}
+
+// ---------- 輪到自己出牌：金暈＋太久沒出牌提醒（老闆決策 115） ----------
+{
+  const tbl = readFileSync("components/pickred/PrTable.tsx", "utf8");
+  const css = readFileSync("components/pickred/pickred.css", "utf8");
+  const tr = readFileSync("components/pickred/turnRemind.ts", "utf8");
+  const shake = readFileSync("lib/mahjong/remindShake.ts", "utf8");
+  const { SFX } = await import("../components/pickred/sfx");
+  check(/d\.handDim \? "is-dim" : d\.handTap \? "is-turn" : ""/.test(tbl) && /turn: d\.handTap/.test(tbl) && /usePrTurnRemind\(d\.handTap\)/.test(tbl),
+    "U16 金暈和提醒只在 handTap（真人、出牌階段、輪到自己）；輪到別人、出完牌就沒有");
+  check(/\.pr-card\.is-turn \{[^}]*box-shadow/.test(css), "U16 手牌金暈 is-turn");
+  check(/createTurnReminder\(prRemind\)/.test(tr) && /from "@\/lib\/mahjong\/tableSound"/.test(tr), "U16 計時共用麻將 createTurnReminder（同 REMIND_MS 6 秒、最多 REMIND_MAX 3 次）");
+  check(SFX.remind === "/mahjong-fx/s/turn-remind.mp3" && /play\("remind", 1\)/.test(tr) && /gameVibrate\(REMIND_VIBRATE_MS\)/.test(tr), "U16 提醒音＝麻將 turn-remind.mp3（走共用互動音效）、手機短震跟共用震動開關");
+  check(/shakeHandForRemind\(`\[\$\{MY_TURN_ATTR\}\]`, SHAKE_CLASS\)/.test(tr) && /\.pr-card\.pr-remind-shake > img \{ animation: mj-remind-buzz/.test(css)
+    && /prefers-reduced-motion: reduce\) \{ \.pr-card\.pr-remind-shake > img \{ animation: none !important; \}/.test(css), "U16 手牌輕抖（只抖牌面圖）；減少動態效果不抖");
+  check(/shakeHandForRemind\(selector = "\[data-mj-myhand\]", cls = CLASS\)/.test(shake) && /const CLASS = "mj-remind-shake";/.test(shake), "U16 麻將不帶參數照舊抖 [data-mj-myhand]、mj-remind-shake");
 }
 
 const fails = results.filter((r) => r.startsWith("❌")).length;
