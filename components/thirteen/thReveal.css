@@ -652,11 +652,12 @@
   74.33% { transform: translate(0, 0) scale(1); opacity: 1; }
   100% { transform: translate(0, 0) scale(1.03); opacity: 0; }
 }
-/* 字：180 出現（上方、1.8 倍大；正式圖上面有鬼火和煙，起點比暫代版低，對家才不會超出畫面上緣）→ 300 砸到位（一路加速，不回彈）→ 340 壓扁一下 → 420 回正 → 1115 起淡出 */
+/* 字（決策 124 老闆「字出現可以快一點」）：0 和第一個丑角一起出現（35 毫秒淡入），從上方 30%、1.5 倍一路加速砸下 → 300 到位（和爆光同拍，不回彈）→ 340 壓扁一下 → 420 回正 → 1115 起淡出。
+   起點比原本 180 那版（上方 45%、1.8 倍）近：掉 300 毫秒才不會看起來拖慢，對家前段也不會超出畫面上緣 */
 .th3 .th3-word { left: calc(var(--W) * -0.42); top: calc(var(--W) * -0.163); width: calc(var(--W) * 0.84); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .6)); transform-origin: 50% 100%; animation-name: th3-word; }
 @keyframes th3-word {
-  0%, 12% { transform: translateY(-45%) scale(1.8); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .5); }
-  14.33% { opacity: 1; }
+  0% { transform: translateY(-30%) scale(1.5); opacity: 0; animation-timing-function: cubic-bezier(.3, 0, .8, .5); }
+  2.33% { opacity: 1; }
   20% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-out; }
   22.67% { transform: translateY(0) scale(1.07, .9); animation-timing-function: ease-in-out; }
   28% { transform: translateY(0) scale(1); opacity: 1; }

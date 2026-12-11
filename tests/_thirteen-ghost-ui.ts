@@ -5,7 +5,7 @@
 //   U4 牌型名稱、大字、配音：頭墩三鬼＝「鬼衝三」播鬼衝三大字、唸鬼衝三（cat17）；鬼五龍（cat 16）播鬼五龍、唸鬼五龍（cat16）；1～2 鬼湊的衝三唸衝三；都是大牌（多佔 0.3 秒，和伺服器一樣）
 //   （第四版五龍、鬼五龍的墩上演出見 tests/_thirteen-wulong4.ts）
 //   U5 鬼衝三圖沒載好就整段播一般衝三：沒開始載、載到一半、下載失敗、解碼失敗 → 衝三；下載＋解碼成功 → 鬼衝三；失敗後再叫會重試
-//   U8 鬼衝三第三版（決策 118、122、123）：五層素材、層的順序、對家下限 0.62W＋4、左右外推 1.0W、不轉、沒有 th3-flash、爆光不在 700 淡出、v2 退休
+//   U8 鬼衝三第三版（決策 118、122、123）：五層素材、層的順序、對家下限 0.62W＋4、左右外推 1.0W、不轉、沒有 th3-flash、爆光不在 700 淡出、字 0ms 開始掉 300ms 到位（決策 124）、v2 退休
 //   U6 快捷鈕：用到鬼的五龍、鬼衝三也找得到
 //   U7 理牌墩標籤（決策 112）：鬼牌房尾墩同花順、黑桃同花順、用鬼湊的同花順都標「+1」；中墩同花順照舊 +3；彩金房尾墩照舊非黑桃 +2、黑桃 +1；鬼牌房旗標由 view.mode 帶進理牌、觀戰看牌
 import { existsSync, readFileSync } from "node:fs";
@@ -155,6 +155,11 @@ const Sc = await import("../components/thirteen/shortcuts");
   const stops = [...kf.matchAll(/([\d.]+)%[^{]*\{[^}]*opacity: ([\d.]+)/g)].map((x) => [Number(x[1]), Number(x[2])]);
   ok(stops.some(([p, o]) => p === 20 && o === 1) && stops.filter(([p]) => p >= 20 && p <= 74.33).every(([, o]) => o === 1) && stops.some(([p, o]) => p === 100 && o === 0),
     `U8 爆光 300ms（20%）炸開到完全不透明，一直到 1115ms（74.33%）都不淡，最後和丑角、字一起淡出（決策 123；關鍵格 ${JSON.stringify(stops)}）`);
+  const kw = c3.slice(c3.indexOf("@keyframes th3-word"), c3.indexOf("\n}\n", c3.indexOf("@keyframes th3-word")) + 3);
+  const wStops = [...kw.matchAll(/^\s*([\d.]+)%(?:, [\d.]+%)? \{([^}]*)\}/gm)].map((x) => ({ p: Number(x[1]), body: x[2] }));
+  const shown = wStops.find((w) => /opacity: 1/.test(w.body)), land = wStops.find((w) => /translateY\(0\) scale\(1\)/.test(w.body));
+  ok(wStops[0]?.p === 0 && !/^\s*0%, /m.test(kw) && !!shown && shown.p * 15 <= 50 && land?.p === 20 && stops.some(([p, o]) => p === 20 && o === 1),
+    `U8 字 0ms 就開始掉、${shown ? Math.round(shown.p * 15) : "?"}ms 完全看得到，300ms（20%）到位，和爆光炸開同一拍（決策 124）`);
 }
 
 // ---- U6 快捷鈕 ----
