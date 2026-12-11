@@ -194,8 +194,8 @@ function race<T>(p: Promise<T>, deadline: number, signal?: AbortSignal): Promise
  *  v4：黑桃同花順唸「同花順」（老闆：沿用）；中尾墩的彩金三條沒有錄，唸「三條」 */
 //  鬼牌模式（決策 90）：老闆 2026-12-10 另錄鬼五龍（cat16）、鬼衝三（cat17，頭墩三張鬼）；頭墩用 1～2 張鬼湊的三條是一般衝三，唸「衝三」
 const VOICE_ALIAS: Partial<Record<number, number>> = { [CAT.SPADE_STRAIGHT_FLUSH]: CAT.STRAIGHT_FLUSH, [CAT.LUCKY_THREE]: CAT.THREE_KIND };
-/** 換過內容的配音要換版本號（長期快取）：cat16 v1 切壞成整段靜音（2026-12-10），v2 重切 */
-const VOICE_VER: Partial<Record<string, string>> = { cat16: "v2" };
+/** 換過內容的配音要換版本號（長期快取）：cat16 v1 切壞成整段靜音（2026-12-10），v2 重切；cat17 v2＝老闆 2026-12-11 新錄的鬼衝三（決策 118） */
+const VOICE_VER: Partial<Record<string, string>> = { cat16: "v2", cat17: "v2" };
 export const voiceSrc = (row: Row, v: HandValue) => {
   const name = row === "front" && v.cat === CAT.THREE_KIND ? "chongsan" : row === "front" && v.cat === CAT.LUCKY_THREE ? "luckychongsan" : `cat${VOICE_ALIAS[v.cat] ?? v.cat}`;
   return `/tiles/thirteen/voice/th-voice-${name}.${VOICE_VER[name] ?? "v1"}.mp3`;

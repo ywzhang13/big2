@@ -161,7 +161,7 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
     const steps = LAB.labSteps(fx, seat);
     return S.sfxEvents(steps, 0, null, LAB.labValues(base, steps)).filter((e) => e.k === "voice").map((e) => e.src).join();
   };
-  ok(voiceOf("ghostchongsan", 0) === "/tiles/thirteen/voice/th-voice-cat17.v1.mp3" && voiceOf("ghostwulong", 1) === "/tiles/thirteen/voice/th-voice-cat16.v2.mp3" && voiceOf("wulong", 2) === "/tiles/thirteen/voice/th-voice-cat11.v1.mp3",
+  ok(voiceOf("ghostchongsan", 0) === "/tiles/thirteen/voice/th-voice-cat17.v2.mp3" && voiceOf("ghostwulong", 1) === "/tiles/thirteen/voice/th-voice-cat16.v2.mp3" && voiceOf("wulong", 2) === "/tiles/thirteen/voice/th-voice-cat11.v1.mp3",
     "W4 按了同時唸配音（和正式牌局同一條路）：鬼衝三 cat17、鬼五龍 cat16、正五龍 cat11");
   ok(/for \(const src of voiceList\(\)\) void loadBuffer\(src\)/.test(lab) && /void preloadGhostFx\(\)/.test(readFileSync("components/thirteen/ThFxLab.tsx", "utf8")), "W4 實驗頁一打開就先載配音（含鬼牌兩段）和新圖：第一次按就有");
 }
@@ -173,7 +173,7 @@ const withGhost = (n: 1 | 2 | 3, rest: string) => [L.makeGhost(n), ...L.parseCar
   const names = [...Object.values(F.V4_PARTS.wulong), ...Object.values(F.V4_PARTS.ghostwulong)];
   const files = names.flatMap((n) => [F.fxSrc(n, "m"), F.fxSrc(n, "d")]);
   ok(files.every((u) => existsSync(`public${u}`) && keys.includes(u)), `W5 正五龍、鬼五龍的圖 .m／.d 都在、都登記長期快取（${files.length} 個檔）`);
-  ok(["/tiles/thirteen/voice/th-voice-cat16.v2.mp3", "/tiles/thirteen/voice/th-voice-cat17.v1.mp3", "/tiles/thirteen/voice/SOURCE-ghost.txt"].every((u) => existsSync(`public${u}`) && keys.includes(u)),
+  ok(["/tiles/thirteen/voice/th-voice-cat16.v2.mp3", "/tiles/thirteen/voice/th-voice-cat17.v2.mp3", "/tiles/thirteen/voice/SOURCE-ghost.txt"].every((u) => existsSync(`public${u}`) && keys.includes(u)),
     "W5 鬼五龍、鬼衝三配音和來源說明都在、都登記長期快取");
   ok(names.every((n) => Array.isArray(F.FX_AR[n])) && F.fxSrc("wulong-word", "m") === "/tiles/thirteen/fx/th-fx-wulong-word.v4.m.webp", "W5 每張都有長寬比（圖還沒畫出來也不跳）；五龍字用 v4");
 }

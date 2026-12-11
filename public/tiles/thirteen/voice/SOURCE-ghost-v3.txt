@@ -1,0 +1,6 @@
+鬼衝三配音換新（2026-12-11，決策 118）：老闆另錄「阿瑋娛樂城男聲」鬼衝三一句。
+・原檔：ElevenLabs_2026-12-11T07_55_24_阿瑋娛樂城男聲_gen_s100_sim75_v4.mp3（1.41 秒，0.81 秒後是靜音）
+・th-voice-cat17.v2.mp3 鬼衝三（GHOST_CAT.GHOST_THREE）：取 0～0.89 秒（先限長再讀檔），尾 0.06 秒淡出，192k 單聲道，不調音量。
+  ebur128：I −15.8 LUFS、峰值 −2.0 dBFS（鬼五龍 cat16 v2：−15.6 LUFS、−1.4 dBFS）。
+・舊的 th-voice-cat17.v1.mp3（12-10 那句）已下架、登記退休。
+（SOURCE-ghost.txt、SOURCE-ghost-v2.txt 在長期快取裡不能改內容，所以另開這個檔）
