@@ -19,7 +19,7 @@ const FX = "/tiles/thirteen/fx";
 const DESKTOP = "(min-width: 1100px) and (min-height: 700px)";
 
 /** 素材版本：去黑底實心的是 v2，其他 v1；大牌大字 v3＝老闆 2026-11-20 新圖（去背、四邊羽化，彩金三種是新增的；彩金牌外框 8-jp-frame 試過不加） */
-const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", ghostchongsan: "v2", "ghostwulong-green": "v2", "ghostwulong-purple": "v2", "ghostwulong-red": "v2", "ghostwulong-jester": "v2", "wulong-word": "v4", homerun: "v2", ball: "v2", hrbatter: "v2", gun: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；gun v2＝老闆 2026-11-28 漫畫風黑手套握左輪（去背）；hrfield、hrstar、hrready 是 v1
+const VER: Record<string, string> = { start: "v2", chongsan: "v3", tiezhi: "v3", tonghuashun: "v3", wulong: "v3", jpchongsan: "v3", jphulu: "v3", jptiezhi: "v3", "ghostchongsan-red": "v1", "ghostchongsan-purple": "v1", "ghostchongsan-green": "v1", "ghostchongsan-word": "v1", "ghostchongsan-burst": "v1", "ghostwulong-green": "v2", "ghostwulong-purple": "v2", "ghostwulong-red": "v2", "ghostwulong-jester": "v2", "wulong-word": "v4", homerun: "v2", ball: "v2", hrbatter: "v2", gun: "v2" }; // hrbatter v2＝老闆第 12 輪新揮棒圖（腳清楚）；gun v2＝老闆 2026-11-28 漫畫風黑手套握左輪（去背）；hrfield、hrstar、hrready 是 v1
 export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${VER[name] ?? "v1"}.${size}.webp`;
 /** 每張特效圖的長寬比（.m 的像素；.d 同比例，差不到 1%）。老馬 2026-11-22 修「大字只出現一半、偏到下半部」：
  *  特效的 CSS 只給寬、高跟著圖，動畫用 translate(-50%,-50%) 置中。圖還沒載完時高度是 0，iPhone Safari 在動畫開始那一刻
@@ -27,11 +27,12 @@ export const fxSrc = (name: string, size: "m" | "d") => `${FX}/th-fx-${name}.${V
  *  先給長寬比，圖還沒載完就有正確的高度。換素材時要一起改這裡（tests/_thirteen-fx-aspect.ts 會比對實際檔案） */
 export const FX_AR: Record<string, [number, number]> = {
   start: [1400, 515], chongsan: [990, 622], tiezhi: [1000, 551], tonghuashun: [1000, 372], wulong: [1000, 516],
-  jpchongsan: [1000, 529], jphulu: [1000, 532], jptiezhi: [1000, 490], ghostchongsan: [660, 358], gun: [440, 200], muzzle: [336, 232], bullet: [1024, 191],
+  jpchongsan: [1000, 529], jphulu: [1000, 532], jptiezhi: [1000, 490], gun: [440, 200], muzzle: [336, 232], bullet: [1024, 191],
   hrready: [458, 640], ball: [1200, 450], homerun: [1500, 562],
   burst: [1600, 893], fireworks: [1600, 893], hrfield: [1376, 768], hrbatter: [980, 1080], hrstar: [360, 360],
   ihrfield: [1376, 768], ihrstand: [640, 894], ihrkneel: [900, 1012], ihrword: [1500, 556],
   "wulong-center": [720, 445], "wulong-inner": [620, 432], "wulong-outer": [660, 383], "wulong-word": [500, 319], "ghostwulong-word": [700, 294],
+  "ghostchongsan-red": [360, 494], "ghostchongsan-purple": [380, 498], "ghostchongsan-green": [360, 501], "ghostchongsan-word": [760, 339], "ghostchongsan-burst": [720, 366],
   "ghostwulong-green": [800, 453], "ghostwulong-purple": [800, 453], "ghostwulong-red": [800, 453], "ghostwulong-jester": [800, 453],
 };
 /** 第四版五龍墩上演出（小宜規格 2026-12-10 §3，決策 88～90）用的圖。正五龍是第九版「五龍聚首」（決策 104～108）：老闆的三張長身金龍（中間、內側、外側；內外側左邊那條是同一張翻面），五條各自一層，加字；鬼五龍是第七版（決策 94）：
@@ -39,6 +40,8 @@ export const FX_AR: Record<string, [number, number]> = {
 export const V4_PARTS = {
   wulong: { center: "wulong-center", inner: "wulong-inner", outer: "wulong-outer", word: "wulong-word" },
   ghostwulong: { dg: "ghostwulong-green", dp: "ghostwulong-purple", dr: "ghostwulong-red", jk: "ghostwulong-jester", word: "ghostwulong-word" },
+  /** 鬼衝三第三版（決策 118、122）：紅、綠、藍紫三個丑角各一層＋字＋三色鬼火爆光 */
+  ghostchongsan: { r: "ghostchongsan-red", g: "ghostchongsan-green", p: "ghostchongsan-purple", word: "ghostchongsan-word", burst: "ghostchongsan-burst" },
 } as const;
 /** 手機用 .m、桌機用 .d（同一套 CSS 尺寸，桌機圖比較大）。aspect-ratio 用 auto：圖載完照圖本身的比例，載完前用 FX_AR */
 function Pic({ name, className, style }: { name: string; className?: string; style?: React.CSSProperties }) {
@@ -115,7 +118,7 @@ export function holdRevealEarly(): () => void {
 /** 要「載好才播」的新圖（審伯 23e5d7c R2 的標準）：鬼衝三、第四版正五龍、鬼五龍。一組圖全部下載完而且解碼成功才算好；
  *  播的那一刻還沒好（還在下載、下載失敗、解碼失敗）就整段照舊圖播（鬼衝三→衝三、新五龍／鬼五龍→舊五龍），不會空白、半張圖或中途換圖 */
 type FxSet = "ghostchongsan" | "wulong" | "ghostwulong";
-const SET_NAMES: Record<FxSet, string[]> = { ghostchongsan: ["ghostchongsan"], wulong: Object.values(V4_PARTS.wulong), ghostwulong: Object.values(V4_PARTS.ghostwulong) };
+const SET_NAMES: Record<FxSet, string[]> = { ghostchongsan: Object.values(V4_PARTS.ghostchongsan), wulong: Object.values(V4_PARTS.wulong), ghostwulong: Object.values(V4_PARTS.ghostwulong) };
 const fxDecoded = new Set<string>();
 const fxLoading = new Map<string, Promise<boolean>>();
 const loadDecoded = (src: string) => new Promise<boolean>((done) => {
@@ -149,7 +152,7 @@ export function preloadGhostFx(): Promise<boolean> {
 /** 這組圖這台裝置的尺寸已經載好、解碼好 */
 export const fxSetReady = (set: FxSet) => typeof window !== "undefined" && setSrcs(set).every((s) => fxDecoded.has(s));
 export const ghostFxReady = () => fxSetReady("ghostchongsan");
-/** 實際要播哪一種：wulong4／ghostwulong4＝第四版墩上演出；其他是一張大字圖（PatternWordFx）。掛上去那一刻決定，整段不換 */
+/** 實際要播哪一種：wulong4／ghostwulong4＝第四版墩上演出；ghostchongsan＝鬼衝三第三版分段彈出（Ghost3Fx）；其他是一張大字圖（PatternWordFx）。掛上去那一刻決定，整段不換 */
 export type FxPlay = Exclude<PatternFx, "ghostwulong"> | "wulong4" | "ghostwulong4";
 export const fxToPlay = (fx: PatternFx): FxPlay =>
   fx === "ghostchongsan" ? (fxSetReady("ghostchongsan") ? fx : "chongsan")
@@ -217,12 +220,13 @@ function StartFx({ elapsed: elapsed0 }: { elapsed: number }) {
 function PatternFxView({ step, elapsed, mySeat }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number }) {
   const [fx] = useState(() => fxToPlay(step.fx)); // 鬼衝三、新五龍、鬼五龍的圖沒載好就整段照舊圖播（掛上去那一刻決定）
   if (fx === "wulong4" || fx === "ghostwulong4") return <Wulong4Fx step={step} elapsed={elapsed} mySeat={mySeat} ghost={fx === "ghostwulong4"} />;
+  if (fx === "ghostchongsan") return <Ghost3Fx step={step} elapsed={elapsed} mySeat={mySeat} />;
   return <PatternWordFx step={step} elapsed={elapsed} mySeat={mySeat} fx={fx} />;
 }
 
 /** 大字（小宜 v14 §3 分級）：五龍寬當 100%（他家 210、自己 270），同花順 90%、鐵支 80% 照寬，衝三照面積 70%（拿掉舊的框高放寬 1.5 倍）；
  *  中心＝那一家中墩中間那張牌，左右家往外移到最大瞬間也離看板 4px（fanLayout.fxCenter）。牌桌座標照 .th-table 的實際位置和倍數換成畫面座標 */
-function PatternWordFx({ step, elapsed: elapsed0, mySeat, fx }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number; fx: Exclude<FxPlay, "wulong4" | "ghostwulong4"> }) {
+function PatternWordFx({ step, elapsed: elapsed0, mySeat, fx }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number; fx: Exclude<FxPlay, "wulong4" | "ghostwulong4" | "ghostchongsan"> }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
   const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
   const at = useMount(() => {
@@ -291,6 +295,34 @@ function Wulong4Fx({ step, elapsed: elapsed0, mySeat, ghost }: { step: Extract<S
         )}
       </div>
     </>
+  );
+}
+
+/** 鬼衝三第三版：字從上方砸下途中（帶鬼火和煙）最高到 −0.62W，對家中心至少放在 0.62W＋4px（小宜第三版規格 §5） */
+export const GHOST3_TOP = 0.62;
+/** 鬼衝三第三版（小宜規格 2026-12-11，決策 118、122、123）：和第四版五龍一樣是 0×0 的點＋多層，W＝fxBaseWidth×牌桌倍數；左右家外推照整體寬 1.0W。
+ *  三個丑角 0／60／120 彈出、字 300 砸到位，爆光同拍炸開、留到最後和丑角、字一起淡出（決策 123）；全程不轉 */
+function Ghost3Fx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind: "fx" }>; elapsed: number; mySeat: number }) {
+  const [elapsed] = useState(elapsed0);
+  const pos = POS_BY_OFFSET[(step.seat - mySeat + 4) % 4];
+  const at = useMount(() => {
+    const s = stageScale(), w0 = fxBaseWidth(pos);
+    const t = document.querySelector(".th-table")?.getBoundingClientRect();
+    if (!t) { const c = seatCenter(pos) ?? tableCenter(); return { x: c.x, y: c.y, W: w0 * s }; }
+    const [cx, cy] = fxCenter(pos, "chongsan", w0 * 1.0), k = t.width / 844, W = w0 * s;
+    return { x: t.left + cx * k, y: Math.max(t.top + cy * k, GHOST3_TOP * W + 4), W };
+  });
+  if (!at) return null;
+  const d = { animationDelay: `${-elapsed}ms` }, P = V4_PARTS.ghostchongsan;
+  return (
+    <div className="th-fx-at th5-at th3" style={{ left: at.x, top: at.y, "--W": `${at.W}px` } as React.CSSProperties} data-th-fx="ghostchongsan" data-th-fx-want={step.fx} data-th-fx-seat={step.seat} data-th-fx-pos={pos}>
+      <div className="th3-shade" style={d} />
+      <div className="th3-burst" style={d}><Pic name={P.burst} /></div>
+      <div className="th3-j th3-j-r" style={d}><Pic name={P.r} /></div>
+      <div className="th3-j th3-j-g" style={d}><Pic name={P.g} /></div>
+      <div className="th3-j th3-j-p" style={d}><Pic name={P.p} /></div>
+      <div className="th3-word" style={d}><Pic name={P.word} /></div>
+    </div>
   );
 }
 

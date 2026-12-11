@@ -603,3 +603,75 @@
   .th5-at .th5-word { animation-name: th5-word-rm; }
 }
 @keyframes th5-word-rm { 0% { opacity: 0; } 13.3% { opacity: 1; } 74.4% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ===== 鬼衝三第三版（決策 118、122、123；小宜 ghost-three-v3/assets-ready/fx.css，爆光改成不淡出）：放大＋分段彈出。三個丑角各一層、字一層；全部 1.5 秒（＝現在 th-pat 的長度），沒有 rotate =====
+   外層 .th5-at.th3（0×0 的點，放在 fxCenter；--W＝fxBaseWidth：自己 270、其他家 210）。基礎規則沿用現有的 .th5-at > div（absolute、1.5s、both、linear）
+   層的順序（由下到上）：th3-shade、th3-burst、th3-j-r、th3-j-g、th3-j-p、th3-word */
+.th3 .th3-shade { left: calc(var(--W) * -.56); top: calc(var(--W) * -.6); width: calc(var(--W) * 1.12); height: calc(var(--W) * .9); border-radius: 50%; background: radial-gradient(closest-side, rgba(22, 8, 44, .8), rgba(40, 20, 90, .5) 60%, rgba(40, 20, 90, 0)); animation-name: th3-shade; }
+@keyframes th3-shade { 0% { opacity: 0; } 8% { opacity: 1; } 74.33% { opacity: 1; } 100% { opacity: 0; } }
+.th3-j { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); transform-origin: 50% 80%; }
+.th3-j-r { left: calc(var(--W) * -0.491); top: calc(var(--W) * -0.461); width: calc(var(--W) * 0.321); animation-name: th3-j-r; }
+.th3-j-g { left: calc(var(--W) * 0.172); top: calc(var(--W) * -0.461); width: calc(var(--W) * 0.317); animation-name: th3-j-g; }
+.th3-j-p { left: calc(var(--W) * -0.191); top: calc(var(--W) * -0.55); width: calc(var(--W) * 0.382); animation-name: th3-j-p; }
+@keyframes th3-j-r {
+  0% { transform: translate(35%, 45%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  3% { opacity: 1; }
+  7% { transform: translate(0, 0) scale(1.08); opacity: 1; animation-timing-function: ease-in-out; }
+  10% { transform: translate(0, 0) scale(1); opacity: 1; }
+  20% { transform: translate(0, 0) scale(1); animation-timing-function: ease-out; }
+  23.33% { transform: translate(-5%, -5%) scale(1.04); animation-timing-function: ease-in-out; }
+  31.33% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  51.33% { transform: translate(0, -1.5%) scale(1); animation-timing-function: ease-in-out; }
+  71.33% { transform: translate(0, 1.5%) scale(1); animation-timing-function: ease-in-out; }
+  74.33% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.03); opacity: 0; }
+}
+@keyframes th3-j-g {
+  0%, 8% { transform: translate(-35%, 45%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  11% { opacity: 1; }
+  15% { transform: translate(0, 0) scale(1.08); opacity: 1; animation-timing-function: ease-in-out; }
+  18% { transform: translate(0, 0) scale(1); opacity: 1; }
+  20% { transform: translate(0, 0) scale(1); animation-timing-function: ease-out; }
+  23.33% { transform: translate(5%, -5%) scale(1.04); animation-timing-function: ease-in-out; }
+  31.33% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  51.33% { transform: translate(0, -1.5%) scale(1); animation-timing-function: ease-in-out; }
+  71.33% { transform: translate(0, 1.5%) scale(1); animation-timing-function: ease-in-out; }
+  74.33% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.03); opacity: 0; }
+}
+@keyframes th3-j-p {
+  0%, 4% { transform: translate(0%, 50%) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  7% { opacity: 1; }
+  11% { transform: translate(0, 0) scale(1.08); opacity: 1; animation-timing-function: ease-in-out; }
+  14% { transform: translate(0, 0) scale(1); opacity: 1; }
+  20% { transform: translate(0, 0) scale(1); animation-timing-function: ease-out; }
+  23.33% { transform: translate(0%, -5%) scale(1.04); animation-timing-function: ease-in-out; }
+  31.33% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  51.33% { transform: translate(0, 1.5%) scale(1); animation-timing-function: ease-in-out; }
+  71.33% { transform: translate(0, -1.5%) scale(1); animation-timing-function: ease-in-out; }
+  74.33% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.03); opacity: 0; }
+}
+/* 字：180 出現（上方、1.8 倍大；正式圖上面有鬼火和煙，起點比暫代版低，對家才不會超出畫面上緣）→ 300 砸到位（一路加速，不回彈）→ 340 壓扁一下 → 420 回正 → 1115 起淡出 */
+.th3 .th3-word { left: calc(var(--W) * -0.42); top: calc(var(--W) * -0.163); width: calc(var(--W) * 0.84); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .6)); transform-origin: 50% 100%; animation-name: th3-word; }
+@keyframes th3-word {
+  0%, 12% { transform: translateY(-45%) scale(1.8); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .5); }
+  14.33% { opacity: 1; }
+  20% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: ease-out; }
+  22.67% { transform: translateY(0) scale(1.07, .9); animation-timing-function: ease-in-out; }
+  28% { transform: translateY(0) scale(1); opacity: 1; }
+  74.33% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 0; }
+}
+/* 重拍的三色鬼火爆光（老闆的 B1 圖，決策 122；取代原本程式畫的白金閃光）：280 出現 → 300 炸開（和字砸到位同一拍）→ 380 到 1 倍 →
+   決策 123（老闆「爆光好像可以不用消失」）：不在 700 淡出，停在 1 倍留到最後，1115～1500 和丑角、字一起淡出。在丑角和字的後面 */
+.th3-burst { left: calc(var(--W) * -0.6); top: calc(var(--W) * -0.335); width: calc(var(--W) * 1.2); animation-name: th3-burst; }
+@keyframes th3-burst {
+  0%, 18.67% { transform: scale(.45); opacity: 0; animation-timing-function: ease-out; }
+  20% { transform: scale(.85); opacity: 1; animation-timing-function: ease-out; }
+  25.33% { transform: scale(1); opacity: 1; }
+  74.33% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+/* 系統開了「減少動態效果」：只顯示字，淡入淡出 */
+@media (prefers-reduced-motion: reduce) { .th3 > div:not(.th3-word) { display: none; } .th5-at.th3 > .th3-word { display: block; animation-name: th5-word-rm; } }

@@ -5,9 +5,11 @@
 //   U4 牌型名稱、大字、配音：頭墩三鬼＝「鬼衝三」播鬼衝三大字、唸鬼衝三（cat17）；鬼五龍（cat 16）播鬼五龍、唸鬼五龍（cat16）；1～2 鬼湊的衝三唸衝三；都是大牌（多佔 0.3 秒，和伺服器一樣）
 //   （第四版五龍、鬼五龍的墩上演出見 tests/_thirteen-wulong4.ts）
 //   U5 鬼衝三圖沒載好就整段播一般衝三：沒開始載、載到一半、下載失敗、解碼失敗 → 衝三；下載＋解碼成功 → 鬼衝三；失敗後再叫會重試
+//   U8 鬼衝三第三版（決策 118、122、123）：五層素材、層的順序、對家下限 0.62W＋4、左右外推 1.0W、不轉、沒有 th3-flash、爆光不在 700 淡出、v2 退休
 //   U6 快捷鈕：用到鬼的五龍、鬼衝三也找得到
 //   U7 理牌墩標籤（決策 112）：鬼牌房尾墩同花順、黑桃同花順、用鬼湊的同花順都標「+1」；中墩同花順照舊 +3；彩金房尾墩照舊非黑桃 +2、黑桃 +1；鬼牌房旗標由 view.mode 帶進理牌、觀戰看牌
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
@@ -38,7 +40,6 @@ const A = await import("../components/thirteen/arrangeState");
 const S = await import("../components/thirteen/sfx");
 const F = await import("../components/thirteen/ThRevealFx");
 const Sc = await import("../components/thirteen/shortcuts");
-const LAY = await import("../components/thirteen/fanLayout");
 
 // ---- U1、U2 牌面 ----
 {
@@ -91,22 +92,18 @@ const LAY = await import("../components/thirteen/fanLayout");
   ok(!S.voiceList().some((u) => /cat1[67]/.test(u)) && S.ghostVoiceList().join() === "/tiles/thirteen/voice/th-voice-cat16.v2.mp3,/tiles/thirteen/voice/th-voice-cat17.v2.mp3",
     "U4 鬼牌兩段配音不在全部房間都載的 voiceList（彩金房不多下載），鬼牌房由 preloadGhostFx 載");
   ok(T.badgeOf("front", ghost3).label === "鬼衝三" && T.badgeOf("front", ghost3).bonus, "U4 看板徽章：鬼衝三、紅金（大牌）");
-  const wG = LAY.fxWidth("top", "ghostchongsan"), wC = LAY.fxWidth("top", "chongsan");
-  ok(Math.abs(wG / wC - 1.3) < 0.005 && JSON.stringify(F.FX_AR.ghostchongsan) === "[660,358]" && F.fxSrc("ghostchongsan", "m") === "/tiles/thirteen/fx/th-fx-ghostchongsan.v2.m.webp"
-    && existsSync("public/tiles/thirteen/fx/th-fx-ghostchongsan.v2.m.webp") && existsSync("public/tiles/thirteen/fx/th-fx-ghostchongsan.v2.d.webp"),
-    `U4 鬼衝三大字寬＝衝三的 ${(wG / wC).toFixed(3)} 倍（小宜 1.3）、用 v2 圖、長寬比照手機圖 660×358`);
-  ok(!F.FX_NAMES.includes("ghostchongsan"), "U4 鬼衝三圖不在彩金房的預載清單（彩金房不多下載）");
+  ok(!F.FX_NAMES.some((n) => n.startsWith("ghostchongsan")), "U4 鬼衝三圖不在彩金房的預載清單（彩金房不多下載）");
 }
 
 // ---- U5 鬼衝三圖沒載好就播一般衝三 ----
 {
-  const m = F.fxSrc("ghostchongsan", "m");
+  const m = F.fxSrc("ghostchongsan-burst", "m"); // 五張裡的一張出事，整組就不算好
   F.__resetGhostFx();
   ok(F.fxToPlay("ghostchongsan") === "chongsan" && F.fxToPlay("tiezhi") === "tiezhi" && F.fxToPlay("chongsan") === "chongsan", "U5 還沒開始載：鬼衝三 → 一般衝三；其他牌型不受影響");
   behavior.set(m, "hold");
   void F.preloadGhostFx();
   await sleep(30);
-  ok(F.fxToPlay("ghostchongsan") === "chongsan", "U5 載到一半（圖還沒下載完）→ 一般衝三");
+  ok(F.fxToPlay("ghostchongsan") === "chongsan", "U5 載到一半（爆光圖還沒下載完，其他四張好了）→ 一般衝三");
   F.__resetGhostFx();
   behavior.set(m, "err");
   const e = await F.preloadGhostFx();
@@ -122,8 +119,42 @@ const LAY = await import("../components/thirteen/fanLayout");
   await F.preloadGhostFx();
   ok(requested.filter((s) => s === m).length === n0 + 1, "U5 已經好了再叫不會重抓");
   const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8");
-  ok(/const \[fx\] = useState\(\(\) => fxToPlay\(step\.fx\)\);/.test(src) && /fxWidth\(pos, fx\)/.test(src) && /fxCenter\(pos, fx\)/.test(src) && /<Pic name=\{fx\} className="th-fx th-fx-pat"/.test(src),
-    "U5 掛上去那一刻決定播哪張，整段不換（大小、位置、圖都用同一個）");
+  ok(/const \[fx\] = useState\(\(\) => fxToPlay\(step\.fx\)\);/.test(src) && /if \(fx === "ghostchongsan"\) return <Ghost3Fx /.test(src) && /fxWidth\(pos, fx\)/.test(src) && /fxCenter\(pos, fx\)/.test(src) && /<Pic name=\{fx\} className="th-fx th-fx-pat"/.test(src),
+    "U5 掛上去那一刻決定播哪張，整段不換（鬼衝三好了走 Ghost3Fx；其他大字的大小、位置、圖都用同一個）");
+}
+
+// ---- U8 鬼衝三第三版 ----
+{
+  const PARTS = ["red", "purple", "green", "word", "burst"].map((k) => `ghostchongsan-${k}`);
+  const AR: Record<string, [number, number]> = { "ghostchongsan-red": [360, 494], "ghostchongsan-purple": [380, 498], "ghostchongsan-green": [360, 501], "ghostchongsan-word": [760, 339], "ghostchongsan-burst": [720, 366] };
+  const webpSize = (file: string): [number, number] => {
+    const b = readFileSync(file), kind = b.toString("ascii", 12, 16);
+    if (kind === "VP8X") return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+    if (kind === "VP8L") { const v = b.readUInt32LE(21); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; }
+    return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  };
+  const pub = (u: string) => path.join("public", u);
+  const sizeOk = PARTS.every((n) => {
+    const want = AR[n], m = webpSize(pub(F.fxSrc(n, "m"))), d = webpSize(pub(F.fxSrc(n, "d")));
+    return JSON.stringify(F.FX_AR[n]) === JSON.stringify(want) && m[0] === want[0] && m[1] === want[1] && Math.abs(d[0] / d[1] - want[0] / want[1]) / (want[0] / want[1]) < 0.01;
+  });
+  ok(sizeOk && PARTS.every((n) => F.fxSrc(n, "m").endsWith(".v1.m.webp")), "U8 紅、藍紫、綠丑角、字、爆光五張 v1，手機尺寸＝FX_AR、桌機同比例");
+  ok(JSON.stringify(Object.values(F.V4_PARTS.ghostchongsan).sort()) === JSON.stringify([...PARTS].sort()), "U8 鬼衝三那一組＝這五張（五張都載好、解碼好才播新版）");
+  const imm = JSON.parse(readFileSync("scripts/immutable-assets.json", "utf8")) as Record<string, string>, ret = JSON.parse(readFileSync("scripts/retired-assets.json", "utf8")) as Record<string, string>;
+  const old = ["d", "m"].map((z) => `/tiles/thirteen/fx/th-fx-ghostchongsan.v2.${z}.webp`);
+  ok(PARTS.every((n) => ["m", "d"].every((z) => F.fxSrc(n, z as "m" | "d") in imm)) && old.every((u) => u in ret && !(u in imm) && !existsSync(pub(u))) && !("ghostchongsan" in F.FX_AR),
+    "U8 新圖登記長期快取；舊的 ghostchongsan.v2 兩個檔刪掉、記進退休清單，FX_AR 舊那筆拿掉");
+  const src = readFileSync("components/thirteen/ThRevealFx.tsx", "utf8"), g3 = src.slice(src.indexOf("function Ghost3Fx"), src.indexOf("/** 手拿槍 v2"));
+  const order = ["th3-shade", "th3-burst", "th3-j-r", "th3-j-g", "th3-j-p", "th3-word"].map((c) => g3.indexOf(`"${c}"`) >= 0 ? g3.indexOf(`"${c}"`) : g3.indexOf(` ${c}"`));
+  ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), "U8 層的順序（由下到上）：暗紫底、爆光、紅、綠、藍紫丑角、字");
+  ok(F.GHOST3_TOP === 0.62 && /fxCenter\(pos, "chongsan", w0 \* 1\.0\)/.test(g3) && /Math\.max\(t\.top \+ cy \* k, GHOST3_TOP \* W \+ 4\)/.test(g3),
+    "U8 位置：左右家外推照整體寬 1.0W（決策 123 不改 1.3）、對家中心至少 0.62W＋4px");
+  const css = readFileSync("components/thirteen/thReveal.css", "utf8"), c3 = css.slice(css.indexOf("/* ===== 鬼衝三第三版"));
+  ok(c3.length > 100 && !/rotate\(/.test(c3) && !/rotate/.test(g3) && !/th3-flash/.test(css) && !/th3-flash/.test(src), "U8 全程不轉；程式畫的白金閃光 th3-flash 拿掉了");
+  const kf = c3.slice(c3.indexOf("@keyframes th3-burst"), c3.indexOf("\n}\n", c3.indexOf("@keyframes th3-burst")) + 3);
+  const stops = [...kf.matchAll(/([\d.]+)%[^{]*\{[^}]*opacity: ([\d.]+)/g)].map((x) => [Number(x[1]), Number(x[2])]);
+  ok(stops.some(([p, o]) => p === 20 && o === 1) && stops.filter(([p]) => p >= 20 && p <= 74.33).every(([, o]) => o === 1) && stops.some(([p, o]) => p === 100 && o === 0),
+    `U8 爆光 300ms（20%）炸開到完全不透明，一直到 1115ms（74.33%）都不淡，最後和丑角、字一起淡出（決策 123；關鍵格 ${JSON.stringify(stops)}）`);
 }
 
 // ---- U6 快捷鈕 ----
