@@ -316,9 +316,9 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
       </div>
       {ui.result && m && hand && (
         <PrRoundResult r={ui.result} captured={viewFor(hand, viewerRef.current).captured} me={viewerRef.current} handNo={handNo}
-          totals={m.totals} last={handNo >= m.totalHands} zoom={stage.s} onNext={onNext} />
+          totals={m.totals} last={handNo >= m.totalHands} onNext={onNext} />
       )}
-      {ui.final && m && <PrFinalResult m={m} results={resultsRef.current} me={viewerRef.current} zoom={stage.s} onLobby={() => void newMatch()} />}
+      {ui.final && m && <PrFinalResult m={m} results={resultsRef.current} me={viewerRef.current} onLobby={() => void newMatch()} />}
       <PortraitHint label="返回首頁" onClick={() => { location.href = "/"; }} />
     </div>
   );

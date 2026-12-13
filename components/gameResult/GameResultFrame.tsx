@@ -6,6 +6,7 @@
 // 新加的都是選填，不給就跟原本一樣（十三支不用改）。
 // attrs：各遊戲自己的 data-* 屬性（測試、驗收腳本用），外框原樣掛上去
 import type { ReactNode } from "react";
+import { FIT_BOX, useResultScale } from "./resultScale";
 import "./gameResult.css";
 
 type Attrs = Record<`data-${string}`, string | number | undefined>;
@@ -36,7 +37,7 @@ export interface GrRow {
   stats?: { label: string; value: number; attrs?: Attrs }[];
 }
 
-export default function GameResultFrame({ tabs, title, titleTone, sub, subs, tool, items, total, rows, overlay, next = null, ready = null, primary, secondary, peek = false, onBack, error = null, attrs, scaleVar }: {
+export default function GameResultFrame({ tabs, title, titleTone, sub, subs, tool, items, total, rows, overlay, next = null, ready = null, primary, secondary, peek = false, onBack, error = null, attrs }: {
   /** 左欄最上面的分頁（麻將整場打完：「最後一局／總積分榜」，老闆 2026-11-22）；不給＝沒有分頁 */
   tabs?: { key: string; label: string; on: boolean; onClick: () => void; attrs?: Attrs }[];
   title: string;
@@ -68,12 +69,11 @@ export default function GameResultFrame({ tabs, title, titleTone, sub, subs, too
   /** 按主要按鈕失敗的原因（主要按鈕上面一行） */
   error?: string | null;
   attrs?: Attrs;
-  /** 整塊放大的倍數（CSS 變數，例如十三支 "var(--th-s2, 1)"）；不給＝1 */
-  scaleVar?: string;
 }) {
-  const z = scaleVar ? ({ "--gr-z": scaleVar } as React.CSSProperties) : undefined;
+  const fitRef = useResultScale(); // 大小四款同一份算法（老闆決策 131），各遊戲不傳倍數
   return (
-    <div className={`gr${peek ? " peek" : ""}`} role="dialog" aria-label={title} style={z} {...attrs}>
+    <div className={`gr${peek ? " peek" : ""}`} role="dialog" aria-label={title} {...attrs}>
+      <div ref={fitRef} aria-hidden style={FIT_BOX} />
       <div className="gr-in">
         <div className="gr-l">
           {tabs && tabs.length > 0 && (

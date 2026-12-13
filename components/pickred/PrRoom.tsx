@@ -353,7 +353,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
     }
     return (
       <div className="pr-root" data-pr-final={closed?.endReason ?? "completed"}>
-        <PrFinalResult m={fd.m} results={fd.results} me={me} zoom={stage.s} names={fd.names} played={fd.played} onLobby={onLobby} lobbyLabel="回撿紅點大廳" />
+        <PrFinalResult m={fd.m} results={fd.results} me={me} names={fd.names} played={fd.played} onLobby={onLobby} lobbyLabel="回撿紅點大廳" />
       </div>
     );
   }
@@ -370,7 +370,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
         </PrTable>
       </div>
       {res && (
-        <PrRoundResult r={res.r} captured={res.captured} me={me} handNo={res.handNo} totals={res.totals} last={last} zoom={stage.s} names={names}
+        <PrRoundResult r={res.r} captured={res.captured} me={me} handNo={res.handNo} totals={res.totals} last={last} names={names}
           wait={wait} onNext={() => void onNext()} />
       )}
     </div>

@@ -4,9 +4,9 @@
 // 左欄：胡法、誰胡（MIGI／眼／聽接在名字後）、誰放槍、骰子、看牌庫、台數明細（「N 台」、不帶正負號）；
 // 右欄：四家（胡的那家金框、名字下「胡」「莊N」膠囊）攤牌＋輸贏＋累計；下面「還在等…」、同意 n/4、離開＋下一局。
 // 整場打完：總積分榜（名次、胡／放槍／自摸、總分），只有「回大廳」。觀戰者：沒有同意小牌子，只有「離開觀戰」。
-// 金額一律用後端的 settlement。844×390 一塊，桌機整塊等比放大（上限 2.4，和十三支一樣）。
+// 金額一律用後端的 settlement。844×390 一塊，大小由共用外框決定（gameResult/resultScale.ts）。
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { HandStats, Settlement } from "@/lib/mahjong/gameState";
 import type { Tile } from "@/lib/mahjong/tiles";
 import type { MjPlayer, MjWinner, MjHandReveal } from "@/hooks/useMahjong";
@@ -16,7 +16,6 @@ import { Die } from "./MjBoardMobile";
 import MjTile from "./MjTile";
 
 const FLOWER_WIN_NAMES = ["八仙過海", "七搶一"];
-const BASE_W = 844, BASE_H = 390, CAP = 2.4;
 const TILE = { w: 14, ht: 19, ww: 12, wh: 16 }; // 844×390 基準；桌機靠整塊放大，不另外換尺寸
 
 interface MjResultMobileProps {
@@ -59,28 +58,6 @@ interface MjResultMobileProps {
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
-/** 量大小的那一塊：上下貼齊、左右各扣掉「左右安全區比較大的那一邊」（iPhone 橫拿時就是瀏海／動態島那側，約 47～59）。
- *  外框置中在整個畫面，所以兩邊扣一樣多，結算面板就不會壓到瀏海（老闆 2026-12-09：回合結算被瀏海遮住；打牌和觀戰都是）。
- *  用安全區原值 --sa-l0／--sa-r0（app/globals.css），不受「沒有動態島那側收到 10px」影響；桌機、SE 安全區 0，跟原本一樣 */
-const FIT_X = "var(--mj-result-sa, max(var(--sa-l0, 0px), var(--sa-r0, 0px)))"; // 回放（.mjr 自己已經扣過安全區）把 --mj-result-sa 設 0px，不重複扣
-const FIT_BOX: React.CSSProperties = { position: "fixed", top: 0, bottom: 0, left: FIT_X, right: FIT_X, visibility: "hidden", pointerEvents: "none" };
-
-/** 和外框同一個容器（fixed）量大小：一般頁面是整個視窗扣掉左右安全區，回放裡是牌桌區 */
-function useFitScale() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [z, setZ] = useState(1);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const apply = () => { const r = el.getBoundingClientRect(); if (r.width && r.height) setZ(Math.min(r.width / BASE_W, r.height / BASE_H, CAP)); };
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return { ref, z };
-}
-
 export default function MjResultMobile({
   winner,
   winners,
@@ -112,7 +89,6 @@ export default function MjResultMobile({
   const allWinners = winners && winners.length > 0 ? winners : isDraw ? [] : [winner];
   const multi = allWinners.length > 1;
   const hands = winner.allHands ?? [];
-  const { ref: fitRef, z } = useFitScale();
 
   const nameOf = (seat: number) => players.find((p) => p.seat === seat)?.name ?? "";
   const iAmReady = nextGameReady?.includes(myId) ?? false;
@@ -157,11 +133,8 @@ export default function MjResultMobile({
       attrs: { "data-mj-result-seat": p.seat },
     }));
     return (
-      <>
-        <div ref={fitRef} aria-hidden style={FIT_BOX} />
-        <GameResultFrame tabs={finalTabs} title="總積分榜" subs={roomLine ? [roomLine] : undefined} rows={rows} scaleVar={String(z)}
-          primary={{ label: leaveLabel, onClick: onLeave, attrs: { "data-mj-result-leave": "" } }} attrs={{ "data-mj-result": "final" }} />
-      </>
+      <GameResultFrame tabs={finalTabs} title="總積分榜" subs={roomLine ? [roomLine] : undefined} rows={rows}
+        primary={{ label: leaveLabel, onClick: onLeave, attrs: { "data-mj-result-leave": "" } }} attrs={{ "data-mj-result": "final" }} />
     );
   }
 
@@ -245,31 +218,27 @@ export default function MjResultMobile({
 
   const canNext = hasRounds && !spectator && !gameOver;
   return (
-    <>
-      <div ref={fitRef} aria-hidden style={FIT_BOX} />
-      <GameResultFrame
-        tabs={finalTabs}
-        title={title}
-        titleTone={isDraw ? "draw" : undefined}
-        subs={subs}
-        tool={hasWall ? { label: wallOpen ? "收起牌庫" : `看牌庫（${remainingWall!.length}）`, onClick: () => setWallOpen((o) => !o), attrs: { "data-wall-toggle": "", "data-wall-open": wallOpen ? "1" : "0" } } : undefined}
-        items={items}
-        total={total}
-        rows={rows}
-        overlay={wall}
-        next={canNext && readyCount > 0 && waiting.length > 0 ? `還在等 ${waiting.join("、")} 按下一局` : null}
-        error={canNext ? nextErr : null}
-        ready={canNext ? {
-          label: `同意 ${readyCount}/4`,
-          chips: players.map((p) => ({ key: p.seat, name: p.name, ok: nextGameReady?.includes(p.id) ?? false })),
-        } : null}
-        secondary={canNext ? { label: leaveLabel, onClick: onLeave, attrs: { "data-mj-result-leave": "" } } : undefined}
-        primary={canNext
-          ? { label: iAmReady ? "已同意" : sending ? "送出中…" : "下一局", disabled: iAmReady || sending, onClick: () => void pressNext(), attrs: { "data-mj-result-next": "" } }
-          : { label: leaveLabel, onClick: onLeave, attrs: { "data-mj-result-leave": "" } }}
-        scaleVar={String(z)}
-        attrs={{ "data-mj-result": isDraw ? "draw" : "hand", ...(finalTabs ? { "data-mj-final": "last" } : {}) }}
-      />
-    </>
+    <GameResultFrame
+      tabs={finalTabs}
+      title={title}
+      titleTone={isDraw ? "draw" : undefined}
+      subs={subs}
+      tool={hasWall ? { label: wallOpen ? "收起牌庫" : `看牌庫（${remainingWall!.length}）`, onClick: () => setWallOpen((o) => !o), attrs: { "data-wall-toggle": "", "data-wall-open": wallOpen ? "1" : "0" } } : undefined}
+      items={items}
+      total={total}
+      rows={rows}
+      overlay={wall}
+      next={canNext && readyCount > 0 && waiting.length > 0 ? `還在等 ${waiting.join("、")} 按下一局` : null}
+      error={canNext ? nextErr : null}
+      ready={canNext ? {
+        label: `同意 ${readyCount}/4`,
+        chips: players.map((p) => ({ key: p.seat, name: p.name, ok: nextGameReady?.includes(p.id) ?? false })),
+      } : null}
+      secondary={canNext ? { label: leaveLabel, onClick: onLeave, attrs: { "data-mj-result-leave": "" } } : undefined}
+      primary={canNext
+        ? { label: iAmReady ? "已同意" : sending ? "送出中…" : "下一局", disabled: iAmReady || sending, onClick: () => void pressNext(), attrs: { "data-mj-result-next": "" } }
+        : { label: leaveLabel, onClick: onLeave, attrs: { "data-mj-result-leave": "" } }}
+      attrs={{ "data-mj-result": isDraw ? "draw" : "hand", ...(finalTabs ? { "data-mj-final": "last" } : {}) }}
+    />
   );
 }

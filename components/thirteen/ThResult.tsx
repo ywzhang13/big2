@@ -78,7 +78,7 @@ export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sendi
   const btn = confirmed ? (ready ? "已確認" : "等其他人…") : sending ? "送出中…" : `${confirmLabel ?? "確認"}${secondsLeft !== null ? `（${secondsLeft}）` : ""}`;
   return (
     <GameResultFrame
-      title="本局結算" scaleVar="var(--th-s2, 1)" peek={peek} onBack={() => setPeek(false)} attrs={{ "data-th-result": "round" }}
+      title="本局結算" peek={peek} onBack={() => setPeek(false)} attrs={{ "data-th-result": "round" }}
       sub={lucky ? <LuckyTag card={lucky} /> : undefined}
       tool={{ label: "查看牌桌", onClick: () => setPeek(true), attrs: { "data-th-peek": "" } }}
       items={items} total={{ label: "本局", value: total }}
@@ -121,7 +121,7 @@ export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScor
   const ranked = [...players].sort((a, b) => b.totalScore - a.totalScore || a.seat - b.seat);
   return (
     <GameResultFrame
-      title="總結算" scaleVar="var(--th-s2, 1)" attrs={{ "data-th-result": "final" }}
+      title="總結算" attrs={{ "data-th-result": "final" }}
       sub={<span data-th-fin-sub>{hands} 局{baseScore && baseScore > 1 ? `・底分 ${baseScore}` : ""}</span>}
       rows={ranked.map((p, i) => {
         const st = stats?.[p.seat];

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { buildDeck, canPair, settleHand, sumPoints, type Card } from "@/lib/pickred";
 import { PrRoundResult } from "./PrResult";
-import { useStage } from "./desk";
 import { nextWait } from "./nextWait";
 import "./pickred.css";
 
@@ -20,7 +19,6 @@ function deal(groups: number[]): Card[][] {
 const ROUND = deal([10, 6, 5, 5]), MANY = deal([13, 11, 1, 1]);
 
 export default function PrResultPreview({ initial }: { initial: PrResultView }) {
-  const stage = useStage();
   const [view, setView] = useState(initial);
   const [pressed, setPressed] = useState<"" | "sending" | "ok">("");
   const captured = view === "many" ? MANY : ROUND, names = view === "many" ? LONG : NAMES;
@@ -28,7 +26,7 @@ export default function PrResultPreview({ initial }: { initial: PrResultView }) 
   const ready = [...(view === "none" ? [] : ["p1"]), ...(view === "mine" || view === "many" || pressed === "ok" ? ["p0"] : [])];
   return (
     <div className="pr-root">
-      <PrRoundResult r={r} captured={captured} me={0} handNo={view === "last" ? 4 : 2} totals={[30, -45, 60, -45]} last={view === "last"} zoom={stage.s} names={names}
+      <PrRoundResult r={r} captured={captured} me={0} handNo={view === "last" ? 4 : 2} totals={[30, -45, 60, -45]} last={view === "last"} names={names}
         wait={view === "last" ? undefined : nextWait(names.map((name, i) => ({ id: `p${i}`, name })), ready, "p0", pressed === "sending")}
         onNext={() => { if (view === "last") return; setPressed("sending"); setTimeout(() => setPressed("ok"), 700); }} />
       <div style={{ position: "fixed", left: 8, bottom: 8, zIndex: 60, display: "flex", gap: 4, opacity: .8 }}>

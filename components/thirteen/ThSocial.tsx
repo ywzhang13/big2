@@ -55,7 +55,7 @@ export type Measured = {
   /** ≡ 鈕 */ menu: Box | null;
   /** 自己的名牌（牌桌） */ me: Box | null;
   /** 理牌：右欄、844×390 舞台、送出鈕、手牌（16 張時會伸到右欄下方） */ side: Box | null; stage: Box | null; submit: Box | null; hand: Box | null;
-  /** 結算：外框、確認鈕、倍率 --th-s2 */ frame: Box | null; ok: Box | null; s2: number;
+  /** 結算：外框、確認鈕 */ frame: Box | null; ok: Box | null;
   /** 牌桌：右家的牌列加名牌（聊天室右緣貼它的左緣） */ right?: Box | null;
 };
 export function phaseDock(phase: ThSocialPhase, m: Measured, btn: Box, width: number): { left: number; top: number; bottom: number } | null {
@@ -78,11 +78,10 @@ function unionOf(sel: string): Box | null {
   return rs.length ? { left: Math.min(...rs.map((r) => r.left)), top: Math.min(...rs.map((r) => r.top)), right: Math.max(...rs.map((r) => r.right)), bottom: Math.max(...rs.map((r) => r.bottom)) } : null;
 }
 function measure(): Measured {
-  const s2 = typeof document === "undefined" ? 1 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--th-s2")) || 1;
   return {
     vw: window.innerWidth, vh: window.innerHeight, menu: rectOf(".th-menu .mjm-menu"), me: rectOf('[data-fx-seat="b"]'),
     side: rectOf(".th-side"), stage: rectOf(".th-arr-stage"), submit: rectOf(".th-btn-submit"), hand: unionOf(".th-hand .th-card"),
-    frame: rectOf(".gr:not(.peek) .gr-in"), ok: rectOf(".gr:not(.peek) .gr-btn"), s2,
+    frame: rectOf(".gr:not(.peek) .gr-in"), ok: rectOf(".gr:not(.peek) .gr-btn"),
     right: unionOf('.th-table [data-th-pos="right"] .th-seat2 img, .th-table [data-th-pos="right"] [data-fx-seat]'),
   };
 }

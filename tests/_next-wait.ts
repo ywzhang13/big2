@@ -82,7 +82,7 @@ const cap = [parseCards("HA D9 H9 SA"), parseCards("DA C9"), parseCards("CA S9")
 cap[3] = buildDeck().filter((c) => !cap.slice(0, 3).flat().some((x) => x.id === c.id));
 const r = settleHand(cap.map(sumPoints), null, { baseScore: 5, double130: true });
 type PP = Parameters<typeof PrRoundResult>[0];
-const pr = (o: Partial<PP> = {}) => renderToStaticMarkup(createElement(PrRoundResult, { r, captured: cap, me: 0, handNo: 2, totals: [0, 0, 0, 0], last: false, zoom: 1, onNext: () => {}, names: NAMES, ...o }));
+const pr = (o: Partial<PP> = {}) => renderToStaticMarkup(createElement(PrRoundResult, { r, captured: cap, me: 0, handNo: 2, totals: [0, 0, 0, 0], last: false, onNext: () => {}, names: NAMES, ...o }));
 eq([pr({ wait: nextWait(seats, [], "p0", false) }), pr({ wait: nextWait(seats, ["p1"], "p0", false) }), pr({ wait: nextWait(seats, ["p1"], "p0", true) }), pr({ wait: nextWait(seats, ["p0", "p1"], "p0", true) })].map((h) => foot(h, "data-pr-next")),
   [["下一局", false, "", "同意 0/4", 0, 4], ["下一局", false, "還在等 你、阿明、阿國 按下一局", "同意 1/4", 1, 3], ["送出中…", true, "還在等 你、阿明、阿國 按下一局", "同意 1/4", 1, 3], ["已同意", true, "還在等 阿明、阿國 按下一局", "同意 2/4", 2, 2]], "P1 撿紅點畫面：沒人按、別人按了、送出中、自己按了");
 eq([foot(pr({ last: true }), "data-pr-next"), foot(pr(), "data-pr-next")], [["看整場結算", false, "", "無", 0, 0], ["下一局", false, "", "無", 0, 0]], "P2 最後一局（看整場結算）和試玩頁：沒有小牌子、沒有「還在等」");

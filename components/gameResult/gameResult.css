@@ -1,4 +1,4 @@
-/* 三款共用的結算外框（GameResultFrame.tsx；數值照小宜〈十三支 v15〉§4-2、§5 和互動稿 .gr-*）。基準 844×390，整塊用 --gr-z 等比放大 */
+/* 三款共用的結算外框（GameResultFrame.tsx；數值照小宜〈十三支 v15〉§4-2、§5 和互動稿 .gr-*）。基準 844×390，整塊用 --gr-z 等比放大（resultScale.ts 算好寫在 <html>） */
 .gr { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(4,14,9,.86); color: #fff; }
 .gr.peek { background: transparent; pointer-events: none; }
 .gr.peek .gr-in { visibility: hidden; }
@@ -81,3 +81,5 @@
 .gr-overlay { position: absolute; inset: 0; z-index: 2; }
 .gr-mark.hu { background: rgba(201,169,110,.85); color: #0f2a1a; }
 .gr-mark.dl { background: linear-gradient(135deg, #dc2626, #C9A96E); color: #fff8dc; }
+/* 十三支被觀戰者的申請卡疊在每局結算左欄上面（位置在 thirteen/thWatch.css，用 --th-s2 換算）：結算改用 --gr-z 後，這張卡也照結算的倍數對齊 */
+body:not(:has(.gr.peek)) .th-req.is-result { --th-s2: var(--gr-z, 1); }

@@ -231,7 +231,7 @@ ok(n1.top === 82 && n1.width === 88 && n1.left === 214, "P5 對家有思考中�
 ok(P.noteUnderPlate(box(4, 166, 88, 38), null).top === 210, "P6 沒有泡泡：放名牌下面 +6");
 
 // ---------- L 十三支三個階段的位置（手機 844×390，倍率 1） ----------
-const M = (o: Partial<import("../components/thirteen/ThSocial").Measured>) => ({ vw: VW, vh: VH, menu: box(8, 8, 34, 34), me: null, side: null, stage: null, submit: null, hand: null, frame: null, ok: null, s2: 1, ...o });
+const M = (o: Partial<import("../components/thirteen/ThSocial").Measured>) => ({ vw: VW, vh: VH, menu: box(8, 8, 34, 34), me: null, side: null, stage: null, submit: null, hand: null, frame: null, ok: null, ...o });
 // 聊天鈕改成三款共用的右下圓鈕（iPhone UI 規格 P2、A3），位置是 CSS，不再由 phaseButton 算；844×390 時在 (745–789, 317–361)
 const FAB = box(745, 317, 44, 44);
 const td = L.phaseDock("table", M({ right: box(655, 120, 182, 130) }), FAB, 250)!;
