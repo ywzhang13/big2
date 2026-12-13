@@ -27,6 +27,25 @@ export function handXs(n: number): number[] {
   return Array.from({ length: n }, (_, i) => x0 + i * step);
 }
 
+/** 四家名牌（共用 GamePlate，88×44）的左上角；t 對家、l 左家、r 右家、b 自己（小宜〈共用名牌與三家牌背〉第 2 節） */
+export const PLATE = { t: { left: 378, top: 6 }, l: { left: 53, top: 80 }, r: { left: 709, top: 80 }, b: { left: 64, top: 212 } } as const;
+
+/** 三家手牌的牌背：24×34、每張錯開 12。張數變少時往固定的那一端收：對家、左家固定左緣（left），右家固定右緣（right 797） */
+export const BACK = { w: 24, h: 34, step: 12 };
+export const BACKS = { t: { top: 11, left: 474 }, l: { top: 130, left: 53 }, r: { top: 130, right: 797 } } as const;
+export type BackSide = keyof typeof BACKS;
+const backsW = (n: number) => (n > 0 ? BACK.w + BACK.step * (n - 1) : 0);
+/** n 張牌背各自的左緣，由左到右 */
+export function backXs(side: BackSide, n: number): number[] {
+  const at = BACKS[side], x0 = "left" in at ? at.left : at.right - backsW(n);
+  return Array.from({ length: n }, (_, i) => x0 + BACK.step * i);
+}
+/** 張數小數字：貼在牌背會變動的那一端外面，間距 4、垂直置中（右家從舞台右緣算） */
+export function countPos(side: BackSide, n: number): { top: number; left: number } | { top: number; right: number } {
+  const at = BACKS[side], top = at.top + 8;
+  return "left" in at ? { top, left: at.left + backsW(n) + 4 } : { top, right: STAGE_W - at.right + backsW(n) + 4 };
+}
+
 const RANK: Record<string, number> = { J: 11, Q: 12, K: 13, A: 14 };
 /** 大老二的牌（"3C"、"10H"）→ 十三支的牌面圖（手機小圖、桌機原圖由 cardSrc 決定） */
 export function big2CardSrc(card: string): string {

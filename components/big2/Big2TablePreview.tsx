@@ -1,19 +1,19 @@
 "use client";
-// 大老二牌桌預覽（/big2/preview/table）：假資料，不接 API。上面四顆切換情境；可以選牌、出牌、Pass
+// 大老二牌桌預覽（/big2/preview/table）：假資料，不接 API。上面幾顆切換情境；可以選牌、出牌、Pass
 import { useState } from "react";
 import type { Card } from "@/lib/constants";
 import { detectCombo, type Combo } from "@/lib/combo";
 import { compareCardsDisplay } from "@/lib/card";
 import Big2Table, { type Big2TableState } from "./Big2Table";
 
-export const PREVIEW_VIEWS = [["mine", "輪到我"], ["wait", "等別人"], ["free", "自由出牌"], ["one", "剩 1 張"]] as const;
+export const PREVIEW_VIEWS = [["mine", "輪到我"], ["wait", "等別人"], ["free", "自由出牌"], ["one", "剩 1 張"], ["few", "8、1、3 張"]] as const;
 export type PreviewView = (typeof PREVIEW_VIEWS)[number][0];
 const NAMES = ["老闆", "小美", "阿明", "金牌小華大哥哥"];
 const FULL: Card[] = ["3C", "4D", "5S", "6H", "7C", "7H", "9S", "10H", "JC", "QD", "KS", "AH", "2S"];
 
 function make(view: PreviewView): Big2TableState {
   const table: Card[] = view === "one" ? ["9C"] : ["9C", "9D", "9H", "4S", "4C"];
-  const counts = [view === "one" ? 1 : 13, 2, 8, 13];
+  const counts = view === "mine" ? [13, 13, 13, 13] : view === "few" ? [13, 8, 1, 3] : [view === "one" ? 1 : 13, 2, 8, 13];
   return {
     players: NAMES.map((name, seat) => ({ id: `p${seat}`, name, seat, cardCount: counts[seat], isFinished: false })),
     myId: "p0", mySeat: 0, myHand: (view === "one" ? ["2S"] : [...FULL]).sort(compareCardsDisplay),

@@ -1,17 +1,18 @@
 "use client";
-// 大老二牌桌（小宜乙版橫拿，決策 127）：三家名牌、中間出牌區、底分、自己一排手牌、右邊出牌／Pass。
+// 大老二牌桌（小宜乙版橫拿，決策 127、131）：四家共用名牌、三家牌背和張數、中間出牌區、底分、自己一排手牌、右邊出牌／Pass。
 // 只管畫面和選牌；資料和送出由外面給（正式房間 app/big2/page.tsx、預覽頁 Big2TablePreview 共用）
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import type { Card } from "@/lib/constants";
 import type { GameState } from "@/lib/gameState";
 import { detectCombo } from "@/lib/combo";
 import { beats } from "@/lib/compare";
+import { CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import Hand from "@/components/Hand";
 import PlayArea from "@/components/PlayArea";
-import PlayerSlot, { scoreText, scoreTone } from "@/components/PlayerSlot";
+import GamePlate from "@/components/GamePlate";
 import Big2FeltMenu from "./Big2FeltMenu";
-import { COMBO_NAMES, fitStage } from "./layout";
+import { BACKS, backXs, COMBO_NAMES, countPos, fitStage, PLATE } from "./layout";
 import "./big2.css";
 
 /** 舞台跟著視窗等比縮放；安全區讀 globals.css 的 --sa-l／--sa-r */
@@ -71,14 +72,23 @@ export default function Big2Table({ state, baseScore, myName, onPlay, onPass, ch
   const pass = () => { onPass(); setPicked([]); setPlayError(""); };
 
   const at = (offset: number) => players.find((p) => p.seat === (state.mySeat + offset) % 4);
-  const myScore = scores[state.myId] ?? 0;
   return (
     <div className="b2-root" data-b2-table>
       <div className="b2-stage" style={{ transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
         {([["t", 2], ["l", 3], ["r", 1]] as const).map(([side, offset]) => {
           const p = at(offset);
-          return p && <PlayerSlot key={side} side={side} name={p.name} cardCount={p.cardCount} isCurrentTurn={state.currentTurn === p.seat} score={scores[p.id] ?? 0} />;
+          return p && (
+            <Fragment key={side}>
+              <GamePlate seat={side} name={p.name} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={PLATE[side]} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {backXs(side, p.cardCount).map((left, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left, top: BACKS[side].top }} data-b2-back={side} />)}
+              {p.cardCount > 0 && (
+                <span className={`b2-cnt${p.cardCount <= 3 ? " is-low" : ""}`} style={countPos(side, p.cardCount)} role="img" aria-label={`${p.name} 剩 ${p.cardCount} 張`} data-b2-count={side}>{p.cardCount}</span>
+              )}
+            </Fragment>
+          );
         })}
+        <GamePlate seat="b" me name={myName} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={PLATE.b} />
         <span className="b2-chip" data-b2-base={baseScore}>底分 {baseScore}</span>
         <PlayArea lastPlay={lastPlay ? { cards: lastPlay.cards, comboType: COMBO_NAMES[lastPlay.combo.type], playerName: lastPlay.playerName } : null} />
         <div className={`b2-turn${isMyTurn ? " on" : ""}`} data-b2-turn>
@@ -87,9 +97,6 @@ export default function Big2Table({ state, baseScore, myName, onPlay, onPass, ch
         {/* 開局後沒有離開按鈕（老闆 2026-10-24：先說明，之後再考慮做投票離開） */}
         <div className="b2-noleave" data-big2-noleave>開局中不能離開，打完這場才能離開</div>
 
-        <div className={`b2-me${isMyTurn ? " on" : ""}`} data-b2-me>
-          {myName} · <b className={myHand.length <= 3 ? "is-low" : ""}>{myHand.length}</b> 張 · 累計 <b className={scoreTone(myScore)}>{scoreText(myScore)}</b>
-        </div>
         {playError ? <span className="b2-pick bad" role="alert">{playError}</span>
           : combo && <span className={`b2-pick${canBeat ? "" : " bad"}`} data-b2-pick>{COMBO_NAMES[combo.type]}{canBeat ? "" : lastPlay ? "（打不過）" : "（要先出梅花 3）"}</span>}
         <Hand cards={myHand} selectedCards={selectedCards} onToggleCard={toggle} />
