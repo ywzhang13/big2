@@ -47,6 +47,7 @@ const doc = Object.assign(new N(9, "#document"), { createElement: (t: string) =>
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, document: doc, HTMLIFrameElement: class {}, location: new URL("http://t/thirteen"), innerWidth: 852, innerHeight: 393,
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, getComputedStyle: () => ({ getPropertyValue: () => "" }),
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {},
+  ResizeObserver: class { observe() {} disconnect() {} }, // 結算共用縮放（gameResult/resultScale.ts）要用
   Image: class { onload: (() => void) | null = null; decode = async () => {}; set src(_: string) {} },
   requestAnimationFrame: () => 0, cancelAnimationFrame() {}, fetch: async () => new Response(new ArrayBuffer(8)) });
 
