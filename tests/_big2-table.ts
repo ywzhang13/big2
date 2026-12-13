@@ -3,7 +3,8 @@
 //   S 結算：底分 10 的分數、累計正確；底分 5 和原本一樣
 //   A 牌面：52 張牌都對到存在的圖檔（手機小圖、桌機原圖）、沒有重複
 //   L 版面：1～13 張手牌都在範圍內、每張露出寬度在三種尺寸都 ≥ 24px；舞台等比、不超出畫面、不進安全區
-//   B 三家牌背（決策 131）：張數＝剩餘張數、每張位置、少牌時往哪邊收、張數小數字的位置和變紅
+//   B 三家牌背（決策 132、133）：張數＝剩餘張數、每張中心和角度、少牌時往哪邊收、張數小數字的位置和變紅
+//   P 三種牌 4：3：2、出牌區在桌布空白處、字都在牌下面（決策 133）
 //   T 牌桌畫面：底分、共用名牌、輪到誰、手牌一排、按鈕能不能按
 //   W 接線：頁面、等待室、結算、預覽頁開關
 import { existsSync, readFileSync } from "node:fs";
@@ -16,7 +17,7 @@ const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { BIG2_SECTIONS, createBody, createError, roundResults } = await import("../components/big2/room");
 const { sectionValue } = await import("../components/gameLobby/GameLobby");
-const { BACK, big2CardSrc, fitStage, HAND, handXs, PLATE, STAGE_W, STAGE_H } = await import("../components/big2/layout");
+const { BACK, big2CardSrc, fitStage, HAND, handXs, STAGE_W, STAGE_H } = await import("../components/big2/layout");
 const { sizedCardUrl } = await import("../components/thirteen/cardArt");
 const { ALL_CARDS } = await import("../lib/constants");
 const { isBig2BaseScore } = await import("../lib/scoring");
@@ -82,39 +83,55 @@ ok(mine.includes("底分 10") && (mine.match(/data-b2-hand=/g) ?? []).length ===
 ok(/小美/.test(plate(mine, "r")) && /阿明/.test(plate(mine, "t")) && /小華/.test(plate(mine, "l")), "T2 座位：下一家在右、對家在上、上一家在左（和原本一樣）");
 ok(/\+35</.test(plate(mine, "t")) && /−15</.test(plate(mine, "r")) && /−20</.test(plate(mine, "l")) && />老闆</.test(plate(mine, "b")) && !/張|<img/.test((["t", "l", "r", "b"] as const).map((k) => plate(mine, k)).join("")),
   "T3 四家都是共用名牌：只有頭像、名字、累計分數，沒有牌背小圖和「N 張」");
-eq((["t", "l", "r", "b"] as const).map((k) => [px(plate(mine, k), "left"), px(plate(mine, k), "top")]), [[378, 6], [53, 80], [709, 80], [64, 212]], "T3 名牌位置照規格（對家、左、右、自己）");
+eq((["t", "l", "r", "b"] as const).map((k) => [px(plate(mine, k), "left"), px(plate(mine, k), "top")]), [[223, 4], [53, 106], [709, 106], [53, 212]], "T3 名牌位置照規格（對家、左、右、自己）");
 ok(!/b2-me|b2-plate/.test(mine + src("components/big2/big2.css")) && !existsSync(new URL("../components/PlayerSlot.tsx", import.meta.url)), "T3 自己那一行文字、舊名牌和樣式都拿掉了");
 const onSeats = (h: string) => [...h.matchAll(/<div class="gp[^"]* on"[^>]*data-seat="(\w)"/g)].map((m) => m[1]).join();
 eq([0, 1, 2, 3].map((currentTurn) => onSeats(draw({ currentTurn }))), ["b", "r", "t", "l"], "T4 輪到誰：只有那一家的名牌是金色（自己也一樣）");
 ok(mine.includes("輪到你出牌") && wait.includes("等待 阿明"), "T4 中間提示：「輪到你出牌」「等待 阿明」");
 
 // ---------- B ----------
-// 預期值照規格第 3、4 節直接寫死，不用 layout.ts 的函式算
-const SPEC = {
-  t: { seat: 2, top: 11, first: () => 474, cnt: (w: number) => ({ left: 474 + w + 4, right: null }) },
-  l: { seat: 3, top: 130, first: () => 53, cnt: (w: number) => ({ left: 53 + w + 4, right: null }) },
-  r: { seat: 1, top: 130, first: (w: number) => 797 - w, cnt: (w: number) => ({ left: null, right: 47 + w + 4 }) },
-} as const;
-for (const n of [13, 8, 4, 3, 1]) {
-  const h = draw({ players: st().players.map((p) => ({ ...p, cardCount: n })) }), w = 24 + 12 * (n - 1);
+// 預期值照規格第三版第 4、5 節的表直接寫死，不用 layout.ts 的函式算。每張中心 = first + step × i（DOM 順序，後面的疊在上面）
+type Spec = { rot: number; first: [number, number]; step: [number, number]; cnt: [number | null, number | null, number] }; // cnt：left、right、top
+const SPEC: Record<number, Record<string, Spec>> = Object.fromEntries(([[13, 90, 512, 532], [8, 52.5, 437, 457], [3, 15, 362, 382], [1, 0, 332, 352]] as const).map(([n, half, topFirst, topCnt]) => [n, {
+  l: { rot: 90, first: [168, 128 - half], step: [0, 15], cnt: [195, null, 119] }, // 由上往下，以 y 128 為中心收
+  r: { rot: -90, first: [682, 128 + half], step: [0, -15], cnt: [null, 189, 119] }, // 由下往上
+  t: { rot: 180, first: [topFirst, 26.4], step: [-15, 0], cnt: [topCnt, null, 17] }, // 由右往左，最左邊那張中心永遠 332
+}]));
+for (const n of [13, 8, 3, 1]) {
+  const h = draw({ players: st().players.map((p) => ({ ...p, cardCount: n })) });
   const bad: string[] = [];
-  for (const [side, e] of Object.entries(SPEC)) {
+  for (const [side, e] of Object.entries(SPEC[n])) {
     const backs = [...h.matchAll(new RegExp(`<img[^>]*data-b2-back="${side}"[^>]*>`, "g"))].map((m) => m[0]);
     const cnt = new RegExp(`<span[^>]*data-b2-count="${side}"[^>]*>[^<]*`).exec(h)?.[0] ?? "";
-    if (JSON.stringify(backs.map((b) => [px(b, "left"), px(b, "top")])) !== JSON.stringify(Array.from({ length: n }, (_, i) => [e.first(w) + 12 * i, e.top]))) bad.push(`${side} 牌背`);
+    const near = (a: number | null, b: number) => a !== null && Math.abs(a - b) < 0.01;
+    if (backs.length !== n || !backs.every((b, i) => near(px(b, "left"), e.first[0] + e.step[0] * i - 16) && near(px(b, "top"), e.first[1] + e.step[1] * i - 22.4))) bad.push(`${side} 中心`);
+    if (!backs.every((b) => b.includes(`transform:rotate(${e.rot}deg)`))) bad.push(`${side} 角度`);
     if (!backs.every((b) => /src="\/tiles\/thirteen\/card-back/.test(b))) bad.push(`${side} 牌背圖`);
-    if (!cnt.endsWith(`>${n}`) || !cnt.includes(`剩 ${n} 張"`) || /is-low/.test(cnt) !== n <= 3 || px(cnt, "top") !== e.top + 8 || JSON.stringify({ left: px(cnt, "left"), right: px(cnt, "right") }) !== JSON.stringify(e.cnt(w))) bad.push(`${side} 數字`);
+    if (!cnt.endsWith(`>${n}`) || !cnt.includes(`剩 ${n} 張"`) || /is-low/.test(cnt) !== n <= 3 || /rotate/.test(cnt) || JSON.stringify([px(cnt, "left"), px(cnt, "right"), px(cnt, "top")]) !== JSON.stringify(e.cnt)) bad.push(`${side} 數字`);
   }
-  ok(bad.length === 0, `B1 三家都剩 ${n} 張：牌背各 ${n} 張、位置照規格，右家最右邊那張貼 797，數字 ${n}${n <= 3 ? "（紅）" : ""}${bad.length ? `——不對：${bad.join("、")}` : ""}`);
+  ok(bad.length === 0, `B1 三家都剩 ${n} 張：牌背各 ${n} 張，中心和角度（左 90°、右 −90°、對家 180°）照規格，左右家往 y 128 收、對家左端固定 316，數字 ${n} 不轉向${n <= 3 ? "（紅）" : ""}${bad.length ? `——不對：${bad.join("、")}` : ""}`);
 }
 {
-  const h = draw({ players: st().players.map((p, i) => ({ ...p, cardCount: [13, 5, 0, 2][i] })) });
+  const h = draw({ players: st().players.map((p, i) => ({ ...p, cardCount: [13, 4, 0, 2][i] })) });
   const n = (side: string) => h.split(`data-b2-back="${side}"`).length - 1;
-  ok(n("r") === 5 && n("t") === 0 && n("l") === 2 && !h.includes('data-b2-count="t"'), "B2 三家張數不同各畫各的；0 張時牌背和數字都不畫");
-  const css = src("components/big2/big2.css");
-  ok(/\.b2-bk \{ width: 24px; height: 34px;/.test(css) && /\.b2-cnt \{[^}]*min-width: 24px; height: 18px;/.test(css) && BACK.w === 24 && BACK.h === 34, "B3 牌背 24×34、數字牌高 18");
-  // 13 張（數字牌寬抓 30）時和旁邊的東西不碰到
-  ok(474 + 168 + 4 + 30 < 730 && 53 + 168 + 4 + 30 < 324 && 797 - 168 - 4 - 30 > 520 && 130 + 34 < PLATE.b.top && PLATE.b.top + 44 < HAND.y - HAND.lift, "B4 13 張時不碰到底分、中間的牌、自己的名牌；名牌不碰到選起來的手牌");
+  ok(n("r") === 4 && n("t") === 0 && n("l") === 2 && !h.includes('data-b2-count="t"'), "B2 三家張數不同各畫各的；0 張時牌背和數字都不畫");
+  ok(/b2-cnt"[^>]*剩 4 張/.test(h) && /b2-cnt is-low"[^>]*剩 2 張/.test(h), "B3 剩 4 張不變紅、剩 2 張變紅");
+}
+
+// ---------- P ----------
+const css = src("components/big2/big2.css");
+{
+  const play = (cards: string[]) => draw({ lastPlay: { seat: 2, cards, combo: detectCombo(cards)!, playerName: "阿明" } });
+  const box = /\.b2-play \{ left: (\d+)px; top: (\d+)px; width: 300px; height: 96px;/.exec(css)!.slice(1).map(Number); // 出牌區左上角
+  const area = (h: string) => /<div class="b2-play .*?出的<\/span><\/div><\/div>/.exec(h)?.[0] ?? "";
+  const lefts = (h: string) => [...area(h).matchAll(/<div style="left:([\d.]+)px;top:([\d.]+)(?:px)?"><img[^>]*width:48px;height:([\d.]+)px/g)].map((m) => [Number(m[1]) + box[0], Number(m[2]) + box[1], Math.round(Number(m[3]) * 10) / 10]);
+  eq([["9C"], ["9C", "9D"], ["9C", "9D", "9H", "4S", "4C"]].map((c) => lefts(play(c))), [[398], [383, 413], [338, 368, 398, 428, 458]].map((xs) => xs.map((x) => [x, 128, 67.2])), "P1 出 1、2、5 張：每張 48×67.2、y 128、整組置中在 x 422");
+  const hand = /data-b2-hand="AH"><img[^>]*width:(\d+)px;height:([\d.]+)px/.exec(mine), bk = /\.b2-bk \{ width: (\d+)px; height: ([\d.]+)px/.exec(css);
+  eq([Number(hand?.[1]), 48, Number(bk?.[1])], [64, 48, 32], "P2 手牌、出的牌、牌背寬 64：48：32（4：3：2）");
+  ok(Math.abs(Number(hand?.[2]) - 64 * 1.4) < 0.01 && Number(bk?.[2]) === 44.8 && BACK.w === 32 && BACK.h === 44.8, "P2 高都是寬的 1.4 倍，牌背的 CSS 和 layout.ts 同一個大小");
+  ok(/(<div style="left:[^>]*><img[^>]*><\/div>)<div class="b2-said"><span class="b2-combo">葫蘆<\/span><span class="b2-who">阿明 出的<\/span><\/div><\/div>$/.test(area(play(["9C", "9D", "9H", "4S", "4C"]))) && /\.b2-said \{[^}]*top: 72px;[^}]*display: flex/.test(css), "P3 牌型和「誰出的」在牌下面同一列");
+  ok(/\.b2-free \{[^}]*top: 20px; line-height: 28px;/.test(css) && /\.b2-turn \{[^}]*top: 227px;/.test(css) && /\.b2-pick \{ right: 188px; top: 234px;/.test(css), "P4 自由出牌在出牌區正中、輪到誰 y 227、選牌提示讓出右家牌背");
+  ok(/data-big2-noleave="true">開局中不能離開<br\/>打完這場才能離開</.test(mine) && /\.b2-noleave \{ left: 53px; top: 48px;/.test(css), "P5 「開局中不能離開」在選單下面兩行");
 }
 ok(mine.includes("阿明 出的") && mine.includes(">對子<") && free.includes("自由出牌"), "T5 中間：誰出的、牌型名稱；沒有上一手＝自由出牌");
 const dis = (h: string, a: string) => new RegExp(`<button[^>]*disabled=""[^>]*${a}=`).test(h);

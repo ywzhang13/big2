@@ -1,4 +1,4 @@
-// 大老二牌桌預覽頁：?view=mine|wait|free|one|few（輪到自己且三家 13 張、等別人、自由出牌、剩 1 張、三家剩 8／1／3 張），假資料、不接 API。
+// 大老二牌桌預覽頁：?view=mine|wait|free|one|few（輪到自己且三家 13 張、等別人、自由出牌、剩 1 張、右、對、左三家剩 8／1／3 張），假資料、不接 API。
 // 和其他預覽頁同一個開關：本機開發可開；正式 build 要設 THIRTEEN_PREVIEW=1，沒設就 404
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";

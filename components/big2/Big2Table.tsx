@@ -1,5 +1,5 @@
 "use client";
-// 大老二牌桌（小宜乙版橫拿，決策 127、131）：四家共用名牌、三家牌背和張數、中間出牌區、底分、自己一排手牌、右邊出牌／Pass。
+// 大老二牌桌（小宜乙版橫拿，決策 127、131～133）：四家共用名牌、三家牌背（朝各自的方向）和張數、中間出牌區、底分、自己一排手牌、右邊出牌／Pass。
 // 只管畫面和選牌；資料和送出由外面給（正式房間 app/big2/page.tsx、預覽頁 Big2TablePreview 共用）
 import { Fragment, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import type { Card } from "@/lib/constants";
@@ -12,7 +12,7 @@ import Hand from "@/components/Hand";
 import PlayArea from "@/components/PlayArea";
 import GamePlate from "@/components/GamePlate";
 import Big2FeltMenu from "./Big2FeltMenu";
-import { BACKS, backXs, COMBO_NAMES, countPos, fitStage, PLATE } from "./layout";
+import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fitStage, PLATE } from "./layout";
 import "./big2.css";
 
 /** 舞台跟著視窗等比縮放；安全區讀 globals.css 的 --sa-l／--sa-r */
@@ -81,7 +81,7 @@ export default function Big2Table({ state, baseScore, myName, onPlay, onPass, ch
             <Fragment key={side}>
               <GamePlate seat={side} name={p.name} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={PLATE[side]} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {backXs(side, p.cardCount).map((left, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left, top: BACKS[side].top }} data-b2-back={side} />)}
+              {backCenters(side, p.cardCount).map(({ x, y }, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left: x - BACK.w / 2, top: y - BACK.h / 2, transform: `rotate(${BACK_ROT[side]}deg)` }} data-b2-back={side} />)}
               {p.cardCount > 0 && (
                 <span className={`b2-cnt${p.cardCount <= 3 ? " is-low" : ""}`} style={countPos(side, p.cardCount)} role="img" aria-label={`${p.name} 剩 ${p.cardCount} 張`} data-b2-count={side}>{p.cardCount}</span>
               )}
@@ -95,7 +95,7 @@ export default function Big2Table({ state, baseScore, myName, onPlay, onPass, ch
           {isMyTurn ? "輪到你出牌" : `等待 ${players.find((p) => p.seat === state.currentTurn)?.name || "..."}`}
         </div>
         {/* 開局後沒有離開按鈕（老闆 2026-10-24：先說明，之後再考慮做投票離開） */}
-        <div className="b2-noleave" data-big2-noleave>開局中不能離開，打完這場才能離開</div>
+        <div className="b2-noleave" data-big2-noleave>開局中不能離開<br />打完這場才能離開</div>
 
         {playError ? <span className="b2-pick bad" role="alert">{playError}</span>
           : combo && <span className={`b2-pick${canBeat ? "" : " bad"}`} data-b2-pick>{COMBO_NAMES[combo.type]}{canBeat ? "" : lastPlay ? "（打不過）" : "（要先出梅花 3）"}</span>}

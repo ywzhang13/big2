@@ -22,24 +22,26 @@
 
 .b2-chip { right: 53px; top: 11px; box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 10px; border-radius: 13px; background: rgba(0,0,0,.42); border: 1px solid rgba(232,195,106,.45); font-size: 12px; color: #F3DFA6; white-space: nowrap; }
 
-/* 四家名牌是共用的 GamePlate（位置見 layout.ts PLATE）。三家手牌：牌背一排＋張數小數字，剩 3 張以下變紅 */
-.b2-bk { width: 24px; height: 34px; max-width: none; border-radius: 3px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); pointer-events: none; }
+/* 四家名牌是共用的 GamePlate（位置見 layout.ts PLATE）。三家手牌：牌背一排（轉向見 layout.ts BACK_ROT）＋張數小數字，剩 3 張以下變紅 */
+.b2-bk { width: 32px; height: 44.8px; max-width: none; border-radius: 3px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); pointer-events: none; }
 .b2-cnt { box-sizing: border-box; min-width: 24px; height: 18px; padding: 0 5px; border-radius: 9px; background: rgba(0,0,0,.55); border: 1px solid rgba(232,195,106,.45);
   font: 800 12px/16px "Chakra Petch", system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; color: #F3DFA6; pointer-events: none; }
 .b2-cnt.is-low { color: #FF8A8A; border-color: rgba(255,138,138,.8); background: rgba(69,10,10,.7); }
 
-/* 中間出牌區 */
-.b2-play { left: 272px; top: 60px; width: 300px; height: 132px; pointer-events: none; }
+/* 中間出牌區：牌在上（位置見 layout.ts PLAY）、字都在牌下面，牌的上面留給桌布的神獸頭 */
+.b2-play { left: 272px; top: 128px; width: 300px; height: 96px; pointer-events: none; }
 .b2-play > * { position: absolute; }
-.b2-who { left: 0; right: 0; top: 2px; font-size: 12px; line-height: 16px; text-align: center; color: rgba(255,255,255,.75); white-space: nowrap; }
-.b2-combo { left: 50%; top: 108px; transform: translateX(-50%); box-sizing: border-box; height: 22px; line-height: 20px; padding: 0 12px; border-radius: 11px; background: rgba(0,0,0,.5); border: 1px solid rgba(232,195,106,.5); color: #FFE08A; font-size: 13px; font-weight: 700; white-space: nowrap; }
-.b2-free { left: 0; right: 0; top: 50px; text-align: center; font-size: 20px; font-weight: 800; letter-spacing: .06em; color: #FFE08A; }
-.b2-turn { left: 50%; top: 200px; transform: translateX(-50%); box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 14px; border-radius: 13px; font-size: 13px; white-space: nowrap; background: rgba(0,0,0,.3); border: 1px solid transparent; color: rgba(255,255,255,.75); }
+.b2-said { left: 50%; top: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; height: 22px; white-space: nowrap; }
+.b2-who { font-size: 12px; line-height: 16px; color: rgba(255,255,255,.75); }
+.b2-combo { box-sizing: border-box; height: 22px; line-height: 20px; padding: 0 12px; border-radius: 11px; background: rgba(0,0,0,.5); border: 1px solid rgba(232,195,106,.5); color: #FFE08A; font-size: 13px; font-weight: 700; }
+.b2-free { left: 0; right: 0; top: 20px; line-height: 28px; text-align: center; font-size: 20px; font-weight: 800; letter-spacing: .06em; color: #FFE08A; }
+.b2-turn { left: 50%; top: 227px; transform: translateX(-50%); box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 14px; border-radius: 13px; font-size: 13px; white-space: nowrap; background: rgba(0,0,0,.3); border: 1px solid transparent; color: rgba(255,255,255,.75); }
 .b2-turn.on { background: rgba(232,195,106,.2); border-color: rgba(255,217,112,.7); color: #FFE08A; font-weight: 700; }
-.b2-noleave { left: 50%; top: 238px; transform: translateX(-50%); font-size: 10px; line-height: 14px; color: rgba(255,255,255,.45); white-space: nowrap; }
+/* ≡ 選單正下方，兩行 */
+.b2-noleave { left: 53px; top: 48px; font-size: 10px; line-height: 14px; color: rgba(255,255,255,.45); white-space: nowrap; }
 
 /* 自己 */
-.b2-pick { right: 164px; top: 234px; height: 22px; line-height: 22px; padding: 0 10px; border-radius: 11px; font-size: 12px; font-weight: 700; white-space: nowrap; background: rgba(34,197,94,.22); color: #86EFAC; }
+.b2-pick { right: 188px; top: 234px; height: 22px; line-height: 22px; padding: 0 10px; border-radius: 11px; font-size: 12px; font-weight: 700; white-space: nowrap; background: rgba(34,197,94,.22); color: #86EFAC; }
 .b2-pick.bad { background: rgba(239,68,68,.22); color: #FF9C9C; }
 /* 手牌：按鈕不動、裡面的圖往上浮，選起來後點原本的位置一樣點得到 */
 .b2-hc { padding: 0; border: 0; background: none; cursor: pointer; }

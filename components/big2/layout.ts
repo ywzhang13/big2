@@ -5,6 +5,7 @@
 import { getCardRank, getCardSuit } from "@/lib/card";
 import { makeCard } from "@/lib/thirteen";
 import { cardSrc } from "@/components/thirteen/cardArt";
+import { SEAT_GEO } from "@/components/thirteen/fanLayout";
 
 export const STAGE_W = 844, STAGE_H = 390;
 /** 左右安全區以內能放東西的寬度（47～797） */
@@ -27,23 +28,39 @@ export function handXs(n: number): number[] {
   return Array.from({ length: n }, (_, i) => x0 + i * step);
 }
 
-/** 四家名牌（共用 GamePlate，88×44）的左上角；t 對家、l 左家、r 右家、b 自己（小宜〈共用名牌與三家牌背〉第 2 節） */
-export const PLATE = { t: { left: 378, top: 6 }, l: { left: 53, top: 80 }, r: { left: 709, top: 80 }, b: { left: 64, top: 212 } } as const;
-
-/** 三家手牌的牌背：24×34、每張錯開 12。張數變少時往固定的那一端收：對家、左家固定左緣（left），右家固定右緣（right 797） */
-export const BACK = { w: 24, h: 34, step: 12 };
-export const BACKS = { t: { top: 11, left: 474 }, l: { top: 130, left: 53 }, r: { top: 130, right: 797 } } as const;
-export type BackSide = keyof typeof BACKS;
-const backsW = (n: number) => (n > 0 ? BACK.w + BACK.step * (n - 1) : 0);
-/** n 張牌背各自的左緣，由左到右 */
-export function backXs(side: BackSide, n: number): number[] {
-  const at = BACKS[side], x0 = "left" in at ? at.left : at.right - backsW(n);
-  return Array.from({ length: n }, (_, i) => x0 + BACK.step * i);
+/** 中間出的牌（小宜〈規格第三版〉第 6 節，決策 133）：放在桌布中央偏下的空白處，不蓋住左上的神獸頭。寬是手牌的 3/4、相鄰 30。
+ *  areaW＝出牌區 .b2-play 的寬（big2.css：左上角 (272, 128)，中心 x 422） */
+export const PLAY = { w: 48, step: 30, areaW: 300 };
+/** 出 n 張時每張在出牌區裡的左緣，整組置中 */
+export function playXs(n: number): number[] {
+  const x0 = PLAY.areaW / 2 - (PLAY.w + PLAY.step * (n - 1)) / 2;
+  return Array.from({ length: n }, (_, i) => x0 + PLAY.step * i);
 }
-/** 張數小數字：貼在牌背會變動的那一端外面，間距 4、垂直置中（右家從舞台右緣算） */
+
+/** 四家名牌（共用 GamePlate，88×44）的左上角；t 對家、l 左家、r 右家、b 自己 */
+export const PLATE = { t: { left: 223, top: 4 }, l: { left: 53, top: 106 }, r: { left: 709, top: 106 }, b: { left: 53, top: 212 } } as const;
+
+/** 三家手牌的牌背（決策 132：照十三支朝各自的方向，連續排、不分組）：寬是手牌的一半、相鄰兩張中心距離 15 */
+export const BACK = { w: 32, h: 44.8, step: 15 };
+export type BackSide = "t" | "l" | "r";
+/** 轉向和十三支牌桌同一份：左 90°、右 −90°、對家 180° */
+export const BACK_ROT: Record<BackSide, number> = { t: SEAT_GEO.top.rot, l: SEAT_GEO.left.rot, r: SEAT_GEO.right.rot };
+/** 左右家牌背區中心：張數變少時上下一起往中間收；對家固定左緣（貼著名牌），右邊先少 */
+const BACK_AT = { l: { x: 168, y: 128 }, r: { x: 682, y: 128 }, t: { left: 316, y: 26.4 } } as const;
+const backsLen = (n: number) => BACK.w + BACK.step * (n - 1);
+/** n 張牌背各自的中心，後面的疊在前面上面（左家最下面、右家最上面、對家最左邊那張整張看得到） */
+export function backCenters(side: BackSide, n: number): { x: number; y: number }[] {
+  return Array.from({ length: n }, (_, i) => {
+    if (side === "t") return { x: BACK_AT.t.left + backsLen(n) - BACK.w / 2 - BACK.step * i, y: BACK_AT.t.y };
+    const at = BACK_AT[side], d = (i - (n - 1) / 2) * BACK.step;
+    return { x: at.x, y: side === "l" ? at.y + d : at.y - d };
+  });
+}
+/** 張數小數字（不轉向）：左右家固定在牌背內側正中間；對家跟著牌背右端，間距 4 */
 export function countPos(side: BackSide, n: number): { top: number; left: number } | { top: number; right: number } {
-  const at = BACKS[side], top = at.top + 8;
-  return "left" in at ? { top, left: at.left + backsW(n) + 4 } : { top, right: STAGE_W - at.right + backsW(n) + 4 };
+  if (side === "l") return { top: 119, left: 195 };
+  if (side === "r") return { top: 119, right: 189 };
+  return { top: 17, left: BACK_AT.t.left + backsLen(n) + 4 };
 }
 
 const RANK: Record<string, number> = { J: 11, Q: 12, K: 13, A: 14 };
