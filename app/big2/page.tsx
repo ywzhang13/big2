@@ -6,17 +6,15 @@ import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm
 import { big2ConfirmNote, big2ConfirmSeats } from "@/hooks/big2StartConfirmView";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { big2RoomSafe, useAutoUpdate } from "@/lib/autoUpdate";
-import { detectCombo } from "@/lib/combo";
-import { beats } from "@/lib/compare";
-import Hand from "@/components/Hand";
-import PlayArea from "@/components/PlayArea";
-import PlayerSlot from "@/components/PlayerSlot";
+import Big2Table from "@/components/big2/Big2Table";
+import { BIG2_SECTIONS, createBody, createError, roundResults } from "@/components/big2/room";
 import GameOver from "@/components/GameOver";
 import RoomClosed from "@/components/RoomClosed";
 import { closedFromResponse } from "@/hooks/roomClosed";
-import type { Card as CardType } from "@/lib/constants";
-import { calculateScore } from "@/lib/scoring";
-import GameMenu from "@/components/gamePrefs/GameMenu";
+import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { deckSrcs } from "@/components/thirteen/cardArt";
+import { buildDeck } from "@/lib/thirteen";
+import { warmImages } from "@/lib/perf/tableFirst";
 import { useGamePrefsAccount, useSessionAuth } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
@@ -24,7 +22,7 @@ import LobbyStage from "@/components/lobby/LobbyStage";
 import { CreateRoomShell, InviteNamePrompt, JoinByCode, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 
 // 建立、加入、取名、等人：2026-12-02 換成三款共用的元件（components/gameLobby，小宜〈賭坊風格四畫面〉第 10 節第 5 點，老闆「都換」）。
-// 開房沒有設定（sections 空），送 API 和存名字（big2_name）跟原本一樣，只換畫面
+// 開房設定只有底分（決策 126，components/big2/room.ts）；存名字（big2_name）跟原本一樣
 
 /** 品牌區：招牌上已經寫了「大老二」，畫面上不顯示，只留給讀屏軟體 */
 const Big2Brand = () => <h1>大老二</h1>;
@@ -47,7 +45,17 @@ function getMyId(): string {
   return id;
 }
 
-export default function Home() {
+export default function Big2Page() {
+  return (
+    <>
+      <Home />
+      {/* 牌桌是橫拿的版面（決策 127）：手機直拿時蓋「請把手機轉成橫向」，同撿紅點；底下照常掛著，不斷線 */}
+      <PortraitHint label="返回首頁" onClick={() => { window.location.href = "/"; }} />
+    </>
+  );
+}
+
+function Home() {
   // 共用設定（左上 ≡ →「設定」）跟著登入的人：LINE 帳號讀寫帳號的、訪客和沒登入用這台；換帳號、登出不殘留（同十三支、麻將）。
   // 只讀登入狀態，大老二沒有登入入口
   useGamePrefsAccount(useSessionAuth());
@@ -86,7 +94,7 @@ export default function Home() {
   }, []);
 
   const [busy, setBusy] = useState(false);
-  async function handleCreate(nm: string) {
+  async function handleCreate(values: Record<string, number>, nm: string) {
     if (busy) return;
     setName(nm); setError(""); setBusy(true);
     localStorage.setItem("big2_name", nm);
@@ -95,10 +103,10 @@ export default function Home() {
       const res = await fetch("/api/game/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hostId: getMyId() }),
+        body: JSON.stringify(createBody(getMyId(), values)),
       });
       const data = await res.json();
-      if (!res.ok) { setError(data.error || "建立房間失敗"); return; }
+      if (!res.ok) { setError(createError(data)); return; }
       // Host also joins as a player（第一次入座的回應帶入座憑證 seatKey：存起來，開局、取消要用）
       const jr = await fetch("/api/game/join", {
         method: "POST",
@@ -186,8 +194,8 @@ export default function Home() {
   if (screen !== "room") {
     const back = () => { setScreen("home"); setError(""); };
     return screen === "create"
-      ? <CreateRoomShell game="big2" brand={<Big2Brand />} sections={[]} initialName={{ name, fromLine: false }} busy={busy} error={error}
-          attrs={{ "data-big2-lobby": "create" }} onCreate={(_v, nm) => void handleCreate(nm)} onBack={back} />
+      ? <CreateRoomShell game="big2" brand={<Big2Brand />} sections={BIG2_SECTIONS} initialName={{ name, fromLine: false }} busy={busy} error={error}
+          attrs={{ "data-big2-lobby": "create" }} onCreate={(v, nm) => void handleCreate(v, nm)} onBack={back} />
       : <JoinByCode game="big2" brand={<Big2Brand />} initialName={{ name, fromLine: false }} busy={busy} error={error}
           onJoin={(code, nm) => void handleJoin(code, nm)} onBack={back} />;
   }
@@ -208,13 +216,13 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
   code: string; playerName: string; nameReady: boolean; initialRoomId: string;
   onSetName: (n: string) => void; onGoHome: () => void; onLeft: () => void; onKicked: (code: string) => void; onJoinBlocked: (message: string) => void;
 }) {
-  const [selectedCards, setSelectedCards] = useState<CardType[]>([]);
-  const [playError, setPlayError] = useState("");
-
-  const { kickEvent, kickPlayer, state, stateLoaded, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, hasSeatKey, dealAndStart, continueGame, playCards, pass, isMyTurn, canPass, setRoomId, closed, markClosed, leaveWaiting } = useGame(
+  const { kickEvent, kickPlayer, state, stateLoaded, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, hasSeatKey, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, markClosed, leaveWaiting } = useGame(
     code, nameReady ? playerName : ""
   );
 
+
+  // 等人時就在背景先載整副牌面和牌背（同十三支），開局手牌不會空白
+  useEffect(() => { warmImages(deckSrcs(buildDeck())); }, []);
 
   // Pass roomId from create/join to the hook
   useEffect(() => {
@@ -265,40 +273,6 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
     prevIsMyTurn.current = isMyTurn;
   }, [isMyTurn, state.status]);
 
-  const toggleCard = (card: CardType) => {
-    setSelectedCards((prev) => prev.includes(card) ? prev.filter((c) => c !== card) : [...prev, card]);
-    setPlayError("");
-  };
-
-  const selectedCombo = selectedCards.length > 0 ? detectCombo(selectedCards) : null;
-  const isValidPlay = (() => {
-    if (!selectedCombo || !isMyTurn) return false;
-    if (state.lastPlay === null) {
-      const isFirstTurn = state.players.every((p) => p.cardCount === 13);
-      if (isFirstTurn && state.myHand.includes("3C") && !selectedCards.includes("3C")) return false;
-      return true;
-    }
-    return beats(state.lastPlay.combo, selectedCombo);
-  })();
-
-  const handlePlay = () => {
-    const result = playCards(selectedCards);
-    if (result.success) { setSelectedCards([]); setPlayError(""); }
-    else setPlayError(result.error || "無效的出牌");
-  };
-
-  const handlePass = () => { pass(); setSelectedCards([]); setPlayError(""); };
-
-  const comboName = (type: string) => {
-    const m: Record<string, string> = { single: "單張", pair: "對子", straight: "順子", fullHouse: "葫蘆", fourOfAKind: "鐵支", straightFlush: "同花順" };
-    return m[type] || type;
-  };
-
-  const getOpponent = (offset: number) => {
-    const seat = (state.mySeat + offset) % 4;
-    return state.players.find((p) => p.seat === seat);
-  };
-
   // 被房主請出房間（推播 player_left kicked: true，是我）：回大老二大廳
   useEffect(() => { if (kickEvent?.self) onKicked(code); }, [kickEvent, code, onKicked]);
 
@@ -335,7 +309,7 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
     };
     return (
       <>
-        <WaitingRoom game="big2" code={code} inviteUrl={inviteUrl} summary={[]} isHost={isHost} full={roomFull} onStart={startGame} onLeave={leave}
+        <WaitingRoom game="big2" code={code} inviteUrl={inviteUrl} summary={stateLoaded ? [`底分 ${state.baseScore}`] : []} isHost={isHost} full={roomFull} onStart={startGame} onLeave={leave}
           // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
           onKick={isHost && !state.readyCheck && !confirm.startConfirm ? kickPlayer : undefined}
           seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: null, me: p.id === state.myId, host: p.id === state.hostId }))} />
@@ -352,29 +326,10 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
 
   // Game Over
   if (state.status === "finished") {
-    // Calculate losers' scores first
-    const roundScores: Record<string, number> = {};
-    let losersTotal = 0;
-    state.players.forEach((p) => {
-      const hand = (state.finishedHands || {})[p.id] || [];
-      const score = calculateScore(hand);
-      roundScores[p.id] = score;
-      if (score < 0) losersTotal += score; // negative
-    });
-    // Winner gets absolute value of losers' total
-    const winnerId = state.players.find((p) => p.finishOrder === 1)?.id;
-    if (winnerId) roundScores[winnerId] = Math.abs(losersTotal);
-
-    const results = state.players.map((p) => ({
-      seat: p.seat, name: p.name,
-      hand: (state.finishedHands || {})[p.id] || [],
-      finishOrder: p.finishOrder ?? null,
-      roundScore: roundScores[p.id] || 0,
-      score: (state.scores[p.id] || 0) + (roundScores[p.id] || 0),
-    }));
     return (
       <GameOver
-        results={results}
+        results={roundResults(state, state.baseScore)}
+        baseScore={state.baseScore}
         winnerLastPlay={state.winnerLastPlay}
         onGoHome={onGoHome}
         // 任何玩家都能按「同意下一局」（改為四家同意制，跟麻將一致）
@@ -387,80 +342,7 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
   }
 
   // Playing
-  const top = getOpponent(2);
-  const left = getOpponent(3);
-  const right = getOpponent(1);
-
-  return (
-    <div className="flex flex-col flex-1 overflow-hidden relative">
-      {/* 左上 ≡ →「設定」：三款共用的設定面板（小宜〈共用設定面板 v1〉），大老二目前只有聲音頁 */}
-      <GameMenu game="big2" tabs={[]} />
-      <div className="flex justify-center pt-safe px-4 py-2">
-        {top && <PlayerSlot name={top.name} cardCount={top.cardCount} isCurrentTurn={state.currentTurn === top.seat} isFinished={top.isFinished} position="top" score={state.scores[top.id]} />}
-      </div>
-
-      <div className="flex-1 flex items-center px-2 min-h-0">
-        <div className="w-16 flex-shrink-0">
-          {left && <PlayerSlot name={left.name} cardCount={left.cardCount} isCurrentTurn={state.currentTurn === left.seat} isFinished={left.isFinished} position="left" score={state.scores[left.id]} />}
-        </div>
-        <div className="flex-1 flex flex-col items-center justify-center gap-2">
-          <PlayArea
-            lastPlay={state.lastPlay ? { cards: state.lastPlay.cards, comboType: comboName(state.lastPlay.combo.type), playerName: state.lastPlay.playerName } : null}
-            isNewRound={state.lastPlay === null} />
-          {isMyTurn ? (
-            <div className="px-4 py-1.5 rounded-full bg-gold/20 border border-gold/40 animate-pulse">
-              <p className="text-sm font-bold text-gold-light">輪到你出牌</p>
-            </div>
-          ) : (
-            <p className="text-xs text-white/50">
-              等待 {state.players.find((p) => p.seat === state.currentTurn)?.name || "..."}
-            </p>
-          )}
-          {/* 開局後沒有離開按鈕（老闆 2026-10-24：先說明，之後再考慮做投票離開） */}
-          <p className="text-[10px] text-white/30" data-big2-noleave>開局中不能離開，打完這場才能離開</p>
-        </div>
-        <div className="w-16 flex-shrink-0">
-          {right && <PlayerSlot name={right.name} cardCount={right.cardCount} isCurrentTurn={state.currentTurn === right.seat} isFinished={right.isFinished} position="right" score={state.scores[right.id]} />}
-        </div>
-      </div>
-
-      <div className="pb-safe bg-black/30 backdrop-blur-sm rounded-t-2xl">
-        <div className="h-7 flex items-center justify-between px-4">
-          <span className="text-[10px] text-white/40">
-            {playerName} · <span className={`font-bold ${state.myHand.length <= 3 ? "text-red-400" : "text-gold-light"}`}>{state.myHand.length}</span> 張
-            {(state.scores[state.myId] ?? 0) !== 0 && (
-              <span className={`ml-1.5 font-bold ${(state.scores[state.myId] || 0) > 0 ? "text-green-400" : "text-red-400"}`}>
-                {(state.scores[state.myId] || 0) > 0 ? "+" : ""}{state.scores[state.myId]}分
-              </span>
-            )}
-          </span>
-          <div>
-            {selectedCombo && (
-              <span className={`text-xs font-bold px-3 py-0.5 rounded-full ${isValidPlay ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}`}>
-                {comboName(selectedCombo.type)}{!isValidPlay && state.lastPlay ? " (打不過)" : ""}
-              </span>
-            )}
-            {playError && <span className="text-xs text-red-400">{playError}</span>}
-          </div>
-        </div>
-        <Hand cards={state.myHand} selectedCards={selectedCards} onToggleCard={toggleCard} />
-        <div className="flex gap-3 px-4 py-3">
-          <button onClick={handlePass} disabled={!canPass}
-            className="flex-1 py-3 rounded-xl bg-white/10 text-white font-bold text-sm
-                       cursor-pointer active:scale-95 transition-all duration-150
-                       disabled:opacity-30 disabled:cursor-not-allowed">
-            Pass
-          </button>
-          <button onClick={handlePlay} disabled={!isValidPlay}
-            className="flex-1 py-3 rounded-xl bg-gold text-felt font-bold text-sm
-                       cursor-pointer active:scale-95 transition-all duration-150
-                       disabled:opacity-30 disabled:cursor-not-allowed">
-            出牌
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  return <Big2Table state={state} baseScore={state.baseScore} myName={playerName} onPlay={playCards} onPass={pass} />;
 }
 
 // ─── 開局確認（共用 StartConfirm；倒數照伺服器截止時間，到 0 讀一次狀態讓伺服器判斷） ───

@@ -1,46 +1,18 @@
 "use client";
-
+// 牌桌中間：上一手是誰出的、牌、牌型名稱；沒有上一手＝自由出牌
 import Card from "./Card";
 
-interface PlayAreaProps {
-  lastPlay: { cards: string[]; comboType: string; playerName: string } | null;
-  isNewRound: boolean;
-}
+const W = 56, STEP = 35, CENTER = 150;
 
-export default function PlayArea({ lastPlay, isNewRound }: PlayAreaProps) {
-  if (isNewRound && !lastPlay) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-2">
-        <div className="text-gold-light text-lg font-bold font-heading free-play-pulse tracking-wide">
-          自由出牌
-        </div>
-      </div>
-    );
-  }
-
-  if (!lastPlay) {
-    return (
-      <div className="flex flex-col items-center justify-center">
-        <div className="text-white/20 text-sm">等待出牌</div>
-      </div>
-    );
-  }
-
-  const overlap = lastPlay.cards.length > 3 ? -14 : -6;
-
+export default function PlayArea({ lastPlay }: { lastPlay: { cards: string[]; comboType: string; playerName: string } | null }) {
+  if (!lastPlay) return <div className="b2-play" data-b2-play-area="free"><div className="b2-free free-play-pulse">自由出牌</div></div>;
+  const x0 = CENTER - (W + STEP * (lastPlay.cards.length - 1)) / 2;
   return (
-    <div className="flex flex-col items-center justify-center gap-1.5 card-enter">
-      <div className="text-white/60 text-xs font-medium">{lastPlay.playerName}</div>
-      <div className="flex items-end justify-center py-1">
-        {lastPlay.cards.map((card, i) => (
-          <div key={card} style={{ marginLeft: i === 0 ? 0 : overlap, zIndex: i }}>
-            <Card card={card} small glow />
-          </div>
-        ))}
-      </div>
-      <div className="text-gold-light text-xs font-semibold bg-gold/10 px-3 py-0.5 rounded-full">
-        {lastPlay.comboType}
-      </div>
+    // key：換一手牌就重播一次進場動畫
+    <div key={lastPlay.cards.join()} className="b2-play card-enter" data-b2-play-area="cards">
+      <div className="b2-who">{lastPlay.playerName} 出的</div>
+      {lastPlay.cards.map((card, i) => <div key={card} style={{ left: x0 + i * STEP, top: 22 }}><Card card={card} w={W} /></div>)}
+      <div className="b2-combo">{lastPlay.comboType}</div>
     </div>
   );
 }

@@ -14,6 +14,8 @@ interface PlayerResult {
 
 interface GameOverProps {
   results: PlayerResult[];
+  /** 這間房的底分（剩一張牌扣幾分） */
+  baseScore: number;
   winnerLastPlay?: { cards: string[]; comboType: string; playerName: string };
   onGoHome: () => void;
   onPlayAgain?: () => void;
@@ -30,6 +32,7 @@ const COMBO_NAMES: Record<string, string> = {
 
 export default function GameOver({
   results,
+  baseScore,
   winnerLastPlay,
   onGoHome,
   onPlayAgain,
@@ -60,7 +63,7 @@ export default function GameOver({
           <p className="text-white/50 text-xs mb-2">{winnerLastPlay.playerName} 的最後一手</p>
           <div className="flex items-end justify-center gap-1">
             {winnerLastPlay.cards.map((card) => (
-              <Card key={card} card={card} small glow />
+              <Card key={card} card={card} w={38} />
             ))}
           </div>
           <p className="text-gold-light text-sm font-bold mt-2">{COMBO_NAMES[winnerLastPlay.comboType] || winnerLastPlay.comboType}</p>
@@ -70,7 +73,7 @@ export default function GameOver({
       <div className="w-full max-w-sm flex flex-col gap-3">
         {sorted.map((p) => {
           const isWinner = p.finishOrder === 1;
-          const breakdown = scoreBreakdown(p.hand);
+          const breakdown = scoreBreakdown(p.hand, baseScore);
 
           return (
             <div
@@ -114,7 +117,7 @@ export default function GameOver({
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {p.hand.map((card) => (
-                      <Card key={card} card={card} small />
+                      <Card key={card} card={card} w={38} />
                     ))}
                   </div>
                 </div>

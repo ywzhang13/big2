@@ -1,5 +1,5 @@
 // 大老二順子（決策 126，老闆 2026-12-13）：J-Q-K-A-2 不算順子、同花色也不算同花順；其他順子的大小不變。
-// 前端選牌（app/big2/page.tsx）和伺服器出牌（app/api/game/play）用同一個 detectCombo，所以判斷一致。
+// 前端選牌（components/big2/Big2Table.tsx）和伺服器出牌（app/api/game/play）用同一個 detectCombo，所以判斷一致。
 import { readFileSync } from "node:fs";
 import { detectCombo } from "../lib/combo";
 import { beats } from "../lib/compare";
@@ -29,7 +29,7 @@ for (const [name, type, make] of [["順子", "straight", (r: string) => hand(r)]
 }
 const s1 = detectCombo(hand("10-J-Q-K-A", ["C", "D", "H", "S", "H"]))!, s2 = detectCombo(hand("10-J-Q-K-A", ["D", "C", "S", "H", "S"]))!;
 eq([beats(s1, s2), beats(s2, s1)], [true, false], "C6 一樣的順子照舊比最大那張的花色（A♠ 壓 A♥）");
-eq([/detectCombo\(selectedCards\)/.test(readFileSync("app/big2/page.tsx", "utf8")), /detectCombo\(cards as Card\[\]\)/.test(readFileSync("app/api/game/play/route.ts", "utf8"))], [true, true], "C7 前端選牌和伺服器出牌都用同一個 detectCombo");
+eq([/detectCombo\(selectedCards\)/.test(readFileSync("components/big2/Big2Table.tsx", "utf8")), /detectCombo\(cards as Card\[\]\)/.test(readFileSync("app/api/game/play/route.ts", "utf8"))], [true, true], "C7 前端選牌和伺服器出牌都用同一個 detectCombo");
 
 console.log(results.join("\n"));
 process.exit(results.some((x) => x.startsWith("❌")) ? 1 : 0);

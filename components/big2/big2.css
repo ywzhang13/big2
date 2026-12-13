@@ -1,0 +1,71 @@
+/* 大老二牌桌（小宜乙版橫拿，座標見 layout.ts）。舞台 844×390 整塊等比縮放，裡面一律用基準座標。
+   桌墊和撿紅點、十三支同一組圖，跟著共用的桌布設定（<html data-th-felt>） */
+:root { --b2-mat-out: #01321F; --b2-mat: url("/tiles/thirteen/th-mat-dragon.v4.m.webp"); }
+:root[data-th-felt="wine"] { --b2-mat-out: #3D0107; --b2-mat: url("/tiles/thirteen/th-mat-phoenix.v4.m.webp"); }
+:root[data-th-felt="gray"] { --b2-mat-out: #26282D; --b2-mat: url("/tiles/thirteen/th-mat-tiger.v4.m.webp"); }
+:root[data-th-felt="blue"] { --b2-mat-out: #00173B; --b2-mat: url("/tiles/thirteen/th-mat-tortoise.v4.m.webp"); }
+@media (min-width: 1100px) and (min-height: 700px) {
+  :root { --b2-mat: url("/tiles/thirteen/th-mat-dragon.v4.webp"); }
+  :root[data-th-felt="wine"] { --b2-mat: url("/tiles/thirteen/th-mat-phoenix.v4.webp"); }
+  :root[data-th-felt="gray"] { --b2-mat: url("/tiles/thirteen/th-mat-tiger.v4.webp"); }
+  :root[data-th-felt="blue"] { --b2-mat: url("/tiles/thirteen/th-mat-tortoise.v4.webp"); }
+}
+.b2-root { position: fixed; inset: 0; overflow: hidden; background: var(--b2-mat-out); color: #fff; touch-action: manipulation;
+  font-family: "PingFang TC", "Noto Sans TC", sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.b2-stage { position: absolute; left: 0; top: 0; width: 844px; height: 390px; transform-origin: 0 0; background: var(--b2-mat) center / 100% 100% no-repeat; }
+.b2-stage > * { position: absolute; }
+/* 左上角 ≡（共用 GameMenu）：按鈕左上角在 (53, 6)；安全區已經算在舞台裡，不再加 */
+.b2-gmenu { left: 47px; top: 2px; width: 0; height: 0; z-index: 60; --sa-l: 0px; }
+.b2-gmenu .mjm-menu { --gold-l: #f0d68a; cursor: pointer; }
+
+.b2-card { display: block; max-width: none; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,.45); -webkit-user-drag: none; pointer-events: none; }
+
+.b2-chip { right: 53px; top: 11px; box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 10px; border-radius: 13px; background: rgba(0,0,0,.42); border: 1px solid rgba(232,195,106,.45); font-size: 12px; color: #F3DFA6; white-space: nowrap; }
+
+/* 三家名牌：名字最多兩行（一行 4 個字、共 8 個字），和共用名牌一樣不切掉；所以寬度統一 168（小宜稿左右 150、上 166，8 個字會被切） */
+.b2-plate { box-sizing: border-box; width: 168px; height: 44px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border-radius: 12px; background: rgba(0,0,0,.46); border: 1px solid rgba(255,255,255,.16); }
+.b2-plate.is-t { left: 338px; top: 6px; }
+.b2-plate.is-l { left: 53px; top: 104px; }
+.b2-plate.is-r { left: 623px; top: 104px; }
+.b2-plate.on { box-shadow: 0 0 0 2px #FFD970, 0 0 12px 2px rgba(255,217,112,.7); border-color: transparent; }
+.b2-av { flex: none; box-sizing: border-box; width: 30px; height: 30px; border-radius: 50%; background: #143C2B; border: 1px solid rgba(232,195,106,.6); font-size: 14px; line-height: 28px; text-align: center; color: #F3DFA6; }
+.b2-tx { flex: 1 1 0; min-width: 0; }
+.b2-nm { font-size: 12px; font-weight: 600; line-height: 13px; word-break: break-all; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.b2-sc { display: block; font-size: 12px; font-weight: 700; line-height: 14px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.6); }
+.b2-sc.pos { color: #6EE7A0; } .b2-sc.neg { color: #FF8A8A; }
+.b2-left { flex: none; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.b2-left img { width: 17px; height: 24px; max-width: none; border-radius: 2px; }
+.b2-left.is-low { color: #FF8A8A; }
+
+/* 中間出牌區 */
+.b2-play { left: 272px; top: 60px; width: 300px; height: 132px; pointer-events: none; }
+.b2-play > * { position: absolute; }
+.b2-who { left: 0; right: 0; top: 2px; font-size: 12px; line-height: 16px; text-align: center; color: rgba(255,255,255,.75); white-space: nowrap; }
+.b2-combo { left: 50%; top: 108px; transform: translateX(-50%); box-sizing: border-box; height: 22px; line-height: 20px; padding: 0 12px; border-radius: 11px; background: rgba(0,0,0,.5); border: 1px solid rgba(232,195,106,.5); color: #FFE08A; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.b2-free { left: 0; right: 0; top: 50px; text-align: center; font-size: 20px; font-weight: 800; letter-spacing: .06em; color: #FFE08A; }
+.b2-turn { left: 50%; top: 200px; transform: translateX(-50%); box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 14px; border-radius: 13px; font-size: 13px; white-space: nowrap; background: rgba(0,0,0,.3); border: 1px solid transparent; color: rgba(255,255,255,.75); }
+.b2-turn.on { background: rgba(232,195,106,.2); border-color: rgba(255,217,112,.7); color: #FFE08A; font-weight: 700; }
+.b2-noleave { left: 50%; top: 238px; transform: translateX(-50%); font-size: 10px; line-height: 14px; color: rgba(255,255,255,.45); white-space: nowrap; }
+
+/* 自己 */
+.b2-me { left: 64px; top: 236px; font-size: 12px; line-height: 16px; color: rgba(255,255,255,.8); white-space: nowrap; }
+.b2-me b { color: #FFE08A; } .b2-me b.neg, .b2-me b.is-low { color: #FF8A8A; } .b2-me b.pos { color: #6EE7A0; }
+.b2-me.on { text-shadow: 0 0 8px rgba(255,217,112,.8); }
+.b2-pick { right: 164px; top: 234px; height: 22px; line-height: 22px; padding: 0 10px; border-radius: 11px; font-size: 12px; font-weight: 700; white-space: nowrap; background: rgba(34,197,94,.22); color: #86EFAC; }
+.b2-pick.bad { background: rgba(239,68,68,.22); color: #FF9C9C; }
+/* 手牌：按鈕不動、裡面的圖往上浮，選起來後點原本的位置一樣點得到 */
+.b2-hc { padding: 0; border: 0; background: none; cursor: pointer; }
+.b2-hc .b2-card { position: absolute; left: 0; bottom: 0; transition: transform .15s ease-out; }
+.b2-hc.on .b2-card { transform: translateY(-14px); box-shadow: 0 0 0 2px #FFD970, 0 0 12px 3px rgba(255,217,112,.75); }
+.b2-hc:focus-visible { outline: 2px solid #FFD970; outline-offset: 2px; border-radius: 6px; }
+.b2-btn { left: 707px; box-sizing: border-box; width: 90px; height: 44px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; transition: transform .15s; }
+.b2-btn.is-play { top: 274px; background: linear-gradient(#F2D27A, #C99A3A); color: #2A1A05; }
+.b2-btn.is-pass { top: 322px; background: rgba(0,0,0,.42); border: 1px solid rgba(255,255,255,.35); color: #fff; }
+.b2-btn:active { transform: scale(.95); }
+.b2-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+@media (prefers-reduced-motion: reduce) { .b2-hc .b2-card, .b2-btn { transition: none; } }
+
+/* 建房「底分」：標題第一行照共用大小，第二行小字說明剩一張牌扣幾分（共用開房元件的標題只收文字，不改它） */
+.gl[data-big2-lobby="create"] { --lab: 92px; }
+.gl[data-big2-lobby="create"] .gl-card h4 { align-self: center; white-space: pre; font-size: 11px; font-weight: 600; line-height: 1.5; color: rgba(255,244,220,.65); }
+.gl[data-big2-lobby="create"] .gl-card h4::first-line { font-size: 15px; font-weight: 700; color: #F3D68A; }

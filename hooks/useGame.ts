@@ -11,6 +11,7 @@ import { closedFromEvent, closedFromResponse, type RoomClosedInfo } from "./room
 import { StateRequestGate } from "@/lib/mahjong/stateSync";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import { BIG2_CLIENT_PROTO } from "@/lib/big2/clientProto";
+import { BIG2_BASE_SCORE_DEFAULT } from "@/lib/scoring";
 import { kickEventOf, kickOutcome, parseBody, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
 
 /** 開局確認（老柯〈大老二開局確認 API〉2026-11-20）：房主按開始後 10 秒內四家都同意才發牌；deadline、serverNow 是伺服器毫秒 */
@@ -69,7 +70,9 @@ function seatKeyHeader(roomId: string | null | undefined): Record<string, string
 export function useGame(roomCode: string, playerName: string) {
   const myId = useRef(getMyId()).current;
 
-  const [state, setState] = useState<GameState>({
+  // baseScore＝這間房的底分（決策 126；整場不變，GET state 每個階段都回）
+  const [state, setState] = useState<GameState & { baseScore: number }>({
+    baseScore: BIG2_BASE_SCORE_DEFAULT,
     roomCode,
     status: "waiting",
     players: [],
@@ -140,6 +143,7 @@ export function useGame(roomCode: string, playerName: string) {
         startConfirm?: Big2StartConfirm | null;
         lastStartConfirm?: Big2LastStartConfirm | null;
         sv?: number;
+        baseScore?: number;
       }>("GET", `/api/game/state?roomId=${rid}&playerId=${myId}`, undefined, seatKeyHeader(rid)); // 手牌只給帶入座憑證的本人
       const recvAt = Date.now();
       const verdict = stateGateRef.current.settle(reqId, NO_HOLD.gen, NO_HOLD);
@@ -162,6 +166,7 @@ export function useGame(roomCode: string, playerName: string) {
 
       setState((prev) => ({
         ...prev,
+        baseScore: data.baseScore ?? prev.baseScore,
         status: mappedStatus,
         players: data.players.map((p) => ({
           id: p.id,
@@ -180,7 +185,8 @@ export function useGame(roomCode: string, playerName: string) {
         myHand: hand,
         mySeat: data.mySeat,
         winner: data.winner,
-        finishedHands: data.finishedHands,
+        // 這局打完：GET state 不帶四家剩牌，留著 game_over 帶來的（不然保險輪詢 25 秒後結算分數全變 0）
+        finishedHands: data.finishedHands ?? (mappedStatus === "finished" ? prev.finishedHands : undefined),
         readyCheck: isReadyCheck,
         readyPlayers: new Set(data.readyPlayers || []),
       }));

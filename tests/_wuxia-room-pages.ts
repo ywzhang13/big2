@@ -72,8 +72,8 @@ ok(/api\("POST", "\/api\/mahjong\/kick"/.test(readFileSync("hooks/useMahjong.ts"
 
 // ---------- B ----------
 const b2 = readFileSync("app/big2/page.tsx", "utf8");
-ok(/<CreateRoomShell game="big2"[^\n]*sections=\{\[\]\}/.test(b2) && /<JoinByCode game="big2"/.test(b2) && /<InviteNamePrompt game="big2"/.test(b2) && /<WaitingRoom game="big2"/.test(b2),
-  "B1 大老二：建立（沒有設定）、加入、邀請取名、等人都用共用元件、大老二大廳背景");
+ok(/<CreateRoomShell game="big2"[^\n]*sections=\{BIG2_SECTIONS\}/.test(b2) && /<JoinByCode game="big2"/.test(b2) && /<InviteNamePrompt game="big2"/.test(b2) && /<WaitingRoom game="big2"/.test(b2),
+  "B1 大老二：建立（設定只有底分，決策 126）、加入、邀請取名、等人都用共用元件、大老二大廳背景");
 ok(!/房間碼 \(4位數\)|你的暱稱|加入遊戲|點擊複製連結|等待玩家加入|座位 \{seat \+ 1\}/.test(b2), "B2 舊的大老二開房畫面（Tailwind）拿掉");
 ok(/localStorage\.setItem\("big2_name", nm\)/.test(b2) && /\/api\/game\/create/.test(b2) && /\/api\/game\/join/.test(b2) && /leaveWaiting\(\)/.test(b2) && /onStart=\{startGame\}/.test(b2) && /<Big2StartConfirm /.test(b2),
   "B3 送 API、存名字（big2_name）、退出、開始、開局確認照舊");

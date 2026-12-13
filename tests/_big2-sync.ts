@@ -221,6 +221,11 @@ eq([api.state.status, api.state.myHand.length, api.state.currentTurn], ["playing
     for (const step of steps) fetched += await step();
     eq([api.state.status, api.state.winner, fh(), fetched], ["finished", ids[w], want(w), 0], `S8 ${name}：四家剩牌和伺服器一樣（含自己和贏家），不靠補抓`);
   }
+  // S9 結算停留時保險輪詢重抓狀態（GET state 不帶剩牌）：四家剩牌還在，分數才不會變 0
+  await newGame(); await lastPlay(1)(); await over(1)(); srv.status = "finished"; srv.sv = undefined;
+  const polled = await advance(SAFETY_POLL_MS);
+  eq([polled > 0, api.state.status, fh()], [true, "finished", want(1)], "S9 結算停 25 秒、保險輪詢抓過狀態：四家剩牌還在");
+  srv.status = "playing"; srv.sv = 10;
   await newGame();
   eq([api.state.status, api.state.finishedHands === undefined, api.state.winner === undefined], ["playing", true, true], "S8 下一局開始：不殘留上一局的剩牌和贏家");
 }
