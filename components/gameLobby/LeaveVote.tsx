@@ -1,16 +1,41 @@
 "use client";
-// 撿紅點解散投票視窗（API.md 13.1；外觀照麻將的投票視窗）：全部照 state 的 leaveVote 畫，重新整理回來一樣。
+// 解散房間的確認框和投票視窗（各款共用；從撿紅點抽出來，外觀和行為不變）。只負責畫，投票資料和送出由遊戲傳進來。
+// 放在牌桌舞台（.pr-root 這類會重設按鈕樣式、等比縮放的容器）外面：兩個都是 fixed 蓋滿整個畫面。
+// 投票視窗全部照伺服器的投票資料畫，重新整理回來一樣：
 //   ・別人發起：同意／不同意（投過的顯示「已同意」「已不同意」，可以改票：伺服器每人只留最後一票）
 //   ・自己發起：等其他人；每 10 秒送一次「重新確認」（有人卡住超過 3 分鐘就不計他的票，伺服器重新判斷）
 //   ・卡住的人列在下面「輪到他超過 3 分鐘未動作，不計票」
 import { useEffect, useRef, useState } from "react";
-import type { PrLeaveVote as Vote } from "./usePickredRoom";
+
+/** 伺服器給的投票狀態 */
+export interface LeaveVoteState {
+  requesterSeat: number; requesterName: string; approvedIds: string[]; deniedIds: string[];
+  needed: number; approvedCount: number; deniedCount: number;
+  /** 輪到他卻太久沒動作、不計票的人；idleAfterSec＝多久算太久 */
+  idleSeats: { seat: number; name: string }[]; idleAfterSec: number;
+}
 
 /** 發起者重新確認的間隔 */
 const CHECK_MS = 10000;
 
-export default function PrLeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
-  vote: Vote; myId: string; mySeat: number;
+/** 「解散房間？」確認框 */
+export function LeaveConfirm({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-lv="ask">
+      <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl">
+        <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">解散房間？</h3>
+        <p className="text-white/60 text-sm text-center mb-4">其他玩家都同意才會解散；已打完的局會留紀錄</p>
+        <div className="flex gap-3">
+          <button onClick={onCancel} className="flex-1 py-3 rounded-xl bg-white/10 text-white/70 font-bold">取消</button>
+          <button onClick={onConfirm} data-lv-go className="flex-1 py-3 rounded-xl bg-[#C9A96E] text-[#0f2a1a] font-bold">發起解散</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function LeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
+  vote: LeaveVoteState; myId: string; mySeat: number;
   onVote: (approve: boolean) => Promise<{ ok: boolean; message?: string }>;
   onCheck: () => Promise<unknown>;
 }) {
@@ -35,15 +60,15 @@ export default function PrLeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
     if (!r.ok) setErr(r.message ?? "送出失敗，請再按一次");
   };
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-pr-leave={mine ? "wait" : "vote"}>
+    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-lv={mine ? "wait" : "vote"}>
       <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl text-center">
         <h3 className="text-[#f0d68a] font-bold text-lg mb-2">{mine ? "等待其他玩家同意…" : `${vote.requesterName} 想解散房間`}</h3>
         {!mine && <p className="text-white/60 text-sm mb-1">同意的話這場結束，已打完的局會留紀錄</p>}
-        <p className="text-white/40 text-xs mb-1" data-pr-leave-count>已同意：{vote.approvedCount} / {vote.needed}</p>
+        <p className="text-white/40 text-xs mb-1" data-lv-count>已同意：{vote.approvedCount} / {vote.needed}</p>
         {vote.idleSeats.length > 0 && (
           <ul className="mt-1 mb-2 space-y-1" aria-label="不計票的玩家">
             {vote.idleSeats.map((p) => (
-              <li key={p.seat} data-pr-leave-idle={p.seat} className="inline-flex items-center gap-1.5 mx-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[11px] text-white/55">
+              <li key={p.seat} data-lv-idle={p.seat} className="inline-flex items-center gap-1.5 mx-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[11px] text-white/55">
                 <span className="text-white/75 max-w-[7em] truncate">{p.name}</span>
                 <span>輪到他超過 {mins} 分鐘未動作，不計票</span>
               </li>
@@ -53,9 +78,9 @@ export default function PrLeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
         {mine && vote.deniedCount > 0 && <p className="text-red-400 text-sm">已有玩家不同意</p>}
         {!mine && (
           <div className="flex gap-3 mt-3">
-            <button disabled={busy} onClick={() => void cast(false)} data-pr-vote="no"
+            <button disabled={busy} onClick={() => void cast(false)} data-lv-vote="no"
               className={`flex-1 py-3 rounded-xl font-bold ${voted === "no" ? "bg-white/25 text-white" : "bg-white/10 text-white/70"}`}>{voted === "no" ? "已不同意" : "不同意"}</button>
-            <button disabled={busy} onClick={() => void cast(true)} data-pr-vote="yes"
+            <button disabled={busy} onClick={() => void cast(true)} data-lv-vote="yes"
               className={`flex-1 py-3 rounded-xl font-bold ${voted === "yes" ? "bg-[#8a7346] text-[#0f2a1a]" : "bg-[#C9A96E] text-[#0f2a1a]"}`}>{voted === "yes" ? "已同意" : "同意"}</button>
           </div>
         )}

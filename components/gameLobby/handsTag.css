@@ -1,0 +1,2 @@
+/* 局數標籤（第幾局／共幾局）的字型、字級、顏色；位置由各款自己給（十三支 thRoom.css .th-hands） */
+.gl-hands { position: absolute; font-size: 13px; font-weight: 800; color: rgba(240,214,138,.85); font-family: "Chakra Petch", system-ui, sans-serif; letter-spacing: .06em; }

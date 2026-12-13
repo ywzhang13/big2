@@ -14,6 +14,7 @@ import type { ThGameView } from "./useThirteenRoom";
 import { holdRevealEarly, preloadGhostFx, preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
 import GamePlate, { type PlateSeat } from "../GamePlate";
+import HandsTag from "../gameLobby/HandsTag";
 import SpectateBadge from "../mahjong/spectate/SpectateBadge";
 import { useStageScale } from "./stageScale";
 import { BACK_SLIDE_MS, FAN_FLY_MS, FAN_STAGGER_MS, ROW_SIZES, SEAT_GEO, backGroupX, backY, cardPose, type Pos } from "./fanLayout";
@@ -191,7 +192,7 @@ export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true
         <img key={`bh${i}`} className="th-hole-big" data-th-hole-big={i} src={HOLE_BIG_SRC} alt="" draggable={false} style={{ left: x, top: y, "--hr": `${HOLE_ROT[i]}deg` } as React.CSSProperties} />
       ))}
       {menu && <ThFeltMenu spectate={spectate} />}
-      <div className="th-hands" aria-label={`第 ${view.handNo} 局，共 ${view.settings.totalHands} 局`}>{view.handNo}/{view.settings.totalHands}</div>
+      <HandsTag handNo={view.handNo} totalHands={view.settings.totalHands} className="th-hands" />
       {!revealed && (
         <div className="th-center" role="timer">
           <div className={`th-clock${left <= 10_000 ? " is-low" : ""}`}>{fmt(left)}</div>

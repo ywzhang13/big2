@@ -18,7 +18,7 @@ import { play, preloadSfx } from "./sfx";
 import { useBgm } from "@/lib/bgm";
 import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
 import { ABORT, DeskOverlays, preloadFaces, UI0, usePrDesk } from "./desk";
-import PrLeaveVote from "./PrLeaveVote";
+import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import type { PrBatch, PrClosed, PrGameView, PrJoin, usePickredRoom } from "./usePickredRoom";
 import "./pickred.css";
 
@@ -377,19 +377,8 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
     {/* 視窗、提示、聊天互動放在 .pr-root 外面：.pr-root button 的重設會蓋掉 Tailwind 的按鈕樣式（都是 fixed，位置不受影響） */}
       {nextErr && <div className="pr-toast" role="alert">{nextErr}</div>}
       {leaveMsg && <div className="pr-toast" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</div>}
-      {askLeave && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-pr-leave="ask">
-          <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl">
-            <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">解散房間？</h3>
-            <p className="text-white/60 text-sm text-center mb-4">其他玩家都同意才會解散；已打完的局會留紀錄</p>
-            <div className="flex gap-3">
-              <button onClick={() => setAskLeave(false)} className="flex-1 py-3 rounded-xl bg-white/10 text-white/70 font-bold">取消</button>
-              <button onClick={() => void requestLeave()} data-pr-leave-go className="flex-1 py-3 rounded-xl bg-[#C9A96E] text-[#0f2a1a] font-bold">發起解散</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {leaveVote && !closed && <PrLeaveVote vote={leaveVote} myId={join.playerId} mySeat={me} onVote={(approve) => room.leaveVote({ approve })} onCheck={() => room.leaveVote({ check: true })} />}
+      {askLeave && <LeaveConfirm onCancel={() => setAskLeave(false)} onConfirm={() => void requestLeave()} />}
+      {leaveVote && !closed && <LeaveVote vote={leaveVote} myId={join.playerId} mySeat={me} onVote={(approve) => room.leaveVote({ approve })} onCheck={() => room.leaveVote({ check: true })} />}
       {players.length === 4 && (
         <ThSocial key="pr-social" phase={res ? "result" : "table"} join={join} account={account} guest={guest} players={players} hand={handNo} revealed
           last={lastClosed} sendUntil={lastClosed && closedSeen !== null ? closedSeen + LAST_CHAT_GRACE_MS : null}

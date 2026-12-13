@@ -1,11 +1,14 @@
-// 撿紅點正式房間：審伯對 245b6ac 的兩項必修（老馬 2026-12-09）。真的把 usePickredRoom、PrLeaveVote 掛起來跑
+// 撿紅點正式房間：審伯對 245b6ac 的兩項必修（老馬 2026-12-09）。真的把 usePickredRoom、解散投票視窗（gameLobby/LeaveVote）掛起來跑
 // （React 19＋最小假 DOM、假的 lib/realtime/client、假 fetch、手動推進的 setInterval；同 tests/_mj-realtime-authz.ts 的寫法）
 // R1 舊房間的牌局動作回應不影響現在：送出動作後「離房／換房／同房重新入座」，舊請求再回 200（帶新版 view）、410、網路錯誤，
 //    現在的畫面、關房狀態都不變，也不會提早交出現在這房收集中的那批事件、不會多抓一次 state；正常出牌只更新畫面一次
 // R2 解散投票的重新確認：呼叫端每 5 秒重畫（每次給新的 onCheck）時，發起者在前景照樣約每 10 秒送一次；
 //    超過 3 分鐘一路都在送（卡住的人不計票要靠這個）；分頁在背景不送；同時只有一個計時器；投票結束（卸載）就清掉；不是發起者不建
+// R3 共用的確認框、投票視窗、局數標籤（決策 136）：文字、改票、送出失敗、不計票的人；元件檔不引用任何一款遊戲的程式
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { createElement as h, useEffect } from "react";
+import type { LeaveVoteState } from "../components/gameLobby/LeaveVote";
 
 const FAKE_RT = "data:text/javascript," + encodeURIComponent("export const getRealtimeClient = () => globalThis.__rt;");
 register("data:text/javascript," + encodeURIComponent(`export const resolve = (s, c, n) => s === "@/lib/realtime/client" ? { url: ${JSON.stringify(FAKE_RT)}, shortCircuit: true } : n(/^next\\/(navigation|link|image|dynamic)$/.test(s) ? s + ".js" : s, c);`));
@@ -90,7 +93,8 @@ const { getSupabase } = await import("../lib/supabase");
 const session = { access_token: "t", refresh_token: "r", user: { id: "00000000-0000-4000-8000-000000000001", user_metadata: { name: "我" }, app_metadata: { provider: "custom:line" } } };
 Object.assign(getSupabase().auth, { getSession: async () => ({ data: { session }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) });
 const { usePickredRoom } = await import("../components/pickred/usePickredRoom");
-const PrLeaveVote = (await import("../components/pickred/PrLeaveVote")).default;
+const { default: LeaveVote, LeaveConfirm } = await import("../components/gameLobby/LeaveVote");
+const { default: HandsTag } = await import("../components/gameLobby/HandsTag");
 type Join = import("../components/pickred/usePickredRoom").PrJoin;
 type Room = ReturnType<typeof usePickredRoom>;
 
@@ -176,7 +180,7 @@ const advance = async (ms: number, rerender?: () => void) => {
   intervals.clear(); clock = 0;
   let checks = 0;
   const root = mkRoot();
-  const draw = () => root.render(h(PrLeaveVote, { vote: vote(0), myId: "me", mySeat: 0, onVote: async () => ({ ok: true }), onCheck: async () => { checks++; } }));
+  const draw = () => root.render(h(LeaveVote, { vote: vote(0), myId: "me", mySeat: 0, onVote: async () => ({ ok: true }), onCheck: async () => { checks++; } }));
   await act(async () => { draw(); });
   await advance(60000, draw);
   ok(checks >= 5 && checks <= 6, `R2 每 5 秒重畫（新的 onCheck）：60 秒內照樣約每 10 秒重查一次（${checks} 次）`);
@@ -196,10 +200,58 @@ const advance = async (ms: number, rerender?: () => void) => {
   intervals.clear(); clock = 0;
   let checks = 0;
   const root = mkRoot();
-  await act(async () => { root.render(h(PrLeaveVote, { vote: vote(1), myId: "me", mySeat: 0, onVote: async () => ({ ok: true }), onCheck: async () => { checks++; } })); });
+  await act(async () => { root.render(h(LeaveVote, { vote: vote(1), myId: "me", mySeat: 0, onVote: async () => ({ ok: true }), onCheck: async () => { checks++; } })); });
   await advance(30000);
   ok(checks === 0 && checkTimers() === 0, `R2 不是發起者：不建計時器、不重查（${checkTimers()} 個、${checks} 次）`);
   await act(async () => { root.unmount(); });
+}
+
+// ── R3 ──
+{
+  type El = N & Record<string, { onClick: () => void; disabled?: boolean }>;
+  const all = (n: N): N[] => [n, ...n.childNodes.flatMap(all)];
+  const mount = async (el: ReturnType<typeof h>) => { const box = new N(1, "DIV"); const root = createRoot(box as never); await act(async () => { root.render(el); }); return { root, box }; };
+  const btn = (box: N, label: string) => all(box).find((n) => n.nodeName === "BUTTON" && n.textContent === label) as El | undefined;
+  const props = (n: El | undefined) => n && n[Object.keys(n).find((k) => k.startsWith("__reactProps$"))!];
+
+  const log: string[] = [];
+  const c = await mount(h(LeaveConfirm, { onCancel: () => log.push("cancel"), onConfirm: () => log.push("go") }));
+  ok(c.box.textContent === "解散房間？其他玩家都同意才會解散；已打完的局會留紀錄取消發起解散", `R3 確認框文字（${c.box.textContent}）`);
+  props(btn(c.box, "取消"))!.onClick(); props(btn(c.box, "發起解散"))!.onClick();
+  ok(log.join() === "cancel,go", `R3 確認框兩顆按鈕各接各的（${log.join()}）`);
+  await act(async () => { c.root.unmount(); });
+
+  const sent: boolean[] = [];
+  let reply: { ok: boolean; message?: string } = { ok: true };
+  const draw = (v: LeaveVoteState) => h(LeaveVote, { vote: v, myId: "me", mySeat: 0, onVote: async (a: boolean) => { sent.push(a); return reply; }, onCheck: async () => {} });
+  const other = { ...vote(1), requesterName: "小明", approvedIds: ["p1"], idleSeats: [{ seat: 2, name: "阿華" }] };
+  const v = await mount(draw(other));
+  ok(v.box.textContent === "小明 想解散房間同意的話這場結束，已打完的局會留紀錄已同意：1 / 3阿華輪到他超過 3 分鐘未動作，不計票不同意同意", `R3 別人發起的文字（${v.box.textContent}）`);
+  await act(async () => { props(btn(v.box, "同意"))!.onClick(); });
+  await act(async () => { v.root.render(draw({ ...other, approvedIds: ["p1", "me"], approvedCount: 2 })); });
+  ok(!!btn(v.box, "已同意") && !props(btn(v.box, "不同意"))!.disabled, "R3 投過同意：顯示「已同意」，「不同意」還能按");
+  await act(async () => { props(btn(v.box, "不同意"))!.onClick(); });
+  await act(async () => { v.root.render(draw({ ...other, deniedIds: ["me"], deniedCount: 1 })); });
+  ok(!!btn(v.box, "已不同意") && !!btn(v.box, "同意") && sent.join() === "true,false", `R3 可以改票（送出 ${sent.join()}）`);
+  reply = { ok: false, message: "連線失敗" };
+  await act(async () => { props(btn(v.box, "同意"))!.onClick(); });
+  ok(v.box.textContent.includes("連線失敗"), "R3 送出失敗：顯示原因");
+  await act(async () => { v.root.unmount(); });
+
+  const w = await mount(draw({ ...vote(0), deniedIds: ["p2"], deniedCount: 1 }));
+  ok(w.box.textContent === "等待其他玩家同意…已同意：1 / 3已有玩家不同意" && !all(w.box).some((n) => n.nodeName === "BUTTON"), `R3 自己發起：只有等待，沒有按鈕（${w.box.textContent}）`);
+  await act(async () => { w.root.unmount(); });
+
+  const t = await mount(h(HandsTag, { handNo: 2, totalHands: 8, className: "x-pos" }));
+  const tag = t.box.childNodes[0];
+  ok(tag.textContent === "2/8" && tag.attrs.class === "gl-hands x-pos", `R3 局數標籤 2/8，帶共用樣式和各款的位置（${tag.textContent}）`);
+  ok(tag.attrs["aria-label"] === "第 2 局，共 8 局", `R3 局數標籤唸法（${tag.attrs["aria-label"]}）`);
+  await act(async () => { t.root.unmount(); });
+
+  for (const f of ["LeaveVote", "HandsTag"]) {
+    const from = [...readFileSync(`components/gameLobby/${f}.tsx`, "utf8").matchAll(/(?:from |import |import\()"([^"]+)"/g)].map((m) => m[1]);
+    ok(from.every((x) => x === "react" || x.startsWith("./")), `R3 ${f}.tsx 沒有引用任何一款遊戲的程式（${from.join("、")}）`);
+  }
 }
 
 console.log(results.join("\n"));
