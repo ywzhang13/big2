@@ -145,8 +145,9 @@ export async function POST(request: Request) {
 
     // If there's a last play, must beat it
     if (typedRoom.last_play !== null) {
-      const lastCombo = detectCombo(typedRoom.last_play.cards as Card[]);
-      if (lastCombo && !beats(lastCombo, combo)) {
+      // 認不出來＝規則改掉之前出的 J-Q-K-A-2（2026-12-13 起不算順子）：照當時存的牌型比，不能變成什麼牌都壓得過
+      const lastCombo = detectCombo(typedRoom.last_play.cards as Card[]) ?? typedRoom.last_play.combo;
+      if (!beats(lastCombo, combo)) {
         return Response.json(
           { error: "必須出比上家更大的牌" },
           { status: 400 }

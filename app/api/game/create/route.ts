@@ -1,16 +1,25 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
+import { BIG2_BASE_SCORE_DEFAULT, isBig2BaseScore } from "@/lib/scoring";
 
 /** PostgREST 找不到欄位（migration 還沒跑）時的錯誤 */
 function isMissingColumn(error: { code?: string; message?: string }): boolean {
   return error.code === "PGRST204" || error.code === "42703" || /records_enabled/.test(error.message ?? "");
 }
 
+/** 底分欄位還沒加（20261213_big2_base_score.sql 還沒跑） */
+const isMissingBaseScore = (error: { code?: string; message?: string }) =>
+  (error.code === "PGRST204" || error.code === "42703") && /base_score/.test(error.message ?? "");
+
 function generateCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+/**
+ * 建房。POST { hostId, baseScore? }：baseScore＝底分（剩一張牌扣幾分），1～100 的整數，沒帶＝5；房間建好後不能改。
+ * → { code, roomId }；底分不合規定 400 bad_base_score；資料庫還不能存 5 以外的底分 503 base_score_unavailable（不會默默當成 5）
+ */
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -18,6 +27,11 @@ export async function POST(request: Request) {
 
     if (!hostId) {
       return Response.json({ error: "缺少 hostId" }, { status: 400 });
+    }
+
+    const baseScore = "baseScore" in body ? body.baseScore : BIG2_BASE_SCORE_DEFAULT;
+    if (!isBig2BaseScore(baseScore)) {
+      return Response.json({ error: "bad_base_score", message: "底分要是 1～100 的整數" }, { status: 400 });
     }
 
     const supabase = getSupabaseAdmin();
@@ -40,10 +54,15 @@ export async function POST(request: Request) {
           scores: {},
           ready_players: [],
           ...(withRecordFlag ? { records_enabled: true } : {}),
+          // 底分 5 就是欄位的預設值，不寫：欄位還沒加時照常建得了房
+          ...(baseScore !== BIG2_BASE_SCORE_DEFAULT ? { base_score: baseScore } : {}),
         })
         .select("id")
         .single();
 
+      if (error && isMissingBaseScore(error)) {
+        return Response.json({ error: "base_score_unavailable", message: "現在只能開底分 5 的房間，請稍後再試" }, { status: 503 });
+      }
       if (error && withRecordFlag && isMissingColumn(error)) {
         withRecordFlag = false;
         attempt--;

@@ -59,7 +59,7 @@ async function handle(db: PGlite, url: URL, init: RequestInit, log: PostgrestLog
     let select = "*", order = "", limit = "", onConflict: string[] | null = null;
     const where: string[] = [];
     for (const [k, v] of url.searchParams) {
-      if (k === "select") select = v.split(",").map((c) => col(c.trim())).join(", ");
+      if (k === "select") select = v === "*" ? "*" : v.split(",").map((c) => col(c.trim())).join(", ");
       else if (k === "order") order = " order by " + v.split(",").map((o) => { const [c, dir] = o.split("."); return `${col(c)} ${dir === "desc" ? "desc" : "asc"}`; }).join(", ");
       else if (k === "columns") continue;
       else if (k === "on_conflict") onConflict = v.split(",").map((c) => col(c.trim())); // upsert（大老二入座憑證用）

@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 import { loadRoomPlayers, loadRoomState } from "@/lib/big2/roomStore";
 import { endedResponse } from "@/lib/records/close";
 import { confirmView, settleBig2Confirm } from "@/lib/big2/startConfirm";
+import { big2RoomBaseScore } from "@/lib/scoring";
 import type { Card } from "@/lib/constants";
 import { isSeatInPerson } from "@/lib/big2/startConfirm";
 
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
       passCount: room.pass_count,
       roundStarter: room.round_starter,
       scores: room.scores,
+      baseScore: big2RoomBaseScore(room), // 底分（剩一張牌扣幾分），每個階段都有，整場不變
       readyPlayers: room.ready_players,
       startConfirm: room.status === "ready_check" ? confirmView(room.start_confirm, Date.now()) : null, // 開局確認：誰已同意、截止時間
       lastStartConfirm: room.status === "waiting" ? (room.last_start_confirm ?? null) : null,         // 上一次為什麼沒開成、誰沒按

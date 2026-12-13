@@ -20,7 +20,7 @@ export interface MatchRecordInput {
   totalRounds: number | null; // 麻將圈數；大老二沒有
   basePoints: number | null; // 麻將底
   fanPoints: number | null; // 麻將每台
-  settings: Record<string, unknown>; // 各遊戲自己的設定（大老二目前沒有）
+  settings: Record<string, unknown>; // 各遊戲自己的設定（大老二：baseScore 底分）
   handsPlayed: number | null; // 打完幾局（大老二無法精確算，填 null）
   players: MatchRecordPlayer[];
 }

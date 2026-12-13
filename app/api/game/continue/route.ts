@@ -1,7 +1,7 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { broadcast } from "@/lib/broadcast";
 import { isSeatInPerson } from "@/lib/big2/startConfirm";
-import { big2RoundScores } from "@/lib/scoring";
+import { big2RoomBaseScore, big2RoundScores } from "@/lib/scoring";
 import { dealAndStart } from "@/lib/deal-and-start";
 import type { Card } from "@/lib/constants";
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 
     const { data: room, error: roomError } = await supabase
       .from("big2_rooms")
-      .select("id, code, host_id, status, scores, ready_players")
+      .select("*") // 不列欄位：base_score 還沒加時也讀得到房間（big2RoomBaseScore 當成 5）
       .eq("id", roomId)
       .single();
 
@@ -92,7 +92,8 @@ export async function POST(request: Request) {
     const existingScores: Record<string, number> =
       (room.scores as Record<string, number>) ?? {};
     const roundScores = big2RoundScores(
-      players.map((p) => ({ player_id: p.player_id, hand: p.hand as Card[] }))
+      players.map((p) => ({ player_id: p.player_id, hand: p.hand as Card[] })),
+      big2RoomBaseScore(room)
     );
     for (const p of players) {
       existingScores[p.player_id] =

@@ -2,20 +2,31 @@ import type { Card } from "./constants";
 import { getCardRank } from "./card";
 
 /**
+ * 大老二底分＝剩一張牌扣幾分（決策 126，老闆 2026-12-13：建房時可以選）。1～100 的整數，存在 big2_rooms.base_score，整場不變。
+ * 建房沒帶、欄位加上去之前建的房＝5（和原本固定的分數一樣）
+ */
+export const BIG2_BASE_SCORE_DEFAULT = 5;
+export const BIG2_BASE_SCORE_MIN = 1, BIG2_BASE_SCORE_MAX = 100;
+export const isBig2BaseScore = (x: unknown): x is number =>
+  typeof x === "number" && Number.isInteger(x) && x >= BIG2_BASE_SCORE_MIN && x <= BIG2_BASE_SCORE_MAX;
+/** 房間那一列的底分；資料庫還沒有這個欄位時＝5 */
+export const big2RoomBaseScore = (room: { base_score?: number | null }): number => room.base_score ?? BIG2_BASE_SCORE_DEFAULT;
+
+/**
  * Calculate penalty score for remaining hand.
  *
  * Rules:
- * - Base: cardCount × (-5)
+ * - Base: cardCount × (-baseScore)；baseScore 沒給＝5
  * - Each "2" rank card in hand: ×2
  * - 7+ cards remaining: ×2
  * - 10+ cards remaining: ×2 more (stacks with 7+)
  * - All multipliers stack multiplicatively
  * - Winner (0 cards) gets 0
  */
-export function calculateScore(hand: Card[]): number {
+export function calculateScore(hand: Card[], baseScore = BIG2_BASE_SCORE_DEFAULT): number {
   if (hand.length === 0) return 0;
 
-  const base = hand.length * -5;
+  const base = hand.length * -baseScore;
 
   // Count 2s
   const twos = hand.filter((c) => getCardRank(c) === "2").length;
@@ -32,12 +43,12 @@ export function calculateScore(hand: Card[]): number {
 /**
  * Format score breakdown for display
  */
-export function scoreBreakdown(hand: Card[]): { base: number; multiplier: number; total: number; reasons: string[] } {
+export function scoreBreakdown(hand: Card[], baseScore = BIG2_BASE_SCORE_DEFAULT): { base: number; multiplier: number; total: number; reasons: string[] } {
   if (hand.length === 0) return { base: 0, multiplier: 1, total: 0, reasons: ["出完所有牌"] };
 
-  const base = hand.length * -5;
+  const base = hand.length * -baseScore;
   const twos = hand.filter((c) => getCardRank(c) === "2").length;
-  const reasons: string[] = [`${hand.length} 張 × (-5) = ${base}`];
+  const reasons: string[] = [`${hand.length} 張 × (-${baseScore}) = ${base}`];
 
   let multiplier = 1;
   if (twos > 0) {
@@ -60,13 +71,14 @@ export function scoreBreakdown(hand: Card[]): { base: number; multiplier: number
  * /api/game/continue 和對局紀錄共用。
  */
 export function big2RoundScores(
-  players: { player_id: string; hand: Card[] }[]
+  players: { player_id: string; hand: Card[] }[],
+  baseScore = BIG2_BASE_SCORE_DEFAULT
 ): Record<string, number> {
   const round: Record<string, number> = {};
   let loserTotal = 0;
   let winnerId: string | null = null;
   for (const p of players) {
-    const score = calculateScore(p.hand);
+    const score = calculateScore(p.hand, baseScore);
     round[p.player_id] = score;
     if (score === 0) winnerId = p.player_id;
     else loserTotal += score;

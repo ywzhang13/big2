@@ -1,4 +1,4 @@
-import { Card, ComboType } from "./constants";
+import { Card, ComboType, RANK_VALUE } from "./constants";
 import { parseCard, compareCards, ParsedCard } from "./card";
 
 export interface Combo {
@@ -74,7 +74,7 @@ function detectPair(sorted: Card[], parsed: ParsedCard[]): Combo | null {
  * - A2345 is the smallest straight (rank 5, uses the 5's properties for comparison)
  * - 23456 is the biggest straight (rank 16, compare by 2's suit since 2 is highest card)
  * - 10JQKA is a normal straight (rank 14)
- * - JQKA2：老闆定調不算順子，現行程式會算，是已知 BUG，待修（點數連續 11～15 會被當成順子，rank 15，排在 10JQKA 和 23456 之間）
+ * - JQKA2 不算順子（老闆定案，決策 126）：點數 11～15 雖然連續，也不是順子；同花色也不算同花順
  */
 function detectStraight(sorted: Card[], parsed: ParsedCard[]): Combo | null {
   const ranks = parsed.map((p) => p.rank);
@@ -120,6 +120,7 @@ function detectStraight(sorted: Card[], parsed: ParsedCard[]): Combo | null {
 
   // The rank/suit of the straight is determined by the highest card
   const highest = parsed[4];
+  if (highest.rank === RANK_VALUE["2"]) return null; // JQKA2（含 2 的順子只有上面的 A2345、23456）
 
   // 一般順子比最大那張的點數、花色（23456 在上面另外處理，rank 16）
   // For other straights, compare by the highest card

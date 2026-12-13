@@ -222,7 +222,7 @@ export async function listIdleBig2Rooms(
   const db = getSupabaseAdmin();
   const { data: rooms, error } = await db
     .from("big2_rooms")
-    .select("id, code, status, created_at, row_version, records_enabled, scores")
+    .select("*") // 不列欄位：base_score 還沒加時也讀得到（當成 5）
     .or(idleFilter(waitingBefore, activeBefore))
     .order("updated_at", { ascending: true })
     .limit(limit);

@@ -1,7 +1,7 @@
 // 純函式：從房間現況組出一筆對局紀錄；不該記的情況回 null
 import type { MahjongGameState } from "../mahjong/gameState";
 import type { Card } from "../constants";
-import { big2RoundScores } from "../scoring";
+import { big2RoomBaseScore, big2RoundScores } from "../scoring";
 import type { EndReason, MatchRecordInput } from "./types";
 
 /**
@@ -44,6 +44,7 @@ export interface Big2RoomRow {
   created_at: string;
   records_enabled?: boolean; // 新版程式建房時寫 true；上線前建的房沒有／false → 不補記
   scores: Record<string, number> | null;
+  base_score?: number; // 底分；欄位還沒加時沒有＝5
 }
 export interface Big2PlayerRow {
   player_id: string;
@@ -62,12 +63,13 @@ export function buildBig2Record(
   endReason: EndReason
 ): MatchRecordInput | null {
   if (room.records_enabled !== true) return null;
+  const baseScore = big2RoomBaseScore(room);
   const totals: Record<string, number> = { ...(room.scores ?? {}) };
   const playedBefore = Object.keys(totals).length > 0;
   const justFinished = room.status === "finished" && players.length === 4;
   if (!playedBefore && !justFinished) return null;
   if (justFinished) {
-    const round = big2RoundScores(players);
+    const round = big2RoundScores(players, baseScore);
     for (const p of players) totals[p.player_id] = (totals[p.player_id] ?? 0) + (round[p.player_id] ?? 0);
   }
   return {
@@ -79,7 +81,7 @@ export function buildBig2Record(
     totalRounds: null,
     basePoints: null,
     fanPoints: null,
-    settings: {},
+    settings: { baseScore },
     handsPlayed: null,
     players: [...players]
       .sort((a, b) => a.seat - b.seat)
