@@ -34,7 +34,7 @@ const MIG = "migrations/20261213_big2_base_score.sql", RB = "migrations/20261213
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql",
   "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql", "migrations/20261127_big2_rls_enforce.sql",
-  "migrations/20261202_big2_room_kick.sql"]) await run(f);
+  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql"]) await run(f);
 const BASE = "http://big2-base.test";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";

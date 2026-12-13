@@ -1,9 +1,12 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { broadcast } from "@/lib/broadcast";
 import { isSeatInPerson } from "@/lib/big2/startConfirm";
+import { updateRoomIf } from "@/lib/big2/startConfirmStore";
 import { big2RoomBaseScore, big2RoundScores } from "@/lib/scoring";
 import { dealAndStart } from "@/lib/deal-and-start";
 import type { Card } from "@/lib/constants";
+
+const MAX_ATTEMPTS = 8;
 
 /**
  * 繼續下一局 — 四家同意制（與麻將 next-game 相同邏輯）。
@@ -35,78 +38,72 @@ export async function POST(request: Request) {
 
     const supabase = getSupabaseAdmin();
 
-    const { data: room, error: roomError } = await supabase
-      .from("big2_rooms")
-      .select("*") // 不列欄位：base_score 還沒加時也讀得到房間（big2RoomBaseScore 當成 5）
-      .eq("id", roomId)
-      .single();
-
-    if (roomError || !room) {
-      return Response.json({ error: "找不到房間" }, { status: 404 });
-    }
-    if (room.status !== "finished") {
-      return Response.json({ error: "遊戲尚未結束" }, { status: 400 });
-    }
-
-    // Verify player is actually in the room
-    const { data: playerCheck } = await supabase
-      .from("big2_players")
-      .select("player_id")
-      .eq("room_id", roomId)
-      .eq("player_id", playerId)
-      .maybeSingle();
-    if (!playerCheck) {
-      return Response.json({ error: "玩家不在此房間" }, { status: 403 });
-    }
-
-    const readyList: string[] = Array.isArray(room.ready_players)
-      ? (room.ready_players as string[])
-      : [];
-    if (!readyList.includes(playerId)) {
-      readyList.push(playerId);
-    }
-
-    if (readyList.length < 4) {
-      // Still waiting — persist and broadcast progress
-      await supabase
+    // 寫入和發牌都只在房間還是讀到的版本時才做，被別人搶先就重讀再來：同時按不會漏記誰的同意，也只會發一次牌、加一次分
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      const { data: room, error: roomError } = await supabase
         .from("big2_rooms")
-        .update({ ready_players: readyList })
-        .eq("id", roomId);
-      await broadcast(room.code, "next_game_ready", {
-        readyIds: readyList,
-      });
-      return Response.json({ success: true, ready: readyList.length, total: 4 });
+        .select("*") // 不列欄位：base_score 還沒加時也讀得到房間（big2RoomBaseScore 當成 5）
+        .eq("id", roomId)
+        .single();
+
+      if (roomError || !room) {
+        return Response.json({ error: "找不到房間" }, { status: 404 });
+      }
+      if (room.status === "playing" && attempt > 0) {
+        return Response.json({ success: true, ready: 4, total: 4, started: true }); // 同時按的另一個請求先開局了
+      }
+      if (room.status !== "finished") {
+        return Response.json({ error: "遊戲尚未結束" }, { status: 400 });
+      }
+      const rowVersion = Number(room.row_version);
+
+      // 房裡四家（順便確認呼叫的人在裡面）
+      const { data: players, error: playersError } = await supabase
+        .from("big2_players")
+        .select("player_id, hand")
+        .eq("room_id", roomId);
+      if (playersError || !players) {
+        return Response.json({ error: "查詢玩家失敗" }, { status: 500 });
+      }
+      if (!players.some((p) => p.player_id === playerId)) {
+        return Response.json({ error: "玩家不在此房間" }, { status: 403 });
+      }
+
+      const readyList: string[] = Array.isArray(room.ready_players)
+        ? (room.ready_players as string[])
+        : [];
+      const agreed = readyList.includes(playerId);
+      if (!agreed) readyList.push(playerId);
+
+      if (readyList.length < 4) {
+        // Still waiting — persist and broadcast progress（已經按過的不用再寫）
+        if (!agreed) {
+          if ((await updateRoomIf(roomId, rowVersion, ["finished"], { ready_players: readyList })) === null) continue;
+          await broadcast(room.code, "next_game_ready", { readyIds: readyList });
+        }
+        return Response.json({ success: true, ready: readyList.length, total: 4 });
+      }
+
+      // All 4 ready — compute round scores and deal new hand
+      if (players.length !== 4) {
+        return Response.json({ error: "查詢玩家失敗" }, { status: 500 });
+      }
+      const scores: Record<string, number> = { ...(room.scores as Record<string, number> | null) };
+      const roundScores = big2RoundScores(
+        players.map((p) => ({ player_id: p.player_id, hand: p.hand as Card[] })),
+        big2RoomBaseScore(room)
+      );
+      for (const p of players) {
+        scores[p.player_id] = (scores[p.player_id] ?? 0) + (roundScores[p.player_id] ?? 0);
+      }
+
+      // 下一場從 finished 開局，綁定算分時讀到的版本：版本變了（別人先發了牌）就不發，重讀
+      if (await dealAndStart(roomId, room.code, scores, ["finished"], rowVersion)) {
+        return Response.json({ success: true, ready: 4, total: 4, started: true });
+      }
     }
 
-    // All 4 ready — compute round scores and deal new hand
-    const { data: players, error: playersError } = await supabase
-      .from("big2_players")
-      .select("player_id, name, seat, hand, is_finished, finish_order")
-      .eq("room_id", roomId)
-      .order("seat", { ascending: true });
-
-    if (playersError || !players || players.length !== 4) {
-      return Response.json({ error: "查詢玩家失敗" }, { status: 500 });
-    }
-
-    const existingScores: Record<string, number> =
-      (room.scores as Record<string, number>) ?? {};
-    const roundScores = big2RoundScores(
-      players.map((p) => ({ player_id: p.player_id, hand: p.hand as Card[] })),
-      big2RoomBaseScore(room)
-    );
-    for (const p of players) {
-      existingScores[p.player_id] =
-        (existingScores[p.player_id] ?? 0) + (roundScores[p.player_id] ?? 0);
-    }
-
-    // Clear ready list as part of the deal (dealAndStart also sets ready_players: [])
-    // 下一場從 finished 開局；發牌途中房間被動過就不開局，回 409
-    if (!(await dealAndStart(roomId, room.code, existingScores, ["finished"]))) {
-      return Response.json({ error: "room_changed" }, { status: 409 });
-    }
-
-    return Response.json({ success: true, ready: 4, total: 4, started: true });
+    return Response.json({ error: "busy", message: "同時有太多動作，請再試一次" }, { status: 409 });
   } catch {
     return Response.json({ error: "伺服器錯誤" }, { status: 500 });
   }

@@ -2,7 +2,8 @@
 // 記憶體 PostgreSQL（PGlite）跑真的 schema，大老二路由和 lib/big2/*Store.ts 都是真程式碼。
 //   H1 等人、開局確認、出牌中都沒有 finishedHands（帶不帶入座憑證都一樣）
 //   H2 結算：四家剩牌和資料庫、game_over 廣播一致，贏家是空陣列；H3 不在這房 403、沒有剩牌
-//   H4 開下一局的過程：每寫一筆資料庫的前後都讀一次狀態，讀到的只能是上一局的剩牌，不能有新手牌
+//   H4 開下一局的過程：每寫一筆資料庫的前後都讀一次狀態，讀到的只能是上一局的剩牌，不能有新手牌；
+//      讀狀態讀到一半（讀完房間、還沒讀手牌）剛好發了下一局，也不能回新手牌
 //   H5 下一局開始後不再回；下一局結束回的是下一局的剩牌
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -31,17 +32,19 @@ const db = new PGlite();
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql",
   "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql", "migrations/20261127_big2_rls_enforce.sql",
-  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_base_score.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
+  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql", "migrations/20261213_big2_base_score.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
 const BASE = "http://big2-finished.test";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role";
 installPostgrest(db, BASE, { anonKey: "test-anon-key" });
-// 每一筆改資料庫的請求（PATCH）前後插一個動作；probe 裡自己的請求不再觸發
-let probe: (() => Promise<void>) | null = null;
+// 每一筆改資料庫的請求（PATCH、發牌函式）前後插一個動作；probe 裡自己的請求不再觸發。beforeHands：下一次讀四家手牌之前插一個動作（只一次）
+let probe: (() => Promise<void>) | null = null, beforeHands: (() => Promise<void>) | null = null;
 const dbFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-  const p = init?.method === "PATCH" ? probe : null;
+  const url = String(input);
+  if (beforeHands && /big2_players\?select=.*hand/.test(url)) { const f = beforeHands; beforeHands = null; await f(); }
+  const p = init?.method === "PATCH" || url.includes("/rpc/big2_deal") ? probe : null;
   const guarded = async () => { if (!p) return; probe = null; try { await p(); } finally { probe = p; } };
   await guarded();
   const r = await dbFetch(input, init);
@@ -108,13 +111,17 @@ const seen: [unknown, string][] = [];
 probe = async () => { const s = (await getState("a")).body; seen.push([s.status, s.finishedHands === undefined ? "沒有" : JSON.stringify(s.finishedHands) === JSON.stringify(h1) ? "上一局" : "外流"]); };
 const last = await post(cont, { roomId, playerId: "d", seatKey: keys.d });
 probe = null;
-eq([last.status, seen.length, seen.filter(([, x]) => x === "外流").length, seen[0], seen.filter(([s, x]) => s === "finished" && x === "沒有").length > 0, seen.at(-1)],
-  [200, 12, 0, ["finished", "上一局"], true, ["playing", "沒有"]], "H4 發下一局途中讀 12 次：只看得到上一局的剩牌或沒有，新手牌一張都沒外流");
+eq([last.status, seen], [200, [["finished", "上一局"], ["playing", "沒有"]]], "H4 發下一局只有一筆寫入：寫入前讀到上一局的剩牌，寫入後已經是出牌中、沒有剩牌");
 
 const h2 = await dbHands();
 eq([await look(), ps.map((p) => h2[p].length), new Set(Object.values(h2).flat()).size], [["playing", false, false], [13, 13, 13, 13], 52], "H5 下一局開始：不再回上一局的剩牌；四家各 13 張、52 張不重複");
 const h2end = await finishHand("a");
 eq((await getState("c", keys.c)).body.finishedHands, h2end, "H5 下一局結束：回的是下一局的剩牌");
+
+for (const p of ps.slice(0, 3)) await post(cont, { roomId, playerId: p, seatKey: keys[p] });
+beforeHands = async () => { await post(cont, { roomId, playerId: "d", seatKey: keys.d }); };
+const torn = (await getState("b")).body;
+eq([torn.status, "finishedHands" in torn, (await getState("b")).body.status], ["finished", false, "playing"], "H4 讀完房間（已結束）、讀手牌之前剛好發了下一局：不回 finishedHands，新手牌沒外流");
 
 console.log(results.join("\n"));
 process.exit(results.some((x) => x.startsWith("❌")) ? 1 : 0);

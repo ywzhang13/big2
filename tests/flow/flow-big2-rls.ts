@@ -39,7 +39,7 @@ const run = (f: string) => db.exec(readFileSync(path.join(SUPA, f), "utf8"));
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql",
   "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql",
-  "migrations/20261202_big2_room_kick.sql"]) await run(f); // 2026-12-02 房主踢人：join 讀 kicked_ids
+  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql"]) await run(f); // 2026-12-02 房主踢人：join 讀 kicked_ids
 
 const BASE = "http://big2-rls.test", ANON = "test-anon-key";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
