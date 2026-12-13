@@ -143,8 +143,8 @@ const page = src("app/big2/page.tsx"), hook = src("hooks/useGame.ts");
 ok(/JSON\.stringify\(createBody\(getMyId\(\), values\)\)/.test(page) && /setError\(createError\(data\)\)/.test(page), "W1 建房送 createBody、失敗用 createError");
 ok(/baseScore: data\.baseScore \?\? prev\.baseScore/.test(hook) && /<Big2Result state=\{state\} baseScore=\{state\.baseScore\}/.test(page) && /summary=\{stateLoaded \? \[`底分 \$\{state\.baseScore\}`\]/.test(page), "W2 底分從 GET state 來，等待室、牌桌、結算都用它");
 ok(/<PortraitHint label="返回首頁"/.test(page), "W3 手機直拿提示轉橫（共用 PortraitHint，同撿紅點）");
-const felt = src("components/big2/Big2FeltMenu.tsx");
-ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.test(felt) && !/localStorage/.test(felt), "W4 桌布用十三支、撿紅點同一個設定（feltTheme），沒有另外存");
+const felt = src("components/gamePrefs/FeltMenu.tsx");
+ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.test(felt) && !/localStorage/.test(felt) && /<FeltMenu game="big2"/.test(src("components/big2/Big2FeltMenu.tsx")), "W4 桌布用十三支、撿紅點同一個設定（feltTheme），沒有另外存");
 {
   const env = process.env as Record<string, string | undefined>;
   const Page = (await import("../app/big2/preview/table/page")).default;
