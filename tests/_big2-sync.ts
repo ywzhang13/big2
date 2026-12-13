@@ -59,7 +59,7 @@ g.__sb = {
 // ── 假伺服器 ──
 const ids = ["me", "p1", "p2", "p3"];
 const H = ["3C", "4D", "5H", "6S", "7C", "8D", "9H", "10S", "JC", "QD", "KH", "AS", "2C"];
-const srv = { status: "playing", currentTurn: 1, hand: [...H], sv: 10 as number | undefined, lastPlay: null as null | Record<string, unknown> };
+const srv = { status: "playing", currentTurn: 1, hand: [...H], sv: 10 as number | undefined, lastPlay: null as null | Record<string, unknown>, finishedHands: undefined as undefined | Record<string, string[]>, continueStatus: 200 };
 const stateModes: ("ok" | "500")[] = [];
 let stateCalls = 0;
 const json = (status: number, b: unknown) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
@@ -71,9 +71,10 @@ g.fetch = (async (url: string) => {
     return json(200, {
       status: srv.status, currentTurn: srv.currentTurn, lastPlay: srv.lastPlay, passCount: 0, roundStarter: 0, scores: {}, hostId: "me",
       players: ids.map((id, seat) => ({ id, name: id, seat, cardCount: 13, isFinished: false })),
-      myHand: [...srv.hand], mySeat: 0, startConfirm: null, lastStartConfirm: null, sv: srv.sv,
+      myHand: [...srv.hand], mySeat: 0, startConfirm: null, lastStartConfirm: null, sv: srv.sv, finishedHands: srv.finishedHands,
     });
   }
+  if (path === "/api/game/continue") return json(srv.continueStatus, srv.continueStatus === 200 ? { success: true, ready: 1 } : { error: "x" });
   return json(200, { success: true });
 }) as typeof fetch;
 
@@ -225,9 +226,18 @@ eq([api.state.status, api.state.myHand.length, api.state.currentTurn], ["playing
   await newGame(); await lastPlay(1)(); await over(1)(); srv.status = "finished"; srv.sv = undefined;
   const polled = await advance(SAFETY_POLL_MS);
   eq([polled > 0, api.state.status, fh()], [true, "finished", want(1)], "S9 結算停 25 秒、保險輪詢抓過狀態：四家剩牌還在");
+  // S10 結算時重新整理（畫面上沒有推播帶來的東西，只靠 GET state）：四家剩牌、贏家最後一手都在；下一局清掉
+  await newGame(); srv.status = "finished"; srv.sv = sv; srv.finishedHands = handsFor(1); srv.lastPlay = { seat: 1, cards: ["2S"], combo: { type: "single" }, playerName: "p1" };
+  eq([api.state.finishedHands === undefined, api.state.winnerLastPlay === undefined], [true, true], "S10 前提：還沒有剩牌和最後一手");
+  await refresh();
+  eq([api.state.status, fh(), api.state.winnerLastPlay], ["finished", want(1), { cards: ["2S"], comboType: "single", playerName: "p1" }], "S10 只靠 GET state：四家剩牌、贏家最後一手都在");
+  // S11 按下一局：成功＝沒有訊息；憑證不對、伺服器錯誤要顯示；已經開下一局（409）不當成錯誤；每次都重讀一次狀態
+  const press = async (status: number) => { srv.continueStatus = status; const b = stateCalls; let r: string | null = "?"; await React.act(async () => { r = await api.continueGame(); }); await flush(); return [r, stateCalls - b]; };
+  eq([await press(200), await press(409), await press(403), await press(500)], [[null, 1], [null, 1], ["請重新整理後再操作", 1], ["送出失敗，請再按一次", 1]], "S11 按下一局的結果和訊息");
+  srv.finishedHands = undefined; srv.lastPlay = null;
   srv.status = "playing"; srv.sv = 10;
   await newGame();
-  eq([api.state.status, api.state.finishedHands === undefined, api.state.winner === undefined], ["playing", true, true], "S8 下一局開始：不殘留上一局的剩牌和贏家");
+  eq([api.state.status, api.state.finishedHands === undefined, api.state.winner === undefined && api.state.winnerLastPlay === undefined], ["playing", true, true], "S8 下一局開始：不殘留上一局的剩牌、贏家和最後一手");
 }
 
 await React.act(async () => { root.unmount(); });

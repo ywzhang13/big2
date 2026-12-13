@@ -13,6 +13,7 @@ import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
 import { GEO } from "./layout";
+import { nextWait } from "./nextWait";
 import { play, preloadSfx } from "./sfx";
 import { useBgm } from "@/lib/bgm";
 import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
@@ -93,6 +94,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const resRef = useRef(res);
   useEffect(() => { resRef.current = res; }, [res]);
   const [nextSent, setNextSent] = useState<number | null>(null);
+  const [nextOk, setNextOk] = useState<number | null>(null);
   const [nextErr, setNextErr] = useState("");
   const [finalOn, setFinalOn] = useState(false);
   const [askLeave, setAskLeave] = useState(false);
@@ -309,7 +311,8 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
     if (nextSent === handNo) return;
     setNextSent(handNo); setNextErr("");
     const r = await room.next();
-    if (!r.ok) { setNextSent(null); setNextErr(r.message ?? "確認失敗，請再按一次"); }
+    if (r.ok) setNextOk(handNo);
+    else { setNextSent(null); setNextErr(r.message ?? "確認失敗，請再按一次"); }
   };
 
   // 解散房間
@@ -327,9 +330,12 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const info = `第 ${Math.ceil(handNo / 4)} 輪・第 ${((handNo - 1) % 4) + 1}／4 局　底分 ${baseScore}`;
   const { orient } = stage;
   const g = GEO[orient];
-  const ready = view?.nextReady ?? [];
-  const waitingNext = !!res && nextSent === res.handNo;
-  const nextLabel = last ? undefined : waitingNext ? `等待其他玩家（${Math.max(ready.length, 1)}／4）` : undefined;
+  // 等四家按「下一局」：誰按過照伺服器的 nextReady；自己按了以伺服器收下為準（nextOk），畫面還沒更新時也算按過。
+  // view 已經走到下一局、結算還沒收起來＝四家都按了
+  const seats = [0, 1, 2, 3].map((s) => ({ id: view?.players.find((p) => p.seat === s)?.playerId ?? String(s), name: names[s] }));
+  const started = !!res && (view?.hand?.handNo ?? 0) > res.handNo;
+  const mineOk = !!res && nextOk === res.handNo;
+  const wait = last ? undefined : nextWait(seats, started ? seats.map((p) => p.id) : [...(view?.nextReady ?? []), ...(mineOk ? [join.playerId] : [])], join.playerId, !!res && nextSent === res.handNo);
 
   // 整場結算（看完最後一局、或解散）
   if (finalOn) {
@@ -365,7 +371,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       </div>
       {res && (
         <PrRoundResult r={res.r} captured={res.captured} me={me} handNo={res.handNo} totals={res.totals} last={last} zoom={stage.s} names={names}
-          nextLabel={nextLabel} onNext={() => void onNext()} />
+          wait={wait} onNext={() => void onNext()} />
       )}
     </div>
     {/* 視窗、提示、聊天互動放在 .pr-root 外面：.pr-root button 的重設會蓋掉 Tailwind 的按鈕樣式（都是 fixed，位置不受影響） */}

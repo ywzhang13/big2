@@ -934,44 +934,6 @@ body {
   font-family: "Chakra Petch", "PingFang TC", "Noto Sans TC", sans-serif;
 }
 
-/* Card selection animation */
-.card-selected {
-  transform: translateY(-14px);
-  box-shadow:
-    0 0 0 2.5px #4ade80,
-    0 0 12px rgba(74, 222, 128, 0.5),
-    0 8px 20px rgba(0, 0, 0, 0.3);
-}
-
-.card-base {
-  transition:
-    transform 0.15s ease-out,
-    box-shadow 0.15s ease-out,
-    border-color 0.15s ease-out;
-}
-
-.card-base:active {
-  transform: scale(0.95);
-}
-
-.card-selected:active {
-  transform: translateY(-14px) scale(0.95);
-}
-
-/* Card glow for played cards */
-@keyframes card-glow {
-  0%, 100% {
-    box-shadow: 0 0 8px rgba(201, 169, 110, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 16px rgba(201, 169, 110, 0.5);
-  }
-}
-
-.card-glow {
-  animation: card-glow 2s ease-in-out infinite;
-}
-
 /* Pulsing ring for turn indicator */
 @keyframes pulse-ring {
   0% {

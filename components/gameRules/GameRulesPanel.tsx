@@ -1,7 +1,7 @@
 "use client";
 // 玩法說明面板（老闆 2026-12-08）：三款遊戲左上角選單的「玩法說明」和大廳的入口共用。
 // 文字照小宜〈三款遊戲玩法說明介面文字稿〉；數字照遊戲程式（./rulesData）。外觀照小宜〈玩法說明面板：賭坊暗木金色改版規格〉（暗木漸層＋雙層金框；.bg＝老闆的底圖九宮格），樣式前綴 .grp-（./gameRules.css）。
-// 上方分頁（麻將｜十三支｜撿紅點，順序跟大廳一樣；大老二先不顯示，見 rulesData RULES_HIDDEN）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
+// 上方分頁（大老二｜麻將｜十三支｜撿紅點，順序跟大廳一樣）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/mahjong/MjIcons";
@@ -52,7 +52,7 @@ export function GameRulesCard({ onClose, game }: { onClose: () => void; game?: R
           <button type="button" className="grp-x" aria-label="關閉" data-grp-close onClick={onClose}><CloseIcon /></button>
         </div>
         <div className="grp-body" role="tabpanel" data-grp-body key={tab}>
-          {tab === "big2" ? <Big2Rules /> : tab === "thirteen" ? <ThirteenRules /> : tab === "pickred" ? <PickredRules /> : <MahjongRules />}{/* Big2Rules 目前不會出現（分頁沒有大老二） */}
+          {tab === "big2" ? <Big2Rules /> : tab === "thirteen" ? <ThirteenRules /> : tab === "pickred" ? <PickredRules /> : <MahjongRules />}
         </div>
       </div>
     </div>
@@ -129,7 +129,7 @@ function Big2Rules() {
           { name: "最小", note: "A-2-3-4-5（一樣的話比 5 的花色）" },
           { name: "其他", note: "比最大的那一張，10-J-Q-K-A 最大" },
         ]} />
-        <Note>J-Q-K-A-2 不算順子，不能出。</Note>
+        <Note>J-Q-K-A-2 不算順子，同花色也不算同花順，不能出。</Note>
       </Sec>
       <Sec title="怎麼壓牌">
         <Rows rows={[
@@ -141,14 +141,15 @@ function Big2Rules() {
       </Sec>
       <Sec title="結算">
         <Plain>有人出完牌，這一局馬上結束。</Plain>
-        <Plain>沒出完的人：手上每剩一張扣 {BIG2_PENALTY.perCard} 分。扣分會加倍，而且可以疊加：</Plain>
+        <Plain>沒出完的人：手上每剩一張扣一個底分。底分在建立房間時選，{BIG2_PENALTY.min}～{BIG2_PENALTY.max} 都可以，預設 {BIG2_PENALTY.base}。</Plain>
+        <Plain>扣分會加倍，而且可以疊加：</Plain>
         <Rows rows={[
           { name: "手上每留一張 2", value: `×${BIG2_PENALTY.perTwo}`, note: `兩張 2 就是 ×${BIG2_PENALTY.perTwo ** 2}` },
           { name: "剩 7 張以上", value: `×${BIG2_PENALTY.at7}`, note: "" },
           { name: "剩 10 張以上", value: `再 ×${BIG2_PENALTY.at10}`, note: `合計 ×${BIG2_PENALTY.at7 * BIG2_PENALTY.at10}` },
         ]} />
         <Plain>
-          例子：剩 {ex.cards} 張，其中一張是 2 → {ex.cards} × {BIG2_PENALTY.perCard} × {BIG2_PENALTY.perTwo} × {BIG2_PENALTY.at7}＝扣 <span data-grp-big2-example>{big2Penalty(ex.cards, ex.twos)}</span> 分。
+          例子：底分 {BIG2_PENALTY.base}，剩 {ex.cards} 張，其中一張是 2 → {ex.cards} × {BIG2_PENALTY.base} × {BIG2_PENALTY.perTwo} × {BIG2_PENALTY.at7}＝扣 <span data-grp-big2-example>{big2Penalty(ex.cards, ex.twos)}</span> 分。
         </Plain>
         <Plain>出完牌的人：拿走另外三家被扣的分數總和。</Plain>
       </Sec>

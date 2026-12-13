@@ -9,6 +9,7 @@ import { cardSrc } from "@/components/thirteen/cardArt";
 import type { Card as ThCard } from "@/lib/thirteen";
 import { SEAT_NAMES } from "./previewGame";
 import { captureGroups } from "./disp";
+import type { NextWait } from "./nextWait";
 
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
@@ -30,15 +31,15 @@ function Groups({ cards }: { cards: readonly Card[] }) {
   );
 }
 
-export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onNext, names = SEAT_NAMES, nextLabel }: {
+export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onNext, names = SEAT_NAMES, wait }: {
   r: HandResult; captured: Card[][]; me: Seat; handNo: number;
   /** 這局記進去之前的累計 */
   totals: number[];
   last: boolean; zoom: number; onNext: () => void;
   /** 四家名字（正式房間用玩家暱稱；不給＝試玩頁的假名字） */
   names?: readonly string[];
-  /** 按鈕字（正式房間按過「下一局」後改成等人） */
-  nextLabel?: string;
+  /** 等四家按「下一局」的狀態（正式房間）；不給＝試玩頁、最後一局：沒有小牌子 */
+  wait?: NextWait;
 }) {
   const winners = new Set<number>();
   const bigs: string[] = [];
@@ -65,20 +66,18 @@ export function PrRoundResult({ r, captured, me, handNo, totals, last, zoom, onN
         return {
           key: s, me: s === me, name: names[s], delta: r.final[s], sub: <>累計 {signed(totals[s] + r.final[s])}</>, attrs: { "data-pr-res-seat": s },
           marks: <>
+            <span className="pr-res-got">吃到 <b>{r.raw[s]}</b></span>
             {r.kind !== "normal" && winners.has(s) && <span className="gr-mark hr">{KIND[r.kind]}</span>}
           </>,
           body: (
             <div className="pr-res-body">
-              <div className="pr-res-meta">
-                <span>吃到 <b>{r.raw[s]}</b></span>
-                {r.doubled && <span className="gr-mark hu">×2</span>}
-              </div>
               <Groups cards={captured[s]} />
             </div>
           ),
         };
       })}
-      primary={{ label: nextLabel ?? (last ? "看整場結算" : "下一局"), onClick: onNext, attrs: { "data-pr-next": "" } }}
+      next={wait?.next} ready={wait?.ready}
+      primary={{ label: wait?.label ?? (last ? "看整場結算" : "下一局"), disabled: wait?.disabled, onClick: onNext, attrs: { "data-pr-next": "" } }}
     />
   );
 }

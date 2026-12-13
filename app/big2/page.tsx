@@ -7,8 +7,8 @@ import { big2ConfirmNote, big2ConfirmSeats } from "@/hooks/big2StartConfirmView"
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { big2RoomSafe, useAutoUpdate } from "@/lib/autoUpdate";
 import Big2Table from "@/components/big2/Big2Table";
-import { BIG2_SECTIONS, createBody, createError, roundResults } from "@/components/big2/room";
-import GameOver from "@/components/GameOver";
+import { BIG2_SECTIONS, createBody, createError } from "@/components/big2/room";
+import Big2Result from "@/components/big2/Big2Result";
 import RoomClosed from "@/components/RoomClosed";
 import { closedFromResponse } from "@/hooks/roomClosed";
 import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
@@ -326,19 +326,8 @@ function RoomView({ code, playerName, nameReady, initialRoomId, onSetName, onGoH
 
   // Game Over
   if (state.status === "finished") {
-    return (
-      <GameOver
-        results={roundResults(state, state.baseScore)}
-        baseScore={state.baseScore}
-        winnerLastPlay={state.winnerLastPlay}
-        onGoHome={onGoHome}
-        // 任何玩家都能按「同意下一局」（改為四家同意制，跟麻將一致）
-        onPlayAgain={continueGame}
-        myId={state.myId}
-        readyIds={state.readyPlayers}
-        totalPlayers={state.players.length}
-      />
-    );
+    // 任何玩家都能按「下一局」（四家同意制，跟麻將一致）
+    return <Big2Result state={state} baseScore={state.baseScore} onNext={continueGame} onLobby={onGoHome} />;
   }
 
   // Playing

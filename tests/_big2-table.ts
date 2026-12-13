@@ -46,7 +46,6 @@ const total = { p0: 0, p1: -15, p2: 40, p3: -25 };
 const at = (b: number) => roundResults({ players: P(0), finishedHands: hands, scores: total }, b).map((r) => [r.roundScore, r.score]);
 eq(at(10), [[230, 230], [-30, -45], [-160, -120], [-40, -65]], "S1 底分 10：−30、−160、−40，贏家 +230，累計跟著加");
 eq(at(5), [[115, 115], [-15, -30], [-80, -40], [-20, -45]], "S2 底分 5：和原本一樣（剛好是底分 10 的一半）");
-ok(/scoreBreakdown\(p\.hand, baseScore\)/.test(src("components/GameOver.tsx")), "S3 結算的扣分明細也帶底分");
 
 // ---------- A ----------
 const urls = ALL_CARDS.map(big2CardSrc);
@@ -88,7 +87,7 @@ ok(mine.includes('data-gpm="big2"') && mine.includes("data-big2-noleave"), "T7 �
 // ---------- W ----------
 const page = src("app/big2/page.tsx"), hook = src("hooks/useGame.ts");
 ok(/JSON\.stringify\(createBody\(getMyId\(\), values\)\)/.test(page) && /setError\(createError\(data\)\)/.test(page), "W1 建房送 createBody、失敗用 createError");
-ok(/baseScore: data\.baseScore \?\? prev\.baseScore/.test(hook) && /roundResults\(state, state\.baseScore\)/.test(page) && /summary=\{stateLoaded \? \[`底分 \$\{state\.baseScore\}`\]/.test(page), "W2 底分從 GET state 來，等待室、牌桌、結算都用它");
+ok(/baseScore: data\.baseScore \?\? prev\.baseScore/.test(hook) && /<Big2Result state=\{state\} baseScore=\{state\.baseScore\}/.test(page) && /summary=\{stateLoaded \? \[`底分 \$\{state\.baseScore\}`\]/.test(page), "W2 底分從 GET state 來，等待室、牌桌、結算都用它");
 ok(/<PortraitHint label="返回首頁"/.test(page), "W3 手機直拿提示轉橫（共用 PortraitHint，同撿紅點）");
 const felt = src("components/big2/Big2FeltMenu.tsx");
 ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.test(felt) && !/localStorage/.test(felt), "W4 桌布用十三支、撿紅點同一個設定（feltTheme），沒有另外存");

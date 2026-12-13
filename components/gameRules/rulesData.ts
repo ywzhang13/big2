@@ -7,6 +7,7 @@ import { CAT, CAT_NAME, CAT_RANK, GHOST_CAT } from "@/lib/thirteen/hand";
 import { buildDeck, GHOST_COUNT, GHOST_HAND_SIZE } from "@/lib/thirteen/cards";
 import { SCORING } from "@/lib/thirteen/score";
 import { RANK_VALUE, SUIT_VALUE } from "@/lib/constants";
+import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN } from "@/lib/scoring";
 import { makeCard, points, type Suit } from "@/lib/pickred/cards";
 import { HANDS_PER_ROUND, MAX_BASE_SCORE } from "@/lib/pickred/match";
 import { DOUBLE_AT, DOUBLE_ZERO_WIN, FIXED_LOSE, FIXED_WIN, PAR, RED_FIVE_LOSE, RED_FIVE_WIN, TONGSHA_AT, TOTAL_POINTS } from "@/lib/pickred/score";
@@ -19,11 +20,8 @@ export const RULES_GAMES: { id: RulesGame; name: string }[] = [
   { id: "thirteen", name: "十三支" },
   { id: "pickred", name: "撿紅點" },
 ];
-/**
- * 先不顯示的遊戲（老闆 2026-12-08：大老二先不要做，之後再修）。大老二的說明資料、Big2Rules 都留著，
- * 修好 J-Q-K-A-2 的 BUG（lib/combo.ts 註解）後，從這裡拿掉 "big2" 就接回：選單那一列、大廳分頁會一起出現
- */
-export const RULES_HIDDEN: ReadonlySet<RulesGame> = new Set<RulesGame>(["big2"]);
+/** 先不顯示的遊戲：選單那一列、大廳入口和分頁會一起藏起來（大老二 2026-12-13 接回，決策 127） */
+export const RULES_HIDDEN: ReadonlySet<RulesGame> = new Set<RulesGame>();
 /** 畫面上看得到的分頁 */
 export const RULES_SHOWN = RULES_GAMES.filter((g) => !RULES_HIDDEN.has(g.id));
 export const rulesShown = (game: string): game is RulesGame => RULES_SHOWN.some((g) => g.id === game);
@@ -164,10 +162,10 @@ export const BIG2_RANKS: string[] = Object.entries(RANK_VALUE).sort((a, b) => b[
 /** 花色大到小（照 SUIT_VALUE） */
 export const BIG2_SUITS: string[] = Object.entries(SUIT_VALUE).sort((a, b) => b[1] - a[1]).map(([s]) => SUIT_NAME[s]);
 /** 結算（lib/scoring.ts calculateScore）：tests/_game-rules.ts 拿這幾個數字算的結果和 calculateScore 核對 */
-export const BIG2_PENALTY = { perCard: 5, perTwo: 2, at7: 2, at10: 2 };
-/** 扣分：剩 cards 張、其中 twos 張是 2（正數＝扣幾分） */
-export const big2Penalty = (cards: number, twos: number) =>
-  cards * BIG2_PENALTY.perCard * BIG2_PENALTY.perTwo ** twos * (cards >= 7 ? BIG2_PENALTY.at7 : 1) * (cards >= 10 ? BIG2_PENALTY.at10 : 1);
+export const BIG2_PENALTY = { base: BIG2_BASE_SCORE_DEFAULT, min: BIG2_BASE_SCORE_MIN, max: BIG2_BASE_SCORE_MAX, perTwo: 2, at7: 2, at10: 2 };
+/** 扣分：剩 cards 張、其中 twos 張是 2、底分 base（正數＝扣幾分） */
+export const big2Penalty = (cards: number, twos: number, base: number = BIG2_PENALTY.base) =>
+  cards * base * BIG2_PENALTY.perTwo ** twos * (cards >= 7 ? BIG2_PENALTY.at7 : 1) * (cards >= 10 ? BIG2_PENALTY.at10 : 1);
 
 // ───────── 撿紅點（小宜〈撿紅點玩法說明文字稿〉2026-12-09；數字照 lib/pickred 的規則常數） ─────────
 

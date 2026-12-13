@@ -237,8 +237,8 @@
 
 /* 結算：外框是三款共用的 GameResultFrame（.gr-*）；這裡只有中間那塊：吃到的牌一組兩張（照十三支 .th-res-grp 的大小），沒分的組放後面、前面一條線隔開 */
 .pr-res-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.pr-res-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: rgba(255,255,255,.75); white-space: nowrap; }
-.pr-res-meta b { font: 800 13px "Chakra Petch", system-ui; color: #fff; }
+.pr-res-got { height: 14px; font-size: 11px; line-height: 14px; color: rgba(255,255,255,.75); white-space: nowrap; }
+.pr-res-got b { font: 800 13px/14px "Chakra Petch", system-ui; color: #fff; }
 .pr-res-cards { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
 .pr-res-grp { display: inline-flex; }
 .pr-res-grp img { width: 24px; height: 34px; max-width: none; border-radius: 2px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); display: block; }

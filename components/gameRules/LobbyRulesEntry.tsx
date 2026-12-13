@@ -1,6 +1,6 @@
 "use client";
-// 遊戲大廳（麻將、十三支）左上角的「玩法說明」入口（老闆 2026-12-08）：外觀和總大廳的書本入口同一個（.grp-entry），
-// 打開同一個面板、直接停在這一款。藏起來的遊戲（大老二，rulesData RULES_HIDDEN）不放。由 components/lobby/LobbyStage 在大廳首頁掛上
+// 各遊戲大廳左上角的「玩法說明」入口（老闆 2026-12-08）：外觀和總大廳的書本入口同一個（.grp-entry），
+// 打開同一個面板、直接停在這一款。藏起來的遊戲（rulesData RULES_HIDDEN）不放。由 components/lobby/LobbyStage 在大廳首頁掛上
 import { useState } from "react";
 import GameRulesPanel, { RulesIcon } from "./GameRulesPanel";
 import { rulesShown } from "./rulesData";

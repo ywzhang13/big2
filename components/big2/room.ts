@@ -1,5 +1,7 @@
 // 大老二建房的底分（決策 126）和一局的結算。純函式，畫面和測試共用。
 import type { LobbySection } from "@/components/gameLobby/GameLobby";
+import { compareCardsDisplay, getCardRank } from "@/lib/card";
+import type { Card } from "@/lib/constants";
 import type { GameState } from "@/lib/gameState";
 import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN, calculateScore } from "@/lib/scoring";
 
@@ -12,13 +14,32 @@ export const createBody = (hostId: string, values: Record<string, number>) => ({
 /** 建房失敗：有中文說明就顯示（底分不合規定、底分暫時不能選…），沒有才用舊的 error */
 export const createError = (data: { message?: string; error?: string }) => data.message || data.error || "建立房間失敗";
 
-/** 這一局四家的分數：輸家照剩牌和底分扣，贏家拿三家扣分的總和；score＝加上之前的累計 */
+/** 這一局四家的分數：輸家照剩牌和底分扣，贏家拿三家扣分的總和；score＝加上之前的累計。hand 沒有＝這家的剩牌還沒拿到 */
 export function roundResults(s: Pick<GameState, "players" | "finishedHands" | "scores">, baseScore: number) {
-  const hands = s.finishedHands ?? {};
-  const lost = s.players.map((p) => calculateScore(hands[p.id] ?? [], baseScore));
+  const hands = s.players.map((p) => s.finishedHands?.[p.id]);
+  const lost = hands.map((h) => calculateScore(h ?? [], baseScore));
   const total = lost.reduce((a, b) => a + b, 0);
   return s.players.map((p, i) => {
-    const roundScore = p.finishOrder === 1 ? Math.abs(total) : lost[i];
-    return { seat: p.seat, name: p.name, hand: hands[p.id] ?? [], finishOrder: p.finishOrder ?? null, roundScore, score: (s.scores[p.id] || 0) + roundScore };
+    const win = hands[i] ? hands[i].length === 0 : p.finishOrder === 1; // 正在發下一局時伺服器先清名次（lib/big2/dealStore.ts），所以先看剩牌
+    const roundScore = win ? -total : lost[i];
+    return { id: p.id, seat: p.seat, name: p.name, hand: hands[i] && [...hands[i]].sort(compareCardsDisplay), win, roundScore, score: (s.scores[p.id] || 0) + roundScore };
   });
+}
+
+// 倍數同 lib/scoring.ts calculateScore（測試逐張數核對最後一行＝calculateScore）
+const twosOf = (hand: readonly Card[]) => hand.filter((c) => getCardRank(c) === "2").length;
+const countMark = (n: number): [string, number] | null => (n >= 10 ? ["10 張以上 ×4", 4] : n >= 7 ? ["7 張以上 ×2", 2] : null);
+/** 「剩 N 張」後面的倍數膠囊 */
+export function multiplierMarks(hand: readonly Card[]): string[] {
+  const twos = twosOf(hand), big = countMark(hand.length);
+  return [...(twos ? [`老二 ×${2 ** twos}`] : []), ...(big ? [big[0]] : [])];
+}
+/** 自己的扣分明細：一行一行乘下去，右邊是乘到這一步的小計 */
+export function lossSteps(hand: readonly Card[], baseScore: number): { label: string; value: number }[] {
+  const twos = twosOf(hand), big = countMark(hand.length);
+  let v = -hand.length * baseScore;
+  const out = [{ label: `剩 ${hand.length} 張 × ${baseScore}`, value: v }];
+  if (twos) out.push({ label: `老二 ${twos} 張 ×${2 ** twos}`, value: (v *= 2 ** twos) });
+  if (big) out.push({ label: big[0], value: (v *= big[1]) });
+  return out;
 }

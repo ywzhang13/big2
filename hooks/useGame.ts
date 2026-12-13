@@ -185,7 +185,11 @@ export function useGame(roomCode: string, playerName: string) {
         myHand: hand,
         mySeat: data.mySeat,
         winner: data.winner,
-        // 這局打完：GET state 不帶四家剩牌，留著 game_over 帶來的（不然保險輪詢 25 秒後結算分數全變 0）
+        // 這局打完：四家剩牌以伺服器為準（重新整理也拿得到）；沒帶時留著 game_over 帶來的，分數才不會變 0。
+        // 贏家最後一手＝桌上最後那一手（打完後伺服器不再改 last_play）
+        winnerLastPlay: mappedStatus === "finished" && data.lastPlay
+          ? { cards: data.lastPlay.cards, comboType: data.lastPlay.combo.type, playerName: data.lastPlay.playerName }
+          : mappedStatus === "finished" ? prev.winnerLastPlay : undefined,
         finishedHands: data.finishedHands ?? (mappedStatus === "finished" ? prev.finishedHands : undefined),
         readyCheck: isReadyCheck,
         readyPlayers: new Set(data.readyPlayers || []),
@@ -347,6 +351,7 @@ export function useGame(roomCode: string, playerName: string) {
         readyPlayers: new Set(),
         finishedHands: undefined,
         winner: undefined,
+        winnerLastPlay: undefined,
         roundScores: undefined,
         myHand: [], // 上一場的牌先清掉，新的手牌下面讀狀態拿
       }));
@@ -593,17 +598,21 @@ export function useGame(roomCode: string, playerName: string) {
     // This is kept for interface compatibility.
   }, []);
 
-  // Continue game (new round)
-  const continueGame = useCallback(async () => {
+  // 下一局（四家都按才開）：回傳沒送成功的原因，成功＝null。送完讀一次狀態，誰按過以伺服器為準（沒有即時連線也馬上看得到）
+  const continueGame = useCallback(async (): Promise<string | null> => {
     try {
       await api("POST", "/api/game/continue", {
         roomId: roomIdRef.current,
         playerId: myId,
         seatKey: loadSeatKey(roomIdRef.current), // 座位本人才能按繼續（2026-11-27）
       });
+      return null;
     } catch (err) {
+      const status = (err as { status?: number }).status;
+      if (status === 400 || status === 404 || status === 409) return null; // 已經開下一局、房間沒了：重讀狀態就好，不顯示錯誤
       console.error("[big2] continue failed:", err);
-    }
+      return status === 403 ? "請重新整理後再操作" : "送出失敗，請再按一次";
+    } finally { if (roomIdRef.current) await fetchStateRef.current?.(roomIdRef.current); }
   }, [myId]);
 
   // Play cards
