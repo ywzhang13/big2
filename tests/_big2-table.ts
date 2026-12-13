@@ -31,8 +31,8 @@ const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "ut
 
 // ---------- C ----------
 const base = BIG2_SECTIONS[0];
-ok(BIG2_SECTIONS.length === 1 && base.kind === "custom" && base.options.join() === "1,5,10" && base.value === 5 && base.min === 1 && base.max === 100 && base.title.includes("剩一張牌扣幾分"),
-  "C1 建房只有底分：1／5／10＋自訂 1～100、預設 5、說明「剩一張牌扣幾分」");
+ok(BIG2_SECTIONS.length === 1 && base.kind === "custom" && base.options.join() === "1,5,10" && base.value === 5 && base.min === 1 && base.max === 100 && base.title === "底分",
+  "C1 建房只有底分：1／5／10＋自訂 1～100、預設 5、標題只有「底分」（畫面不放引導文字，決策 134）");
 const sent = (st: { value: number; custom: boolean; text: string }) => { const v = sectionValue(base, st); return v === null ? null : JSON.parse(JSON.stringify(createBody("host1", { base: v }))) as { hostId: string; baseScore: unknown }; };
 const picks = [{ value: 5, custom: false, text: "5" }, { value: 1, custom: false, text: "5" }, { value: 10, custom: false, text: "5" }, { value: 5, custom: true, text: "37" }, { value: 5, custom: true, text: "100" }].map(sent);
 eq(picks, [5, 1, 10, 37, 100].map((baseScore) => ({ hostId: "host1", baseScore })), "C2 送出的底分照選的（含自訂打字）");
@@ -131,12 +131,12 @@ const css = src("components/big2/big2.css");
   ok(Math.abs(Number(hand?.[2]) - 64 * 1.4) < 0.01 && Number(bk?.[2]) === 44.8 && BACK.w === 32 && BACK.h === 44.8, "P2 高都是寬的 1.4 倍，牌背的 CSS 和 layout.ts 同一個大小");
   ok(/(<div style="left:[^>]*><img[^>]*><\/div>)<div class="b2-said"><span class="b2-combo">葫蘆<\/span><span class="b2-who">阿明 出的<\/span><\/div><\/div>$/.test(area(play(["9C", "9D", "9H", "4S", "4C"]))) && /\.b2-said \{[^}]*top: 72px;[^}]*display: flex/.test(css), "P3 牌型和「誰出的」在牌下面同一列");
   ok(/\.b2-free \{[^}]*top: 20px; line-height: 28px;/.test(css) && /\.b2-turn \{[^}]*top: 227px;/.test(css) && /\.b2-pick \{ right: 188px; top: 234px;/.test(css), "P4 自由出牌在出牌區正中、輪到誰 y 227、選牌提示讓出右家牌背");
-  ok(/data-big2-noleave="true">開局中不能離開<br\/>打完這場才能離開</.test(mine) && /\.b2-noleave \{ left: 53px; top: 48px;/.test(css), "P5 「開局中不能離開」在選單下面兩行");
 }
 ok(mine.includes("阿明 出的") && mine.includes(">對子<") && free.includes("自由出牌"), "T5 中間：誰出的、牌型名稱；沒有上一手＝自由出牌");
 const dis = (h: string, a: string) => new RegExp(`<button[^>]*disabled=""[^>]*${a}=`).test(h);
 ok(!dis(mine, "data-b2-pass") && dis(wait, "data-b2-pass") && dis(free, "data-b2-pass") && dis(mine, "data-b2-play"), "T6 Pass 只有輪到自己、桌上有牌時能按；沒選牌不能出牌");
-ok(mine.includes('data-gpm="big2"') && mine.includes("data-big2-noleave"), "T7 左上角 ≡ 選單、「開局中不能離開」的說明都在");
+ok(mine.includes('data-gpm="big2"') && !/開局中不能離開|打完這場才能離開|noleave/.test(mine + wait + free + css), "T7 左上角 ≡ 選單在、牌桌沒有「開局中不能離開」的引導文字（決策 134）");
+ok(!/剩一張牌扣幾分/.test(JSON.stringify(BIG2_SECTIONS)) && !/\.gl\[data-big2-lobby/.test(css), "T8 建房畫面沒有「剩一張牌扣幾分」，底分標題用共用開房元件原本的樣式");
 
 // ---------- W ----------
 const page = src("app/big2/page.tsx"), hook = src("hooks/useGame.ts");

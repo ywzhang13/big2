@@ -94,8 +94,6 @@ export default function Big2Table({ state, baseScore, myName, onPlay, onPass, ch
         <div className={`b2-turn${isMyTurn ? " on" : ""}`} data-b2-turn>
           {isMyTurn ? "輪到你出牌" : `等待 ${players.find((p) => p.seat === state.currentTurn)?.name || "..."}`}
         </div>
-        {/* 開局後沒有離開按鈕（老闆 2026-10-24：先說明，之後再考慮做投票離開） */}
-        <div className="b2-noleave" data-big2-noleave>開局中不能離開<br />打完這場才能離開</div>
 
         {playError ? <span className="b2-pick bad" role="alert">{playError}</span>
           : combo && <span className={`b2-pick${canBeat ? "" : " bad"}`} data-b2-pick>{COMBO_NAMES[combo.type]}{canBeat ? "" : lastPlay ? "（打不過）" : "（要先出梅花 3）"}</span>}

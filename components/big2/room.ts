@@ -5,9 +5,8 @@ import type { Card } from "@/lib/constants";
 import type { GameState } from "@/lib/gameState";
 import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN, calculateScore } from "@/lib/scoring";
 
-/** 標題第二行是小字說明（樣式在 big2.css 的 data-big2-lobby="create"） */
 export const BIG2_SECTIONS: LobbySection[] = [
-  { kind: "custom", key: "base", title: "底分\n剩一張牌扣幾分", cols: 4, options: [1, 5, 10], value: BIG2_BASE_SCORE_DEFAULT, min: BIG2_BASE_SCORE_MIN, max: BIG2_BASE_SCORE_MAX },
+  { kind: "custom", key: "base", title: "底分", cols: 4, options: [1, 5, 10], value: BIG2_BASE_SCORE_DEFAULT, min: BIG2_BASE_SCORE_MIN, max: BIG2_BASE_SCORE_MAX },
 ];
 /** POST /api/game/create 的內容：底分要送數字 */
 export const createBody = (hostId: string, values: Record<string, number>) => ({ hostId, baseScore: values.base });
