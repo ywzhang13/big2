@@ -10,14 +10,19 @@ export async function loadRoomForDeal(roomId: string): Promise<{ row_version: nu
   return data ? { row_version: Number(data.row_version), status: String(data.status) } : null;
 }
 
+/**
+ * 發牌前讀座位，同時清掉上一局的贏家記號（is_finished、finish_order），一定要在 saveHand 之前做：
+ * 開下一局是先寫四家新手牌、最後才把房間從 finished 改成 playing，中間讀狀態的人還會看到 finished。
+ * /api/game/state 看到贏家記號才回四家剩牌，所以新手牌寫進去之前記號要先不見，下一局的牌才不會外流。
+ */
 export async function loadSeatedPlayers(roomId: string): Promise<{ id: string; player_id: string; name: string; seat: number }[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("big2_players")
-    .select("id, player_id, name, seat")
+    .update({ is_finished: false, finish_order: null })
     .eq("room_id", roomId)
-    .order("seat", { ascending: true });
+    .select("id, player_id, name, seat");
   if (error) throw new Error("無法取得玩家資料");
-  return data ?? [];
+  return (data ?? []).sort((a, b) => a.seat - b.seat);
 }
 
 export async function saveHand(playerRowId: string, hand: Card[]): Promise<void> {

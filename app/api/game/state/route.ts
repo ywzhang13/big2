@@ -55,6 +55,12 @@ export async function GET(request: NextRequest) {
       finishOrder: p.finish_order,
     }));
 
+    // 這局結束：回四家剩牌（同 game_over 廣播的 hands），重新整理後結算畫面還看得到。
+    // 一定要有贏家記號：正在發下一局時房間還是 finished，但手牌已經是新的，不能回（lib/big2/dealStore.ts loadSeatedPlayers）
+    const finishedHands = room.status === "finished" && allPlayers.some((p) => p.is_finished)
+      ? Object.fromEntries(allPlayers.map((p) => [p.player_id, p.hand as Card[]]))
+      : undefined;
+
     return Response.json({
       roomId: room.id,
       roomCode: room.code,
@@ -73,6 +79,7 @@ export async function GET(request: NextRequest) {
       players,
       myHand: seatOk ? (me.hand as Card[]) : [],
       mySeat: me.seat,
+      finishedHands, // 只有這局結束時才有
     });
   } catch {
     return Response.json({ error: "伺服器錯誤" }, { status: 500 });
