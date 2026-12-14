@@ -205,7 +205,7 @@ function MahjongWatchPageInner() {
   const [revokedBy, setRevokedBy] = useState<number | null>(null);
   const [slow, setSlow] = useState(false);
   // 胡牌演出：和打牌頁同一份排程（hooks/useWinShow.tsx）——大牌段 → 浮層或隕石 → 結算，播法、順序、跳過都一樣
-  const ws = useWinShow({ winner: view?.winner, status: view?.status ?? "", roundInfo: view?.roundInfo, roomId: room?.roomId ?? "", roomOk: !!view });
+  const ws = useWinShow({ winner: view?.winner, status: view?.status ?? "", roundInfo: view?.roundInfo, roomId: room?.roomId ?? "", roomOk: !!view, lastHand: !!view?.gameOver });
   // 大牌、隕石、浮層的聲音：手機要在使用者點擊時建立／叫醒音訊（同打牌頁 hooks/useTableSounds.ts；iPhone 只認 touchend、click、按鍵）
   useEffect(() => {
     const unlock = () => { unlockAudio(); void preloadFx().then(unlockAudio); };

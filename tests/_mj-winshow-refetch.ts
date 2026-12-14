@@ -8,6 +8,7 @@
 //      更正後重新整理也不重播；胡的牌、winFx 晚到也一樣
 //   W6 新的一局照常播一次：連莊同一人胡同一張、流局後、漏收開局（上一手 winner 留著）、整局都漏收（一般胡、大牌都驗）
 //   W4 播放中點擊擋得住（演出不能跳過），聊天照用
+//   W7 整場最後一局（老闆 2026-12-15）：每一種演出都播完才出結算，結算出來後再擋 0.6 秒；流局馬上出；重新整理、觀戰切視角、關房都不卡；不是最後一局照舊
 import { readFileSync } from "node:fs";
 import { act, createElement as h, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -118,7 +119,7 @@ async function table() {
     useEffect(() => () => zimoVoiceGate.drop(), [hand]);
     useEffect(() => { if (zimo && !zimoVoiceGate.hold(hand, () => voice.push(now))) voice.push(now); }, [zimo]); // eslint-disable-line react-hooks/exhaustive-deps
     return h(mod.WinShowLayer, { ws, winner: p.winner, mySeat: 0, mobile: true }); };
-  const draw = (p: Partial<Props>) => act(async () => { root.render(h(C, { winner: undefined, status: "playing", roundInfo: ri(1), roomId: "r", roomOk: true, ...p })); await flush(); });
+  const draw = (p: Partial<Props>) => act(async () => { root.render(h(C, { winner: undefined, status: "playing", roundInfo: ri(1), roomId: "r", roomOk: true, lastHand: false, ...p })); await flush(); });
   return { draw, voice, cele: () => box.has("data-win-cele"), get ws() { return ws; }, get renders() { return n; }, done: async () => { await act(async () => root.unmount()); await step(20_000); } };
 }
 /** 播一手，照 refetch（毫秒）重抓；量點擊放開、結算出來、浮層出現次數和長度 */
@@ -242,6 +243,42 @@ for (const [name, fans] of [["一般胡", ["門清"]], ["大三元", ["大三元
   await fin(ri(3), 77); await expect(5, "整局都漏收，同一人胡另一張");
   await t.done();
 }
+
+// ---------- W7 ----------
+const LAST = { at: () => ({ lastHand: true }) };
+for (const [name, hand, len] of [["胡", { fans: ["門清"] }, CELE_MS.ron], ["自摸", { fans: ["自摸"] }, CELE_MS.zimo], ["一炮多響（一般胡）", { fans: ["門清"], multi: true }, CELE_MS.ron]] as [string, Hand, number][])
+  for (const how of [[], "often"] as const) {
+    const a = await play(hand, how === "often" ? how : []), b = await play(hand, how === "often" ? how : [], LAST);
+    ok(a.result === 0 && near(b.result, len) && b.result >= len && b.free - b.result >= WIN_SHOW_TAP_TAIL_MS - 50 && b.free === a.free && b.shows === 1 && b.celeMs === a.celeMs && b.leaked === 0 && b.chat,
+      `W7 最後一局一般${name}${how === "often" ? "・一直重抓" : ""}：結算 ${(b.result / 1000).toFixed(2)} 秒才出來（浮層 ${len / 1000} 秒），再過 ${(b.free - b.result) / 1000} 秒才點得到；平常那一局結算 ${a.result} 秒就在`);
+  }
+for (const [name, hand] of CASES.filter(([n]) => n !== "一炮多響（一般胡）")) {
+  const a = await play(hand, "often"), b = await play(hand, "often", LAST);
+  ok(near(a.result, b.result) && near(a.free, b.free) && b.free - b.result >= WIN_SHOW_TAP_TAIL_MS - 50 && b.leaked === 0 && b.chat && b.fx === a.fx, `W7 最後一局 ${name}：結算 ${(b.result / 1000).toFixed(2)} 秒出來，和平常一樣，播放中漏 ${b.leaked} 下`);
+}
+{
+  const t = await table(), p = { status: "finished", lastHand: true, winner: { ...win({ fans: [] }), seat: -1 } };
+  await t.draw(p); ok(!t.ws.winShowHoldResult && tap(), "W7 最後一局流局：結算馬上出來、按得動"); await t.done();
+}
+for (const [name, fans] of [["一般自摸", ["自摸"]], ["大三元自摸", ["大三元", "自摸"]]] as const) {
+  const roomId = `last-reload-${name}`, p = () => ({ status: "finished", roomId, lastHand: true, winner: win({ fans: [...fans] }) });
+  const t = await table(); await t.draw(p()); await step(1000); await t.done();
+  const u = await table(); await u.draw(p()); await step(CELE_MS.zimo + 50);
+  const shown = !u.ws.winShowHoldResult; await step(WIN_SHOW_TAP_TAIL_MS);
+  ok(shown && tap(), `W7 最後一局 ${name}：播到一半重新整理，結算照樣出來、按得動`);
+  // 觀戰切視角：view 先變成 null，再給同一手
+  await u.draw({ status: "", winner: undefined, roomId, roomOk: false }); await step(300); await u.draw(p());
+  const early = u.cele() && !u.ws.winShowHoldResult; await step(CELE_MS.zimo + 50);
+  ok(!early && !u.ws.winShowHoldResult, `W7 最後一局 ${name}：觀戰切換視角，重播時結算不會先露出來，播完出結算`);
+  await u.done();
+}
+{
+  const t = await table(), p = (o: Partial<Props>) => t.draw({ status: "finished", roomId: "last-close", winner: win({ fans: ["自摸"] }), lastHand: true, ...o });
+  await p({}); await step(1000); const held = t.ws.winShowHoldResult; await p({ roomOk: true }); await step(CELE_MS.zimo);
+  ok(held && !t.ws.winShowHoldResult, "W7 最後一局一般自摸：播到一半伺服器關房，結算照樣出來"); await t.done();
+}
+ok(/lastHand: !!state\.gameOver \}/.test(readFileSync(new URL("../app/mahjong/page.tsx", import.meta.url), "utf8")) && /lastHand: !!view\?\.gameOver \}/.test(readFileSync(new URL("../app/mahjong/watch/page.tsx", import.meta.url), "utf8")),
+  "W7 打牌頁、觀戰頁都把「整場打完」接進演出排程");
 
 console.log(results.join("\n"));
 process.exit(results.some((r) => r.startsWith("❌")) ? 1 : 0);
