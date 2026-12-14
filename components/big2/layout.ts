@@ -18,13 +18,28 @@ export function fitStage(w: number, h: number, sa: Insets): { s: number; x: numb
   return { s, x: (w - STAGE_W * s) / 2, y: (h - STAGE_H * s) / 2 };
 }
 
-/** 手牌：64×90，13 張每張露出 46（64～680）；張數變少時露出多一點（最多 56），盡量在牌桌正中間，不碰右邊的按鈕 */
+/** 沒有瀏海那一側，兩邊的東西要再往外移多少（基準 px，決策 150）：el＝左邊那組往左、er＝右邊那組往右；沒有瀏海、電腦、角度讀不到時都是 0 */
+export interface Fill { el: number; er: number }
+export const NO_FILL: Fill = { el: 0, er: 0 };
+/** 牌桌最外緣的基準 x：左（選單、名牌左緣）、右（右家名牌、按鈕右緣） */
+export const EDGE = { l: 53, r: 797 };
+/** 沒有瀏海那一側最外緣離螢幕邊留多少（螢幕 px；同 app/globals.css html[data-mj-notch]） */
+const GAP = 10;
+/** 倍數照舊（fitStage 取較寬的那側），只把沒有瀏海那側的東西推到離螢幕邊 GAP */
+export function fillOf(w: number, st: { s: number; x: number }, sa: Insets, edge = EDGE): Fill {
+  if (sa.l === sa.r) return NO_FILL;
+  return sa.r < sa.l
+    ? { el: 0, er: Math.max(0, (w - Math.max(GAP, sa.r) - st.x) / st.s - edge.r) }
+    : { el: Math.max(0, edge.l - (Math.max(GAP, sa.l) - st.x) / st.s), er: 0 };
+}
+
+/** 手牌：64×90，13 張每張露出 46（64～680，沒有瀏海那側再往外）；張數變少時露出多一點（最多 56），盡量在牌桌正中間，不碰右邊的按鈕 */
 export const HAND = { w: 64, h: 90, y: 276, left: 64, right: 680, maxStep: 56, lift: 14 };
-export function handXs(n: number): number[] {
-  const span = HAND.right - HAND.left - HAND.w;
+export function handXs(n: number, fill: Fill = NO_FILL): number[] {
+  const left = HAND.left - fill.el, right = HAND.right + fill.er, span = right - left - HAND.w;
   const step = n > 1 ? Math.min(HAND.maxStep, span / (n - 1)) : 0;
   const total = step * (n - 1) + HAND.w;
-  const x0 = Math.min(STAGE_W / 2 - total / 2, HAND.right - total);
+  const x0 = Math.max(left, Math.min(STAGE_W / 2 - total / 2, right - total));
   return Array.from({ length: n }, (_, i) => x0 + i * step);
 }
 
@@ -39,6 +54,9 @@ export function playXs(n: number): number[] {
 
 /** 四家名牌（共用 GamePlate，88×44）的左上角；t 對家、l 左家、r 右家、b 自己 */
 export const PLATE = { t: { left: 223, top: 4 }, l: { left: 53, top: 106 }, r: { left: 709, top: 106 }, b: { left: 53, top: 212 } } as const;
+/** 左右兩邊的東西往外移多少：左家、自己往左，右家往右，對家不動 */
+const shiftX = (side: keyof typeof PLATE, { el, er }: Fill) => (side === "r" ? er : side === "t" ? 0 : -el);
+export const platePos = (side: keyof typeof PLATE, fill: Fill) => ({ left: PLATE[side].left + shiftX(side, fill), top: PLATE[side].top });
 
 /** 三家手牌的牌背（決策 132：照十三支朝各自的方向，連續排、不分組）：寬是手牌的一半、相鄰兩張中心距離 15 */
 export const BACK = { w: 32, h: 44.8, step: 15 };
@@ -49,17 +67,17 @@ export const BACK_ROT: Record<BackSide, number> = { t: SEAT_GEO.top.rot, l: SEAT
 const BACK_AT = { l: { x: 168, y: 128 }, r: { x: 682, y: 128 }, t: { left: 316, y: 26.4 } } as const;
 const backsLen = (n: number) => BACK.w + BACK.step * (n - 1);
 /** n 張牌背各自的中心，後面的疊在前面上面（左家最下面、右家最上面、對家最左邊那張整張看得到） */
-export function backCenters(side: BackSide, n: number): { x: number; y: number }[] {
+export function backCenters(side: BackSide, n: number, fill: Fill = NO_FILL): { x: number; y: number }[] {
   return Array.from({ length: n }, (_, i) => {
     if (side === "t") return { x: BACK_AT.t.left + backsLen(n) - BACK.w / 2 - BACK.step * i, y: BACK_AT.t.y };
     const at = BACK_AT[side], d = (i - (n - 1) / 2) * BACK.step;
-    return { x: at.x, y: side === "l" ? at.y + d : at.y - d };
+    return { x: at.x + shiftX(side, fill), y: side === "l" ? at.y + d : at.y - d };
   });
 }
 /** 張數小數字（不轉向）：左右家固定在牌背內側正中間；對家跟著牌背右端，間距 4 */
-export function countPos(side: BackSide, n: number): { top: number; left: number } | { top: number; right: number } {
-  if (side === "l") return { top: 119, left: 195 };
-  if (side === "r") return { top: 119, right: 189 };
+export function countPos(side: BackSide, n: number, fill: Fill = NO_FILL): { top: number; left: number } | { top: number; right: number } {
+  if (side === "l") return { top: 119, left: 195 - fill.el };
+  if (side === "r") return { top: 119, right: 189 - fill.er };
   return { top: 17, left: BACK_AT.t.left + backsLen(n) + 4 };
 }
 

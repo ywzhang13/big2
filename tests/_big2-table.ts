@@ -17,7 +17,7 @@ const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { BIG2_SECTIONS, createBody, createError, joinError, roundResults, waitingSummary } = await import("../components/big2/room");
 const { sectionValue } = await import("../components/gameLobby/GameLobby");
-const { BACK, big2CardSrc, fitStage, HAND, handXs, STAGE_W, STAGE_H } = await import("../components/big2/layout");
+const { BACK, big2CardSrc, EDGE, backCenters, countPos, fillOf, fitStage, HAND, handXs, NO_FILL, platePos, STAGE_W, STAGE_H } = await import("../components/big2/layout");
 const { sizedCardUrl } = await import("../components/thirteen/cardArt");
 const { ALL_CARDS } = await import("../lib/constants");
 const { isBig2BaseScore } = await import("../lib/scoring");
@@ -71,6 +71,23 @@ ok(sizes.every(([w, h]) => minShow * fitStage(w, h, { l: 0, r: 0 }).s >= 24), "L
 const fits = [...sizes.map(([w, h]) => [w, h, 0] as const), [844, 390, 47] as const, [852, 393, 59] as const, [932, 430, 59] as const];
 ok(fits.every(([w, h, sa]) => { const f = fitStage(w, h, { l: sa, r: sa }); return f.x >= -0.01 && f.y >= -0.01 && f.x + STAGE_W * f.s <= w + 0.01 && f.y + STAGE_H * f.s <= h + 0.01 && f.x + 47 * f.s >= sa - 0.01; }),
   "L3 舞台等比縮放、不超出畫面；iPhone（安全區 47、59）左右的東西不進安全區");
+
+// ---------- E：沒有瀏海那一側往外填滿（決策 150） ----------
+const near = (a: number, b: number) => Math.abs(a - b) < 0.06;
+// 小宜規格 2-1 的表：[寬, 高, 瀏海側安全區, 瀏海在左的 er, 瀏海在右的 el]
+const PHONES = [[844, 390, 47, 37, 43], [852, 393, 59, 50.1, 56.1], [956, 440, 62, 46.9, 52.9]] as const;
+ok(PHONES.every(([w, h, sa, er, el]) => {
+  const L = { l: sa, r: 10 }, R = { l: 10, r: sa }, st = fitStage(w, h, L), a = fillOf(w, st, L), b = fillOf(w, fitStage(w, h, R), R);
+  return st.s === fitStage(w, h, { l: sa, r: sa }).s && a.el === 0 && near(a.er, er) && b.er === 0 && near(b.el, el)
+    && near(w - (st.x + (EDGE.r + a.er) * st.s), 10) && near(st.x + (EDGE.l - b.el) * st.s, 10);
+}), "E1 三種尺寸、瀏海左右：位移照規格的表，倍數不變，最外緣離螢幕邊剛好 10");
+ok([[667, 375, 0], [1280, 720, 0], [852, 393, 59]].every(([w, h, sa]) => { const f = fillOf(w, fitStage(w, h, { l: sa, r: sa }), { l: sa, r: sa }); return f.el === 0 && f.er === 0; }), "E2 沒有瀏海、電腦、角度讀不到（兩邊一樣寬）：不移");
+const right = { el: 0, er: 50 }, left = { el: 50, er: 0 };
+ok(Array.from({ length: 13 }, (_, i) => i + 1).every((n) => [NO_FILL, right, left].every((f) => { const x = handXs(n, f); return x[0] >= HAND.left - f.el - 0.01 && x[n - 1] + HAND.w <= HAND.right + f.er + 0.01; })) && near(handXs(13, right)[1] - handXs(13, right)[0], 46 + 50 / 12) && handXs(5, right)[0] === handXs(5)[0],
+  "E3 手牌 13 張時多出來的寬度平均分給每張；張數少時照舊置中");
+eq((["t", "l", "r", "b"] as const).map((k) => [platePos(k, right).left - platePos(k, NO_FILL).left, platePos(k, left).left - platePos(k, NO_FILL).left]), [[0, 0], [0, -50], [50, 0], [0, -50]], "E4 名牌：右家往右，左家、自己往左，對家不動");
+eq((["t", "l", "r"] as const).map((k) => [backCenters(k, 3, right)[0].x - backCenters(k, 3)[0].x, backCenters(k, 3, left)[0].x - backCenters(k, 3)[0].x]), [[0, 0], [0, -50], [50, 0]], "E4 牌背跟著名牌，對家不動");
+eq([countPos("r", 3, right), countPos("l", 3, left), countPos("t", 3, right)], [{ top: 119, right: 139 }, { top: 119, left: 145 }, countPos("t", 3)], "E4 張數跟著牌背");
 
 // ---------- T ----------
 type S = Parameters<typeof Big2Table>[0]["state"];
@@ -133,7 +150,7 @@ const css = src("components/big2/big2.css");
   eq([Number(hand?.[1]), 48, Number(bk?.[1])], [64, 48, 32], "P2 手牌、出的牌、牌背寬 64：48：32（4：3：2）");
   ok(Math.abs(Number(hand?.[2]) - 64 * 1.4) < 0.01 && Number(bk?.[2]) === 44.8 && BACK.w === 32 && BACK.h === 44.8, "P2 高都是寬的 1.4 倍，牌背的 CSS 和 layout.ts 同一個大小");
   ok(/(<div style="left:[^>]*><img[^>]*><\/div>)<div class="b2-said"><span class="b2-combo">葫蘆<\/span><span class="b2-who">阿明 出的<\/span><\/div><\/div>$/.test(area(play(["9C", "9D", "9H", "4S", "4C"]))) && /\.b2-said \{[^}]*top: 72px;[^}]*display: flex/.test(css), "P3 牌型和「誰出的」在牌下面同一列");
-  ok(/\.b2-free \{[^}]*top: 20px; line-height: 28px;/.test(css) && /\.b2-turn \{[^}]*top: 227px;/.test(css) && /\.b2-pick \{ right: 188px; top: 234px;/.test(css), "P4 自由出牌在出牌區正中、輪到誰 y 227、選牌提示讓出右家牌背");
+  ok(/\.b2-free \{[^}]*top: 20px; line-height: 28px;/.test(css) && /\.b2-turn \{[^}]*top: 227px;/.test(css) && /\.b2-pick \{ right: calc\(188px - var\(--er, 0px\)\); top: 234px;/.test(css), "P4 自由出牌在出牌區正中、輪到誰 y 227、選牌提示讓出右家牌背");
 }
 ok(mine.includes("阿明 出的") && mine.includes(">對子<") && free.includes("自由出牌"), "T5 中間：誰出的、牌型名稱；沒有上一手＝自由出牌");
 const dis = (h: string, a: string) => new RegExp(`<button[^>]*disabled=""[^>]*${a}=`).test(h);
@@ -147,7 +164,7 @@ ok(!/剩一張牌扣幾分/.test(JSON.stringify(BIG2_SECTIONS)) && !/\.gl\[data-
     mySeat: 0, myId: "p0", myHand: ["3C"], currentTurn: 0, lastPlay: null, scores: {} } as const;
   const table = (hands?: { handNo: number; totalHands: number } | null) => renderToStaticMarkup(createElement(Big2Table, { state: st as unknown as Parameters<typeof Big2Table>[0]["state"], baseScore: 5, hands, myName: "玩家0", onPlay: () => ({ success: true }), onPass: () => {} }));
   const t = table({ handNo: 2, totalHands: 4 });
-  ok(/<div class="gl-hands b2-hands" aria-label="第 2 局，共 4 局">2\/4<\/div>/.test(t) && /\.b2-hands \{ left: 97px; top: 15px; \}/.test(css), "R1 左上角用共用的局數標籤「2/4」，在選單按鈕右邊");
+  ok(/<div class="gl-hands b2-hands" aria-label="第 2 局，共 4 局">2\/4<\/div>/.test(t) && /\.b2-hands \{ left: calc\(97px - var\(--el, 0px\)\); top: 15px; \}/.test(css), "R1 左上角用共用的局數標籤「2/4」，在選單按鈕右邊");
   ok(!/gl-hands/.test(table(null)), "R1 舊房沒有局數：不顯示標籤");
   eq([...t.matchAll(/data-gp-seat="(\d)"[^]*?<span class="gp-tx">/g)].map((m) => [m[1], /class="gp-pic" src="([^"]+)"/.exec(m[0])?.[1] ?? null]).sort(),
     [["0", "https://x.test/0.png"], ["1", "https://x.test/1.png"], ["2", "https://x.test/2.png"], ["3", null]], "R2 四個名牌各自的大頭照；沒有的照舊顯示名字第一個字");

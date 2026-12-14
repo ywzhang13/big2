@@ -1,7 +1,7 @@
 "use client";
 // 大老二牌桌（小宜乙版橫拿，決策 127、131～133）：四家共用名牌、三家牌背（朝各自的方向）和張數、中間出牌區、底分、自己一排手牌、右邊出牌／Pass。
 // 只管畫面和選牌；資料和送出由外面給（正式房間 app/big2/page.tsx、預覽頁 Big2TablePreview 共用）
-import { Fragment, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { Card } from "@/lib/constants";
 import type { GameState } from "@/lib/gameState";
 import { detectCombo } from "@/lib/combo";
@@ -15,30 +15,9 @@ import GameToast from "@/components/gameLobby/GameToast";
 import HandsTag from "@/components/gameLobby/HandsTag";
 import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import Big2FeltMenu from "./Big2FeltMenu";
-import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fitStage, PLATE } from "./layout";
+import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, platePos } from "./layout";
+import { useFitStage } from "./useFitStage";
 import "./big2.css";
-
-/** 舞台跟著視窗等比縮放；安全區讀 globals.css 的 --sa-l／--sa-r */
-function useFitStage() {
-  const [st, set] = useState({ s: 1, x: 0, y: 0 });
-  useLayoutEffect(() => {
-    const probe = document.createElement("div");
-    probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:0 var(--sa-r) 0 var(--sa-l)";
-    document.body.appendChild(probe);
-    const calc = () => {
-      const cs = getComputedStyle(probe);
-      set(fitStage(window.innerWidth, window.innerHeight, { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 }));
-    };
-    calc();
-    let t: ReturnType<typeof setTimeout> | undefined;
-    const later = () => { clearTimeout(t); t = setTimeout(calc, 120); }; // iPhone 轉向當下量到的還是舊尺寸
-    window.addEventListener("resize", calc);
-    window.addEventListener("orientationchange", later);
-    window.visualViewport?.addEventListener("resize", calc);
-    return () => { clearTimeout(t); window.removeEventListener("resize", calc); window.removeEventListener("orientationchange", later); window.visualViewport?.removeEventListener("resize", calc); probe.remove(); };
-  }, []);
-  return st;
-}
 
 export type Big2TableState = Pick<GameState, "players" | "mySeat" | "myId" | "myHand" | "currentTurn" | "lastPlay" | "scores">;
 
@@ -54,7 +33,7 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
   onPass: () => void;
   children?: ReactNode;
 }) {
-  const stage = useFitStage();
+  const stage = useFitStage(), { fill } = stage;
   useEffect(() => { applyFelt(loadFelt(), false); }, []);
   const [picked, setPicked] = useState<Card[]>([]);
   const [playError, setPlayError] = useState("");
@@ -90,21 +69,21 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
   const at = (offset: number) => players.find((p) => p.seat === (state.mySeat + offset) % 4);
   return (
     <div className="b2-root" data-b2-table>
-      <div className="b2-stage" style={{ transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
+      <div className="b2-stage" style={{ transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})`, "--el": `${fill.el}px`, "--er": `${fill.er}px` } as CSSProperties}>
         {([["t", 2], ["l", 3], ["r", 1]] as const).map(([side, offset]) => {
           const p = at(offset);
           return p && (
             <Fragment key={side}>
-              <GamePlate seat={side} name={p.name} avatarUrl={p.avatarUrl} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={PLATE[side]} />
+              <GamePlate seat={side} name={p.name} avatarUrl={p.avatarUrl} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={platePos(side, fill)} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {backCenters(side, p.cardCount).map(({ x, y }, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left: x - BACK.w / 2, top: y - BACK.h / 2, transform: `rotate(${BACK_ROT[side]}deg)` }} data-b2-back={side} />)}
+              {backCenters(side, p.cardCount, fill).map(({ x, y }, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left: x - BACK.w / 2, top: y - BACK.h / 2, transform: `rotate(${BACK_ROT[side]}deg)` }} data-b2-back={side} />)}
               {p.cardCount > 0 && (
-                <span className={`b2-cnt${p.cardCount <= 3 ? " is-low" : ""}`} style={countPos(side, p.cardCount)} role="img" aria-label={`${p.name} 剩 ${p.cardCount} 張`} data-b2-count={side}>{p.cardCount}</span>
+                <span className={`b2-cnt${p.cardCount <= 3 ? " is-low" : ""}`} style={countPos(side, p.cardCount, fill)} role="img" aria-label={`${p.name} 剩 ${p.cardCount} 張`} data-b2-count={side}>{p.cardCount}</span>
               )}
             </Fragment>
           );
         })}
-        <GamePlate seat="b" me name={myName} avatarUrl={at(0)?.avatarUrl} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={PLATE.b} />
+        <GamePlate seat="b" me name={myName} avatarUrl={at(0)?.avatarUrl} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={platePos("b", fill)} />
         {hands && <HandsTag {...hands} className="b2-hands" />}
         <span className="b2-chip" data-b2-base={baseScore}>底分 {baseScore}</span>
         <PlayArea lastPlay={lastPlay ? { cards: lastPlay.cards, comboType: COMBO_NAMES[lastPlay.combo.type], playerName: lastPlay.playerName } : null} />
@@ -113,7 +92,7 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
         </div>
 
         {combo && <span className={`b2-pick${canBeat ? "" : " bad"}`} data-b2-pick>{COMBO_NAMES[combo.type]}{canBeat ? "" : lastPlay ? "（打不過）" : "（要先出梅花 3）"}</span>}
-        <Hand cards={myHand} selectedCards={selectedCards} onToggleCard={toggle} />
+        <Hand cards={myHand} selectedCards={selectedCards} onToggleCard={toggle} fill={fill} />
         <button type="button" className={`b2-btn is-play${illegal ? " is-off" : ""}`} disabled={!isMyTurn || selectedCards.length === 0} aria-disabled={!!illegal} onClick={play} data-b2-play>出牌</button>
         <button type="button" className="b2-btn is-pass" disabled={!isMyTurn || lastPlay === null} onClick={pass} data-b2-pass>Pass</button>
         <Big2FeltMenu items={menuItems} />

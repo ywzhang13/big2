@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { GameState } from "@/lib/gameState";
 import type { Big2Final } from "@/lib/big2/match";
 import GameResultFrame from "@/components/gameResult/GameResultFrame";
+import { useTableNotch } from "@/components/mahjong/useNotchSide";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { nextWait } from "@/components/pickred/nextWait";
 import { big2CardSrc, COMBO_NAMES } from "./layout";
@@ -31,6 +32,7 @@ export default function Big2Result({ state, baseScore, handNo = null, last = fal
   onNext: () => Promise<string | null>;
   onLobby: () => void;
 }) {
+  useTableNotch(); // 右下角「回大廳」照麻將靠到沒有瀏海那一側
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const press = async () => {
@@ -78,6 +80,7 @@ export default function Big2Result({ state, baseScore, handNo = null, last = fal
 
 /** 整場總結算（決策 135、142；小宜規格第 6 節）：和十三支、撿紅點同一個外框；名次（同分並列）、總分、統計都照伺服器的 final（lib/big2/match.ts） */
 export function Big2FinalResult({ final, mySeat, onLobby }: { final: Big2Final; mySeat: number; onLobby: () => void }) {
+  useTableNotch();
   useEffect(() => { applyFelt(loadFelt(), false); }, []); // 重新整理直接進來時還沒套過桌布
   const { totalHands, handsPlayed, baseScore, rows } = final;
   return (
