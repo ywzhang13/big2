@@ -102,6 +102,14 @@ function Finale({ kind, cast, desk, onSkip }: { kind: "tongsha" | "zero"; cast?:
     const t = setTimeout(() => setSkippable(true), rm ? 0 : FINALE_WORD_AT);
     return () => clearTimeout(t);
   }, [rm]);
+  // 集氣光是黑底圖、靠 screen 疊在桌布上；桌布鋪在舞台外面（滿版，決策 141），舞台有 transform 疊不到，
+  // 所以演出時在舞台最底下墊一張和螢幕那張完全重疊的桌布（舞台本來就在螢幕正中央）
+  const [mat] = useState(() => {
+    const st = typeof document !== "undefined" ? document.querySelector<HTMLElement>(".pr-stage") : null;
+    if (!st) return null;
+    const s = st.getBoundingClientRect().width / st.offsetWidth, w = window.innerWidth / s, h = window.innerHeight / s;
+    return { width: w, height: h, left: (st.offsetWidth - w) / 2, top: (st.offsetHeight - h) / 2 };
+  });
   const ts = kind === "tongsha";
   const k = desk ? 1.5 : 1; // 蓋滿畫面那層的錢：桌機放大 1.5 倍（README §3）；牌桌引子在舞台裡，跟著舞台縮放
   const winners = cast?.winners ?? [], losers = cast?.losers ?? [];
@@ -179,6 +187,7 @@ function Finale({ kind, cast, desk, onSkip }: { kind: "tongsha" | "zero"; cast?:
       {/* ① 牌桌上（舞台座標）：三家變灰（通殺）、金幣飛向贏家、贏家集氣光、贏家分數彈 */}
       <div className={`pr-fx pr-fvt is-${kind}${rm ? " is-rm" : ""}`} aria-hidden>
         {!rm && <style>{`${ts && plates ? `${plates}{animation:pr-fv-gray ${FINALE_MS}ms linear both}` : ""}${wins ? `${wins}{display:inline-block;animation:${ts ? "pr-fv-pop 300ms ease-out 630ms" : "pr-fv-pop3 600ms linear"} both}` : ""}`}</style>}
+        {mat && <div className="pr-fvt-mat" style={mat} />}
         {winners.map((w) => pts[w.seat] && (
           <div key={w.seat} className="pr-fvt-at" data-pr-shot="1" style={{ left: pts[w.seat].x, top: pts[w.seat].y }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}

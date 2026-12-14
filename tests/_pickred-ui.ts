@@ -96,6 +96,7 @@ for (const o of ["land"] as Orient[]) {
   check(names.every(([, w, h, sa]) => { const f = fitStage(w, h, { l: sa, r: sa }); return f.x + 47 * f.s >= sa - 0.01 && f.x + (g.W - 47) * f.s <= w - sa + 0.01 && f.y >= -0.01 && f.y + g.H * f.s <= h + 0.01; }), "U16 五種尺寸換算後，內容都在左右安全區裡、不超出上下");
   check(fitStage(844, 390, { l: 47, r: 47 }).s === 1, "U16 844×390 上是 1 倍（手牌就是 60×84）");
   check(["pr-cutp", "pr-cutmask", "pr-rsmask"].every((k) => new RegExp(`\\.${k} \\{[^}]*box-shadow: 0 0 0 200vmax`).test(css)), "U16 切牌、重洗的壓暗蓋到舞台外面");
+  check(/\.pr-fvt-mat \{[^}]*z-index: -1; background: var\(--pr-mat\) center \/ cover/.test(css) && /mat && <div className="pr-fvt-mat"/.test(read("PrFx.tsx")), "U16 通殺、拚零分演出時舞台底下墊同一張桌布（集氣光的黑底不會露出來）");
   check(/className="mjl fixed inset-0[^"]*" data-pr-closed="dissolved"/.test(room), "U16 「房間已解散」鋪滿整個螢幕，瀏海那一側不露底色");
 }
 

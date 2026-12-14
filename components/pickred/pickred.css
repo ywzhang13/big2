@@ -143,6 +143,7 @@
 /* 通殺、拚零分第二版（README §5，決策 51）：5 秒、五個鏡頭；時間都寫成 animation-delay（毫秒＝分鏡表上的點）
    ① 牌桌上（舞台座標 .pr-fvt）0～750；②～⑤ 蓋滿畫面的一層（.pr-fv，portal 到 body，W＝100vw、H＝100vh） */
 .pr-fvt { z-index: auto; } /* 不自成一層：集氣光的 screen 才疊得到牌桌上（自成一層時背後是透明，黑底會整塊露出來）；金幣另外墊高 */
+.pr-fvt-mat { position: absolute; z-index: -1; background: var(--pr-mat) center / cover no-repeat, var(--pr-mat-out); }
 .pr-fvt-at { position: absolute; width: 0; height: 0; }
 .pr-fvt-glow { left: -150px; top: 0; width: 300px; height: auto; mix-blend-mode: screen; opacity: 0; animation: pr-fvt-glow 750ms linear both; }
 .pr-fvt-swirl { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; box-sizing: border-box; border: 3px solid #fff; border-right-color: transparent; border-radius: 50%; animation: pr-fvt-swirl 700ms linear both; }
