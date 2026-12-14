@@ -14,9 +14,9 @@ export function demoRows(now: number): RevenueDay[] {
     if (day > today) break;
     if (day !== today && rnd(day + "skip") < 0.08) continue;
     const wk = new Date(t).getUTCDay(), busy = wk === 0 || wk === 5 || wk === 6 ? 1.6 : 1;
-    const mahjong = Math.round((8 + rnd(day + "m") * 22) * busy), thirteen = Math.round((3 + rnd(day + "t") * 12) * busy);
+    const mahjong = Math.round((8 + rnd(day + "m") * 22) * busy), thirteen = Math.round((3 + rnd(day + "t") * 12) * busy), big2 = Math.round((2 + rnd(day + "b") * 10) * busy);
     const topup = rnd(day + "u") < 0.35 ? 0 : [10, 20, 50, 100][Math.floor(rnd(day + "v") * 4)] + Math.round(rnd(day + "w") * 30);
-    rows.push({ day, topup, reclaim: rnd(day + "r") < 0.1 ? 5 : 0, mahjong, thirteen, charge: mahjong + thirteen });
+    rows.push({ day, topup, reclaim: rnd(day + "r") < 0.1 ? 5 : 0, mahjong, thirteen, big2, charge: mahjong + thirteen + big2 });
   }
   return rows;
 }

@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { fmtAt, fmtCards, getLedgerAll, type LedgerAllEntry, type LedgerAllPage, type LedgerKind, type LedgerPeriod } from "./client";
 import { groupLedger, periodLabel } from "./ledgerRows";
 
-const GAME: Record<string, string> = { mahjong: "麻將", thirteen: "十三支", pickred: "撿紅點" };
-const UNIT: Record<string, string> = { mahjong: "把", thirteen: "局", pickred: "局" };
+const GAME: Record<string, string> = { mahjong: "麻將", thirteen: "十三支", pickred: "撿紅點", big2: "大老二" };
+const UNIT: Record<string, string> = { mahjong: "把", thirteen: "局", pickred: "局", big2: "局" };
 const KIND: Record<LedgerKind, [string, string]> = {
   topup: ["充值", "ok"], charge: ["扣卡", "gold"], reclaim: ["回收", "clr"], suspend: ["暫停", "void"], resume: ["恢復", "ok"],
 };
