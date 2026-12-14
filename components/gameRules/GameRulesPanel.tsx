@@ -364,6 +364,12 @@ function MahjongRules() {
         </Sec>
       ))}
       <Sec title="不重複算的情況"><Rows rows={MJ_NO_DOUBLE} /></Sec>
+      <Sec title="離開房間">
+        <Rows rows={[
+          { name: "誰要同意", note: "其他玩家都同意才能離開，這場就結束。有一家不同意，就繼續打" },
+          { name: "不計票", note: "輪到他超過 3 分鐘沒動作的人不計票" },
+        ]} />
+      </Sec>
     </>
   );
 }

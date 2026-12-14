@@ -1,7 +1,8 @@
 "use client";
 
 import MjFixedRatio from "@/components/mahjong/MjFixedRatio";
-import MjLeaveVoteStatus from "@/components/mahjong/MjLeaveVoteStatus";
+import MjLeaveVote from "@/components/mahjong/MjLeaveVote";
+import { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import { useMahjong, getMjId, type MjJoinInfo, type MjConfirmInfo } from "@/hooks/useMahjong";
 import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm";
@@ -961,84 +962,15 @@ function RoomView({
       {/* 補花特效：掛在 body，貼著補花那一家的名牌（桌機、手機共用；自己補花已經在手牌最右邊顯示，這裡只播別家的） */}
       <MjFlowerFx fx={state.flowerFx} mySeat={state.mySeat} desk={!isMobileLandscape} />
 
-      {/* Leave confirmation modal (requester side) */}
+      {/* 離開：先問要不要發起，發起後四家看投票視窗（和大老二、撿紅點共用 gameLobby/LeaveVote） */}
       {showLeaveConfirm && !state.leaveRequest && (
-        <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-[60] px-4">
-          <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl">
-            <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">離開房間？</h3>
-            <p className="text-white/60 text-sm text-center mb-4">
-              牌局尚未結束，需要其他玩家同意你才能離開（輪到他超過 3 分鐘沒動作的人不計票）。
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowLeaveConfirm(false)}
-                className="flex-1 py-3 rounded-xl bg-white/10 text-white/70 font-bold cursor-pointer active:scale-95 transition-all"
-              >
-                取消
-              </button>
-              <button
-                onClick={async () => {
-                  await requestLeave();
-                  setShowLeaveConfirm(false);
-                }}
-                className="flex-1 py-3 rounded-xl bg-[#C9A96E] text-[#0f2a1a] font-bold cursor-pointer active:scale-95 transition-all"
-              >
-                請求離開
-              </button>
-            </div>
-          </div>
-        </div>
+        <LeaveConfirm title="離開房間？" note="要其他玩家同意才能離開" go="請求離開" onCancel={() => setShowLeaveConfirm(false)}
+          onConfirm={async () => {
+            await requestLeave();
+            setShowLeaveConfirm(false);
+          }} />
       )}
-
-      {/* Leave request active — voter side (not requester) */}
-      {state.leaveRequest && state.leaveRequest.requesterId !== state.myId && (
-        <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-[60] px-4">
-          <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl">
-            <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">
-              {state.leaveRequest.requesterName} 想離開
-            </h3>
-            <p className="text-white/60 text-sm text-center mb-1">
-              同意的話遊戲會結束回大廳
-            </p>
-            <div className="mb-4">
-              <MjLeaveVoteStatus roomId={roomId} playerId={state.myId} isRequester={false}
-                fallbackApproved={state.leaveRequest.approvedCount ?? 0} tick={state.leaveRequest.approvedCount ?? 0} />
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => voteLeave(false)}
-                className="flex-1 py-3 rounded-xl bg-white/10 text-white/70 font-bold cursor-pointer active:scale-95 transition-all"
-              >
-                不同意
-              </button>
-              <button
-                onClick={() => voteLeave(true)}
-                className="flex-1 py-3 rounded-xl bg-[#C9A96E] text-[#0f2a1a] font-bold cursor-pointer active:scale-95 transition-all"
-              >
-                同意
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Leave request waiting — requester side */}
-      {state.leaveRequest && state.leaveRequest.requesterId === state.myId && (
-        <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-[60] px-4">
-          <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl text-center">
-            <div className="animate-pulse">
-              <h3 className="text-[#f0d68a] font-bold text-lg mb-2">等待其他玩家同意...</h3>
-            </div>
-            <MjLeaveVoteStatus roomId={roomId} playerId={state.myId} isRequester
-              fallbackApproved={state.leaveRequest.approvedCount ?? 0} tick={state.leaveRequest.approvedCount ?? 0} />
-            <div>
-              {(state.leaveRequest.deniedCount ?? 0) > 0 && (
-                <p className="text-red-400 text-sm">已有玩家不同意</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {state.leaveRequest && <MjLeaveVote key={state.leaveRequest.requesterSeat} roomId={roomId} playerId={state.myId} mySeat={state.mySeat} request={state.leaveRequest} onVote={voteLeave} />}
 
       {/* Leave denied toast */}
       {state.leaveResult === "denied" && (

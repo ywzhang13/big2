@@ -1,5 +1,5 @@
 "use client";
-// 解散房間的確認框和投票視窗（各款共用；從撿紅點抽出來，外觀和行為不變）。只負責畫，投票資料和送出由遊戲傳進來。
+// 解散房間的確認框和投票視窗（各款共用；從撿紅點抽出來，外觀和行為不變）。只負責畫，投票資料和送出由遊戲傳進來；麻將叫「離開」，文字由它自己帶。
 // 放在牌桌舞台（.pr-root 這類會重設按鈕樣式、等比縮放的容器）外面：兩個都是 fixed 蓋滿整個畫面。
 // 投票視窗全部照伺服器的投票資料畫，重新整理回來一樣：
 //   ・別人發起：同意／不同意（投過的顯示「已同意」「已不同意」，可以改票：伺服器每人只留最後一票）
@@ -19,23 +19,27 @@ export interface LeaveVoteState {
 const CHECK_MS = 10000;
 
 /** 「解散房間？」確認框 */
-export function LeaveConfirm({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+export function LeaveConfirm({ title = "解散房間？", note = "其他玩家都同意才會解散；已打完的局會留紀錄", go = "發起解散", onCancel, onConfirm }: {
+  title?: string; note?: string; go?: string; onCancel: () => void; onConfirm: () => void;
+}) {
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-lv="ask">
       <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl">
-        <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">解散房間？</h3>
-        <p className="text-white/60 text-sm text-center mb-4">其他玩家都同意才會解散；已打完的局會留紀錄</p>
+        <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">{title}</h3>
+        <p className="text-white/60 text-sm text-center mb-4">{note}</p>
         <div className="flex gap-3">
           <button onClick={onCancel} className="flex-1 py-[11px] btn-line">取消</button>
-          <button onClick={onConfirm} data-lv-go className="flex-1 px-px py-3 btn-gold">發起解散</button>
+          <button onClick={onConfirm} data-lv-go className="flex-1 px-px py-3 btn-gold">{go}</button>
         </div>
       </div>
     </div>
   );
 }
 
-export default function LeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
+export default function LeaveVote({ vote, myId, mySeat, ask = "想解散房間", note = "同意的話這場結束，已打完的局會留紀錄", onVote, onCheck }: {
   vote: LeaveVoteState; myId: string; mySeat: number;
+  /** 別人發起時的標題（接在名字後面）和說明 */
+  ask?: string; note?: string;
   onVote: (approve: boolean) => Promise<{ ok: boolean; message?: string }>;
   onCheck: () => Promise<unknown>;
 }) {
@@ -62,8 +66,8 @@ export default function LeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-lv={mine ? "wait" : "vote"}>
       <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl text-center">
-        <h3 className="text-[#f0d68a] font-bold text-lg mb-2">{mine ? "等待其他玩家同意…" : `${vote.requesterName} 想解散房間`}</h3>
-        {!mine && <p className="text-white/60 text-sm mb-1">同意的話這場結束，已打完的局會留紀錄</p>}
+        <h3 className="text-[#f0d68a] font-bold text-lg mb-2">{mine ? "等待其他玩家同意…" : `${vote.requesterName} ${ask}`}</h3>
+        {!mine && <p className="text-white/60 text-sm mb-1">{note}</p>}
         <p className="text-white/40 text-xs mb-1" data-lv-count>已同意：{vote.approvedCount} / {vote.needed}</p>
         {vote.idleSeats.length > 0 && (
           <ul className="mt-1 mb-2 space-y-1" aria-label="不計票的玩家">

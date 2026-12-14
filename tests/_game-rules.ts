@@ -18,6 +18,7 @@ const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 const { MJ_TAI_GROUPS, MJ_MONEY, TH_RANKING, TH_BONUS, TH_BONUS_CATS, TH_EXTRA, TH_GHOST, BIG2_RANKS, BIG2_SUITS, big2Penalty, rulesShown, RULES_SHOWN, RULES_GAMES } = await import("../components/gameRules/rulesData");
 const { CAT } = await import("../lib/thirteen/hand");
 const { SCORING } = await import("../lib/thirteen/score");
+const { IDLE_VOTE_MS } = await import("../lib/mahjong/leave/rules");
 const { GameRulesCard } = await import("../components/gameRules/GameRulesPanel");
 const { calculateScore } = await import("../lib/scoring");
 const { detectCombo } = await import("../lib/combo");
@@ -97,6 +98,7 @@ ok([mj, th, lobby].every((h) => tabOrder(h) === "big2,mahjong,thirteen,pickred")
 ok(lobby.includes('data-grp="lobby"') && tabOn(lobby, "big2"), "P 大廳打開：停在第一個（大老二）");
 ok([mj, th, b2, lobby].every((h) => h.includes("data-grp-close")), "P 都有關閉鈕");
 ok((th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []).length === 2 && (b2.match(/data-grp-warn/g) ?? []).length === 1, "P 注意區塊：十三支 2 處、大老二 1 處");
+ok(mj.includes("輪到他超過 3 分鐘沒動作的人不計票") && IDLE_VOTE_MS === 180_000, "P 麻將寫離開房間不計票的規則，和 lib/mahjong/leave/rules.ts 的 3 分鐘一致（決策 157）");
 // GameMenu：只有看得到的遊戲才有「玩法說明」那一列
 const menuSrc = readFileSync(new URL("../components/gamePrefs/GameMenu.tsx", import.meta.url), "utf8");
 ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.test(menuSrc) && /\{rulesGame && <button[^>]*data-menu-rules/.test(menuSrc), "P GameMenu 的玩法說明列給看得到的遊戲（大老二接回）");
@@ -175,9 +177,11 @@ ok(!pr.includes("⚠️") && pr.includes('class="grp-card bg"') && pr.includes("
 // 6e921dd 到這版只有兩處是規格要的樣式差異，已經算進指紋：「⚠️ 注意：」→ 紅印章「注意」；牌型清單名稱後的「：」改成換行
 const bodyText = (h: string) => h.slice(h.indexOf("data-grp-body"))
   .replace(/<[^>]*data-grp-deco[^>]*>[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, "");
-const finger = (h: string) => { const t = bodyText(h); return `${t.length}:${createHash("sha256").update(t).digest("hex").slice(0, 16)}`; };
+const finger = (h: string, cut = "") => { const t = bodyText(h).replace(cut, ""); return `${t.length}:${createHash("sha256").update(t).digest("hex").slice(0, 16)}`; };
 // 麻將：老闆 12-08 說「門風＝圈風」不用寫，整條拿掉（1273 字的指紋扣掉「門風＝圈風共2台座位風和這一圈的風剛好是同一個，那一組算2台」30 字）
-ok(finger(mj) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條（${finger(mj)}）`);
+// 決策 157（12-14）最後多「離開房間」一段：扣掉以後其他文字照舊
+const MJ_LEAVE = "離開房間誰要同意其他玩家都同意才能離開，這場就結束。有一家不同意，就繼續打不計票輪到他超過3分鐘沒動作的人不計票";
+ok(bodyText(mj).includes(MJ_LEAVE) && finger(mj, MJ_LEAVE) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條、多「離開房間」一段（${finger(mj, MJ_LEAVE)}）`);
 ok(!mj.includes("門風＝圈風") && !items.some((t) => t.name.includes("門風＝圈風")), "U 麻將說明裡沒有「門風＝圈風」（老闆 12-08）");
 ok(["門風", "圈風", "小四喜", "大四喜"].join() === MJ_TAI_GROUPS.find((g) => g.title.startsWith("風牌"))?.items.map((t) => t.name).join(), "U 風牌小節只剩門風、圈風、小四喜、大四喜");
 // 鬼牌模式（決策 113）是加在最後的新段落：拿掉那一段，一般房／彩金房的文字仍和 6e921dd 一字不差
