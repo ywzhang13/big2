@@ -1,7 +1,8 @@
-// 關房時清舊觀戰資料（審伯 2026-12-04 必修 R1；老柯）：只清「房間已經不在」而且超過 7 天的。麻將、十三支共用 mj_spectate，任一款關房都會清到對方的列。
+// 關房時清舊觀戰資料（審伯 2026-12-04 必修 R1；老柯）：只清「房間已經不在」而且超過 7 天的。四款共用 mj_spectate，任一款關房都會清到別款的列。
 // 觀戰 store、對局紀錄 store、十三支路由都走真程式碼，接記憶體 PostgreSQL（真 migration）。
-//   C1 十三支、麻將各有一間還在的房，帶 8 天前的觀戰同意：十三支別房關閉、麻將別房關閉後都還在；房間不在的 8 天前刪掉、6 天前留著
+//   C1 四款各有一間還在的房（2026-12-15 加撿紅點、大老二），帶 8 天前的觀戰同意：十三支別房關閉、麻將別房關閉後都還在；房間不在的 8 天前刪掉、6 天前留著
 //   C2 查房間、查紀錄、刪除失敗：什麼都不刪、房間照樣關
+//   C4 撿紅點、大老二的房不在了就照樣清掉
 //   C3 開了超過 7 天的房剛打完最後一局（同意是 8 天前的）：兩款的別房關閉後，比牌中的觀戰者照樣收到互動；紀錄超過 7 天後才清掉
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -75,13 +76,18 @@ const GONE8 = "00000000-0000-4000-8000-00000000d008", GONE6 = "00000000-0000-400
 
 const CLOSERS = [["十三支", closeThirteenRoom], ["麻將", closeMahjong]] as const;
 const openTh = await thRoom(["e0"]), openMj = await mjRoom();
-await seed(openTh.roomId, 8); await seed(openMj.id, 8); await seed(GONE6, 6);
+// 進行中的撿紅點、大老二：只看房間在不在，直接建一列
+const openOf = async (t: string) => (await db.query<{ id: string }>(`insert into ${t} (code, status, host_id) values ('8001', 'playing', 'h') returning id`)).rows[0].id;
+const openPr = await openOf("pr_rooms"), openB2 = await openOf("big2_rooms");
+const OPEN = [openTh.roomId, openMj.id, openPr, openB2];
+for (const id of OPEN) await seed(id, 8);
+await seed(GONE6, 6);
 
 // C1
 for (const [game, close] of CLOSERS) {
   await seed(GONE8, 8);
-  eq([await close(), await left(openTh.roomId, openMj.id, GONE6, GONE8)], [true, [true, true, true, false]],
-    `C1 ${game}別房關閉：還在的十三支房、麻將房 8 天前的同意都還在；房間不在的 6 天前留著、8 天前刪掉`);
+  eq([await close(), await left(...OPEN, GONE6, GONE8)], [true, [true, true, true, true, true, false]],
+    `C1 ${game}別房關閉：還在的十三支、麻將、撿紅點、大老二房 8 天前的同意都還在；房間不在的 6 天前留著、8 天前刪掉`);
 }
 
 // C2
@@ -92,6 +98,8 @@ for (const [game, close] of CLOSERS) {
     for (const [what, hit] of [
       ["查麻將房", (u: string, m: string) => m === "GET" && /\/mj_rooms\?select=id&id=in/.test(u)],
       ["查十三支房", (u: string, m: string) => m === "GET" && /\/th_rooms\?select=id&id=in/.test(u)],
+      ["查撿紅點房", (u: string, m: string) => m === "GET" && /\/pr_rooms\?select=id&id=in/.test(u)],
+      ["查大老二房", (u: string, m: string) => m === "GET" && /\/big2_rooms\?select=id&id=in/.test(u)],
       ["查對局紀錄", (u: string, m: string) => m === "GET" && /\/match_records\?select=room_id&/.test(u)],
       ["刪除", (u: string, m: string) => m === "DELETE" && /\/mj_spectate\?requested_at/.test(u)],
     ] as const) {
@@ -104,7 +112,7 @@ for (const [game, close] of CLOSERS) {
       }) as typeof fetch;
       const closed = await close();
       globalThis.fetch = real; console.error = log;
-      eq([failed, closed, logs.filter((l) => l.includes("模擬資料庫錯誤")).length, await left(openTh.roomId, openMj.id, GONE6, GONE8)], [1, true, 1, [true, true, true, true]],
+      eq([failed, closed, logs.filter((l) => l.includes("模擬資料庫錯誤")).length, await left(...OPEN, GONE6, GONE8)], [1, true, 1, Array(6).fill(true)],
         `C2 ${game}關房時${what}失敗：什麼都不刪、只記 log、房間照樣關`);
     }
   }
@@ -133,6 +141,12 @@ for (const [game, close] of CLOSERS) {
     "C3 開了超過 7 天的房剛打完最後一局：自己和兩款別房關閉都沒清掉，比牌中四家和觀戰者照樣各收到一份互動");
   await db.query(`update match_records set ended_at = now() - interval '8 days' where room_id = $1`, [m.roomId]);
   eq([await closeMahjong(), await has(m.roomId)], [true, false], "C3 這場結束超過 7 天後，別房關閉時清掉");
+}
+
+// C4
+{
+  await db.query(`delete from pr_rooms where id = $1`, [openPr]); await db.query(`delete from big2_rooms where id = $1`, [openB2]);
+  eq([await closeMahjong(), await left(openPr, openB2)], [true, [false, false]], "C4 撿紅點、大老二的房不在了：別房關閉時把 8 天前的清掉");
 }
 
 console.log(results.join("\n"));
