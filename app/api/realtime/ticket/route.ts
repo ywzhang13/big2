@@ -2,7 +2,7 @@
 //   K2a 大老二：{ game: "big2", roomId, playerId, seatKey }
 //     ・驗座位本人（lib/big2/seatAuth.ts）：有帳號的座位要座位主人登入（沒登入 401、不是本人 403，不用帶 seatKey）；
 //       沒帳號的舊座位照舊認入座憑證，不通過一律 403（seatKey 錯、沒帶、別房的 roomId 都是）
-//     ・票上只有這間房的公開頻道 big2-<房號>（大老二沒有座位頻道），效期 10 分鐘
+//     ・票上是這間房的公開頻道 big2-<房號>（永遠是第一個）；有帳號的座位再加自己的座位頻道（第二個，收聊天和互動；舊座位沒有）。效期 10 分鐘
 //   K2b 麻將、十三支、撿紅點（要登入，沒登入 401；撿紅點 2026-12-09 加入，第一版沒有觀戰，as: "spectator" 一律 403）：
 //     ・玩家 { game, roomId, playerId }：登入帳號要是這個座位的主人（開局後看牌局狀態的座位，等人時看座位表）→
 //       公開頻道＋自己的座位頻道，效期 10 分鐘。頻道名跟 join／state 回的一樣（同一支名稱函式）。遊客也是玩家，照樣拿得到
@@ -13,6 +13,8 @@
 import { getAuthUser } from "@/lib/auth";
 import { checkSeat } from "@/lib/big2/seatAuth";
 import { loadRoomState } from "@/lib/big2/roomStore";
+import { big2SeatChannel } from "@/lib/big2/social";
+import { loadSeatOwner } from "@/lib/big2/startConfirmStore";
 import { privateChannelName, spectatorChannelName } from "@/lib/mahjong/access";
 import { loadPlayers as loadMjPlayers, loadRoom as loadMjRoom } from "@/lib/mahjong/db";
 import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
@@ -96,7 +98,10 @@ export async function POST(request: Request) {
       if (seat !== "ok") return forbidden();
       const room = await loadRoomState(roomId);
       if (!room) return res({ error: "room_not_found" }, 404); // 剛好在這時關房
-      return ticket(`big2:${playerId}`, [`big2-${room.code}`], TICKET_TTL_SEC.player);
+      // 座位頻道綁登入的這個帳號（不是綁剛查到的座位主人）：驗完之後座位剛好換人，也拿不到別人的頻道
+      const owner = (await loadSeatOwner(roomId, playerId as string))?.userId;
+      const mine = !!owner && (await getAuthUser(request))?.id === owner;
+      return ticket(`big2:${playerId}`, [`big2-${room.code}`, ...(mine ? [big2SeatChannel(room.id, room.code, playerId as string, owner)] : [])], TICKET_TTL_SEC.player);
     }
 
     const user = await getAuthUser(request);

@@ -3,6 +3,7 @@
 import * as store from "@/lib/records/store";
 import { deleteRoomEffects } from "@/lib/mahjong/effects/store";
 import { deleteRoomChat, sweepVoices } from "@/lib/mahjong/chat/store";
+import { deleteRoomSocial } from "@/lib/social/roomChat";
 import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
 import type { CloseExpect } from "@/lib/records/store";
 import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
@@ -98,6 +99,15 @@ export async function mahjongLobbyEmptied(roomId: string, roomCode: string): Pro
   await mjBroadcastBatch(roomCode, [{ event: "mj_room_closed", payload: closedPayload("dissolved", null) }]);
 }
 
+/** 大老二房關了之後清聊天紀錄和冷卻；失敗只記 log，不影響關房。keepEffects：還在最後一局寬限內，特效冷卻連著算 */
+export async function clearBig2Social(roomId: string, keepEffects = false): Promise<void> {
+  try {
+    await deleteRoomSocial("big2", roomId, keepEffects);
+  } catch (err) {
+    console.error(`[big2-chat] 刪除房 ${roomId} 的聊天失敗：`, err instanceof Error ? err.message : err);
+  }
+}
+
 /** 麻將：這局結算後如果整場打完了，就記成 completed 並關房 */
 export async function closeMahjongIfOver(roomId: string, roomCode: string, s: MahjongGameState): Promise<void> {
   if (s.status === "finished" && s.gameOver) {
@@ -105,16 +115,22 @@ export async function closeMahjongIfOver(roomId: string, roomCode: string, s: Ma
   }
 }
 
-/** 大老二：結束這場（整場打完：lib/big2/finish.ts；閒置清除：下面的 sweepIdleRooms）。expect 用選中時的 row_version */
+/**
+ * 大老二：結束這場（整場打完：lib/big2/finish.ts；閒置清除：下面的 sweepIdleRooms）。expect 用選中時的 row_version。
+ * closedAt 有給＝整場剛打完，記進紀錄 settings.closedAt，最後一局的聊天、互動寬限從這裡算（同撿紅點 finishMatch）
+ */
 export async function closeBig2Room(
   room: Big2RoomRow,
   players: Big2PlayerRow[],
   endReason: EndReason,
-  expect: CloseExpect
+  expect: CloseExpect,
+  closedAt?: number
 ): Promise<boolean> {
   const rec = buildBig2Record(room, players, endReason);
+  if (rec && closedAt !== undefined) rec.settings = { ...rec.settings, closedAt };
   const closed = await closeAtomically("big2", room.id, rec, expect);
   if (closed) {
+    await clearBig2Social(room.id, !!rec && closedAt !== undefined);
     try {
       await big2Broadcast(room.code, "room_closed", closedPayload(endReason, rec));
     } catch {

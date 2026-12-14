@@ -8,5 +8,5 @@ export async function finishBig2Match(roomId: string): Promise<void> {
   const room = await loadRoomState(roomId);
   if (!room || !isBig2MatchOver(room)) return;
   const players = await loadRoomPlayers(roomId);
-  if (players?.length === 4) await closeBig2Room(room, players, "completed", { rowVersion: Number(room.row_version) });
+  if (players?.length === 4) await closeBig2Room(room, players, "completed", { rowVersion: Number(room.row_version) }, Date.now());
 }

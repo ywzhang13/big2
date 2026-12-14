@@ -4,6 +4,7 @@
 // 誰在呼叫（本人／房主本人）由路由先用入座憑證 seatKey 驗過；是不是房主在函式裡鎖住房間之後才判斷。
 import { lobbyRemove } from "@/lib/big2/leaveStore";
 import { broadcast } from "@/lib/broadcast";
+import { clearBig2Social } from "@/lib/records/close";
 
 const ERRORS: Record<string, [number, string?]> = {
   not_in_room: [404],
@@ -23,7 +24,8 @@ export async function removeWaitingPlayer(roomId: string, actorId: string, kickI
       const [status, message] = ERRORS[r.error] ?? [500];
       return Response.json(message ? { error: r.error, message } : { error: r.error }, { status });
     }
-    if (!r.closed) {
+    if (r.closed) await clearBig2Social(roomId); // 最後一個人離開，房間已經刪掉
+    else {
       await broadcast(r.code, "player_left", {
         playerId: r.player_id,
         seat: r.seat,

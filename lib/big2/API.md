@@ -2,6 +2,7 @@
 
 老柯，2026-12-14，給老馬串接。依據：決策 135、136、139，規格「大老二下一批畫面-局數房卡登入總結算解散」第 1～6 節。
 解散投票（決策 136、139，同日第二張卡）在第 6.1 節；前面各節已有的欄位都沒有改名。
+文字聊天和互動道具（決策 167，2026-12-15）在第 8 節。
 
 ## 0. 前端一定要改的三件事
 
@@ -186,8 +187,70 @@ interface Big2Final {
 
 ## 7. 上線順序
 
-1. 資料庫：`20261214_big2_rounds.sql` → `20261214_big2_room_cards.sql` → `20261214_big2_vote.sql`。對正在跑的舊程式沒有影響，可以先套。
+1. 資料庫：`20261214_big2_rounds.sql` → `20261214_big2_room_cards.sql` → `20261214_big2_vote.sql` → `20261215_big2_chat.sql`。對正在跑的舊程式沒有影響，可以先套。
+   `20261215_big2_chat.sql` 一定要在推程式之前套：沒套的話，大老二送聊天會一直回 410 `room_closed`。
 2. 推程式（前端和後端一起）。
 3. 退回：先退程式。資料庫可以不退，舊程式照跑。
-   真的要退：`20261214_big2_vote_rollback.sql`（只會清掉進行中的投票，不擋）→ `20261214_big2_room_cards_rollback.sql` → `20261214_big2_rounds_rollback.sql`。已經有大老二扣卡帳、還有新版開的房、或還有登入入座的座位（舊房裡也可能有）時會拒絕。
+   真的要退：`20261215_big2_chat_rollback.sql`（不擋；留下的大老二聊天會自己清掉）→ `20261214_big2_vote_rollback.sql`（只會清掉進行中的投票，不擋）→ `20261214_big2_room_cards_rollback.sql` → `20261214_big2_rounds_rollback.sql`。已經有大老二扣卡帳、還有新版開的房、或還有登入入座的座位（舊房裡也可能有）時會拒絕。
    退程式時，登入入座的座位（新房全部，舊房裡也可能有）舊程式認不得，會打不下去，要請大家重開。
+
+## 8. 文字聊天和互動道具
+
+規則、參數、回傳、錯誤碼、事件格式都和撿紅點一樣（後端是同一份程式 `lib/social/roomRoutes.ts`），只有網址和拿頻道的方式不同。
+可以用撿紅點 `PrRoom.tsx` 那一套共用元件，網址換成下面三支。
+
+### 8.1 收訊息：多訂一個座位頻道
+
+- `/api/realtime/ticket`（`game: "big2"`）的 `topics` 現在有兩個：
+  - `topics[0]`＝公開頻道 `big2-<房號>`，永遠排第一個，牌局事件照舊從這裡來。
+  - `topics[1]`＝自己的座位頻道 `big2-<房號>-p-…`，**聊天和互動只送這裡**，公開頻道收不到。
+- 只訂 `topics[0]` 的舊畫面不受影響，只是收不到聊天。
+- 座位頻道名稱不會出現在別的 API。同一場重新拿票都是同一個名稱，換票時兩個頻道都要重訂。
+- 舊座位（上線前入座、沒有帳號）只有 `topics[0]`，請不要顯示聊天和互動按鈕。
+- 座位頻道上的事件沒有 `sv`，不要拿去做跳號檢查。
+
+| 事件 | 內容 |
+|---|---|
+| `mj_chat` | `{ playerId, message: ChatMessage }` |
+| `mj_effect` | `{ playerId, effect: EffectEvent }` |
+
+`playerId` 是收件的座位。型別在 `lib/social/events.ts`。自己送的也會收到一份，用 `id` 去重。
+
+### 8.2 三支 API（都要帶登入 token）
+
+**POST /api/game/chat** `{ roomId, playerId?, text }` 或 `{ roomId, playerId?, phrase }` → `{ ok, message }`
+- `text` 去掉前後空白後 1～40 個字。`phrase` 是 `nice`、`wait`、`hurry`、`thanks`。
+
+**GET /api/game/chat/history?roomId=** → `{ roomId, limit: 200, role: "player", messages }`
+- 由舊到新。進房、重新整理、斷線重連時各讀一次。同桌的人都能讀。
+
+**POST /api/game/effect** `{ roomId, playerId?, effect, to }` → `{ ok, effect, cooldownMs }`
+- `effect` 是 `heart`、`money`、`egg`、`water`、`punch`、`clap`；`to` 是同桌另一位的 `playerId`。
+- 不存紀錄，重新整理後不會補播。
+
+等人、開局確認、出牌中、局間都能用。
+
+| 狀態 | error | 什麼時候 |
+|---|---|---|
+| 400 | `bad_request`、`empty_text`、`text_too_long`、`unknown_phrase` | 聊天內容不對 |
+| 400 | `unknown_effect`、`target_required`、`bad_target`、`cannot_target_self` | 互動內容不對；`bad_target` 包含對方是沒有帳號的舊座位 |
+| 401 | `not_logged_in` | 沒登入 |
+| 403 | `not_in_room` | 不在這桌，或自己是沒有帳號的舊座位 |
+| 403 | `not_your_seat` | 帶了別人的 `playerId` |
+| 403 | `guest_not_allowed` | 訪客 |
+| 403 | `not_allowed` | 讀紀錄：不在這桌 |
+| 404 | `room_not_found` | 房間已經不在 |
+| 410 | `room_closed` | 送出的同時房間剛好關掉，這則沒送 |
+| 413 | `too_large` | 整包內容太長 |
+| 429 | `rate_limited` | 聊天太快（每則隔 2 秒；15 秒內連發 5 則要等 15 秒） |
+| 429 | `cooldown` | 互動冷卻中（愛心、錢、拍手 5 秒；雞蛋、水、拳頭 10 秒，兩組分開算） |
+| 429 | `target_protected` | 對方 10 秒內剛被丟過雞蛋、水、拳頭 |
+
+429 都附 `retryAfterMs`、`retryAfterSec`。
+
+### 8.3 整場最後一局、關房
+
+- 最後一局打完會馬上關房，但之後 **3 秒內**同桌照樣能送聊天、丟互動。這 3 秒的聊天不存紀錄，冷卻和前面連著算；過了就是 404。收到 `room_closed` 後請先留著座位頻道，不要馬上退訂。
+- 中途解散沒有這 3 秒。
+- 關房（打完、解散、最後一人離開、閒置清除）時聊天紀錄一起刪掉，之後讀紀錄是 404；已經在畫面上的訊息要不要留由前端決定。
+- 被房主請出的人馬上不能送、不能讀，也收不到之後的訊息。
