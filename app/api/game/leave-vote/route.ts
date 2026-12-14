@@ -1,5 +1,5 @@
 // 大老二解散投票：POST { roomId, playerId, approve: boolean } 投票（可以改票）；POST { roomId, playerId, check: true } 發起者定時重新確認。
-//   規則、錯誤碼同 /api/pickred/leave-vote，見 lib/big2/leave.ts、lib/big2/API.md 第 6 節。
+//   規則、錯誤碼同 /api/pickred/leave-vote，見 lib/big2/leave.ts、lib/big2/API.md 第 6.1 節。
 //   回 { ok, result: "vote" | "denied" | "granted", counted?, sv?, final?, ...投票狀態 }；廣播 leave_vote，成立時只廣播 room_closed
 import { voteLeave } from "@/lib/big2/leave";
 

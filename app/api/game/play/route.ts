@@ -72,7 +72,7 @@ export async function POST(request: Request) {
       .single();
 
     if (roomError || !room) {
-      return Response.json({ error: "找不到房間" }, { status: 404 });
+      return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "找不到房間" }, { status: 404 }); // 驗完座位後房間剛好解散
     }
 
     const typedRoom = room as RoomRow;
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       .single();
 
     if (playerError || !player) {
-      return Response.json({ error: "找不到玩家" }, { status: 404 });
+      return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "找不到玩家" }, { status: 404 }); // 驗完座位後房間剛好解散
     }
 
     const typedPlayer = player as PlayerRow;

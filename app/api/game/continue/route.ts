@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         .single();
 
       if (roomError || !room) {
-        return Response.json({ error: "找不到房間" }, { status: 404 });
+        return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "找不到房間" }, { status: 404 }); // 驗完座位後房間剛好解散
       }
       if (room.status === "playing" && attempt > 0) {
         return Response.json({ success: true, ready: 4, total: 4, started: true }); // 同時按的另一個請求先開局了
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
         return Response.json({ error: "查詢玩家失敗" }, { status: 500 });
       }
       if (!players.some((p) => p.player_id === playerId)) {
-        return Response.json({ error: "玩家不在此房間" }, { status: 403 });
+        return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "玩家不在此房間" }, { status: 403 }); // 驗完座位後房間剛好解散
       }
 
       const readyList: string[] = Array.isArray(room.ready_players)
