@@ -22,8 +22,15 @@ ok(!!lk && Number(lk[1]) === 66 + (15 - 8), `D2 彩金牌跟著往下 7（top ${
 ok(css.indexOf(DESK) > css.indexOf(".th-arr-lucky {"), "D2 電腦版的覆寫寫在彩金牌基本樣式後面（才蓋得過去）");
 
 const base = css.replace(desk, "");
-ok(/\.th-arr-stage\s*\{[^}]*padding:\s*8px max\(14px, env\(safe-area-inset-right\)\) max\(var\(--pad-b\), env\(safe-area-inset-bottom\)\)/.test(base)
+ok(/\.th-arr-stage\s*\{[^}]*padding:\s*8px max\(14px, var\(--sa-r\)\) max\(var\(--pad-b\), env\(safe-area-inset-bottom\)\)/.test(base)
   && /\.th-arr-lucky\s*\{[^}]*top:\s*66px/.test(base), "D3 手機（基本樣式）照舊：上 8、下 max(--pad-b, 安全區)，彩金牌 66");
+
+// F 沒有瀏海那一側離螢幕邊 10（決策 150）；沒有瀏海的手機（安全區 0）也會標方向，位置要跟原本一樣
+const num = (e: string, sa: number, s2: number): number => Function("min", "max", `return ${e.replace(/^calc/, "").replace(/var\(--sa-[lr]\)/g, String(sa)).replace(/var\(--th-s2, 1\)/g, String(s2)).replace(/(\d)px/g, "$1")}`)(Math.min, Math.max) as number;
+const padR = /html\[data-mj-notch="left"\] \.th-arr-stage \{ padding-right: ([^;]+); \}/.exec(base)?.[1] ?? "NaN";
+const menuL = /html\[data-mj-notch="right"\] \.th-arr \.mjm-menu-pop \{ left: ([^;]+); \}/.exec(base)?.[1] ?? "NaN";
+ok([1, 1.0077, 1.128].every((s2) => Math.abs(num(padR, 10, s2) * s2 - 10) < 1e-6 && Math.abs(num(menuL, 10, s2) * s2 - 10) < 1e-6), "F 有瀏海的手機：右欄右緣、選單左緣換算成螢幕剛好 10");
+ok(num(padR, 0, 0.7903) === 14 && num(menuL, 0, 0.7903) === 6, "F 沒有瀏海的手機：照原本的 14、6");
 
 const type = [...base.matchAll(/\.th-type\s*\{([^}]*)\}/g)].map((m) => m[1]).join(";");
 const last = (prop: string) => [...type.matchAll(new RegExp(`(?:^|;|\\s)${prop}:\\s*([^;]+)`, "g"))].map((m) => m[1].trim()).pop();

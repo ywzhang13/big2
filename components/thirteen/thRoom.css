@@ -71,7 +71,7 @@
 .th-clock { font-size: 40px; font-weight: 800; color: #f5e3a8; font-family: "Chakra Petch", system-ui, sans-serif; line-height: 1; }
 .th-clock.is-low { color: #ff6b61; }
 /* 局數標籤的位置；字型、字級、顏色在共用的 gameLobby/handsTag.css */
-.th-hands { top: 20px; left: max(66px, calc(env(safe-area-inset-left) + 52px)); /* 左邊讓給 ⚙ 設定 */ }
+.th-hands { top: 20px; left: max(66px, calc(var(--sa-l) + 52px)); /* 左邊讓給 ⚙ 設定 */ }
 
 @media (min-width: 100000px) /* v8-A：桌機改成整塊等比放大（stageScale.ts），這段舊的桌機尺寸不再套用 */ {
   .th-table { --o-w: 72px; --o-h: 101px; --o-x: 44px; --o-y: 52px; --m-w: 96px; --m-h: 134px; --m-x: 60px; --m-y: 70px; --side: 400px; --top: 150px; --bottom: 170px; }
@@ -134,7 +134,10 @@
    自己往上 6（下緣不動）、左右家往上 3（中心不動）、對家不動 */
 .th-gp-bottom { left: 8px; top: 306px; } .th-gp-top { left: 214px; top: 8px; } .th-gp-left { left: 4px; top: 166px; } .th-gp-right { left: 752px; top: 166px; }
 /* iPhone UI 規格 A2：瀏海機左右家「名牌＋牌列」整組往內縮 Δ（牌桌座標，所以除以 --th-s），上家、自己的牌列不動、自己的名牌一起內縮；沒有安全區時 Δ＝0（min 那一項：安全區 0 就是 0） */
-.th-table { --th-dl: max(0px, min(calc(var(--sa-l) * 1000), calc((var(--sa-l) + 8px) / var(--th-s, 1) - 4px))); --th-dr: max(0px, min(calc(var(--sa-r) * 1000), calc((var(--sa-r) + 8px) / var(--th-s, 1) - 4px))); }
+.th-table { --th-dl: max(0px, min(calc(var(--sa-l) * 1000), calc((var(--sa-l) + var(--th-gl, 8px)) / var(--th-s, 1) - 4px))); --th-dr: max(0px, min(calc(var(--sa-r) * 1000), calc((var(--sa-r) + var(--th-gr, 8px)) / var(--th-s, 1) - 4px))); }
+/* 沒有瀏海那一側（決策 150）：安全區已經收成 10，不再多留 8，名牌離螢幕邊剛好 10 */
+html[data-mj-notch="left"] .th-table { --th-gr: 0px; }
+html[data-mj-notch="right"] .th-table { --th-gl: 0px; }
 /* 老馬 2026-11-22（老闆：亮牌時左右家的牌擋到中央看板）：原本整組（.th-seatbox）往內縮，亮牌的扇形（.th-blk，中心本來就緊貼看板左右緣）也跟著擠進看板。
    改成只縮「名牌」和「手上的牌背（.th-hand-strip）」，亮牌扇形留在原位（打槍、大字也是照原位算的）。
    左右家的座位容器轉了 ±90°（fanLayout SEAT_GEO），容器裡往畫面內側＝容器座標的 −y，所以牌背用 margin-top 負值 */

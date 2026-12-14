@@ -6,6 +6,7 @@ import { useState } from "react";
 import { CAT, type Card } from "@/lib/thirteen";
 import GameResultFrame from "../gameResult/GameResultFrame";
 import { cardSrc, isGold } from "./cardArt";
+import { useTableNotch } from "@/components/mahjong/useNotchSide";
 import { useStageScale } from "./stageScale";
 import { badgeOf, breakdown, handScore, ROWS, rowDisplayOrder, type ThReveal } from "./revealTimeline";
 
@@ -118,6 +119,7 @@ export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScor
   watching?: boolean;
 }) {
   useStageScale();
+  useTableNotch(); // 每局結算底下的牌桌（ThTable）已經掛著，這裡牌桌不在了要自己掛
   const ranked = [...players].sort((a, b) => b.totalScore - a.totalScore || a.seat - b.seat);
   return (
     <GameResultFrame

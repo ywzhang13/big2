@@ -73,7 +73,8 @@
 .th-sc { flex: 1 1 0; max-width: 150px; min-width: 0; height: var(--sc-h); border-radius: 12px; border: 1.5px solid rgba(201, 169, 110, .6); background: rgba(0, 0, 0, .35); color: var(--gold-l); font-weight: 700; font-size: 1em; white-space: nowrap; cursor: pointer; }
 .th-sc:disabled { opacity: .35; cursor: default; }
 .th-sc.is-on { background: #6a5420; border-color: var(--gold-l); color: #fff3c9; box-shadow: 0 0 10px rgba(240, 214, 138, .45); }
-.th-sc-reset { border-color: #e4a08f; color: #ffd7cc; }
+.th-sc-reset { border-color: #e4a08f; color: #ffd7cc; line-height: 1.15; } /* 四個字一行會壓到框線：固定「重新／選牌」兩行 */
+.th-sc-reset span { display: block; }
 
 /* 右側：倒數、對調、推薦、送出 */
 .th-side { width: var(--side-w); flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
@@ -107,7 +108,11 @@
 /* v8-A §1：理牌畫面 844×390 一塊，整塊等比放大（--th-s2，上限 2.4）放正中央；拖曳中的牌（.th-ghost）在外面、跟著放大 */
 .th-arr-stage { position: absolute; left: 50%; top: 50%; width: 844px; height: 390px; transform: translate(-50%, -50%) scale(var(--th-s2, 1));
   display: flex; gap: 14px; box-sizing: border-box;
-  padding: 8px max(14px, env(safe-area-inset-right)) max(var(--pad-b), env(safe-area-inset-bottom)) max(var(--pad-l), env(safe-area-inset-left)); }
+  padding: 8px max(14px, var(--sa-r)) max(var(--pad-b), env(safe-area-inset-bottom)) max(var(--pad-l), var(--sa-l)); }
+/* 沒有瀏海那一側（決策 150）離螢幕邊 10：瀏海在左＝右欄靠右，瀏海在右＝左上角選單靠左。
+   min(安全區 × 1000, …)：沒有瀏海的手機（SE）橫拿也會標方向，安全區是 0 就照原本的 14、6 */
+html[data-mj-notch="left"] .th-arr-stage { padding-right: calc(14px - min(var(--sa-r) * 1000, max(0px, 14px - 10px / var(--th-s2, 1)))); }
+html[data-mj-notch="right"] .th-arr .mjm-menu, html[data-mj-notch="right"] .th-arr .mjm-menu-pop { left: calc(6px + min(var(--sa-l) * 1000, max(0px, 10px / var(--th-s2, 1) - 6px))); }
 .th-arr .th-ghost { transform: translate(-50%, -60%) scale(var(--th-s2, 1)); }
 /* 彩金牌（小宜 v15 §2）：三墩左邊，左上角 (84, 66)；「彩金」小標高 16、金底深字 10px；牌 46×64、金卡外一圈光 */
 .th-arr-lucky { position: absolute; left: 84px; top: 66px; width: 46px; display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 2; pointer-events: none; }

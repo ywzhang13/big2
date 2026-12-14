@@ -11,6 +11,7 @@ import { findCombos, SHORTCUTS, type ShortcutKind } from "./shortcuts";
 import { arrangeReducer, derive, HAND, initArrange, ROW_NAME, ROW_SIZE, ROWS, rowLabel, type ArrangeAction, type Rows, type Zone } from "./arrangeState";
 import { holdRevealEarly, preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
+import { useTableNotch } from "@/components/mahjong/useNotchSide";
 import { useStageScale } from "./stageScale";
 import "./thArrange.css";
 import { useArrangeRemind } from "./sfx";
@@ -66,6 +67,7 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, ghost = fal
   useArrangeRemind(left, submitted); // 最後 10 秒每秒嗶一聲＋手機短震（照麻將太久沒出牌），送出後就停
   useEffect(() => { void preloadRevealFx(); return holdRevealEarly(); }, []); // 理牌時先把亮牌要用的牌背、特效圖載好；提早抓的音效、彈孔接手持有，離開就放手（審伯 R1）
   useStageScale();
+  useTableNotch();
 
   // ---- 送出：submitted 從 null 變成排法的那一次才呼叫 onSubmit（reducer 保證只會變一次） ----
   const sentRef = useRef(false);
@@ -197,8 +199,8 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, ghost = fal
               {s.label}
             </button>
           ))}
-          <button type="button" className="th-sc th-sc-reset" disabled={submitted || (placed.size === 0 && selected.length === 0)} onClick={act({ type: "reset" })}>
-            重新選牌
+          <button type="button" className="th-sc th-sc-reset" aria-label="重新選牌" disabled={submitted || (placed.size === 0 && selected.length === 0)} onClick={act({ type: "reset" })}>
+            <span>重新</span><span>選牌</span>
           </button>
         </div>
       </div>
