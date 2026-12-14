@@ -8,6 +8,7 @@ const rule = (t: string, sel: string) => { const s = `\n${t}`, i = s.indexOf(`\n
 
 const page = rule(fxs, ".fxs");
 ok(page.includes("#140B06") && page.includes("rgba(201,161,74,.16)"), "A1 頁底深木＋金色光暈");
+ok(rule(fxs, "body:has(.fxs)").includes("background: #140B06") && read("app/globals.css").includes("background: var(--felt-green)"), "A1 安全區（瀏海兩側、上下）也是深木色；只有後台頁有效，其他頁的底照舊");
 for (const [n, r] of [["確認視窗", rule(fxs, ".fxs-dlg")], ["明細視窗", rule(fxs, ".fxs-sheet")], ["充值、回收視窗", rule(card, ".rc-form")]]) {
   ok(["background: var(--wood-bg)", "border: var(--wood-line)", "border-radius: var(--wood-r)", "box-shadow: var(--wood-shadow)"].every((x) => r.includes(x)), `A2 ${n}：外框引用共用木色`);
 }

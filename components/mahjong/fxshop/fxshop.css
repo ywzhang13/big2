@@ -1,7 +1,10 @@
 /* 輸贏排行榜、斗內後台（老馬 2026-10-31）。木色（小宜〈視窗和面板統一木色〉第 4 節，決策 160）：底 #140B06、卡 #23140B、次文字 #B5A791、成功 #62D6A5；視窗、金色、錯誤紅用 app/globals.css 的共用值；
    手機橫向 ≤899px；觸控 44px；卡片圓角 16、輸入 10）。只有 /mahjong/ranks、/mahjong/admin、/admin/cards 載入 */
 .fxs { min-height: 100dvh; box-sizing: border-box; padding: 18px 24px 32px; color: var(--wood-ink); font-size: 16px;
-  background: radial-gradient(ellipse at 50% -10%, rgba(201,161,74,.16), transparent 55%), #140B06; }
+  background: radial-gradient(ellipse at 50% -10%, rgba(201,161,74,.16), transparent 55%) border-box, #140B06;
+  margin-top: calc(-1 * env(safe-area-inset-top)); border-top: env(safe-area-inset-top) solid transparent; } /* 往上蓋過狀態列那一段，頂端的光暈才不會斷一條 */
+/* 手機瀏海、上下安全區是 body 的內距，會露出網頁的綠色桌布；只有開著這三頁時整個畫面鋪深木色 */
+body:has(.fxs) { background: #140B06; }
 .fxs * { box-sizing: border-box; }
 .fxs-wrap { width: 920px; max-width: 100%; margin: 0 auto; }
 .fxs-top { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
