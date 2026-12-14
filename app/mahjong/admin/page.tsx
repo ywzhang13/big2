@@ -55,7 +55,7 @@ export default function MahjongAdminPage() {
         <div className="fxs-top">
           {back}
           <h1>斗內後台</h1>
-          <div className="fxs-tabs" role="tablist">
+          <div className="tabs lg fxs-tabs" role="tablist">
             {([["donations", "斗內紀錄"], ["unpaid", "未結清"], ["overview", "斗內總覽"], ["fx", "玩家特效"], ["audit", "操作紀錄"]] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} data-admin-tab={id} onClick={() => setTab(id)}>{label}</button>
             ))}

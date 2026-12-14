@@ -44,7 +44,7 @@ ok(/height: 30px;[^}]*font-size: 14px/.test(rule(G, ".tabs.tabs button")) && /he
 ok(!css.some(([, t]) => /\.(gpp|grp|gr|rc|mjp)-tabs[^{}]*\{[^}]*(background|color|font-size|height):/.test(t)), "W5 各畫面的頁籤只管位置和寬度，顏色和大小不再各寫一份");
 
 // 錯誤字
-ok(/\.gl-err, \.stc-err, \.gr-err, \.rc-red \{ font-size: 14px; font-weight: 700; color: var\(--err\); \}/.test(read(G)), "W6 錯誤字一份：14／700／共用紅");
+ok(/\.gl-err, \.stc-err, \.gr-err, \.fxs-err, \.rc-red \{ font-size: 14px; font-weight: 700; color: var\(--err\); \}/.test(read(G)), "W6 錯誤字一份：14／700／共用紅");
 ok(rule("components/gameResult/gameResult.css", ".gr-err").includes("line-height: 18px") && rule(G, ".mjl-err").includes("color: var(--err)"), "W6 結算錯誤字行高 18；有框的錯誤列只換紅色");
 
 // 舊色號：整檔都屬於規格範圍的樣式檔裡不能再出現

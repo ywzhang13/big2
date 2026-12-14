@@ -76,7 +76,7 @@ export default function RoomCardAdminPage() {
         <div className="fxs-top">
           {back}
           <h1>房卡後台</h1>
-          <div className="fxs-tabs" role="tablist">
+          <div className="tabs lg fxs-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === "players"} className={tab === "players" ? "on" : ""} onClick={() => setTab("players")} data-rc-tab="players">玩家</button>
             <button type="button" role="tab" aria-selected={tab === "debt"} className={tab === "debt" ? "on" : ""} onClick={() => setTab("debt")} data-rc-tab="debt">欠卡名單 {debtors.length}</button>
             <button type="button" role="tab" aria-selected={tab === "ledger"} className={tab === "ledger" ? "on" : ""} onClick={() => setTab("ledger")} data-rc-tab="ledger">流水帳</button>

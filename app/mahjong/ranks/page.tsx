@@ -70,7 +70,7 @@ export default function MahjongRanksPage() {
         <div className="fxs-top">
           <button type="button" className="fxs-btn" onClick={() => { window.location.href = "/mahjong"; }} data-fxs-back>返回</button>
           <h1>輸贏排行榜</h1>
-          <div className="fxs-tabs" role="tablist">
+          <div className="tabs lg fxs-tabs" role="tablist">
             {([["week", "本週"], ["all", "總輸贏"]] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={shown === id} className={shown === id ? "on" : ""} data-board-tab={id}
                 onClick={() => go(id)}>{label}</button>

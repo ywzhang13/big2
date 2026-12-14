@@ -45,7 +45,7 @@ ok(led.includes("大老二 房 1234 第 2 局"), "V 流水帳的大老二扣卡�
 const cells = [...html.matchAll(/<div class="cell \w+"><span>([^<]+)</g)].map((m) => m[1]).join();
 ok(cells === "加卡,扣卡", `V 只有兩格：${cells}`);
 ok(!/<input|data-rv-price|單價|data-rv-notes|data-rv-use=|<details|<h3/.test(html) && !html.includes("沒記到") && !html.includes("送出去"), "V 沒有單價欄位、說明小字、用卡切換、表格、副標題");
-ok(html.includes(`data-rv-chart="${Math.min(30, data.daily.length)}"`) && /<i style="background:#BE9530"><\/i>加卡<\/span><span><i style="background:#3F8DD8"><\/i>扣卡</.test(html), "V 趨勢圖畫近 30 天，圖例只有加卡、扣卡");
+ok(html.includes(`data-rv-chart="${Math.min(30, data.daily.length)}"`) && /<i style="background:#E3C27A"><\/i>加卡<\/span><span><i style="background:#3F8DD8"><\/i>扣卡</.test(html), "V 趨勢圖畫近 30 天，圖例只有加卡、扣卡");
 const empty = renderToStaticMarkup(createElement(RevenueView, { data: summarize([], now) }));
 ok(empty.includes("還沒有資料") && empty.includes('data-rv-topup="0"') && empty.includes('data-rv-money="0">$0<'), "V 一筆都沒有：兩格是 0（$0）、圖顯示「還沒有資料」");
 

@@ -60,7 +60,7 @@
 .tabs.lg button { min-width: 64px; height: 38px; padding: 0 14px; font-size: 15px; }
 .tabs.lg button::before { inset: -3px 0; }
 /* 錯誤字：各畫面只管排法 */
-.gl-err, .stc-err, .gr-err, .rc-red { font-size: 14px; font-weight: 700; color: var(--err); }
+.gl-err, .stc-err, .gr-err, .fxs-err, .rc-red { font-size: 14px; font-weight: 700; color: var(--err); }
 
 /* ---------------------------------------------------------------------------
    麻將手機版（小宜規格 2026-10-14）。桌機不套用：

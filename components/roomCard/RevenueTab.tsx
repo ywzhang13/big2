@@ -13,7 +13,7 @@ export const PRICE = 1;
 const fmtMoney = (n: number) => `$${n.toLocaleString("en-US")}`;
 const RANGE_DAYS = 30;
 /** 線的顏色（dataviz 驗證過：深色底上兩色 CVD ΔE ≥ 20、對比 ≥ 3:1）：加卡金、扣卡藍 */
-export const LINE = { topup: "#BE9530", used: "#3F8DD8" } as const;
+export const LINE = { topup: "#E3C27A", used: "#3F8DD8" } as const;
 
 export default function RevenueTab() {
   const [data, setData] = useState<Revenue | null>(null);

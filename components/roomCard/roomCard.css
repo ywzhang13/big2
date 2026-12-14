@@ -35,50 +35,50 @@
 
 /* ===== 4 老闆後台（/admin/cards）：沿用 .fxs-*，新加 .rc-* 照小宜 v1.2 互動稿 ===== */
 .rc-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
-.rc-sum .cell { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.04); min-width: 0; }
-.rc-sum .cell span { font-size: 13px; color: #AEBDB7; } .rc-sum .cell b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rc-sum .cell.neg b { color: #FF7667; } .rc-sum .cell.gold b { color: #D7B554; }
+.rc-sum .cell { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgba(255,244,220,.06); min-width: 0; }
+.rc-sum .cell span { font-size: 13px; color: #B5A791; } .rc-sum .cell b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-sum .cell.neg b { color: var(--err); } .rc-sum .cell.gold b { color: var(--gold-l); }
 .rc-p { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 58px; padding: 8px 12px; border-radius: 12px;
-  background: #11221E; border: 1px solid rgba(255,255,255,.06); cursor: pointer; text-align: left; width: 100%; color: inherit; font: inherit; }
-.rc-p:hover { border-color: rgba(215,181,84,.4); }
-.rc-p.sus { border-color: rgba(255,118,103,.35); }
+  background: #23140B; border: 1px solid rgba(255,244,220,.06); cursor: pointer; text-align: left; width: 100%; color: inherit; font: inherit; }
+.rc-p:hover { border-color: rgba(201,169,110,.4); }
+.rc-p.sus { border-color: rgba(255,138,122,.35); }
 .rc-p .who { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .rc-p .who b { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; }
-.rc-p .who b i { font-style: normal; font-weight: 400; font-size: 13px; color: #AEBDB7; }
-.rc-p .who span { font-size: 13px; color: #AEBDB7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rc-bal { text-align: right; font-size: 24px; font-weight: 800; color: #D7B554; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rc-bal small { margin-left: 2px; font-size: 13px; font-weight: 700; color: #AEBDB7; }
-.rc-bal.zero { color: #AEBDB7; } .rc-bal.neg { color: #FF7667; }
+.rc-p .who b i { font-style: normal; font-weight: 400; font-size: 13px; color: #B5A791; }
+.rc-p .who span { font-size: 13px; color: #B5A791; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-bal { text-align: right; font-size: 24px; font-weight: 800; color: var(--gold-l); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-bal small { margin-left: 2px; font-size: 13px; font-weight: 700; color: #B5A791; }
+.rc-bal.zero { color: #B5A791; } .rc-bal.neg { color: var(--err); }
 .fxs-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 /* 玩家明細：桌機置中 min(820px,100%)；手機橫向佔滿、左欄 250＋右欄流水帳 */
 .rc-sheet.fxs-sheet { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.rc-dh { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
-.rc-dh .nm { display: flex; flex-direction: column; min-width: 0; } .rc-dh .nm b { font-size: 17px; white-space: nowrap; } .rc-dh .nm span { font-size: 13px; color: #AEBDB7; }
+.rc-dh { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid rgba(255,244,220,.06); }
+.rc-dh .nm { display: flex; flex-direction: column; min-width: 0; } .rc-dh .nm b { font-size: 17px; white-space: nowrap; } .rc-dh .nm span { font-size: 13px; color: #B5A791; }
 .rc-dh .rc-bal { margin-left: auto; }
-.rc-da { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.07); align-items: center; }
-.rc-note { padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; background: rgba(255,118,103,.1); border: 1px solid rgba(255,118,103,.35); color: #ffc9c2; }
-.rc-note.info { background: rgba(215,181,84,.1); border-color: rgba(215,181,84,.4); color: #f0d68a; }
+.rc-da { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid rgba(255,244,220,.06); align-items: center; }
+.rc-note { padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; background: rgba(255,138,122,.1); border: 1px solid rgba(255,138,122,.35); color: #FFC2B8; }
+.rc-note.info { background: rgba(201,169,110,.1); border-color: rgba(201,169,110,.4); color: #f0d68a; }
 .rc-db { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
 .rc-l { display: grid; grid-template-columns: 92px 52px minmax(0, 1fr) 56px 64px; gap: 10px; align-items: center; min-height: 44px; padding: 6px 10px; border-radius: 10px;
-  background: rgba(255,255,255,.035); font-size: 14px; text-align: left; width: 100%; color: inherit; font-family: inherit; border: 0; }
-.rc-l .t { color: #AEBDB7; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  background: rgba(255,244,220,.06); font-size: 14px; text-align: left; width: 100%; color: inherit; font-family: inherit; border: 0; }
+.rc-l .t { color: #B5A791; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-l .d { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rc-l .d small { color: #AEBDB7; font-size: 12px; margin-left: 6px; }
-.rc-l .dl { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; } .rc-l .dl.pos { color: #62D6A5; } .rc-l .dl.neg { color: #FF7667; }
-.rc-l .af { text-align: right; color: #AEBDB7; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rc-l.grp { cursor: pointer; } .rc-l.grp:hover { background: rgba(255,255,255,.06); }
-.rc-l.sub { min-height: 32px; background: transparent; padding: 0 10px; color: #AEBDB7; }
-.rc-l.hd { min-height: 24px; background: transparent; font-size: 12px; color: #AEBDB7; padding: 0 10px; }
+.rc-l .d small { color: #B5A791; font-size: 12px; margin-left: 6px; }
+.rc-l .dl { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; } .rc-l .dl.pos { color: #62D6A5; } .rc-l .dl.neg { color: var(--err); }
+.rc-l .af { text-align: right; color: #B5A791; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-l.grp { cursor: pointer; } .rc-l.grp:hover { background: rgba(255,244,220,.06); }
+.rc-l.sub { min-height: 32px; background: transparent; padding: 0 10px; color: #B5A791; }
+.rc-l.hd { min-height: 24px; background: transparent; font-size: 12px; color: #B5A791; padding: 0 10px; }
 /* 充值、回收、暫停、恢復：寬 380 單欄 */
-.rc-form { width: min(380px, 100%); border-radius: 16px; background: #11221E; border: 1px solid #D7B554; box-shadow: 0 24px 80px rgba(0,0,0,.6); padding: 14px 16px; display: grid; gap: 10px; }
-.rc-form h3 { display: flex; align-items: center; gap: 8px; font-size: 17px; color: #D7B554; margin: 0; }
-.rc-form h3 span { margin-left: auto; font-size: 13px; font-weight: 400; color: #AEBDB7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rc-form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #AEBDB7; }
+.rc-form { width: min(380px, 100%); border-radius: var(--wood-r); background: var(--wood-bg); border: var(--wood-line); box-shadow: var(--wood-shadow); padding: 14px 16px; display: grid; gap: 10px; }
+.rc-form h3 { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--gold-l); margin: 0; }
+.rc-form h3 span { margin-left: auto; font-size: 13px; font-weight: 400; color: #B5A791; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #B5A791; }
 .rc-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.rc-chips button { min-height: 36px; padding: 0 12px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); font-size: 14px; font-weight: 700; cursor: pointer; color: #F8F2DF; }
-.rc-chips button:hover { border-color: rgba(215,181,84,.6); } .rc-chips button.on { background: rgba(215,181,84,.18); border-color: #D7B554; color: #D7B554; }
-.rc-pv { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(215,181,84,.1); border: 1px solid rgba(215,181,84,.4); font-size: 14px; }
-.rc-pv b { font-size: 18px; font-variant-numeric: tabular-nums; } .rc-pv b.neg { color: #FF7667; } .rc-pv b.pos { color: #D7B554; }
+.rc-chips button { min-height: 36px; padding: 0 12px; border-radius: 9px; background: rgba(255,244,220,.06); border: 1px solid rgba(255,255,255,.1); font-size: 14px; font-weight: 700; cursor: pointer; color: var(--wood-ink); }
+.rc-chips button:hover { border-color: rgba(201,169,110,.6); } .rc-chips button.on { background: rgba(201,169,110,.18); border-color: var(--gold); color: var(--gold-l); }
+.rc-pv { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(201,169,110,.1); border: 1px solid rgba(201,169,110,.4); font-size: 14px; }
+.rc-pv b { font-size: 18px; font-variant-numeric: tabular-nums; } .rc-pv b.neg { color: var(--err); } .rc-pv b.pos { color: var(--gold-l); }
 .rc-fb { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 .rc-fb .fxs-err { margin-right: auto; }
 @media (max-width: 899px) {
@@ -89,7 +89,7 @@
   .rc-sheet.fxs-sheet { width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
   .rc-sheet .rc-dh, .rc-sheet .rc-da, .rc-sheet .rc-side-note { grid-column: 1; }
   .rc-sheet .rc-dh { flex-wrap: wrap; }
-  .rc-sheet .rc-db { grid-column: 2; grid-row: 1 / span 3; border-left: 1px solid rgba(255,255,255,.07); }
+  .rc-sheet .rc-db { grid-column: 2; grid-row: 1 / span 3; border-left: 1px solid rgba(255,244,220,.06); }
   .rc-l { grid-template-columns: 78px 46px minmax(0, 1fr) 48px 52px; gap: 8px; font-size: 13px; }
 }
 
@@ -135,30 +135,30 @@
 /* ===== 收益頁籤（老闆 2026-12-08，components/roomCard/RevenueTab.tsx）：沿用流水帳頁籤的統計格、分段鈕 ===== */
 .rv-bar { justify-content: space-between; }
 .rv-bar .fxs-seg button { white-space: nowrap; }
-.rv-range { font-size: 13px; color: #AEBDB7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-range { font-size: 13px; color: #B5A791; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rv-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-.rv-sum .cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); min-width: 0; }
-.rv-sum .cell > span { font-size: 13px; color: #AEBDB7; }
+.rv-sum .cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255,244,220,.06); min-width: 0; }
+.rv-sum .cell > span { font-size: 13px; color: #B5A791; }
 .rv-sum .cell b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rv-sum .cell b small { font-size: 13px; font-weight: 700; margin-left: 3px; color: #AEBDB7; }
-.rv-sum .cell > small { font-size: 13px; color: #AEBDB7; font-variant-numeric: tabular-nums; }
-.rv-sum .cell > small em { font-style: normal; font-weight: 700; color: #F8F2DF; }
-.rv-sum .cell.pos b { color: #62D6A5; } .rv-sum .cell.neg b { color: #FF7667; }
-.rv-trend { padding: 12px; border-radius: 16px; background: rgba(255,255,255,.04); }
+.rv-sum .cell b small { font-size: 13px; font-weight: 700; margin-left: 3px; color: #B5A791; }
+.rv-sum .cell > small { font-size: 13px; color: #B5A791; font-variant-numeric: tabular-nums; }
+.rv-sum .cell > small em { font-style: normal; font-weight: 700; color: var(--wood-ink); }
+.rv-sum .cell.pos b { color: #62D6A5; } .rv-sum .cell.neg b { color: var(--err); }
+.rv-trend { padding: 12px; border-radius: 16px; background: rgba(255,244,220,.06); }
 .rv-th { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .rv-th .fxs-seg button { min-height: 32px; padding: 0 10px; font-size: 14px; white-space: nowrap; }
-.rv-legend { display: flex; gap: 14px; margin-right: auto; font-size: 13px; color: #AEBDB7; }
+.rv-legend { display: flex; gap: 14px; margin-right: auto; font-size: 13px; color: #B5A791; }
 .rv-legend span, .rv-tip span { display: inline-flex; align-items: center; gap: 6px; }
 .rv-legend i, .rv-tip i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .rv-plot { position: relative; width: 100%; touch-action: pan-y; }
 .rv-plot svg { display: block; overflow: visible; }
 .rv-plot path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.rv-plot .grid { stroke: rgba(255,255,255,.07); stroke-width: 1; }
-.rv-plot .ax { fill: #AEBDB7; font-size: 11px; font-variant-numeric: tabular-nums; }
-.rv-plot .cross { stroke: rgba(248,242,223,.35); stroke-width: 1; }
-.rv-plot .dot { stroke: #0E2219; stroke-width: 2; }
+.rv-plot .grid { stroke: rgba(255,244,220,.06); stroke-width: 1; }
+.rv-plot .ax { fill: #B5A791; font-size: 11px; font-variant-numeric: tabular-nums; }
+.rv-plot .cross { stroke: rgba(255,246,224,.35); stroke-width: 1; }
+.rv-plot .dot { stroke: #2A180E; stroke-width: 2; }
 .rv-tip { position: absolute; top: 4px; transform: translateX(10px); display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 10px; pointer-events: none;
-  background: #0a1a14; border: 1px solid rgba(215,181,84,.4); font-size: 13px; color: #F8F2DF; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.4); font-variant-numeric: tabular-nums; }
+  background: #120A05; border: 1px solid rgba(201,169,110,.4); font-size: 13px; color: var(--wood-ink); white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.4); font-variant-numeric: tabular-nums; }
 .rv-tip.left { transform: translateX(calc(-100% - 10px)); }
 .rv-tip em { font-style: normal; margin-left: -6px; }
 @media (max-width: 899px) {
@@ -178,6 +178,6 @@
 @media (max-width: 560px) {
   .fxs[data-rc-admin="ok"] .fxs-top { flex-wrap: wrap; }
   .fxs[data-rc-admin="ok"] .fxs-top .fxs-tabs { margin-left: 0; width: 100%; }
-  .fxs[data-rc-admin="ok"] .fxs-top .fxs-tabs button { flex: 1; padding: 0 6px; white-space: nowrap; }
+  .fxs[data-rc-admin="ok"] .fxs-top .fxs-tabs button { flex: 1; min-width: 0; padding: 0 6px; white-space: nowrap; }
 }
 .rv-sum .cell > small span { white-space: nowrap; }
