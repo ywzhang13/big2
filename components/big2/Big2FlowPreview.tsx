@@ -15,7 +15,7 @@ import Big2Result from "./Big2Result";
 import Big2Table from "./Big2Table";
 import { BIG2_SECTIONS, waitingSummary } from "./room";
 
-export type FlowView = "create" | "wait" | "table" | "menu" | "ask" | "vote" | "mine" | "result" | "last" | "final" | "dissolved" | "empty";
+export type FlowView = "create" | "wait" | "table" | "menu" | "rules" | "ask" | "vote" | "mine" | "result" | "last" | "final" | "dissolved" | "empty";
 
 const NAMES = ["老闆", "小美", "阿明", "金牌小華大哥哥"];
 const PLAYERS = NAMES.map((name, seat) => ({ id: `p${seat}`, name, seat, cardCount: 13, isFinished: false }));
@@ -33,7 +33,8 @@ const voteBy = (seat: number): LeaveVoteState => ({ requesterSeat: seat, request
 export default function Big2FlowPreview({ initial }: { initial: FlowView }) {
   const [view, setView] = useState(initial);
   useEffect(() => {
-    if (view === "menu") document.querySelector<HTMLButtonElement>("[data-gpm-open]")?.click();
+    if (view === "menu" || view === "rules") document.querySelector<HTMLButtonElement>("[data-gpm-open]")?.click();
+    if (view === "rules") setTimeout(() => document.querySelector<HTMLButtonElement>("[data-menu-rules]")?.click()); // 等選單畫出來
     if (view !== "mine") return;
     const t = setTimeout(() => setView("dissolved"), 4000);
     return () => clearTimeout(t);
