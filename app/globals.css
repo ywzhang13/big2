@@ -1204,7 +1204,7 @@ body {
 @keyframes mjfx-shk { 10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(4px, -2px); } 30%, 50%, 70% { transform: translate(-7px, 3px); } 40%, 60% { transform: translate(7px, -3px); } }
 @keyframes mjfx-shk-s { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 /* 互動特效選單：點對方名牌後在名牌旁邊跳出（2026-10-21）。按鈕沿用原本面板的圖示和樣式；手機上每顆至少 44×44 */
-.mjfx-menu { position: fixed; z-index: 60; padding: 6px; border-radius: 12px; color: #fff; background: linear-gradient(200deg, #20321f, #101c14); border: 1px solid rgba(201,169,110,.4); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.mjfx-menu { position: fixed; z-index: 60; padding: 6px; border-radius: 12px; color: var(--wood-ink); background: var(--wood-bg); border: var(--wood-line); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .mjfx-menu .kinds { display: grid; grid-template-columns: repeat(6, 48px); gap: 4px; }
 .mjfx-menu.d .kinds { grid-template-columns: repeat(6, 54px); }
 .mjfx-menu .kinds button { position: relative; height: 52px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #fff; cursor: pointer; }
@@ -1227,12 +1227,12 @@ body {
 .mjfx-menu.m.col .kinds img { width: 22px; height: 22px; }
 /* 小箭頭指著名牌（轉 45° 的方塊，只畫朝外的兩條邊） */
 /* 個人控制「關閉互動」：五種特效下面一條細分隔線；橫排＝文字左、開關右（列高 44）。手機左右家直排只有 44 寬：9px 一行字、開關縮小放下面（整列約 44 高） */
-.mjfx-menu .block { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 6px; padding: 0 4px; border-top: 1px solid rgba(255,255,255,.12); font-size: 13px; font-weight: 700; color: rgba(255,255,255,.88); }
+.mjfx-menu .block { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 6px; padding: 0 4px; border-top: 1px solid var(--wood-rule); font-size: 13px; font-weight: 700; color: var(--wood-ink); }
 .mjfx-menu.col .block { flex-direction: column; justify-content: center; gap: 3px; min-height: 0; margin-top: 4px; padding: 4px 0 2px; font-size: 9px; line-height: 11px; white-space: nowrap; }
 .mjfx-menu.col .block .mjp-switch { width: 40px; height: 22px; }
 .mjfx-menu.col .block .mjp-switch i { top: 2px; left: 2px; width: 18px; height: 18px; }
 .mjfx-menu.col .block .mjp-switch.on i { left: 20px; }
-.mjfx-menu .arr { position: absolute; width: 10px; height: 10px; background: #182a1b; border: 0 solid rgba(201,169,110,.4); transform: rotate(45deg); }
+.mjfx-menu .arr { position: absolute; width: 10px; height: 10px; background: #20120A; border: 0 solid rgba(201,169,110,.6); transform: rotate(45deg); }
 .mjfx-menu .arr.l { left: -6px; margin-top: -5px; border-left-width: 1px; border-bottom-width: 1px; }
 .mjfx-menu .arr.r { right: -6px; margin-top: -5px; border-top-width: 1px; border-right-width: 1px; }
 .mjfx-menu .arr.t { top: -6px; margin-left: -5px; border-top-width: 1px; border-left-width: 1px; }
@@ -1450,9 +1450,9 @@ body:has(.zf-l, .mt, .b8L, [data-win-cele]) .mjc-panel { z-index: 66; } /* 胡�
 .mjc-stack.r0 { flex-direction: column-reverse; }
 /* 偏好設定「聲音訊息」：開關 44×25、音量三段（不用滑桿，避免橫向手機誤觸） */
 .mjp-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 14px; }
-.mjp-switch { position: relative; width: 44px; height: 25px; border-radius: 999px; background: rgba(255,255,255,.14); cursor: pointer; flex: 0 0 auto; }
+.mjp-switch { position: relative; width: 44px; height: 25px; border-radius: 999px; background: rgba(255,244,220,.16); cursor: pointer; flex: 0 0 auto; }
 .mjp-switch::before { content: ""; position: absolute; inset: -10px -2px; }
-.mjp-switch.on { background: linear-gradient(90deg, #C9A96E, #e8c97a); }
+.mjp-switch.on { background: var(--btn-gold); }
 .mjp-switch i { position: absolute; top: 2.5px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: left .16s; }
 .mjp-switch.on i { left: 21px; }
 /* 設定面板的分組標題（外觀、聲音）和聲音區（小宜〈設定整併與雙音量及關閉互動〉）：

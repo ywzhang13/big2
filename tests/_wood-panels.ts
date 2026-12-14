@@ -51,6 +51,11 @@ ok(rule("components/gameResult/gameResult.css", ".gr-err").includes("line-height
 const replay = rule(G, ".mjp-fx-stage .mjp-replay");
 ok(["background: var(--btn-line-bg)", "border: var(--btn-line-border)", "color: var(--gold-l)", "border-radius: var(--btn-r)"].every((x) => replay.includes(x)) && !/\n\s*\.mjp-replay \{/.test(read(G)), "W8 重新播放用共用線框鈕，權重蓋過設定面板的按鈕重設");
 
+// 互動特效選單（麻將 MjFx、十三支 SocialFxMenu 共用同一份樣式，決策 162）
+const fxMenu = rule(G, ".mjfx-menu"), fxCss = read(G).split("\n").filter((l) => /^\.(mjfx-menu|mjp-switch)\b/.test(l)).join("\n");
+ok(fxMenu.includes("background: var(--wood-bg); border: var(--wood-line)") && rule(G, ".mjp-switch.on").includes("background: var(--btn-gold)"), "W9 互動選單：木底、金線、開關統一金");
+ok(!/#20321f|#101c14|#182a1b|#e8c97a/i.test(fxCss) && ["components/mahjong/MjFx.tsx", "components/social/SocialFxMenu.tsx"].every((f) => /`mjfx-menu /.test(read(f)) && /`mjp-switch /.test(read(f))), "W9 互動選單沒有墨綠和舊金；兩個元件用同一份");
+
 // 舊色號：整檔都屬於規格範圍的樣式檔裡不能再出現
 const OLD = /#20321f|#101c14|#153a25|#0b2115|#1a1408|#0f2a1a|#0b1d14|#d7b554|#f3d68a|#d9b25f|#e8c97a|#8b6914|#be9530|#ff9b92|rgba\(217, ?178, ?95|rgba\(3, ?12, ?7/i;
 for (const f of [PREFS, LOBBY, START, RULES, "components/lobby/lobby.css", "components/gameResult/gameResult.css", "components/mahjong/spectate/spectate.css"]) {
