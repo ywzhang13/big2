@@ -342,7 +342,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
     const fd = finalData(metaRef.current, closed, view);
     if (fd.played === 0 && !closed?.record) {
       return (
-        <div className="mjl flex flex-col flex-1 min-h-dvh bg-[#1b1614] items-center justify-center px-6" data-pr-closed="dissolved">
+        <div className="mjl fixed inset-0 flex flex-col bg-[#1b1614] items-center justify-center px-6" data-pr-closed="dissolved">
           <div className="flex flex-col items-center gap-6 w-full max-w-sm">
             <h2 className="text-xl font-bold text-[#f0d68a] font-heading">{closed?.endReason === "dissolved" ? "房間已解散" : closed?.message ?? "房間已經關閉"}</h2>
             {closed?.endReason === "dissolved" && <p className="text-white/60 text-sm">一局都還沒打完，不留紀錄</p>}

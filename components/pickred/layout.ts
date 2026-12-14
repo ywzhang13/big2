@@ -1,8 +1,10 @@
 // 撿紅點牌桌版面（小宜〈撿紅點設計稿第二版〉README §2）。純資料＋純函式，畫面和測試共用。
-//   座標原點是舞台左上角，單位 px：以橫式 852×393 為基準，整個舞台再等比縮放（PrPlay 的 useStage）。
+//   座標原點是舞台左上角，單位 px：以橫式 844×390 為基準（和十三支、大老二同一個，決策 141），整個舞台再等比縮放、置中（desk.tsx 的 useStage）。
+//   桌布鋪滿整個螢幕；圖上左右各 47 是 iPhone 的安全區，東西都排在 x 47～797 裡面。
 //   只做橫式（老闆決策 15，2026-12-09）：直拿手機時蓋麻將的「請把手機轉成橫向」提示。
 //   座位方向（老柯 API.md §2、§11）：座位 +1＝下一家，逆時針，所以 +1 畫在自己的右手邊、+2 對家、+3 左手邊。
 import type { Card, Seat } from "@/lib/pickred";
+import { BACK_ROT, STAGE_H, STAGE_W } from "@/components/big2/layout";
 
 /** 只有橫式（決策 15）；參數保留，版面函式都吃這個 */
 export type Orient = "land";
@@ -16,7 +18,7 @@ type XY = [number, number];
 export interface Geo {
   W: number; H: number;
   plate: Record<Spot, XY>;            // 名牌左上角（88×44）
-  backs: Record<Exclude<Spot, "b">, XY>; // 他家手牌牌背左上角（20×28，每張錯開 11）
+  backs: Record<Exclude<Spot, "b">, XY>; // 他家第一張牌背的中心（見 BACK、backPose）
   board: [number, number, number, number]; // 中央看板 x,y,w,h
   bd: { row: number; col: number; font: number }; // 看板上下兩列高、左右兩欄寬、分數字級
   deck: [number, number];             // 牌堆一張的寬高
@@ -31,24 +33,24 @@ export interface Geo {
 
 export const GEO: Record<Orient, Geo> = {
   land: {
-    W: 852, H: 393,
-    plate: { t: [382, 4], l: [14, 126], r: [750, 126], b: [112, 338] },
-    backs: { t: [478, 12], l: [16, 176], r: [752, 176] },
-    board: [362, 130, 128, 112], bd: { row: 22, col: 37, font: 18 },
-    deck: [38, 53], tip: [20, 340], sea: [44, 62],
-    hand: { x: 231, y: 303, w: 60, h: 84, step: 66 },
-    note: 248, chat: [796, 341], info: [50, 14],
-    cutBig: [96, 134], cutStrip: { w: 44, h: 62, pad: 40 },
+    W: STAGE_W, H: STAGE_H,
+    plate: { t: [378, 4], l: [50, 121], r: [706, 121], b: [131, 325] },
+    backs: { t: [487, 26], l: [94, 186], r: [750, 186] },
+    board: [358, 120, 128, 112], bd: { row: 22, col: 37, font: 18 },
+    deck: [38, 53], tip: [53, 328], sea: [44, 62],
+    hand: { x: 227, y: 285, w: 60, h: 84, step: 66 },
+    note: 238, chat: [745, 317], info: [97, 15],
+    cutBig: [96, 134], cutStrip: { w: 44, h: 62, pad: 53 },
   },
 };
 
-/** 海底 26 個固定位置（中心 x,y、角度），依使用順序：離看板近的先用（README §2-3，小宜 .work/slots.cjs 算好的表） */
+/** 海底 26 個固定位置（中心 x,y、角度），依使用順序：離看板近的先用（小宜〈統一方案規格〉9-3；角度最多 ±6°） */
 export const SEA_SLOTS: Record<Orient, readonly [number, number, number][]> = {
   land: [
-    [326, 167, 3], [393, 89, 9], [463, 88, -5], [533, 172, -3], [330, 254, 3], [527, 247, 7], [323, 98, -3], [531, 95, 3],
-    [264, 174, 5], [589, 171, -5], [262, 249, -10], [589, 252, 7], [585, 89, -3], [261, 91, 3], [201, 176, 6], [654, 169, 10],
-    [202, 245, 3], [648, 253, -9], [653, 89, 7], [196, 92, 5], [144, 173, -5], [713, 167, 4], [708, 247, 3], [140, 255, 3],
-    [715, 90, -3], [135, 91, -6],
+    [328, 158, 2], [387, 84, 5], [457, 83, -3], [516, 160, -2], [328, 236, 2], [516, 230, 4], [328, 88, -2], [516, 89, 2],
+    [275, 162, 3], [569, 160, -3], [275, 231, -6], [569, 234, 4], [569, 84, -2], [275, 86, 2], [222, 164, 4], [622, 158, 6],
+    [222, 228, 2], [622, 235, -5], [622, 84, 4], [222, 87, 3], [169, 161, -3], [675, 156, 2], [675, 230, 2], [169, 237, 2],
+    [675, 85, -2], [169, 86, -4],
   ],
 };
 export const SLOT_COUNT = 26;
@@ -77,10 +79,12 @@ export function pilePose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h
 /** 翻開的牌：在牌堆原地放大 */
 /** 翻出來的牌：就在牌堆最上面那張的位置、一樣大（決策 49：原地翻上來，不是浮上來） */
 export function flipPose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = GEO[o].deck; return { x, y, a: 0, w, h, up: true }; }
-/** 他家手牌牌背那一疊的中心（出牌從這裡飛出） */
-export function backsPose(o: Orient, s: Exclude<Spot, "b">): Pose {
-  const [x, y] = GEO[o].backs[s];
-  return { x: x + 16, y: y + 14, a: 0, w: 20, h: 28, up: false };
+/** 他家牌背（決策 142）：30×42、每張錯開 14；朝各自方向，轉向和大老二、十三支同一份（左 90°、右 −90°、對家 180°） */
+export const BACK = { w: 30, h: 42, step: 14 };
+/** 他家第 i 張牌背：對家往右排、左右家往下排；張數變少時從最後一張拿掉。發牌飛到這裡、出牌從這裡飛出 */
+export function backPose(o: Orient, s: Exclude<Spot, "b">, i: number): Pose {
+  const [x, y] = GEO[o].backs[s], d = i * BACK.step;
+  return { x: s === "t" ? x + d : x, y: s === "t" ? y : y + d, a: BACK_ROT[s], w: BACK.w, h: BACK.h, up: false };
 }
 /** 吃到的牌收到那家的名牌（縮成 40%）；得分區小牌子拿掉了（決策 20） */
 export function capPose(o: Orient, s: Spot): Pose {

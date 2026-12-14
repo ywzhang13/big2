@@ -9,7 +9,7 @@ import { matchesIn, points, type Card } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import type { Card as ThCard } from "@/lib/thirteen";
 import { eatableHand, type Disp } from "./disp";
-import { GEO, handPose, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
+import { GEO, backPose, handPose, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
 import { SEAT_NAMES } from "./previewGame";
 import PrFeltMenu from "./PrFeltMenu";
 import GamePlate from "@/components/GamePlate";
@@ -113,6 +113,7 @@ export default function PrTable(p: TableProps) {
       const delay = m.delay?.[it.key] ?? 0;
       if (rm) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay, fill: "backwards" }); continue; }
       // 移動只平移、不轉（老闆決策 33）：起點直接用終點的角度，海底散落的固定角度照留
+      const turnBack = from.a - it.pose.a;
       from = { ...from, a: it.pose.a };
       const flip = from.up !== it.pose.up;
       if (flip && m.turn?.[it.key]) {
@@ -129,8 +130,15 @@ export default function PrTable(p: TableProps) {
       el.animate([{ transform: cardTransform(from) }, { transform: cardTransform(it.pose) }], { duration: m.dur, easing: flip ? EASE_IO : m.ease, delay, fill: "backwards" });
       if (flip) {
         const back = el.querySelector<HTMLElement>(".pr-back");
-        const a = from.up ? 0 : 1, b = it.pose.up ? 0 : 1;
-        back?.animate([{ opacity: a, offset: 0 }, { opacity: a, offset: 0.3 }, { opacity: b, offset: 0.7 }, { opacity: b, offset: 1 }], { duration: m.dur, delay, fill: "backwards" });
+        const a = from.up ? 0 : 1, b = it.pose.up ? 0 : 1, opt = { duration: m.dur, delay, fill: "backwards" as const };
+        const fade = (x: number, y: number) => [{ opacity: x, offset: 0 }, { opacity: x, offset: 0.3 }, { opacity: y, offset: 0.7 }, { opacity: y, offset: 1 }];
+        back?.animate(fade(a, b), opt);
+        // 他家出牌（決策 142）：牌背照他家的方向離開，整路不轉，中段淡出、正著的牌面同時淡入（牌面和影子先藏著，才不會從橫放的牌背底下露出來）
+        if (a === 1 && Math.abs(turnBack) > 45) {
+          back?.animate([{ transform: `rotate(${turnBack}deg)` }, { transform: `rotate(${turnBack}deg)` }], opt);
+          el.querySelector("img:not(.pr-back)")?.animate(fade(0, 1), opt);
+          el.animate([{ boxShadow: "none", offset: 0 }, { boxShadow: "none", offset: 0.7 }, { offset: 1 }], opt);
+        }
       }
     }
     prev.current = next;
@@ -221,7 +229,6 @@ export default function PrTable(p: TableProps) {
 
   return (
     <>
-      <div className="pr-mat" />
       <PrFeltMenu items={p.menuItems} />
       {p.onDev && <button className="pr-abs pr-devbtn" aria-label="試玩選單" onClick={p.onDev} data-pr="devbtn">試玩</button>}
       <div className="pr-abs pr-info" style={{ left: g.info[0], top: g.info[1] }}>{p.info}</div>
@@ -234,11 +241,11 @@ export default function PrTable(p: TableProps) {
         );
       })}
       {spots.filter(([sp]) => sp !== "b").map(([sp, seat]) => {
-        const [x, y] = g.backs[sp as Exclude<Spot, "b">];
-        return Array.from({ length: d.handCounts[seat] }, (_, i) => (
+        return Array.from({ length: d.handCounts[seat] }, (_, i) => {
+          const b = backPose(o, sp as Exclude<Spot, "b">, i);
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={`bk${seat}-${i}`} className="pr-sm" src={CARD_BACK_SRC} alt="" style={{ left: x + i * 11, top: y, width: 20, height: 28 }} />
-        ));
+          return <img key={`bk${seat}-${i}`} className="pr-sm" src={CARD_BACK_SRC} alt="" data-backs={sp} style={{ left: b.x - b.w / 2, top: b.y - b.h / 2, width: b.w, height: b.h, transform: `rotate(${b.a}deg)` }} />;
+        });
       })}
       {/* 中央看板：四邊是四家這一局吃到的分數（上＝對家、左右、下＝自己），正中央是公共牌堆 */}
       <div className={`pr-abs pr-board ${d.boardOn ? "" : "is-off"}`} style={{ left: bx, top: by, width: bw, height: bh, ["--er" as string]: `${g.bd.row}px`, ["--ec" as string]: `${g.bd.col}px`, ["--ef" as string]: `${g.bd.font}px` }}>

@@ -12,11 +12,12 @@
 //   U12 音效（決策 39～41、48、54～60）：吃／再吃、金幣分級、A 和雙紅五只播配音、別家小聲、沒有咔咔／鑼／落袋；音效和特效檔都在 public 也都登記長期快取；牌墩翻牌原地（翻牌位置＝牌堆最上面那張）
 //   U13 吃 A、雙紅五只放圖、A 三張一樣大、雙紅五用無字版（決策 53、58）
 //   U14 通殺、拚零分第二版：音效對齊分鏡點（丙組、甲組）、不配音、5 秒、演出的人和分數從結算排出來
+//   U15 他家牌背朝各自方向、飛牌的起點終點；U16 桌布滿版、舞台算法和大老二同一條（決策 141、142）
 //   U10 第五輪：三款共用結算大標題是黑體（決策 30）；撿紅點每局結算「雙紅五」只在左欄明細那一行（決策 31）
 import { createMatch, recordHand, startHand, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
 import { captureGroups, dispFromView, emptyDisp, sortHand } from "../components/pickred/disp";
 import { points } from "../lib/pickred";
-import { dropTarget, flipPose, pilePose, GEO, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
+import { BACK, backPose, capPose, dropTarget, flipPose, pilePose, GEO, rotatedBox, tipPose, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
 import { readFileSync } from "node:fs";
 import { actor, apply, botAct, eventsFor, rigHand, seeded } from "../components/pickred/previewGame";
 
@@ -51,8 +52,8 @@ for (const o of ["land"] as Orient[]) {
   // 別的元件（他家牌背以 6 張算；手牌以 6 張算）
   const ui: [string, V[]][] = [
     ...(["t", "l", "r", "b"] as const).map((k) => [`名牌${k}`, rect(...g.plate[k], 88, 44)] as [string, V[]]),
-    ...(["t", "l", "r"] as const).map((k) => [`牌背${k}`, rect(...g.backs[k], 20 + 5 * 11, 28)] as [string, V[]]),
-    ["看板", rect(...g.board)], ["聊天鈕", rect(...g.chat, 44, 44)], ["選單", rect(6, 4, 36, 36)], ["局數", rect(...g.info, 200, 16)],
+    ...(["t", "l", "r"] as const).flatMap((k) => Array.from({ length: 6 }, (_, i) => [`牌背${k}`, corners(backPose(o, k, i))] as [string, V[]])),
+    ["看板", rect(...g.board)], ["聊天鈕", rect(...g.chat, 44, 44)], ["選單", rect(47 + 6, 2 + 4, 36, 36)], ["局數", rect(...g.info, 200, 16)],
     ["莊家底牌", rect(...g.tip, 28 + 4 + 34, 39)],
     ...Array.from({ length: 6 }, (_, i) => [`手牌${i}`, corners(handPose(o, i, 6))] as [string, V[]]),
   ];
@@ -63,9 +64,39 @@ for (const o of ["land"] as Orient[]) {
   const [bx, by, bw, bh] = g.board, cx = bx + bw / 2, cy = by + bh / 2;
   const dist = poses.map((p) => Math.hypot(p.x - cx, p.y - cy));
   check(dist.slice(0, 4).every((d) => d <= Math.min(...dist.slice(4)) + 1), `U1 ${o}：前 4 個位置離看板最近（開局 4 張圍在看板旁邊）`);
-  // 角度 3～10 度（直式 3～8 度），而且每次都一樣（常數）
-  const maxA = o === "land" ? 10 : 8;
-  check(poses.every((p) => Math.abs(p.a) >= 3 && Math.abs(p.a) <= maxA), `U1 ${o}：每個位置轉 3～${maxA} 度`);
+  // 角度 2～6 度（欄距變窄，轉太多會互相壓到），而且每次都一樣（常數）
+  check(poses.every((p) => Math.abs(p.a) >= 2 && Math.abs(p.a) <= 6), `U1 ${o}：每個位置轉 2～6 度`);
+  // 滿版（決策 141）：舞台鋪滿螢幕，東西自己排在左右安全區 47 以內；會按的手牌不進下方 21
+  const inX = (v: V[]) => v.every(([x]) => x >= 47 && x <= g.W - 47);
+  const bad = [...ui, ...poses.map((p, i) => [`海底${i + 1}`, corners(p)] as [string, V[]])].filter(([, v]) => !inX(v)).map(([n]) => n);
+  check(g.W === 844 && g.H === 390 && bad.length === 0, `U1 ${o}：844×390，名牌／牌背／看板／手牌／底牌／選單／局數／聊天鈕／海底都在 x 47～797${bad.length ? `（${bad.join("、")}）` : ""}`);
+  check(g.hand.w === 60 && g.hand.h === 84 && g.hand.y + g.hand.h === g.H - 21, `U1 ${o}：手牌 60×84，底部正好停在下方安全區上緣`);
+  const uiHit: string[] = [];
+  for (let i = 0; i < ui.length; i++) for (let j = i + 1; j < ui.length; j++) if (ui[i][0] !== ui[j][0] && overlap(ui[i][1], ui[j][1])) uiHit.push(`${ui[i][0]}↔${ui[j][0]}`);
+  check(uiHit.length === 0, `U1 ${o}：名牌、牌背、看板、手牌、底牌、選單、局數、聊天鈕兩兩不相碰${uiHit.length ? `（${uiHit.slice(0, 6).join("、")}）` : ""}`);
+
+  // U15 他家牌背（決策 142）：30×42、朝各自方向、對家在名牌右邊、左右家在名牌正下方；發牌、出牌用的就是畫面上那一張的位置
+  check(BACK.w === 30 && BACK.h === 42 && backPose(o, "t", 0).a === 180 && backPose(o, "l", 0).a === 90 && backPose(o, "r", 0).a === -90, "U15 牌背 30×42，對家 180°、左家 90°、右家 −90°");
+  const tb = rotatedBox(backPose(o, "t", 0));
+  check(tb.x0 > g.plate.t[0] + 88 && backPose(o, "t", 1).x > backPose(o, "t", 0).x, "U15 對家的牌背在名牌右邊，往右排");
+  check((["l", "r"] as const).every((k) => { const p0 = backPose(o, k, 0), b = rotatedBox(p0); return p0.x === g.plate[k][0] + 44 && b.y0 > g.plate[k][1] + 44 && backPose(o, k, 1).y > p0.y; }), "U15 左右家的牌背在名牌正下方，往下排");
+  check((["t", "l", "r", "b"] as const).every((k) => { const p = capPose(o, k); return p.x === g.plate[k][0] + 44 && p.y === g.plate[k][1] + 22; }), "U15 收牌飛到名牌正中間");
+  check(tipPose(o).x === g.tip[0] + 14, "U15 底牌小牌跟著新位置");
+}
+
+// ── U16 滿版 ──
+{
+  const { fitStage } = await import("../components/big2/layout");
+  const css = readFileSync(new URL("../components/pickred/pickred.css", import.meta.url), "utf8");
+  const read = (f: string) => readFileSync(new URL(`../components/pickred/${f}`, import.meta.url), "utf8");
+  const tbl = read("PrTable.tsx"), desk = read("desk.tsx"), room = read("PrRoom.tsx");
+  check(/\.pr-root \{[^}]*background: var\(--pr-mat\) center \/ cover no-repeat/.test(css) && !/\.pr-mat \{/.test(css) && !/className="pr-mat"/.test(tbl), "U16 桌布貼在整個螢幕（.pr-root）鋪滿，沒有牌桌大小的桌布層和圓角");
+  check(/fitStage\(window\.innerWidth, window\.innerHeight/.test(desk), "U16 舞台縮放和大老二同一條算法");
+  const g = GEO.land, names = [["844×390", 844, 390, 47], ["852×393", 852, 393, 59], ["956×440", 956, 440, 62], ["667×375", 667, 375, 0], ["1280×720", 1280, 720, 0]] as const;
+  check(names.every(([, w, h, sa]) => { const f = fitStage(w, h, { l: sa, r: sa }); return f.x + 47 * f.s >= sa - 0.01 && f.x + (g.W - 47) * f.s <= w - sa + 0.01 && f.y >= -0.01 && f.y + g.H * f.s <= h + 0.01; }), "U16 五種尺寸換算後，內容都在左右安全區裡、不超出上下");
+  check(fitStage(844, 390, { l: 47, r: 47 }).s === 1, "U16 844×390 上是 1 倍（手牌就是 60×84）");
+  check(["pr-cutp", "pr-cutmask", "pr-rsmask"].every((k) => new RegExp(`\\.${k} \\{[^}]*box-shadow: 0 0 0 200vmax`).test(css)), "U16 切牌、重洗的壓暗蓋到舞台外面");
+  check(/className="mjl fixed inset-0[^"]*" data-pr-closed="dissolved"/.test(room), "U16 「房間已解散」鋪滿整個螢幕，瀏海那一側不露底色");
 }
 
 // ── U2 座位方向 ──

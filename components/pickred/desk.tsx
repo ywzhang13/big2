@@ -10,10 +10,11 @@ import type { Card as ThCard } from "@/lib/thirteen";
 import { EASE_IO, EASE_OUT, type Motion } from "./PrTable";
 import { emptyDisp, sortHand, type Disp, type Float } from "./disp";
 import {
-  GEO, backsPose, capPose, flipPose, handPose, pilePose, seaPose, seaPut, seaTake, spotOf,
-  tipPose, TIMING, type Orient, type Pose,
+  GEO, backPose, capPose, flipPose, handPose, pilePose, seaPose, seaPut, seaTake, spotOf,
+  tipPose, TIMING, type Orient, type Pose, type Spot,
 } from "./layout";
 import { cue, finaleCues, landingCues, play, aceOf } from "./sfx";
+import { fitStage } from "@/components/big2/layout";
 import PrFx, { FINALE_MS, FINALE_MS_RM, FX_LATE, FX_MS, preloadFx, type FinaleCast, type FxKind } from "./PrFx";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 
@@ -33,20 +34,16 @@ export const preloadFaces = () => (preloaded ??= Promise.race([
 export const REASON: Record<RedealReason, string> = { allBlank: "起手無分", fourKind: "起手鐵支", dealerFour: "莊家四同" };
 export const FORCED: Record<string, string> = { seaRedFives: "海底雙紅五", seaBlackFives: "海底雙黑五" };
 
-// ── 舞台縮放：852×393 等比放到安全區裡置中（只有橫式；直拿時蓋轉向提示，舞台照樣算，不影響牌局） ──
+// ── 舞台縮放：844×390 等比放大、在整個螢幕置中（和大老二同一條算法，決策 141：桌布滿版，內容自己排在左右安全區內；只有橫式；直拿時蓋轉向提示，舞台照樣算，不影響牌局） ──
 export function useStage(): { orient: Orient; s: number; x: number; y: number } {
   const [st, set] = useState<{ orient: Orient; s: number; x: number; y: number }>({ orient: "land", s: 1, x: 0, y: 0 });
   useLayoutEffect(() => {
     const probe = document.createElement("div");
-    probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+    probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)";
     document.body.appendChild(probe);
     const calc = () => {
       const cs = getComputedStyle(probe), n = (v: string) => parseFloat(v) || 0;
-      const t = n(cs.paddingTop), r = n(cs.paddingRight), b = n(cs.paddingBottom), l = n(cs.paddingLeft);
-      const w = window.innerWidth, h = window.innerHeight, orient: Orient = "land";
-      const { W, H } = GEO[orient], aw = w - l - r, ah = h - t - b;
-      const s = Math.min(aw / W, ah / H);
-      set({ orient, s, x: l + (aw - W * s) / 2, y: t + (ah - H * s) / 2 });
+      set({ orient: "land", ...fitStage(window.innerWidth, window.innerHeight, { l: n(cs.paddingLeft), r: n(cs.paddingRight) }) });
     };
     calc();
     const later = () => setTimeout(calc, 120);
@@ -183,11 +180,11 @@ export function usePrDesk(opts: { fast: boolean; dealer: () => Seat }) {
         // 手牌 24 張從莊家下一家起逆時針一張一張發（每張 0.18、間隔 0.05），自己的牌到手翻正面；接著海底 4 張（0.2、間隔 0.08）；看板淡入
         const dealer = dealerRef.current();
         const floats: Record<string, Float> = {}, delay: Record<string, number> = {}, spawn: Record<string, Pose> = {};
-        const mine: number[] = [];
+        const got: Record<Spot, number> = { b: 0, r: 0, t: 0, l: 0 };
         for (let k = 0; k < 24; k++) {
           const seat = ((dealer + 1 + k) % 4) as Seat, sp = spotOf(seat, me), id = `deal${k}`;
-          const idx = sp === "b" ? mine.push(k) - 1 : 0;
-          floats[id] = { card: null, z: 40 + k, at: sp === "b" ? (oo) => ({ ...handPose(oo, idx, 6), up: false }) : (oo) => backsPose(oo, sp as "r" | "t" | "l") };
+          const idx = got[sp]++;
+          floats[id] = { card: null, z: 40 + k, at: sp === "b" ? (oo) => ({ ...handPose(oo, idx, 6), up: false }) : (oo) => backPose(oo, sp, idx) };
           delay[id] = ms(50 * k); spawn[id] = pilePose(o());
         }
         // 發牌聲每 2 張一聲（共 12 聲，間隔 0.1 秒）；海底 4 張各在落定那一刻一聲發牌聲（決策 56 拿掉咔咔聲，全場不用麻將出牌聲）
@@ -240,7 +237,7 @@ export function usePrDesk(opts: { fast: boolean; dealer: () => Seat }) {
     // 1) 牌出現：手牌直接從手上飛；別家從牌背那疊飛出、途中翻正；翻牌在牌堆原地翻面放大
     if (e.type === "play") {
       if (d.hand.some((x) => x.id === c.id)) d.hand = d.hand.filter((x) => x.id !== c.id);
-      else { spawn[c.id] = backsPose(o(), sp === "b" ? "t" : sp); d.handCounts = d.handCounts.map((n, i) => (i === e.seat ? Math.max(0, n - 1) : n)); }
+      else { spawn[c.id] = backPose(o(), sp === "b" ? "t" : sp, Math.max(0, d.handCounts[e.seat] - 1)); d.handCounts = d.handCounts.map((n, i) => (i === e.seat ? Math.max(0, n - 1) : n)); }
     }
     if (e.type === "flip") {
       d.cutTip = d.cutTip && d.cutTip.id === c.id ? null : d.cutTip;
