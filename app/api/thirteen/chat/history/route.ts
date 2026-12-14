@@ -5,7 +5,7 @@ import { getAuthUser } from "@/lib/auth";
 import { spectatorChannelName } from "@/lib/mahjong/access";
 import { CHAT_HISTORY_LIMIT } from "@/lib/mahjong/chat/rules";
 import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
-import { loadThirteenHistory } from "@/lib/thirteen/chat";
+import { loadRoomChat } from "@/lib/social/roomChat";
 import { chatMembers, fail, json } from "@/lib/thirteen/server";
 
 export async function GET(request: Request) {
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const seated = room.members.some((m) => m.userId && m.userId === user.id);
     const spectator = !seated && (await loadRoomSpectate(room.id)).some((r) => r.spectatorId === user.id && r.status === "approved");
     if (!seated && !spectator) return fail(403, "not_allowed");
-    return json({ roomId: room.id, limit: CHAT_HISTORY_LIMIT, role: seated ? "player" : "spectator", messages: await loadThirteenHistory(room.id),
+    return json({ roomId: room.id, limit: CHAT_HISTORY_LIMIT, role: seated ? "player" : "spectator", messages: await loadRoomChat(room.id),
       ...(spectator ? { spectatorChannel: spectatorChannelName(room.code, room.id, user.id) } : {}) });
   } catch (err) {
     console.error("[th-chat] history", err instanceof Error ? err.message : err);

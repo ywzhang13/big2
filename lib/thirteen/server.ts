@@ -4,16 +4,15 @@
 //   ・廣播 mjBroadcastBatch（lib/mahjong/broadcast.ts）：每個事件都明確指定十三支自己的頻道（th-房號、座位頻道），
 //     不走麻將的 mj- 頻道（房號都是 4 碼，會和麻將房撞名）；帶 sv（存檔版本），前端照麻將的 SyncPolicy 跳號補抓
 //   ・登入 getAuthUser（lib/auth.ts）
-import { createHmac } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
 import { withRoomLock } from "@/lib/mahjong/cache";
 import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
-import { SPECTATORS, spectatorChannelName } from "@/lib/mahjong/access";
+import { spectatorChannelName } from "@/lib/mahjong/access";
 import type { Member } from "@/lib/mahjong/effects/members";
-import type { ChatMessage } from "@/lib/social/events";
+import { deleteRoomChat } from "@/lib/social/roomChat";
+import { LAST_HAND_GRACE_MS, seatChannel } from "@/lib/social/seats";
 import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
 import { IDLE_ACTIVE_MS, IDLE_WAITING_MS } from "@/lib/records/types";
-import { deleteThirteenChat } from "./chat";
 import { chargeThirteenHand } from "@/lib/roomCard/charge";
 import { buildThirteenRecord, closeThirteen, findCompletedTable, findThirteenRecord, listIdleThirteenRooms, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError,
   type CloseResult, type ThirteenGameState, type ThRoom } from "./db";
@@ -37,12 +36,7 @@ export const publicChannel = (code: string) => `th-${code}`;
  * 綁「這一場」（房間 uuid，房號會被重用、uuid 不會）和「座位主人帳號」：房號、playerId 被下一場重用時頻道也不同，
  * 舊場的人收不到新場的手牌；同一個帳號重連算出來的還是同一個（審伯 2026-11-16 必修 1）
  */
-export function privateChannel(roomId: string, code: string, playerId: string, userId: string | null): string {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY 未設定，無法建立座位專屬頻道");
-  const h = createHmac("sha256", key).update(`th-private:${roomId}:${userId ?? ""}:${playerId}`).digest("base64url").slice(0, 32);
-  return `th-${code}-p-${h}`;
-}
+export const privateChannel = (roomId: string, code: string, playerId: string, userId: string | null): string => seatChannel("th", roomId, code, playerId, userId);
 
 type Ev = { event: string; payload: Record<string, unknown>; to?: { playerId: string; userId: string | null } }; // to：送到那個座位頻道
 export async function send(room: Pick<ThRoom, "id" | "code">, events: Ev[], sv?: number): Promise<void> {
@@ -144,7 +138,7 @@ async function afterClosed(room: Pick<ThRoom, "id" | "code">, endReason: "comple
   rec: ReturnType<typeof buildThirteenRecord>, before: Ev[] = []): Promise<void> {
   const last = (rec?.settings as { finalHand?: { settleAt?: number | null } } | undefined)?.finalHand;
   const keepSpectate = endReason === "completed" && lastHandFxOpen(last?.settleAt);
-  for (const [what, fn] of [["聊天", deleteThirteenChat], ...(keepSpectate ? [] : [["觀戰", deleteRoomSpectate] as const]), ["舊觀戰", deleteOldSpectate]] as const) {
+  for (const [what, fn] of [["聊天", (id: string) => deleteRoomChat("th", id)], ...(keepSpectate ? [] : [["觀戰", deleteRoomSpectate] as const]), ["舊觀戰", deleteOldSpectate]] as const) {
     try { await fn(room.id); } catch (err) { console.error(`[th-close] 房 ${room.id} 刪除${what}資料失敗：`, err instanceof Error ? err.message : err); }
   }
   await send(room, [...before, { event: "th_room_closed", payload: { endReason, recorded: !!rec,
@@ -218,8 +212,7 @@ export async function chatMembers(roomId: unknown): Promise<(Pick<ThRoom, "id" |
 }
 
 /** 最後一局的互動開放到結算面板出現後再多 3 秒（動畫快播完時按的，扣掉網路延遲還送得到） */
-const LAST_HAND_FX_GRACE_MS = 3000;
-const lastHandFxOpen = (settleAt: number | null | undefined) => settleAt != null && clock.now() <= settleAt + LAST_HAND_FX_GRACE_MS;
+const lastHandFxOpen = (settleAt: number | null | undefined) => settleAt != null && clock.now() <= settleAt + LAST_HAND_GRACE_MS;
 
 /**
  * 互動道具和聊天送出用：整場最後一局亮牌就關房，比牌動畫播完前同桌還可以丟（老闆 2026-12-04）、還可以送聊天（老闆 2026-12-07 選 B；讀紀錄不開放，丙案）。
@@ -237,17 +230,5 @@ export async function sendDraft(room: Pick<ThRoom, "id" | "code">, spectators: s
     await mjBroadcastBatch(room.code, spectators.map((u) => ({ event: "th_draft", payload, channel: spectatorChannelName(room.code, room.id, u) })));
   } catch (err) {
     console.error("[th-draft] 廣播失敗（觀戰者下一筆排列或 sync 會補上）：", err instanceof Error ? err.message : err);
-  }
-}
-
-/** 一則聊天送給同桌四人各自的十三支座位頻道＋每位已同意觀戰者自己的觀戰頻道（事件名稱、格式和麻將一樣：mj_chat） */
-export async function sendChat(room: Pick<ThRoom, "id" | "code"> & { members: Member[] }, spectators: string[], message: ChatMessage): Promise<void> {
-  try {
-    await mjBroadcastBatch(room.code, [
-      ...room.members.map((m) => ({ event: "mj_chat", payload: { playerId: m.playerId, message }, channel: privateChannel(room.id, room.code, m.playerId, m.userId) })),
-      ...spectators.map((u) => ({ event: "mj_chat", payload: { playerId: SPECTATORS, message }, channel: spectatorChannelName(room.code, room.id, u) })),
-    ]);
-  } catch (err) {
-    console.error("[th-chat] 廣播失敗（歷史紀錄已存，重新整理補得回來）：", err instanceof Error ? err.message : err);
   }
 }

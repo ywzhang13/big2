@@ -4,6 +4,7 @@
 import type { StartConfirm } from "@/lib/lobby/startConfirm";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import type { Member } from "@/lib/mahjong/effects/members";
+import { findCompletedRoom } from "@/lib/social/seats";
 import type { HandState } from "./hand";
 import type { PrLeaveRequest } from "./leave";
 import type { MatchState, PrSettings } from "./match";
@@ -195,14 +196,6 @@ export async function listIdlePickredRooms(waitingBefore: string, activeBefore: 
 
 /** 整場打完、房間已關：這場的房號、同桌四人（含帳號，只在伺服器用）、關房時間（settings.closedAt）；解散或沒有紀錄回 null（同十三支 findCompletedTable） */
 export async function findCompletedPickredTable(roomId: string): Promise<{ code: string; closedAt: number | null; members: Member[] } | null> {
-  const { data: m, error } = await db().from("match_records").select("id, room_code, settings")
-    .eq("game", "pickred").eq("room_id", roomId).eq("end_reason", "completed").maybeSingle();
-  if (error) throw new Error(`讀取撿紅點紀錄失敗：${error.message}`);
-  if (!m) return null;
-  const { data: ps, error: e2 } = await db().from("match_record_players").select("seat, player_name, player_id, user_id")
-    .eq("match_id", m.id).order("seat", { ascending: true });
-  if (e2) throw new Error(`讀取撿紅點紀錄失敗：${e2.message}`);
-  const at = (m.settings as { closedAt?: unknown } | null)?.closedAt;
-  return { code: m.room_code, closedAt: typeof at === "number" ? at : null,
-    members: (ps ?? []).map((p) => ({ playerId: p.player_id, name: p.player_name, seat: p.seat, userId: p.user_id })) };
+  const t = await findCompletedRoom("pickred", "撿紅點", roomId);
+  return t && { code: t.code, closedAt: typeof t.settings?.closedAt === "number" ? t.settings.closedAt : null, members: t.members };
 }

@@ -6,7 +6,7 @@
 //   R5 沒設 SUPABASE_JWT_SECRET → 500，沒有票
 //   R6 game 不對、缺欄位、不是 JSON、麻將的 roomId 不是 uuid → 400
 //   R1 也確認：舊座位（上線 LINE 登入前入座）完全沒有登入 token、cookie 也拿得到票
-//   R7 有帳號的座位（2026-12-14 起）：本人登入 → 200，不用 seatKey；沒登入 401、別人的帳號 403
+//   R7 有帳號的座位（2026-12-14 起）：本人登入 → 200，不用 seatKey；沒登入 401、別人的帳號 403。topics 第一個還是公開頻道，第二個是自己的座位頻道（2026-12-15 起，收聊天和互動）；舊座位沒有第二個
 import { createHmac } from "node:crypto";
 import { legacyJoin as join } from "../support/big2-legacy"; // 上線 LINE 登入前入座的舊座位：新版後端照舊規則跑
 import { POST as ticket } from "../../app/api/realtime/ticket/route";
@@ -15,6 +15,7 @@ import { extra } from "../support/stub-big2-leave-store";
 
 const SECRET = "flow-test-jwt-secret-0123456789abcdef";
 process.env.SUPABASE_JWT_SECRET = SECRET;
+process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role"; // 座位頻道名稱用它算
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 const eq = (a: unknown, e: unknown, m: string) => {
@@ -100,10 +101,12 @@ ok(["a1", "a2", "a3", "b1"].every((p) => typeof keys[p] === "string" && keys[p].
   const ask2 = async (as: string | null, seatKey?: string) => {
     const r = await ticket(new Request("http://x", { method: "POST", headers: as ? asUser(as) : {}, body: JSON.stringify({ game: "big2", roomId: "RTB", playerId: "n1", seatKey }) }));
     const b = await r.json();
-    return [r.status, b.topics ?? b.error];
+    if (!b.topics) return [r.status, b.error];
+    const same = JSON.stringify(claims(b.token).rt_topics) === JSON.stringify(b.topics);
+    return [r.status, b.topics[0], b.topics.length, /^big2-8102-p-[\w-]{32}$/.test(b.topics[1]), same];
   };
-  eq([await ask2("n1"), await ask2(null), await ask2("b1"), await ask2("b1", keys.b1)], [[200, ["big2-8102"]], [401, "not_logged_in"], [403, "forbidden"], [403, "forbidden"]],
-    "R7 有帳號的座位：本人登入拿得到票、不用 seatKey；沒登入 401、別人的帳號（帶不帶自己的 seatKey）403");
+  eq([await ask2("n1"), await ask2(null), await ask2("b1"), await ask2("b1", keys.b1)], [[200, "big2-8102", 2, true, true], [401, "not_logged_in"], [403, "forbidden"], [403, "forbidden"]],
+    "R7 有帳號的座位：本人登入拿得到票、不用 seatKey，票上是公開頻道（第一個）＋自己的座位頻道；沒登入 401、別人的帳號（帶不帶自己的 seatKey）403");
 }
 
 // R5

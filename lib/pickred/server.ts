@@ -3,13 +3,14 @@
 //   ・伺服器權威：整包狀態只存在 pr_rooms.game_state（只有 service_role 讀得到）；給玩家的資料一律經過 viewFor
 //   ・引擎事件 to="all" 送公開頻道 pr-<房號>；to=座位 只送那位玩家的座位頻道（手牌、切到的牌、重洗原因都走這裡）
 //   ・沒有計時器、不代打（規格 10.3）：伺服器不會自己推進牌局，只回應玩家的動作
-import { createHmac } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
 import { withRoomLock } from "@/lib/mahjong/cache";
 import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
 import { chargePickredHand } from "@/lib/roomCard/charge";
 import type { Member } from "@/lib/mahjong/effects/members";
-import { deletePickredSocial } from "./chat";
+import { deleteRoomSocial } from "@/lib/social/roomChat";
+import type { SocialTable } from "@/lib/social/roomRoutes";
+import { lastHandOpen, seatChannel } from "@/lib/social/seats";
 import { IDLE_ACTIVE_MS, IDLE_WAITING_MS } from "@/lib/records/types";
 import { buildPickredRecord, closePickred, findCompletedPickredTable, findPickredRecord, listIdlePickredRooms, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError, type CloseResult, type PickredGameState, type PickredRecord, type PrRoom } from "./db";
 import type { HandState, PrEvent } from "./hand";
@@ -28,12 +29,7 @@ export const publicChannel = (code: string) => `pr-${code}`;
  * 座位專屬頻道：用伺服器金鑰算出名稱，綁「這一場」（房間 uuid）和「座位主人帳號」（同十三支）。
  * 手牌、切到的牌、重洗原因只送這裡；同一個帳號重連算出來的還是同一個
  */
-export function privateChannel(roomId: string, code: string, playerId: string, userId: string | null): string {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY 未設定，無法建立座位專屬頻道");
-  const h = createHmac("sha256", key).update(`pr-private:${roomId}:${userId ?? ""}:${playerId}`).digest("base64url").slice(0, 32);
-  return `pr-${code}-p-${h}`;
-}
+export const privateChannel = (roomId: string, code: string, playerId: string, userId: string | null): string => seatChannel("pr", roomId, code, playerId, userId);
 
 export type Ev = { event: string; payload: Record<string, unknown>; to?: { playerId: string; userId: string | null } };
 export async function send(room: Pick<PrRoom, "id" | "code">, events: Ev[], sv?: number): Promise<void> {
@@ -168,14 +164,10 @@ export async function finishMatch(room: Pick<PrRoom, "id" | "code">, s: PickredG
  */
 async function afterClosed(room: Pick<PrRoom, "id" | "code">, endReason: "completed" | "dissolved", rec: PickredRecord | null, before: Ev[] = []): Promise<void> {
   const at = rec?.settings.closedAt;
-  await deletePickredSocial(room.id, endReason === "completed" && lastHandOpen(typeof at === "number" ? at : null));
+  await deleteRoomSocial("pr", room.id, endReason === "completed" && lastHandOpen(at, clock.now()));
   await send(room, [...before, { event: "pr_room_closed", payload: { endReason, recorded: !!rec,
     players: (rec?.players ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })) } }]);
 }
-
-/** 最後一局打完、關房後再開放 3 秒聊天和互動（同十三支 LAST_HAND_FX_GRACE_MS：快播完時按的，扣掉網路延遲還送得到） */
-export const LAST_HAND_GRACE_MS = 3000;
-const lastHandOpen = (closedAt: number | null) => closedAt != null && clock.now() <= closedAt + LAST_HAND_GRACE_MS;
 
 /**
  * 聊天和互動送出用（同十三支 lastHandMembers）：整場打完關房後 3 秒內，同桌四人還可以送。
@@ -184,7 +176,7 @@ const lastHandOpen = (closedAt: number | null) => closedAt != null && clock.now(
 export async function lastHandMembers(roomId: string): Promise<(Pick<PrRoom, "id" | "code"> & { members: Member[] }) | null> {
   if (!/^[0-9a-f-]{36}$/i.test(roomId)) return null;
   const t = await findCompletedPickredTable(roomId);
-  return t && lastHandOpen(t.closedAt) ? { id: roomId, code: t.code, members: t.members } : null;
+  return t && lastHandOpen(t.closedAt, clock.now()) ? { id: roomId, code: t.code, members: t.members } : null;
 }
 
 /**
@@ -241,11 +233,5 @@ export async function chatMembers(roomId: unknown): Promise<(Pick<PrRoom, "id" |
   return { id: room.id, code: room.code, members };
 }
 
-/** 聊天、互動廣播：送到同桌四人各自的座位頻道（公開頻道收不到；撿紅點第一版沒有觀戰） */
-export async function sendToMembers(room: Pick<PrRoom, "id" | "code"> & { members: Member[] }, event: "mj_chat" | "mj_effect", data: Record<string, unknown>): Promise<void> {
-  try {
-    await mjBroadcastBatch(room.code, room.members.map((m) => ({ event, payload: { playerId: m.playerId, ...data }, channel: privateChannel(room.id, room.code, m.playerId, m.userId) })));
-  } catch (err) {
-    console.error(`[pr-social] ${event} 廣播失敗：`, err instanceof Error ? err.message : err);
-  }
-}
+/** 聊天、互動路由用（lib/social/roomRoutes.ts）。撿紅點第一版沒有觀戰，也沒有「理牌中不能丟」這種限制 */
+export const socialTable: SocialTable = { prefix: "pr", members: chatMembers, lastHand: lastHandMembers };
