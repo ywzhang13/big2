@@ -96,7 +96,7 @@ function Home() {
 // ─── Room Component ───
 function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
   join: Big2Join; onGoHome: () => void;
-  /** 等人時退出房間成功：清掉網址的 #room=，回大老二大廳（重新整理也不會再進去） */
+  /** 等人時退出房間成功、每局結算按「回大廳」：清掉網址的 #room=，回大老二大廳（重新整理也不會再進去）。沒打完的房大廳有「回到房間」 */
   onLeft: () => void;
   onKicked: (code: string) => void;
   /** 這個座位已經不是我的：房號留在網址，重新加入一次（useBig2Entry） */
@@ -213,8 +213,9 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
   return (
     <>
       {state.status === "finished" ? (
-        // 任何玩家都能按「下一局」（四家同意制，跟麻將一致）；最後一局換成「看整場結算」
-        <Big2Result state={state} baseScore={state.baseScore} handNo={handNo} last={last} onNext={last ? seeFinal : continueGame} onLobby={onGoHome} />
+        // 任何玩家都能按「下一局」（四家同意制，跟麻將一致）；最後一局換成「看整場結算」。
+        // 回大廳＝大老二大廳，座位還在、按「回到房間」就回來；舊房沒有綁帳號、大廳找不回來，照舊回首頁
+        <Big2Result state={state} baseScore={state.baseScore} handNo={handNo} last={last} onNext={last ? seeFinal : continueGame} onLobby={rounds ? onLeft : onGoHome} />
       ) : (
         <Big2Table state={state} baseScore={state.baseScore} hands={handNo !== null && totalHands !== null ? { handNo, totalHands } : null}
           menuItems={rounds && !closed ? [{ label: "解散房間", onClick: () => setAskLeave(true), attr: "leave" }] : undefined}

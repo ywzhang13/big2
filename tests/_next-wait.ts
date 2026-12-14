@@ -95,7 +95,7 @@ eq([foot(pr({ last: true }), "data-pr-next"), foot(pr(), "data-pr-next")], [["�
 // ---------- W ----------
 const room = src("components/pickred/PrRoom.tsx"), page = src("app/big2/page.tsx"), hook = src("hooks/useGame.ts");
 ok(/const wait = last \? undefined : nextWait\(/.test(room) && /wait=\{wait\}/.test(room) && !/等待其他玩家/.test(room), "W1 撿紅點正式房間：最後一局不給等待狀態；舊的「等待其他玩家」拿掉");
-ok(/<Big2Result state=\{state\} baseScore=\{state\.baseScore\} handNo=\{handNo\} last=\{last\} onNext=\{last \? seeFinal : continueGame\} onLobby=\{onGoHome\} \/>/.test(page) && /continueGame = useCallback\(async \(\): Promise<string \| null>/.test(hook), "W2 大老二頁面用新結算，按下一局的錯誤會顯示");
+ok(/<Big2Result state=\{state\} baseScore=\{state\.baseScore\} handNo=\{handNo\} last=\{last\} onNext=\{last \? seeFinal : continueGame\} onLobby=\{rounds \? onLeft : onGoHome\} \/>/.test(page) && /continueGame = useCallback\(async \(\): Promise<string \| null>/.test(hook), "W2 大老二頁面用新結算，按下一局的錯誤會顯示");
 {
   const env = process.env as Record<string, string | undefined>;
   const pages = [(await import("../app/big2/preview/result/page")).default, (await import("../app/pickred/preview/result/page")).default];
