@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/mahjong/MjIcons";
 import {
-  BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
+  BIG2_MATCH, BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
   type MjTai, type RuleRow, type RulesGame,
 } from "./rulesData";
 import "./gameRules.css";
@@ -100,6 +100,7 @@ const Plain = ({ children }: { children: ReactNode }) => <p className="grp-p">{c
 
 function Big2Rules() {
   const ex = { cards: 8, twos: 1 };
+  const exTimes = [...Array<number>(ex.twos).fill(BIG2_PENALTY.perTwo), ...BIG2_PENALTY.steps.filter((s) => ex.cards >= s.at).map((s) => s.times)];
   return (
     <>
       <Plain>四個人各拿 13 張牌，輪流出牌壓過上一家，最先把手上的牌出完的人贏。</Plain>
@@ -141,17 +142,40 @@ function Big2Rules() {
       </Sec>
       <Sec title="結算">
         <Plain>有人出完牌，這一局馬上結束。</Plain>
-        <Plain>沒出完的人：手上每剩一張扣一個底分。底分在建立房間時選，{BIG2_PENALTY.min}～{BIG2_PENALTY.max} 都可以，預設 {BIG2_PENALTY.base}。</Plain>
+        <Plain>沒出完的人：扣分＝剩牌張數 × 底分。</Plain>
         <Plain>扣分會加倍，而且可以疊加：</Plain>
         <Rows rows={[
           { name: "手上每留一張 2", value: `×${BIG2_PENALTY.perTwo}`, note: `兩張 2 就是 ×${BIG2_PENALTY.perTwo ** 2}` },
-          { name: "剩 7 張以上", value: `×${BIG2_PENALTY.at7}`, note: "" },
-          { name: "剩 10 張以上", value: `再 ×${BIG2_PENALTY.at10}`, note: `合計 ×${BIG2_PENALTY.at7 * BIG2_PENALTY.at10}` },
+          ...BIG2_PENALTY.steps.map((s, i) => ({
+            name: `剩 ${s.at} 張以上`, value: `${i ? "再 " : ""}×${s.times}`,
+            note: i ? `合計 ×${BIG2_PENALTY.steps.slice(0, i + 1).reduce((v, x) => v * x.times, 1)}` : "",
+          })),
         ]} />
         <Plain>
-          例子：底分 {BIG2_PENALTY.base}，剩 {ex.cards} 張，其中一張是 2 → {ex.cards} × {BIG2_PENALTY.base} × {BIG2_PENALTY.perTwo} × {BIG2_PENALTY.at7}＝扣 <span data-grp-big2-example>{big2Penalty(ex.cards, ex.twos)}</span> 分。
+          例子：底分 {BIG2_PENALTY.base}，剩 {ex.cards} 張，其中一張是 2 → {[ex.cards, BIG2_PENALTY.base, ...exTimes].join(" × ")}＝扣 <span data-grp-big2-example>{big2Penalty(ex.cards, ex.twos)}</span> 分。
         </Plain>
         <Plain>出完牌的人：拿走另外三家被扣的分數總和。</Plain>
+      </Sec>
+      <Sec title="局數和底分">
+        <Rows rows={[
+          { name: "局數", value: `${BIG2_MATCH.hands.join("／")} 局`, note: `開房時選，預設 ${BIG2_MATCH.defaultHands} 局。打完選的局數，整場就結束` },
+          { name: "第幾局", value: `1/${BIG2_MATCH.defaultHands}`, note: `牌桌左上角的數字。1/${BIG2_MATCH.defaultHands} 就是總共 ${BIG2_MATCH.defaultHands} 局，現在打第 1 局` },
+          { name: "底分", note: `開房時選 ${BIG2_MATCH.bases.join("、")}，或自己輸入 ${BIG2_PENALTY.min} 到 ${BIG2_PENALTY.max}` },
+          { name: "整場結算", note: "把每一局的分數加起來就是總分，照總分排名次。總分一樣就是同一名" },
+        ]} />
+      </Sec>
+      <Sec title="房卡">
+        <Rows rows={[
+          { name: "扣房卡", value: `每局 ${BIG2_MATCH.cardsPerHand} 張`, note: `每打一局，每人扣 ${BIG2_MATCH.cardsPerHand} 張房卡` },
+          { name: "房卡不夠", note: "一樣可以玩，張數會變成負的" },
+        ]} />
+      </Sec>
+      <Sec title="解散房間">
+        <Rows rows={[
+          { name: "怎麼解散", note: "開局以後不能直接離開。要提早結束，從左上角選單的「解散房間」發起" },
+          { name: "誰要同意", note: "其他三家都同意才會解散。有一家不同意，就繼續打" },
+          { name: "解散之後", note: "照已經打完的局算總分，打到一半的那一局不算。還沒發牌的局不扣房卡" },
+        ]} />
       </Sec>
     </>
   );

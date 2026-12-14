@@ -2,11 +2,12 @@
 //   M 麻將：讀算分程式的原始碼（lib/mahjong/scoring.ts 的 fans.push、gameLogic.ts），每一種台的台數和說明一樣；算分程式有的台，說明都有列
 //   T 十三支：牌型大小、加墩表、打槍／全壘打／彩金數字（照規則常數算出來；另外和阿妍〈三款遊戲實際規則地圖〉的 v5 表逐格核對）
 //   B 大老二：點數、花色大小；結算的倍數用 calculateScore 實算核對（1～13 張 × 0～4 張 2）
+//   H 大老二整場：局數、底分選項、加倍門檻、每局扣幾張房卡，畫面上的數字和規則常數一樣，改常數這裡會紅；沒有舊規則的說法
 //   P 面板：牌桌打開停在那一款、大廳打開停在第一個（大老二 2026-12-13 接回）；有關閉鈕
 //   U 外觀改版（小宜〈賭坊暗木金色改版規格〉）：畫面上的規則文字和 6e921dd 一字不差（指紋）；大牌金底、注意紅印章、三墩小牌、橫式兩欄、沒有綠底、老闆底圖九宮格；麻將不寫「門風＝圈風」
 //   L 遊戲大廳入口：大老二、麻將、十三支的大廳首頁左上角有「玩法說明」，打開停在那一款；建立／加入／等人畫面沒有
 //   C 小宜稿標「待確認」的三處：八仙過海三家都付、一砲多響放槍的人付每一家、彩金每一墩分開算
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -87,7 +88,7 @@ const mj = draw("mahjong"), th = draw("thirteen"), b2 = draw("big2"), lobby = dr
 const tabOn = (h: string, g: string) => new RegExp(`aria-selected="true"[^>]*data-grp-tab-btn="${g}"`).test(h);
 ok(tabOn(mj, "mahjong") && mj.includes('data-grp-row="嚦咕嚦咕"') && mj.includes("MIGI"), "P 麻將牌桌打開：停在麻將分頁，有台數表、MIGI");
 ok(tabOn(th, "thirteen") && th.includes("data-grp-th-bonus") && th.includes("＋10"), "P 十三支牌桌打開：停在十三支分頁，有加墩表");
-ok(tabOn(b2, "big2") && b2.includes("底分在建立房間時選，1～100 都可以，預設 5") && b2.includes("手上每留一張 2") && b2.includes("剩 10 張以上"), "P 大老二牌桌打開：停在大老二分頁，有底分 1～100 和扣分倍數");
+ok(tabOn(b2, "big2") && b2.includes("手上每留一張 2") && b2.includes("剩 10 張以上"), "P 大老二牌桌打開：停在大老二分頁，有扣分倍數");
 ok(b2.includes("J-Q-K-A-2 不算順子") && detectCombo(["JC", "QD", "KS", "AH", "2S"]) === null && detectCombo(["JS", "QS", "KS", "AS", "2S"]) === null, "P 大老二寫 J-Q-K-A-2 不算順子，和程式一致（同花色也不行）");
 ok(RULES_GAMES.map((g) => g.id).join() === "big2,mahjong,thirteen,pickred", "P 分頁定義順序跟大廳一樣：大老二→麻將→十三支→撿紅點");
 ok(RULES_SHOWN.map((g) => g.id).join() === "big2,mahjong,thirteen,pickred" && rulesShown("big2") && rulesShown("thirteen") && rulesShown("mahjong") && rulesShown("pickred"), "P 看得到的分頁是大老二、麻將、十三支、撿紅點（照這個順序）");
@@ -99,6 +100,31 @@ ok((th.match(/data-grp-warn/g) ?? []).length + (mj.match(/data-grp-warn/g) ?? []
 // GameMenu：只有看得到的遊戲才有「玩法說明」那一列
 const menuSrc = readFileSync(new URL("../components/gamePrefs/GameMenu.tsx", import.meta.url), "utf8");
 ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.test(menuSrc) && /\{rulesGame && <button[^>]*data-menu-rules/.test(menuSrc), "P GameMenu 的玩法說明列給看得到的遊戲（大老二接回）");
+
+// ── H 大老二整場（決策 135、136、139；老闆 2026-12-14） ──
+{
+  const { BIG2_PENALTY, BIG2_MATCH } = await import("../components/gameRules/rulesData");
+  const val = (name: string) => new RegExp(`data-grp-row="${name}"><dt><b>[^<]*</b><span[^>]*>([^<]*)</span>`).exec(b2)?.[1];
+  const note = (name: string) => new RegExp(`data-grp-row="${name}">.*?<dd>([^<]*)</dd>`).exec(b2)?.[1] ?? "";
+  const same = (got: unknown, want: unknown, m: string) => ok(JSON.stringify(got) === JSON.stringify(want), `${m}（${JSON.stringify(got)}）`);
+  same([val("局數"), note("局數"), val("第幾局"), note("第幾局")],
+    ["4／8／16 局", "開房時選，預設 8 局。打完選的局數，整場就結束", "1/8", "牌桌左上角的數字。1/8 就是總共 8 局，現在打第 1 局"], "H1 局數 4／8／16、預設 8，左上角 1/8 的意思");
+  same([note("底分"), BIG2_MATCH.bases], ["開房時選 1、5、10，或自己輸入 1 到 100", [1, 5, 10]], "H2 底分 1／5／10 或自訂 1～100");
+  same([val("手上每留一張 2"), BIG2_PENALTY.steps, val("剩 7 張以上"), val("剩 10 張以上"), note("剩 10 張以上")],
+    ["×2", [{ at: 7, times: 2 }, { at: 10, times: 2 }], "×2", "再 ×2", "合計 ×4"], "H3 加倍：每張 2 ×2、剩 7 張以上 ×2、剩 10 張以上再 ×2");
+  ok(b2.includes("沒出完的人：扣分＝剩牌張數 × 底分。") && b2.includes("8 × 5 × 2 × 2＝扣 ") && -calculateScore(["2C", ...others.slice(0, 7)]) === 160 && />160<\/span> 分/.test(b2), "H3 扣分＝剩牌張數 × 底分；例子 8 張留一張 2＝160，和 calculateScore 一樣");
+  // 扣幾張寫在資料庫函式裡：讀現行版本（最後一支重寫 room_card_charge 的 migration）
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  const sql = readdirSync(dir).filter((f) => f.endsWith(".sql") && !f.includes("rollback")).sort().map((f) => readFileSync(new URL(f, dir), "utf8"))
+    .filter((s) => /create or replace function public\.room_card_charge\(/.test(s)).pop() ?? "";
+  const charged = [...sql.matchAll(/balance = balance - (\d+)/g)].map((m) => Number(m[1]));
+  same([charged, /'charge', -(\d+)/.exec(sql)?.[1], sql.includes("'big2'")], [[BIG2_MATCH.cardsPerHand], String(BIG2_MATCH.cardsPerHand), true], "H4 每局扣的張數和 room_card_charge 一樣");
+  same([val("扣房卡"), note("扣房卡"), note("房卡不夠")], ["每局 1 張", "每打一局，每人扣 1 張房卡", "一樣可以玩，張數會變成負的"], "H4 每打一局每人扣 1 張，不夠也能玩、會變負的");
+  same([note("怎麼解散"), note("誰要同意"), note("解散之後"), note("整場結算")], [
+    "開局以後不能直接離開。要提早結束，從左上角選單的「解散房間」發起", "其他三家都同意才會解散。有一家不同意，就繼續打",
+    "照已經打完的局算總分，打到一半的那一局不算。還沒發牌的局不扣房卡", "把每一局的分數加起來就是總分，照總分排名次。總分一樣就是同一名"], "H5 解散和整場結算");
+  ok(!/底分在建立房間時選|不扣房卡。|免費|一直打|無限/.test(b2.replace("還沒發牌的局不扣房卡", "")), "H6 大老二說明沒有舊規則的說法");
+}
 
 // ── L 遊戲大廳入口 ──
 const { default: LobbyStage } = await import("../components/lobby/LobbyStage");
@@ -157,6 +183,8 @@ ok(["門風", "圈風", "小四喜", "大四喜"].join() === MJ_TAI_GROUPS.find(
 // 鬼牌模式（決策 113）是加在最後的新段落：拿掉那一段，一般房／彩金房的文字仍和 6e921dd 一字不差
 const thNoGhost = th.replace(/<section class="grp-sec"><h3>鬼牌模式<\/h3>[\s\S]*?<\/section>/, "");
 ok(thNoGhost !== th && finger(thNoGhost) === "931:fda0b10b76779408", `U 十三支文字（不含新加的鬼牌模式段落）和 6e921dd 一字不差（${finger(thNoGhost)}）`);
+// 大老二補整場規則（2026-12-14）時，其他三款不能變：撿紅點、十三支（含鬼牌模式）和 ed20e65 一字不差，麻將見上面
+ok(finger(pr) === "1279:9b52a746a581f1a1" && finger(th) === "1255:651de316fcee1449", `U 撿紅點、十三支文字和 ed20e65 一字不差（${finger(pr)}、${finger(th)}）`);
 const vOf = (h: string, name: string) => new RegExp(`data-grp-row="${name}"><dt><b>[^<]*</b><span class="([^"]*)" data-grp-v`).exec(h)?.[1];
 const hiWrong = items.filter((t) => (vOf(mj, t.name)?.split(" ").includes("hi") ?? false) !== (t.tai >= 8)).map((t) => t.name);
 ok(hiWrong.length === 0 && vOf(mj, "天胡") === "v hi" && vOf(mj, "自摸") === "v", `U 麻將 8 台以上金底、其他線框（錯：${hiWrong.join("、") || "無"}）`);

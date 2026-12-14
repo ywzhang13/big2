@@ -1,13 +1,15 @@
 // 玩法說明的內容（老闆 2026-12-08：三款遊戲左上角選單和大廳的「玩法說明」）。文字照小宜〈三款遊戲玩法說明介面文字稿〉2026-12-08，
 // 規則照遊戲程式實際的算法（阿妍〈三款遊戲實際規則地圖〉2026-12-08）：
-//   ・十三支、大老二：牌型大小、加墩數、花色點數、扣分倍數直接從規則常數算出來（lib/thirteen/hand.ts、score.ts；lib/constants.ts）
+//   ・十三支、大老二：牌型大小、加墩數、花色點數、扣分倍數直接從規則常數算出來（lib/thirteen/hand.ts、score.ts；lib/constants.ts、scoring.ts、big2/match.ts）
 //   ・麻將：台數寫在算分程式裡（lib/mahjong/scoring.ts 的 fans.push、gameLogic.ts），沒有可以引用的表，所以這裡另列一份；
 //     tests/_game-rules.ts 會讀算分程式的原始碼，核對每一種台的台數和這裡一樣、算分程式有的台這裡都有列
 import { CAT, CAT_NAME, CAT_RANK, GHOST_CAT } from "@/lib/thirteen/hand";
 import { buildDeck, GHOST_COUNT, GHOST_HAND_SIZE } from "@/lib/thirteen/cards";
 import { SCORING } from "@/lib/thirteen/score";
-import { RANK_VALUE, SUIT_VALUE } from "@/lib/constants";
-import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN } from "@/lib/scoring";
+import { RANK_VALUE, SUIT_VALUE, type Card } from "@/lib/constants";
+import { BIG2_SECTIONS } from "@/components/big2/room";
+import { BIG2_TOTAL_HANDS, BIG2_TOTAL_HANDS_DEFAULT } from "@/lib/big2/match";
+import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN, scoreBreakdown } from "@/lib/scoring";
 import { makeCard, points, type Suit } from "@/lib/pickred/cards";
 import { HANDS_PER_ROUND, MAX_BASE_SCORE } from "@/lib/pickred/match";
 import { DOUBLE_AT, DOUBLE_ZERO_WIN, FIXED_LOSE, FIXED_WIN, PAR, RED_FIVE_LOSE, RED_FIVE_WIN, TONGSHA_AT, TOTAL_POINTS } from "@/lib/pickred/score";
@@ -161,11 +163,22 @@ const SUIT_NAME: Record<string, string> = { S: "黑桃", H: "紅心", D: "方塊
 export const BIG2_RANKS: string[] = Object.entries(RANK_VALUE).sort((a, b) => b[1] - a[1]).map(([r]) => r);
 /** 花色大到小（照 SUIT_VALUE） */
 export const BIG2_SUITS: string[] = Object.entries(SUIT_VALUE).sort((a, b) => b[1] - a[1]).map(([s]) => SUIT_NAME[s]);
-/** 結算（lib/scoring.ts calculateScore）：tests/_game-rules.ts 拿這幾個數字算的結果和 calculateScore 核對 */
-export const BIG2_PENALTY = { base: BIG2_BASE_SCORE_DEFAULT, min: BIG2_BASE_SCORE_MIN, max: BIG2_BASE_SCORE_MAX, perTwo: 2, at7: 2, at10: 2 };
+/** 剩 cards 張、其中 twos 張是 2 的倍數。算分程式沒有倍數和張數的常數，所以直接用 lib/scoring.ts 算 */
+const big2Times = (cards: number, twos = 0) => scoreBreakdown([...Array<Card>(twos).fill("2C"), ...Array<Card>(cards - twos).fill("3C")], 1).multiplier;
+/** 結算：perTwo＝每留一張 2 乘多少；steps＝剩幾張以上再乘多少（一張一張試，倍數變了就是門檻） */
+export const BIG2_PENALTY = {
+  base: BIG2_BASE_SCORE_DEFAULT, min: BIG2_BASE_SCORE_MIN, max: BIG2_BASE_SCORE_MAX, perTwo: big2Times(1, 1),
+  steps: Array.from({ length: 12 }, (_, i) => ({ at: i + 2, times: big2Times(i + 2) / big2Times(i + 1) })).filter((s) => s.times !== 1),
+};
 /** 扣分：剩 cards 張、其中 twos 張是 2、底分 base（正數＝扣幾分） */
 export const big2Penalty = (cards: number, twos: number, base: number = BIG2_PENALTY.base) =>
-  cards * base * BIG2_PENALTY.perTwo ** twos * (cards >= 7 ? BIG2_PENALTY.at7 : 1) * (cards >= 10 ? BIG2_PENALTY.at10 : 1);
+  BIG2_PENALTY.steps.reduce((v, s) => (cards >= s.at ? v * s.times : v), cards * base * BIG2_PENALTY.perTwo ** twos);
+/** 整場（決策 135、136、139）：局數、底分照建房畫面的選項。每局扣幾張房卡寫在資料庫函式 room_card_charge，沒有可以引用的常數，tests/_game-rules.ts 讀 SQL 核對 */
+export const BIG2_MATCH = {
+  hands: BIG2_TOTAL_HANDS, defaultHands: BIG2_TOTAL_HANDS_DEFAULT,
+  bases: BIG2_SECTIONS.flatMap((s) => (s.kind === "custom" && s.key === "base" ? s.options : [])),
+  cardsPerHand: 1,
+};
 
 // ───────── 撿紅點（小宜〈撿紅點玩法說明文字稿〉2026-12-09；數字照 lib/pickred 的規則常數） ─────────
 
