@@ -1,6 +1,8 @@
 -- 回滾 20261214_big2_rounds.sql（老柯 2026-12-14）。先退程式、先跑 20261214_big2_room_cards_rollback.sql（它的函式會讀 big2_players.user_id）。
 -- 還有新版程式開的房（total_hands 不是 null）時拒絕：刪掉欄位後這些房的座位沒有入座憑證，誰都動不了。先確認：
 --   select code, status, hand_no, total_hands from big2_rooms where total_hands is not null;
+-- 還有登入入座的座位（user_id 不是 null）時也拒絕，包括坐在舊房裡的：這種座位沒有入座憑證，退回後不能出牌、繼續、離座。先確認：
+--   select r.code, r.status, p.seat, p.name from big2_players p join big2_rooms r on r.id = p.room_id where p.user_id is not null;
 -- big2_lobby_remove、big2_deal 換回原文（由 20261202_big2_room_kick.sql、20261213_big2_deal.sql 擷取）。已經寫好的對局紀錄不動。
 begin;
 
@@ -9,6 +11,11 @@ begin
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'big2_rooms' and column_name = 'total_hands') then
     if exists (select 1 from public.big2_rooms where total_hands is not null) then
       raise exception '拒絕回滾：還有新版開的大老二房（total_hands 不是 null），等它們打完或關掉再跑';
+    end if;
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'big2_players' and column_name = 'user_id') then
+    if exists (select 1 from public.big2_players where user_id is not null) then
+      raise exception '拒絕回滾：還有登入入座的座位（user_id 不是 null，舊房裡也可能有），等那些房打完或關掉再跑';
     end if;
   end if;
   if position('big2_players' in pg_get_functiondef('public.room_card_players()'::regprocedure)) > 0 then

@@ -5,6 +5,7 @@
 //   M3 權限：新函式只有 service_role 能執行；公開金鑰讀不到大老二的表
 //   M4 房卡：帳本收得下 big2、同一局只扣一次；玩家名單看得到正在打的大老二房；收益多一欄 big2、其他三款數字不變
 //   R1 退回：有大老二的帳、還有新版開的房、順序不對都拒絕，什麼都不改
+//   R3 舊房裡有登入入座的座位（沒有入座憑證）也拒絕，房間、座位、欄位、函式都不變；新版房沒人坐也拒絕；清掉之後可以退，純舊座位不擋
 //   R2 退回後函式、限制、欄位和套用前一模一樣（重複跑也沒事）；退回後可以再套一次
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -111,6 +112,25 @@ eq(await rows(`select has_table_privilege('anon', 'public.big2_rooms', 'select')
   await db.query(`delete from big2_rooms where id = $1`, [neu]);
   const c = await run(`${ROUNDS}_rollback`);
   eq([c.includes("20261214_big2_room_cards_rollback"), await snap() === s], [true, true], "R1 順序不對（先退局數檔）：拒絕");
+}
+// R3（審伯 2026-12-14）
+{
+  eq(await run(`${CARDS}_rollback`), "ok", "R3 前提：房卡檔先退");
+  const s = await snap();
+  const data = async () => JSON.stringify([await rows(`select * from big2_rooms order by id`), await rows(`select * from big2_players order by id`), await rows(`select * from big2_seat_keys order by room_id, player_id`)]);
+  const mixed = await room("3003"); // 沒有局數的舊房：一個舊座位、一個登入入座的座位
+  await db.query(`select big2_lobby_join($1, 'm1', 'm1', 'hash')`, [mixed]);
+  await db.query(`select big2_seat_join($1, 'm2', 'm2', $2, null)`, [mixed, U[0]]);
+  const keys = (await rows(`select player_id from big2_seat_keys where room_id = $1`, [mixed]));
+  const d1 = await data(), a = await run(`${ROUNDS}_rollback`);
+  eq([keys, a.includes("登入入座的座位"), await snap() === s, await data() === d1], [[{ player_id: "m1" }], true, true, true], "R3 舊房混了登入入座的座位：拒絕退回，資料、欄位、函式都沒變");
+  await db.query(`delete from big2_rooms where id = $1`, [mixed]);
+  const empty = await room("3004"); // 新版開的房，還沒有人坐
+  await db.query(`update big2_rooms set total_hands = 8 where id = $1`, [empty]);
+  const d2 = await data(), b = await run(`${ROUNDS}_rollback`);
+  eq([b.includes("total_hands 不是 null"), await snap() === s, await data() === d2], [true, true, true], "R3 新版開的房（還沒人坐）：照樣拒絕，什麼都沒變");
+  await db.query(`delete from big2_rooms where id = $1`, [empty]);
+  eq(await rows(`select count(*)::int n, count(user_id)::int u from big2_players`), [{ n: 4, u: 0 }], "R3 清掉之後只剩純舊座位（下面 R2 退得掉）");
 }
 // R2
 {
