@@ -36,7 +36,7 @@ function statusOf(t: SpectateTarget, skew: number): { text: string; tone: "" | "
   }
 }
 
-export default function SpectatePicker({ game, code, setCode, room, skew, error, setError, busy, lineIn, desk, lede, hint, watchLabel, onLookup, onLogin, onHome, onBack, onApply, onWatch, toast, prefs, revoked }: {
+export default function SpectatePicker({ game, code, setCode, room, skew, error, setError, busy, lineIn, desk, lede, watchLabel, onLookup, onLogin, onHome, onBack, onApply, onWatch, toast, prefs, revoked }: {
   game: SpectateGame;
   code: string;
   setCode: (c: string) => void;
@@ -52,8 +52,6 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
   desk: boolean;
   /** 入口標題下的說明 */
   lede: string;
-  /** 選玩家最下面多一行說明（十三支：看得到什麼） */
-  hint?: string;
   /** 已同意那位的按鈕 */
   watchLabel: string;
   onLookup: (code: string) => void | Promise<void>;
@@ -84,7 +82,7 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
       {!room ? (
         <div className="gl-pn spx-entry" data-spectate-entry>
           <h1>輸入房號觀戰</h1>
-          {!err && <p className="lede">{lede}</p>}
+          {!err && lede && <p className="lede">{lede}</p>}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -98,12 +96,12 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
               <button type="submit" className="gl-btn" disabled={code.length !== 4 || busy} data-spectate-lookup>查看可觀戰玩家</button>
             </div>
           </form>
-          {err ? (
+          {err && (
             <div className="spx-err" id="spx-err" role="alert" data-spectate-error={error}>
               <div><b>{err.title}</b><p>{err.body(code)}</p></div>
               <button type="button" className="gl-btn line" onClick={errAction}>{err.cta}</button>
             </div>
-          ) : <p className="foot">觀戰只能看，不能操作、聊天或發語音</p>}
+          )}
           <button type="button" className="gl-back" onClick={onHome} data-spectate-exit>返回</button>
         </div>
       ) : (
@@ -133,7 +131,6 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
               );
             })}
           </div>
-          {hint && <div className="hint">{hint}</div>}
           <div className="hint">同一位玩家 30 秒內只能申請一次</div>
         </div>
       )}

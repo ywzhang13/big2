@@ -12,7 +12,7 @@ const css = read("components/mahjong/spectate/spectate.css"), sw = read("compone
 
 ok(/<div className="spx gl gl-st" data-spectate-page>\s*<LobbyStage game=\{game\} shade="task" \/>/.test(page) && /<SpectatePicker\s+game="mahjong"/.test(watch) && /className="gl-pn spx-entry"/.test(page) && /className="gl-pn spx-list"/.test(page),
   "E1 入口、選玩家：麻將大廳背景（表單頁遮罩）＋同建立房間的面板");
-ok(/\{!err && <p className="lede">/.test(page) && /\) : <p className="foot">/.test(page), "E2 有錯誤時，錯誤框取代說明和底部小字（省高度）");
+ok(/\{!err && lede && <p className="lede">/.test(page) && !/className="foot"/.test(page), "E2 有錯誤時，錯誤框取代說明；沒有說明就不留空行；底部小字拿掉（決策 157）");
 ok(/\.spx-revoked-mask \{[^}]*pointer-events: none/.test(css), "E3 被收回提示：後面壓暗不擋點擊，照舊可以直接選別人或返回");
 ok(["spectate-lookup", "spectate-error", "spectate-target", "spectate-watch", "spectate-apply", "spectate-revoked", "spectate-exit"].every((a) => page.includes(`data-${a}`)), "E4 原本的 data-spectate-* 都還在");
 

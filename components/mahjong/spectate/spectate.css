@@ -80,9 +80,9 @@
 .spx-entry .row { display: flex; gap: 10px; }
 .spx-entry .row .gl-in { flex: 1; min-width: 0; width: auto; }
 .spx-entry .row .gl-btn { flex: none; width: auto; padding: 0 18px; font-size: 16px; }
-.spx-entry .foot, .spx-list .hint { font-size: 14px; color: rgba(255,244,220,.6); }
+.spx-list .hint { font-size: 14px; color: rgba(255,244,220,.6); }
 .spx-entry .gl-back { margin: -4px 0 -10px; }
-/* 錯誤：取代說明和底部小字；左兩行字、右一顆按鈕 */
+/* 錯誤：取代說明；左兩行字、右一顆按鈕 */
 .spx-err { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,138,122,.5); background: rgba(198,40,31,.14); }
 .spx-err > div { flex: 1; min-width: 0; }
 .spx-err b { display: block; color: #FF8A7A; font-size: 15px; font-weight: 700; }

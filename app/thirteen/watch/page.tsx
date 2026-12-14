@@ -264,7 +264,7 @@ export default function ThirteenWatchPage() {
     <>
       <SpectatePicker
         game="thirteen" code={code} setCode={setCode} room={room} skew={skew} error={error} setError={setError} busy={busy} lineIn={lineIn} desk={desk}
-        lede="" hint="觀戰只能看，不能操作、聊天或發語音" watchLabel="進入觀戰"
+        lede="" watchLabel="進入觀戰"
         onLookup={lookup} onLogin={() => auth.signIn(null)} onHome={home} onBack={() => { setRoom(null); setRevokedBy(null); }} onApply={apply} onWatch={start} toast={toast}
         revoked={revokedBy ? { ...revokedBy, note: "已經離開這一桌", cta: "回到玩家清單", onCta: () => setRevokedBy(null) } : null}
       />

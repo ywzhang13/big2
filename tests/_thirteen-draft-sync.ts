@@ -155,7 +155,7 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   const unknown = html(createElement(ThWatchHand, { ...props, rows: R(["XX9", hand13[0].id, hand13[0].id], [deck[40].id]) }));
   ok(count(unknown, "front") === 1 && count(unknown, "middle") === 0 && !unknown.includes("XX9"), "D12-8 排列裡不是這手牌的 id、重複的：忽略");
   const wp = read("app/thirteen/watch/page.tsx");
-  ok(!wp.includes("理牌時看不到任何人的牌") && /hint="觀戰只能看，不能操作、聊天或發語音"/.test(wp), "D12-11 選人畫面的舊句子拿掉，不換新句子");
+  ok(!wp.includes("理牌時看不到任何人的牌") && !/hint=|觀戰只能看/.test(wp), "D12-11 選人畫面沒有說明小字（決策 157：「觀戰只能看…」也拿掉）");
   ok(/const th = arrangingHand\(view\);/.test(wp) && /\{th && \(\s*<ThWatchHand /.test(wp), "D12-12 只在理牌中、看的人還沒送出時蓋上這層（送出、亮牌用牌桌；條件見 D13）");
 }
 

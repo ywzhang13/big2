@@ -164,7 +164,6 @@ function RecordDetail({ r, onClose, onReplay, onUnauthorized }: { r: RecordItem;
               ))}
             </tbody>
           </table>
-          {noHands && <p className="note">這場打的時候還沒有記錄胡牌、放槍</p>}
           <ReplayEntry matchId={r.id} onOpen={onReplay} onUnauthorized={onUnauthorized} />
         </div>
       </div>
