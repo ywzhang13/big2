@@ -575,14 +575,14 @@ export default function MjBoard({
             {(() => {
               if (paceNote) {
                 return (
-                  <span className="text-[#f0d68a]/80 font-bold text-sm" data-pace-note>
+                  <span className="text-(--gold-l)/80 font-bold text-sm" data-pace-note>
                     {paceText(paceNote, players.find((p) => p.seat === paceNote.seat)?.name ?? "")}
                   </span>
                 );
               }
               if (pendingAddKong) {
                 return (
-                  <span className="text-[#f0d68a] font-bold text-sm">
+                  <span className="text-(--gold-l) font-bold text-sm">
                     {players.find((p) => p.seat === pendingAddKong.seat)?.name} 加槓中
                   </span>
                 );
@@ -599,13 +599,13 @@ export default function MjBoard({
                 return <span className="text-white/40 text-xs">等待其他玩家...</span>;
               }
               if (isMyTurn && chiHint && needsDiscard) {
-                return <span className="text-[#f0d68a] font-bold text-sm" data-chi-hint>{forbidHint(chiForbiddenBy)}</span>;
+                return <span className="text-(--gold-l) font-bold text-sm" data-chi-hint>{forbidHint(chiForbiddenBy)}</span>;
               }
               if (isMyTurn) {
                 // 有槓可按時，字改由橫幅上緣的小標顯示（原位置會被橫幅蓋住）；這裡留一個看不見的同字佔位，版面高度不變
                 const covered = hasActions && !needsDraw;
                 return (
-                  <span className={`text-[#f0d68a] font-bold text-sm${covered ? " invisible" : " animate-pulse"}`} aria-hidden={covered || undefined}>
+                  <span className={`text-(--gold-l) font-bold text-sm${covered ? " invisible" : " animate-pulse"}`} aria-hidden={covered || undefined}>
                     {needsDraw ? "輪到你摸牌" : "輪到你打牌"}
                   </span>
                 );

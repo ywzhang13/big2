@@ -4,24 +4,24 @@
 .gr.peek .gr-in { visibility: hidden; }
 .gr-in { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 8px 14px; width: 844px; height: 390px; flex: none; zoom: var(--gr-z, 1); }
 .gr button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-.gr button:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; }
+.gr button:focus-visible { outline: 2px solid var(--gold-l); outline-offset: 2px; }
 /* 左欄：寬 190，內容置中、間隔 6 */
 .gr-l { flex: 0 0 190px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .gr-title { font: 900 30px/1.1 "PingFang TC", "Noto Sans TC", sans-serif; /* 老闆決策 30：三款結算大標題改黑體 */ letter-spacing: .12em; text-indent: .12em; color: #fff4dc;
   text-shadow: 0 0 14px rgba(240,214,138,.7), 0 2px 4px rgba(0,0,0,.8); white-space: nowrap; }
 .gr-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7); white-space: nowrap; }
-.gr .gr-tool { position: relative; height: 28px; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #f0d68a; background: rgba(255,255,255,.06);
+.gr .gr-tool { position: relative; height: 28px; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--gold-l); background: rgba(255,255,255,.06);
   border: 1px solid rgba(201,169,110,.45); white-space: nowrap; }
 .gr-tool::after { content: ""; position: absolute; inset: -8px -4px; } /* 可按範圍上下各多 8 */
 /* 左欄最上面的分頁（麻將整場打完：最後一局／總積分榜）：膠囊兩段，選中金底 */
 .gr-tabs { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 4px; border-radius: 999px; background: rgba(0,0,0,.3); border: 1px solid rgba(201,169,110,.45); }
 .gr .gr-tabs button { position: relative; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.75); background: none; border: 0; white-space: nowrap; cursor: pointer; }
 .gr .gr-tabs button::after { content: ""; position: absolute; inset: -8px -1px; } /* 可按範圍上下各多 8 */
-.gr .gr-tabs button.on { background: linear-gradient(135deg, #C9A96E, #e8c97a); color: #0f2a1a; }
+.gr .gr-tabs button.on { background: var(--btn-gold); color: var(--gold-ink); }
 .gr .gr-tool:hover { background: rgba(255,255,255,.12); } .gr .gr-tool:active { transform: scale(.96); }
 .gr-items { box-sizing: border-box; width: 100%; padding: 7px 10px; border-radius: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(201,169,110,.3); font-size: 12px; line-height: 1.5; }
 .gr-item { display: flex; justify-content: space-between; gap: 10px; }
-.gr-item .n { color: #f0d68a; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-item .n { color: var(--gold-l); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-item .v { font: 800 12px/1.5 "Chakra Petch", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gr-item.tot { border-top: 1px solid rgba(201,169,110,.25); padding-top: 3px; margin-top: 1px; font-size: 13px; }
 .gr-item.tot .v { font-size: 13px; }
@@ -30,12 +30,12 @@
 .gr-r { flex: 1 1 auto; max-width: 600px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .gr-rows { position: relative; display: flex; flex-direction: column; gap: 5px; }
 .gr-row { box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 61px; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.035); border: 1px solid rgba(201,169,110,.22); }
-.gr-row.me { background: rgba(201,169,110,.15); border-color: #f0d68a; }
+.gr-row.me { background: rgba(201,169,110,.15); border-color: var(--gold-l); }
 .gr-row.is-final { min-height: 52px; }
 .gr-who { flex: 0 0 68px; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .gr-who .nm { max-width: 100%; font-size: 11px; font-weight: 700; line-height: 13px; color: rgba(255,255,255,.8); word-break: break-all;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.gr-row.me .gr-who .nm { color: #f0d68a; }
+.gr-row.me .gr-who .nm { color: var(--gold-l); }
 /* 名字下的標記：全壘打紅金膠囊、被打槍米白膠囊加小彈孔（遊戲自己交內容，樣式共用） */
 .gr-mark { display: inline-flex; align-items: center; gap: 3px; height: 14px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; }
 .gr-mark.hr { background: linear-gradient(135deg, #dc2626, #C9A96E); color: #fff8dc; }
@@ -45,7 +45,7 @@
 .gr-delta { flex: 0 0 auto; min-width: 62px; text-align: right; white-space: nowrap; }
 .gr-delta b { display: block; font: 800 19px/1.1 "Chakra Petch", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .gr-delta small { font-size: 10px; color: rgba(243,234,210,.6); }
-.gr-next { height: 15px; font-size: 11px; font-weight: 700; line-height: 15px; color: #f0d68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-next { height: 15px; font-size: 11px; font-weight: 700; line-height: 15px; color: var(--gold-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-err { font-size: 11px; font-weight: 700; line-height: 14px; color: #ff9b92; text-align: right; }
 .gr-foot { display: flex; align-items: center; gap: 10px; min-height: 38px; }
 /* iPhone UI 規格 P6、A7：右邊讓出聊天圓鈕（右緣＝圓鈕左緣−12；852×393 時 729），也避開瀏海 */
@@ -54,13 +54,13 @@
 .gr-ready .cnt { flex: none; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.55); white-space: nowrap; margin-right: 2px; }
 .gr-chip { box-sizing: border-box; display: inline-flex; align-items: center; gap: 3px; max-width: 92px; height: 22px; padding: 0 7px; border-radius: 6px; font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; }
 .gr-chip span { overflow: hidden; text-overflow: ellipsis; } .gr-chip i { font-style: normal; flex: none; }
-.gr-chip.ok { background: rgba(201,169,110,.85); color: #0f2a1a; border: 1px solid #f0d68a; }
+.gr-chip.ok { background: rgba(201,169,110,.85); color: var(--gold-ink); border: 1px solid var(--gold-l); }
 .gr-chip.wait { color: rgba(255,255,255,.5); border: 1px dashed rgba(255,255,255,.35); }
-.gr .gr-btn { flex: none; height: 38px; min-width: 124px; padding: 0 20px; border-radius: 12px; font-size: 15px; font-weight: 800; background: linear-gradient(180deg, #e8c97a, #C9A96E);
-  color: #0f2a1a; white-space: nowrap; transition: filter .15s; }
-.gr .gr-btn:hover:not(:disabled) { filter: brightness(1.08); } .gr .gr-btn:active:not(:disabled) { transform: scale(.97); }
-.gr .gr-btn:disabled { filter: grayscale(.4) brightness(.8); cursor: default; }
-.gr .gr-back { position: absolute; right: 14px; bottom: 10px; height: 44px; padding: 0 18px; border-radius: 999px; background: rgba(15,42,26,.92); color: #f0d68a;
+.gr .gr-btn { flex: none; height: 38px; min-width: 124px; padding: 0 20px; border-radius: var(--btn-r); font-size: 15px; font-weight: 800; background: var(--btn-gold);
+  color: var(--gold-ink); box-shadow: var(--btn-gold-shadow); white-space: nowrap; transition: filter .15s; }
+.gr .gr-btn:hover:not(:disabled) { filter: brightness(1.08); } .gr .gr-btn:active:not(:disabled) { transform: scale(.95); }
+.gr .gr-btn:disabled { opacity: var(--btn-off); cursor: default; }
+.gr .gr-back { position: absolute; right: 14px; bottom: 10px; height: 44px; padding: 0 18px; border-radius: 999px; background: rgba(15,42,26,.92); color: var(--gold-l);
   border: 1.5px solid rgba(201,169,110,.8); font-weight: 800; font-size: 14px; pointer-events: auto; zoom: var(--gr-z, 1); }
 /* 審伯 iPhone UI 初審 R1：「回到結算」讓出右下的聊天圓鈕（右緣＝圓鈕左緣 −12、下緣和圓鈕對齊），也避開瀏海和底部橫條；
    這顆鈕跟著 --gr-z 縮放，所以畫面上的距離要除回 --gr-z */
@@ -69,17 +69,17 @@
 .gr-rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #1a1408; background: #6b7280; }
 .gr-rank.r0 { background: #FFD700; } .gr-rank.r1 { background: #C0C0C0; } .gr-rank.r2 { background: #CD7F32; } .gr-rank.r3 { color: #fff; }
 .gr-fname { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gr-row.me .gr-fname { color: #f0d68a; }
+.gr-row.me .gr-fname { color: var(--gold-l); }
 .gr-stat { flex: 0 0 74px; font-size: 11px; color: rgba(255,255,255,.6); white-space: nowrap; }
 .gr-stat b { margin-left: 4px; font: 700 13px "Chakra Petch", system-ui, sans-serif; color: #fff; }
 /* 2026-11-21 麻將補（小宜〈麻將換共用元件 v1〉§4-1；選填，十三支不用）：灰字標題、明細 plain、胡牌那一列、第二顆按鈕、蓋在四家列上的展開區、胡／莊標記 */
 .gr-title.draw { color: rgba(255,255,255,.75); text-shadow: none; }
-.gr .v.plain { color: #f0d68a; }
+.gr .v.plain { color: var(--gold-l); }
 .gr-row.win { background: rgba(201,169,110,.18); border-color: rgba(201,169,110,.5); }
-.gr-row.me.win { background: rgba(201,169,110,.15); border-color: #f0d68a; } /* 自己那列仍以金框為準 */
-.gr .gr-btn.ghost { min-width: 0; background: rgba(255,255,255,.06); color: #f0d68a; border: 1px solid rgba(201,169,110,.5); }
+.gr-row.me.win { background: rgba(201,169,110,.15); border-color: var(--gold-l); } /* 自己那列仍以金框為準 */
+.gr .gr-btn.ghost { min-width: 0; background: var(--btn-line-bg); color: var(--gold-l); border: var(--btn-line-border); font-weight: 700; box-shadow: none; }
 .gr-overlay { position: absolute; inset: 0; z-index: 2; }
-.gr-mark.hu { background: rgba(201,169,110,.85); color: #0f2a1a; }
+.gr-mark.hu { background: rgba(201,169,110,.85); color: var(--gold-ink); }
 .gr-mark.dl { background: linear-gradient(135deg, #dc2626, #C9A96E); color: #fff8dc; }
 /* 十三支被觀戰者的申請卡疊在每局結算左欄上面（位置在 thirteen/thWatch.css，用 --th-s2 換算）：結算改用 --gr-z 後，這張卡也照結算的倍數對齊 */
 body:not(:has(.gr.peek)) .th-req.is-result { --th-s2: var(--gr-z, 1); }

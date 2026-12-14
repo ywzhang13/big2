@@ -25,9 +25,9 @@
 .pr-card > img.pr-back { opacity: 0; }
 .pr-card.is-down > img.pr-back { opacity: 1; }
 .pr-card.is-dim { filter: brightness(.45); }
-.pr-card.is-gold { box-shadow: 0 0 0 3px #FFE18A, 0 6px 14px rgba(0,0,0,.6); }
-.pr-card.is-cand { box-shadow: 0 0 0 3px #FFE18A, 0 0 18px 6px rgba(240,214,138,.85); animation: pr-breath 1.2s ease-in-out infinite; cursor: pointer; }
-.pr-card.is-flash::after { content: ""; position: absolute; inset: -3px; border-radius: 8px; box-shadow: 0 0 0 3px #FFE18A, 0 0 22px 8px rgba(255,225,138,.95); animation: pr-flash .18s ease-out both; pointer-events: none; }
+.pr-card.is-gold { box-shadow: 0 0 0 3px var(--gold-hi), 0 6px 14px rgba(0,0,0,.6); }
+.pr-card.is-cand { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 18px 6px rgba(240,214,138,.85); animation: pr-breath 1.2s ease-in-out infinite; cursor: pointer; }
+.pr-card.is-flash::after { content: ""; position: absolute; inset: -3px; border-radius: 8px; box-shadow: 0 0 0 3px var(--gold-hi), 0 0 22px 8px rgba(255,225,138,.95); animation: pr-flash .18s ease-out both; pointer-events: none; }
 .pr-card.is-tap { cursor: pointer; }
 .pr-card.is-drag { touch-action: none; }
 .pr-card.is-dragging { box-shadow: 0 10px 22px rgba(0,0,0,.6); transition: opacity .1s; }
@@ -48,7 +48,7 @@
 @media (prefers-reduced-motion: reduce) { .pr-card.pr-remind-shake { animation: none !important; } }
 .pr-card.is-glow { box-shadow: 0 0 14px 4px rgba(255,236,170,.75); animation: pr-glow 0.9s ease-in-out infinite; }
 @keyframes pr-glow { 50% { box-shadow: 0 0 26px 10px rgba(255,236,170,.95); } }
-@keyframes pr-breath { 50% { box-shadow: 0 0 0 3px #FFE18A, 0 0 8px 2px rgba(240,214,138,.5); } }
+@keyframes pr-breath { 50% { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 8px 2px rgba(240,214,138,.5); } }
 @keyframes pr-flash { from { opacity: 0; } 40% { opacity: 1; } to { opacity: .6; } }
 .pr-gain { position: absolute; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; background: rgba(8,5,3,.9); border: 1px solid rgba(110,231,160,.6);
   font: 800 13px/15px "Chakra Petch", system-ui, sans-serif; color: #6ee7a0; text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; z-index: 40; white-space: nowrap; }
@@ -56,9 +56,9 @@
 
 /* 左上角 ≡（三款共用 GameMenu，外觀是麻將的 .mjm-menu）；舞台裡的座標，不再加安全區；右上角「試玩」只在預覽站 */
 .pr-gmenu { position: absolute; left: 47px; top: 2px; width: 0; height: 0; z-index: 60; --sa-l: 0px; }
-.pr-gmenu .mjm-menu { --gold-l: #f0d68a; cursor: pointer; }
+.pr-gmenu .mjm-menu { cursor: pointer; }
 .pr-devbtn { left: 735px; top: 6px; height: 30px; padding: 0 10px !important; border-radius: 999px; background: rgba(0,0,0,.45) !important; border: 1px solid rgba(201,169,110,.3) !important;
-  color: #f0d68a; font-size: 12px; font-weight: 700; z-index: 60; }
+  color: var(--gold-l); font-size: 12px; font-weight: 700; z-index: 60; }
 .pr-info { font: 800 13px "Chakra Petch", system-ui, sans-serif; color: rgba(240,214,138,.85); letter-spacing: .06em; white-space: nowrap; }
 
 /* 名牌：三款共用 GamePlate（gamePlate.css），這裡不另寫 */
@@ -69,7 +69,7 @@
 .pr-be { display: flex; align-items: center; justify-content: center; gap: 3px; position: relative;
   font: 800 var(--ef)/1 "Chakra Petch", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums; transition: opacity .25s cubic-bezier(.2,.8,.2,1); }
 .pr-be.is-v { flex-direction: column; }
-.pr-be.is-me { color: #f0d68a; }
+.pr-be.is-me { color: var(--gold-l); }
 .pr-board.is-off .pr-be, .pr-board.is-off ~ .pr-cnt { opacity: 0; }
 .pr-be b { display: inline-block; font: inherit; }
 .pr-be.is-pop b { animation: pr-pop .3s cubic-bezier(.34,1.56,.64,1); }
@@ -92,17 +92,18 @@
 .pr-pile { position: absolute; pointer-events: none; }
 .pr-pile img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 4px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); max-width: none; }
 .pr-cnt { position: absolute; min-width: 26px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 999px; background: rgba(15,14,8,.9); border: 1px solid rgba(201,169,110,.6);
-  font: 800 11px/16px "Chakra Petch", system-ui, sans-serif; color: #f0d68a; text-align: center; z-index: 3; transition: opacity .25s; }
+  font: 800 11px/16px "Chakra Petch", system-ui, sans-serif; color: var(--gold-l); text-align: center; z-index: 3; transition: opacity .25s; }
 .pr-tag { height: 16px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: #C6281F; border: 1px solid #FFD9B0; color: #fff; font-size: 10px; font-weight: 800; line-height: 14px; white-space: nowrap; }
 
 /* 提示橫幅（只有三種情況：斷線、等待玩家操作、莊家切牌中；強制重洗時寫原因） */
 .pr-note { left: 50%; transform: translateX(-50%); min-height: 28px; box-sizing: border-box; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap;
-  background: rgba(42,24,14,.95); border: 1px solid rgba(217,178,95,.6); color: #FFE9B8; box-shadow: 0 6px 16px rgba(0,0,0,.5); display: flex; align-items: center; z-index: 50; pointer-events: none; }
+  background: rgba(42,24,14,.95); border: 1px solid rgba(201,169,110,.6); color: #FFE9B8; box-shadow: 0 6px 16px rgba(0,0,0,.5); display: flex; align-items: center; z-index: 50; pointer-events: none; }
 
-.pr-btn { height: 44px; padding: 0 22px; border-radius: 14px; background: linear-gradient(180deg,#E3C27A,#C9A14A) !important; color: #2A1408 !important; font-size: 16px !important; font-weight: 800 !important;
-  display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.35); white-space: nowrap; }
-.pr-btn.is-line { background: rgba(0,0,0,.2) !important; border: 1px solid rgba(217,178,95,.55) !important; color: #F3D68A !important; box-shadow: none; font-size: 15px !important; }
-.pr-btn:disabled { opacity: .5; }
+.pr-btn { height: 44px; padding: 0 22px; border-radius: var(--btn-r); background: var(--btn-gold) !important; color: var(--gold-ink) !important; font-size: 16px !important; font-weight: 800 !important;
+  display: inline-flex; align-items: center; justify-content: center; box-shadow: var(--btn-gold-shadow); white-space: nowrap; }
+.pr-btn.is-line { background: var(--btn-line-bg) !important; border: var(--btn-line-border) !important; color: var(--gold-l) !important; font-weight: 700 !important; box-shadow: none; font-size: 15px !important; }
+.pr-btn:active { transform: scale(.95); }
+.pr-btn:disabled { opacity: var(--btn-off); transform: none; }
 
 /* 切牌（莊家） */
 .pr-cutp { position: absolute; inset: 0; background: rgba(8,5,3,.78); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 70;
@@ -110,8 +111,8 @@
   box-shadow: 0 0 0 200vmax rgba(8,5,3,.78); } /* 舞台比螢幕小時，壓暗要蓋到舞台外面（下面兩個遮罩一樣） */
 .pr-strip { position: relative; }
 .pr-strip img { position: absolute; border-radius: 3px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); max-width: none; transition: top .12s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
-.pr-strip img.is-up { box-shadow: 0 0 0 2px #FFE18A, 0 0 14px 4px rgba(240,214,138,.85); z-index: 2; }
-.pr-arrow { position: absolute; width: 0; height: 0; border: 7px solid transparent; border-top-color: #FFE18A; border-bottom: 0; transition: left .12s cubic-bezier(.2,.8,.2,1); }
+.pr-strip img.is-up { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 14px 4px rgba(240,214,138,.85); z-index: 2; }
+.pr-arrow { position: absolute; width: 0; height: 0; border: 7px solid transparent; border-top-color: var(--gold-hi); border-bottom: 0; transition: left .12s cubic-bezier(.2,.8,.2,1); }
 .pr-cutmask { position: absolute; inset: 0; background: rgba(8,5,3,.78); box-shadow: 0 0 0 200vmax rgba(8,5,3,.78); z-index: 65; animation: pr-fade .2s both; }
 @keyframes pr-fade { from { opacity: 0; } }
 @keyframes pr-dlg { from { opacity: 0; transform: scale(.96); } }
@@ -119,7 +120,7 @@
 /* 重洗確認視窗 */
 .pr-rsmask { position: absolute; inset: 0; background: rgba(8,5,3,.5); box-shadow: 0 0 0 200vmax rgba(8,5,3,.5); z-index: 70; }
 .pr-dlg { position: absolute; left: 50%; width: 340px; max-width: calc(100% - 24px); transform: translateX(-50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 20px;
-  background: linear-gradient(160deg,#2A180E,#150B06); border: 1px solid rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1); z-index: 71; }
+  background: linear-gradient(160deg,#2A180E,#150B06); border: 1px solid rgba(201,169,110,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1); z-index: 71; }
 .pr-dlg-in { animation: pr-dlg .2s cubic-bezier(.2,.8,.2,1) both; display: contents; }
 .pr-stage.is-land .pr-dlg { padding: 8px 12px; gap: 8px; } /* 高 100：上面看得到開局 4 張海底，下面不蓋手牌（y 285） */
 .pr-why { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; }

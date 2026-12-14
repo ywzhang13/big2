@@ -46,7 +46,7 @@ export default function RoomClosed({ info, onGoHome }: { info: RoomClosedInfo; o
         <button
           type="button"
           onClick={onGoHome}
-          className="h-11 rounded-xl bg-[#C9A96E] text-[#0f2a1a] font-bold active:scale-95 transition-all"
+          className="h-11 btn-gold active:scale-95 transition-all"
         >
           回大廳
         </button>

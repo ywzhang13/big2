@@ -7,12 +7,12 @@
 .gp-av { position: relative; box-sizing: border-box; flex: 0 0 24px; width: 24px; height: 24px; margin-top: 5px; border-radius: 50%; background: rgba(255,255,255,.1); border: 1.5px solid transparent;
   display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; line-height: 1; color: rgba(255,255,255,.6); }
 .gp-pic { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 50%; object-fit: cover; } /* 大頭照蓋在名字第一個字上面；載不到就藏起來 */
-.gp.is-me .gp-av { border-color: #C9A96E; }
+.gp.is-me .gp-av { border-color: var(--gold); }
 /* 文字：名字固定兩行區（寬 46，一行 4 個字，最多兩行＝8 個字；只有一行時第二行留空，四家的分數才對齊）、分數單獨一行；每行 12px */
 .gp-tx { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; }
 .gp-nm { height: 24px; font-size: 10.5px; font-weight: 700; line-height: 12px; color: rgba(255,255,255,.72); white-space: normal; word-break: break-all; overflow: hidden;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.gp.is-me .gp-nm { color: #f0d68a; }
+.gp.is-me .gp-nm { color: var(--gold-l); }
 .gp-l2 { display: flex; align-items: center; gap: 4px; height: 12px; white-space: nowrap; }
 .gp-sc { font: 800 11px/12px "Chakra Petch", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .gp-sc.is-pos { color: #4ade80; } .gp-sc.is-neg { color: #f87171; } .gp-sc.is-zero { color: rgba(255,255,255,.4); }
@@ -43,9 +43,9 @@
 @keyframes gp-in { from { opacity: 0; transform: scale(1.5); } to { opacity: 1; transform: scale(1); } }
 /* 2026-11-21 麻將補（小宜〈麻將換共用元件 v1〉§2-2；選填，十三支不用）：輪到這家、跟著排版走、右上角小旗、右下角觀戰 */
 .gp.in-flow { position: relative; flex: 0 0 auto; zoom: var(--gp-s, 1); }
-.gp.on { background: linear-gradient(90deg, rgba(201,169,110,.35), rgba(232,201,122,.18)); border-color: rgba(201,169,110,.6); box-shadow: 0 0 10px rgba(201,169,110,.3); }
-.gp.on .gp-av { background: #C9A96E; color: #0f2a1a; }
-.gp.on .gp-nm { color: #f0d68a; }
+.gp.on { background: linear-gradient(90deg, rgba(201,169,110,.35), rgba(227,194,122,.18)); border-color: rgba(201,169,110,.6); box-shadow: 0 0 10px rgba(201,169,110,.3); }
+.gp.on .gp-av { background: var(--gold); color: var(--gold-ink); }
+.gp.on .gp-nm { color: var(--gold-l); }
 .gp-flag { position: absolute; right: -3px; top: -11px; display: flex; z-index: 2; } /* B1：旗在 y −10～3（以名牌外框算；top 從框內緣算，所以多 1），避開名字第一行 y 3 起 */
 /* B1「莊／莊N」：頭像正下方置中、往上疊進頭像 3（y 29–42）；13 高、9px/900、內距 5。離線時跟著變灰 */
 .gp-dl { position: absolute; left: 17px; top: 28px; transform: translateX(-50%); display: flex; z-index: 2; }

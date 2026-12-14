@@ -97,7 +97,7 @@
 }
 /* 共用的左上 ≡ 選單（GameMenu）：按鈕和下拉沿用麻將的 .mjm-menu、.mjm-menu-pop 樣式，這裡只管位置 */
 .gpm { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 20; }
-.gpm .mjm-menu { --gold-l: #f0d68a; cursor: pointer; }
+.gpm .mjm-menu { cursor: pointer; }
 .gpm .mjm-menu-pop .prefs { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; color: #f0d68a; font-weight: 700; border-radius: 8px; cursor: pointer; width: 100%; }
 /* 手機直向（只有總大廳的齒輪開得到；小宜規格 A8）：左右留 12、上下避開安全區；分頁不折行；快速主題 5 張放不下改 4＋1 */
 @media (max-width: 480px) and (orientation: portrait) {

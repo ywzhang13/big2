@@ -3,7 +3,7 @@
    牌桌上的申請卡、觀戰管理、提示不在 .gl 裡，深木色金框寫在這裡。
    手機＝橫向 max-height:500px（852×393）；其他當桌機（1440×900）。字最小 14px，可點高度最小 44（外觀較矮的用 ::after 補） */
 .spx {
-  --sp-wood: linear-gradient(160deg, #2A180E, #150B06); --sp-gold: linear-gradient(180deg, #E3C27A, #C9A14A); --sp-gold-l: #F3D68A;
+  --sp-wood: linear-gradient(160deg, #2A180E, #150B06); --sp-gold-l: var(--gold-l);
   --sp-line: rgba(217,178,95,.6); --sp-text: #FFF6E0; --sp-muted: rgba(255,244,220,.62); --sp-bad: #FF8A7A;
 }
 
@@ -13,16 +13,16 @@
 .spx-badge.d { height: 22px; padding: 0 8px; margin-left: 6px; border-radius: 11px; font-size: 13px; gap: 4px; }
 
 /* ---------- 牌桌上的卡片、對話框用的按鈕（樣式同 .gl-btn） ---------- */
-.spx-btn { position: relative; min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 12px; font-weight: 700; font-size: 15px; cursor: pointer;
-  border: 1px solid rgba(217,178,95,.55); background: rgba(0,0,0,.2); color: #F3D68A; transition: background .15s, filter .15s, transform .08s; }
+.spx-btn { position: relative; min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: var(--btn-r); font-weight: 700; font-size: 15px; cursor: pointer;
+  border: var(--btn-line-border); background: var(--btn-line-bg); color: var(--gold-l); transition: background .15s, filter .15s, transform .08s; }
 .spx-btn:hover:not(:disabled) { background: rgba(255,244,220,.06); }
-.spx-btn:active:not(:disabled) { transform: scale(.97); }
+.spx-btn:active:not(:disabled) { transform: scale(.95); }
 .spx-btn:focus-visible { outline: 2px solid #FFE18A; outline-offset: 2px; }
-.spx-btn.primary { background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; border: 0; box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.35); }
-.spx-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #E3C27A, #C9A14A); filter: brightness(1.08); }
+.spx-btn.primary { background: var(--btn-gold); color: var(--gold-ink); border: 0; font-weight: 800; box-shadow: var(--btn-gold-shadow); }
+.spx-btn.primary:hover:not(:disabled) { background: var(--btn-gold); filter: brightness(1.08); }
 .spx-btn.danger { color: #FFB4A8; background: rgba(198,40,31,.16); border-color: rgba(255,138,122,.55); }
 .spx-btn.danger:hover:not(:disabled) { background: rgba(198,40,31,.28); }
-.spx-btn:disabled { opacity: .35; cursor: default; }
+.spx-btn:disabled { opacity: var(--btn-off); cursor: default; }
 
 /* ---------- 牌桌上的申請卡（非阻斷：不加遮罩，只有卡片本身吃點擊） ---------- */
 .spx-req { position: fixed; z-index: 58; left: 18px; top: 52px; width: min(390px, calc(100vw - 36px)); box-sizing: border-box;

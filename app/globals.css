@@ -15,10 +15,26 @@
   --mj-amb-1: #1a3f25; --mj-amb-2: #0f2a1a; --mj-amb-3: #091a10;
   --felt-green: #1a472a;
   --felt-light: #2d6b45;
-  --gold: #C9A96E;
-  --gold-light: #f0d68a;
+  /* 全站金色六個標準色（小宜〈四款遊戲樣式統一方案〉第 3 節）：只在這裡定義，各款引用。特效、牌面、桌布的金色是照素材配的，不用這組 */
+  --gold-l: #F0D68A;      /* 金字：標題、分數、次要鈕的字 */
+  --gold: #C9A96E;        /* 金線：外框、分隔線 */
+  --gold-btn-1: #E3C27A;  /* 按鈕金（上） */
+  --gold-btn-2: #C9A14A;  /* 按鈕金（下） */
+  --gold-ink: #2A1408;    /* 金底上的深色字 */
+  --gold-hi: #FFE18A;     /* 亮金框：選到的牌、能吃的牌 */
+  --gold-light: var(--gold-l);
+  /* 按鈕（同一份規格第 1 節）：主要鈕＝金底深字、粗 800；次要鈕＝金線框金字、粗 700；圓角都是 12。高度、寬度各款自己給 */
+  --btn-gold: linear-gradient(180deg, var(--gold-btn-1), var(--gold-btn-2));
+  --btn-gold-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.35);
+  --btn-line-bg: rgba(0,0,0,.35);
+  --btn-line-border: 1px solid rgba(201,169,110,.55);
+  --btn-r: 12px;
+  --btn-off: .45;         /* 不能按時的透明度 */
   --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
+/* 沒有自己樣式檔的地方（解散視窗、關房畫面、電腦版打牌鈕）直接用這兩個 class */
+.btn-gold { background: var(--btn-gold); color: var(--gold-ink); border-radius: var(--btn-r); font-weight: 800; box-shadow: var(--btn-gold-shadow); }
+.btn-line { background: var(--btn-line-bg); color: var(--gold-l); border: var(--btn-line-border); border-radius: var(--btn-r); font-weight: 700; }
 
 /* ---------------------------------------------------------------------------
    麻將手機版（小宜規格 2026-10-14）。桌機不套用：
@@ -37,8 +53,6 @@ html[data-mj-notch="left"] { --sa-r: min(var(--sa-r0), 10px); }
 html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 
 .mjm-app {
-  --gold: #C9A96E;
-  --gold-l: #f0d68a;
   --tile-hand-w: clamp(30px, calc((100dvw - var(--sa-l0) - var(--sa-r0) - 96px) / 18), 38px); /* 用安全區原值：沒有動態島那一側收窄（html[data-mj-notch]）時牌不跟著變大，牌桌高度不變（老闆 2026-11-29） */ /* 96（原 64）：右下讓出聊天圓鈕（iPhone UI 規格 P2）。規格寫 76，實量 17 張＋間距 30＋摸牌分隔 21 在 SE 會超出 4px，所以再多留 20 */
   --tile-hand-h: calc(var(--tile-hand-w) * 1.36);
   --row-top: 57px; /* 左右家版面 2026-10-17：44→38、動作列 46→40；2026-11-21 換共用名牌（小宜 v1 §2-1）：38→46，對家名牌右上角的旗往上凸 8；2026-11-22 B1 名牌加高 6：46→54，對家名牌在 y 10、旗（top −10）剛好在畫面頂端 0，不被切掉 ；2026-11-22 再 54→57＋對家名牌下面留 3（.mjm-top .gp），名牌下緣離金框外那圈描邊 2px */
@@ -87,7 +101,7 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); flex: 0 0 auto;
 }
 .mjm-plate.on {
-  background: linear-gradient(90deg, rgba(201,169,110,.35), rgba(232,201,122,.18));
+  background: linear-gradient(90deg, rgba(201,169,110,.35), rgba(227,194,122,.18));
   border-color: rgba(201,169,110,.6); box-shadow: 0 0 10px rgba(201,169,110,.2);
 }
 .mjm-wind {
@@ -95,7 +109,7 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   background: rgba(255,255,255,.1); color: rgba(255,255,255,.6);
   display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
 }
-.mjm-plate.on .mjm-wind { background: var(--gold); color: #0f2a1a; }
+.mjm-plate.on .mjm-wind { background: var(--gold); color: var(--gold-ink); }
 .mjm-wind.door { box-shadow: 0 0 0 1px #dc2626; }
 .mjm-nm {
   /* line-height 原本是 1：英文名字有 g／y／p 這類降部字母時，字形的降部比 1em 高、會被 overflow:hidden
@@ -210,26 +224,26 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 .mjm-status.me { color: var(--gold-l); }
 .mjm-status.wait { color: rgba(255,255,255,.4); font-weight: 400; }
 .mjm-btn {
-  height: 44px; min-width: 60px; padding: 0 16px; border-radius: 12px; flex: 0 0 auto;
-  font-size: 15px; font-weight: 700; line-height: 1; white-space: nowrap;
+  height: 44px; min-width: 60px; padding: 0 16px; border-radius: var(--btn-r); flex: 0 0 auto;
+  font-size: 15px; font-weight: 800; line-height: 1; white-space: nowrap;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  background: linear-gradient(135deg, #C9A96E, #e8c97a); color: #0f2a1a; box-shadow: 0 2px 10px rgba(201,169,110,.25);
+  background: var(--btn-gold); color: var(--gold-ink); box-shadow: var(--btn-gold-shadow);
   transition: transform .15s;
 }
 /* 動作列（40px，左右家版面 2026-10-17 從 46 壓矮）裡的按鈕跟著列高、上下各留 2px，不會被列的 overflow 切掉；結算畫面的按鈕不受影響 */
 .mjm-action .mjm-btn { height: calc(var(--row-action) - 4px); }
 .mjm-btn:active { transform: scale(.95); }
-.mjm-btn:disabled { opacity: .4; box-shadow: none; pointer-events: none; }
+.mjm-btn:disabled { opacity: var(--btn-off); box-shadow: none; pointer-events: none; }
 .mjm-btn.win { background: linear-gradient(135deg, #dc2626, #ef4444); color: #fff; box-shadow: 0 2px 12px rgba(220,38,38,.4); }
-.mjm-btn.ghost { background: rgba(255,255,255,.1); color: rgba(255,255,255,.75); border: 1px solid rgba(255,255,255,.14); box-shadow: none; padding: 0 20px; }
+.mjm-btn.ghost { background: var(--btn-line-bg); color: var(--gold-l); border: var(--btn-line-border); font-weight: 700; box-shadow: none; padding: 0 20px; }
 .mjm-btn.wide { padding: 0 22px; }
-.mjm-btn.ting { background: rgba(255,255,255,.1); color: #6ee7b7; border: 1px solid rgba(52,211,153,.4); box-shadow: none; }
+.mjm-btn.ting { font-weight: 700; background: rgba(255,255,255,.1); color: #6ee7b7; border: 1px solid rgba(52,211,153,.4); box-shadow: none; }
 .mjm-btn.ting.on { background: linear-gradient(135deg, #059669, #34d399); color: #042f1f; border: none; box-shadow: 0 2px 10px rgba(52,211,153,.35); }
 
 /* 下：我的區 */
 .mjm-me { background: linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,.45)); border-top: 1px solid rgba(201,169,110,.18); min-width: 0; }
 .mjm-me-info { height: var(--row-myinfo); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; }
-.mjm-me-info .mjm-wind { width: 18px; height: 18px; font-size: 10px; background: var(--gold); color: #0f2a1a; }
+.mjm-me-info .mjm-wind { width: 18px; height: 18px; font-size: 10px; background: var(--gold); color: var(--gold-ink); }
 .mjm-me-info .mjm-nm { color: var(--gold-l); max-width: 80px; } /* 中文 7 字放得下（老闆 2026-10-24） */
 .mjm-me-l, .mjm-me-r { flex: 1 0 0; display: flex; align-items: center; gap: 6px; }
 .mjm-me-r { justify-content: flex-end; }
@@ -280,7 +294,7 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 
 /* 2) 「眼牌」宣告鈕：和既有 .mjm-btn.ting 同結構，只換色相 */
 .mjm-btn.eye {
-  background: rgba(255, 255, 255, .1); color: #c4b5fd;
+  font-weight: 700; background: rgba(255, 255, 255, .1); color: #c4b5fd;
   border: 1px solid rgba(167, 139, 250, .45); box-shadow: none;
 }
 .mjm-btn.eye.on {
@@ -564,7 +578,7 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
    桌機單欄；手機橫向（高度 ≤ 500px）左右兩欄、可捲（鍵盤升起時才按得到建立）
    --------------------------------------------------------------------------- */
 .mjl {
-  --gold: #C9A96E; --gold-l: #f0d68a; --felt-1: #0f2a1a;
+  --felt-1: #0f2a1a;
   --pos: #4ade80; --neg: #f87171; --line-green: #06C755;
   --btn-h: 56px; --line-x: 24px; --rec-row: 60px; --fs-ttl: 48px;
   /* iPhone 安全區（body 已經用同樣的值留了 padding）；桌機都是 0 */
@@ -1111,20 +1125,19 @@ body {
 .mjm-claimbar .btns { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; justify-content: center; min-width: 0; }
 .mjm-claimbar .b {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  height: 48px; min-width: 62px; padding: 0 15px; border-radius: 12px; font-size: 19px; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;
-  background: linear-gradient(135deg, #C9A96E, #e8c97a); color: #0f2a1a;
-  box-shadow: 0 3px 12px rgba(201,169,110,.35), inset 0 1px 0 rgba(255,255,255,.45);
+  height: 48px; min-width: 62px; padding: 0 15px; border-radius: var(--btn-r); font-size: 19px; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;
+  background: var(--btn-gold); color: var(--gold-ink); box-shadow: var(--btn-gold-shadow);
 }
 .mjm-claimbar .b:active { transform: scale(.95); }
 .mjm-claimbar .b .tiles { display: flex; gap: 1px; }
 .mjm-claimbar .b.win { background: linear-gradient(135deg, #dc2626, #ef4444); color: #fff; box-shadow: 0 3px 16px rgba(220,38,38,.55), inset 0 1px 0 rgba(255,255,255,.3); animation: mjm-claimbar-win 1.1s ease-in-out infinite; }
 @keyframes mjm-claimbar-win { 0%, 100% { box-shadow: 0 3px 16px rgba(220,38,38,.5); } 50% { box-shadow: 0 3px 22px rgba(248,113,113,.95); } }
-.mjm-claimbar .b.pass { margin-left: auto; background: rgba(10,22,14,.9); color: rgba(255,255,255,.8); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+.mjm-claimbar .b.pass { margin-left: auto; background: var(--btn-line-bg); color: var(--gold-l); border: var(--btn-line-border); font-weight: 700; box-shadow: none; }
 /* 上緣 6 秒倒數：只是提醒，走完停在 0，不會自動按「過」 */
 .mjm-claimbar .cd { position: absolute; left: 0; top: -2px; height: 2px; background: linear-gradient(90deg, #f0d68a, #fff3c4); box-shadow: 0 0 8px rgba(240,214,138,.9); animation: mjm-claimbar-cd 6s linear both; }
 @keyframes mjm-claimbar-cd { 0% { width: 100%; } 100% { width: 0%; } }
 .mjm-claimbar.desk .bar { height: 78px; gap: 14px; padding: 0 22px; }
-.mjm-claimbar.desk .b { height: 62px; min-width: 84px; padding: 0 22px; font-size: 26px; border-radius: 16px; }
+.mjm-claimbar.desk .b { height: 62px; min-width: 84px; padding: 0 22px; font-size: 26px; }
 /* 667 寬放 7 顆：間距和左右內距收一點 */
 @media (max-width: 700px) { .mjm-claimbar:not(.desk) .bar { gap: 5px; padding: 0 6px; } .mjm-claimbar:not(.desk) .btns { gap: 5px; } .mjm-claimbar:not(.desk) .b { padding: 0 10px; min-width: 52px; } }
 /* 橫幅裡的眼牌鈕（原本在動作列，會被橫幅蓋住所以放進來）：和宣告按鈕同高 */
@@ -1328,7 +1341,7 @@ body {
 .mjm-menu-pop button.prefs { color: #f0d68a; display: flex; align-items: center; gap: 8px; } /* 設定那一列不是危險操作，不用紅字 */
 /* 桌機：☰ 放在上方標題列左邊（不是蓋在牌桌上） */
 .mjm-menu.d { position: relative; left: auto; top: auto; width: 40px; height: 40px; cursor: pointer; }
-.mjm-menu.d i { width: 16px; background: #f0d68a; } /* --gold-l 只定義在手機牌桌（.mjm-app）裡，桌機直接給顏色 */
+.mjm-menu.d i { width: 16px; }
 .mjm-menu-pop.d { position: absolute; left: 0; top: 48px; min-width: 180px; }
 .mjm-menu-pop.d button { cursor: pointer; }
 

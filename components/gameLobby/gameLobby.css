@@ -4,9 +4,9 @@
      開房：面板裡 DOM＝設定｜直線｜右欄（暱稱、建立、返回）。桌機一欄：暱稱 → 設定 → 建立 → 返回；手機：左設定（一列一項，標題在左）、右欄 236
      等人：面板裡 DOM＝左欄（房號、複製連結、摘要、退出）｜直線｜右欄（座位、開始）。桌機一欄：房號 → 複製 → 摘要 → 座位 → 開始 → 退出；手機左 244、右欄 */
 .gl {
-  --h: 56px; --r: 14px; --fs: 18px; --gap: 16px;
+  --h: 56px; --r: var(--btn-r); --fs: 18px; --gap: 16px;
   --lab: 72px; --oh: 48px; /* 設定列：標題欄寬、選項高 */
-  --gl-gold: linear-gradient(180deg, #E3C27A, #C9A14A);
+  --gl-gold: var(--btn-gold);
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
   --m: min(100vw / 1440, 100dvh / 900);
@@ -51,18 +51,18 @@
 
 /* 按鈕 */
 .gl-btn {
-  box-sizing: border-box; width: 100%; height: var(--h); border-radius: var(--r); background: var(--gl-gold); color: #2A1408; font-size: var(--fs); font-weight: 700;
+  box-sizing: border-box; width: 100%; height: var(--h); border-radius: var(--r); background: var(--gl-gold); color: var(--gold-ink); font-size: var(--fs); font-weight: 800;
   display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; transition: filter .15s, transform .15s, background .15s;
-  box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.35);
+  box-shadow: var(--btn-gold-shadow);
 }
 .gl-btn:hover:not(:disabled) { filter: brightness(1.08); }
-.gl-btn:active:not(:disabled) { transform: scale(.97); }
-.gl-btn:disabled { opacity: .35; cursor: not-allowed; }
+.gl-btn:active:not(:disabled) { transform: scale(.95); }
+.gl-btn:disabled { opacity: var(--btn-off); cursor: not-allowed; }
 /* 「建立房間」正上方的提示（CreateRoomShell notice）：置中一行，裡面的 .lb-new 小標改成跟著排版、不浮在角落 */
 .gl-notice { display: flex; justify-content: center; margin-bottom: -4px; }
 .gl-notice .lb-new { position: static; }
 .gl-btn.mute { background: rgba(255,244,220,.08); border: 1px solid rgba(217,178,95,.18); color: rgba(255,244,220,.6); font-weight: 600; cursor: default; box-shadow: none; }
-.gl-btn.line { height: 44px; background: rgba(0,0,0,.2); border: 1px solid rgba(217,178,95,.55); color: #F3D68A; font-size: 15px; box-shadow: none; }
+.gl-btn.line { height: 44px; background: var(--btn-line-bg); border: var(--btn-line-border); color: var(--gold-l); font-size: 15px; font-weight: 700; box-shadow: none; }
 .gl-btn.line:hover:not(:disabled) { background: rgba(255,244,220,.06); filter: none; }
 /* 退出房間：最不常按、按錯代價最高，再淡一級 */
 .gl-btn.line.quiet { border-color: rgba(217,178,95,.3); color: rgba(255,244,220,.75); font-weight: 600; }
@@ -87,7 +87,7 @@
 }
 .gl-opt:hover:not(.on):not(:disabled) { background: rgba(255,244,220,.12); }
 .gl-opt:active:not(:disabled) { transform: scale(.95); }
-.gl-opt.on { background: var(--gl-gold); color: #2A1408; border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.3); }
+.gl-opt.on { background: var(--gl-gold); color: var(--gold-ink); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.3); }
 .gl-opt:disabled { opacity: .3; cursor: not-allowed; }
 .gl-opt.bad { box-shadow: 0 0 0 2px rgba(255,122,107,.75); }
 input.gl-opt { cursor: text; }
@@ -136,7 +136,7 @@ input.gl-opt { cursor: text; }
 
 /* 對話框（踢人確認；樣式同開局確認框） */
 /* 對話框也會蓋在遊戲大廳上（被踢的人的「你已被請出房間」，不在 .gl 裡）：按鈕用到的變數在這裡也定義 */
-.gl-dmask { --h: 48px; --r: 12px; --fs: 16px; --gl-gold: linear-gradient(180deg, #E3C27A, #C9A14A); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.gl-dmask { --h: 48px; --r: var(--btn-r); --fs: 16px; --gl-gold: var(--btn-gold); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .gl-dlg {
   box-sizing: border-box; width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 20px 20px 18px; border-radius: 18px; text-align: center; color: #FFF6E0;
   background: linear-gradient(160deg, #2A180E, #150B06); border: 1px solid rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1);
@@ -163,7 +163,7 @@ input.gl-opt { cursor: text; }
 /* ---- 手機橫向：照 852×393 ---- */
 @media (orientation: landscape) and (max-height: 500px) {
   .gl {
-    --h: 48px; --r: 12px; --fs: 16px; --gap: 10px; --lab: 62px; --oh: 44px;
+    --h: 48px; --fs: 16px; --gap: 10px; --lab: 62px; --oh: 44px;
     --m: min(100vw / 852, 100dvh / 393);
     height: 100dvh; min-height: 0; overflow-y: auto; overflow-x: hidden;
     padding-top: max(12px, var(--sat), var(--sab)); padding-bottom: max(8px, var(--sab));

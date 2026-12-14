@@ -22,7 +22,7 @@
 /* 結算右下角的「離開觀戰」：外觀同 .gr-btn.ghost；小畫面字和可點高度不跟著 --gr-z 縮小 */
 .gr .gr-btn[data-th-watch-leave] { position: relative; font-size: max(15px, calc(14px / var(--gr-z, 1))); }
 .gr .gr-btn[data-th-watch-leave]::after { content: ""; position: absolute; inset: calc((38px - 46px / min(1, var(--gr-z, 1))) / 2) 0; }
-.gr .gr-btn[data-th-watch-leave="ghost"] { background: rgba(255,255,255,.06); color: #f0d68a; border: 1px solid rgba(201,169,110,.5); }
+.gr .gr-btn[data-th-watch-leave="ghost"] { background: var(--btn-line-bg); color: var(--gold-l); border: var(--btn-line-border); font-weight: 700; box-shadow: none; }
 
 /* ---------- 被觀戰的玩家：申請卡（不加遮罩，只有卡片吃點擊） ---------- */
 .th-req { position: fixed; z-index: 58; box-sizing: border-box; display: flex; align-items: center; container-type: inline-size;

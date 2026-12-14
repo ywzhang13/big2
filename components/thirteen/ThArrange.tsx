@@ -210,7 +210,7 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, ghost = fal
         <button type="button" className={`th-btn${foulMB ? " is-alert" : ""}`} disabled={submitted || !(full("middle") && full("back"))} onClick={act({ type: "swapRows" })}>
           ⇅ 對調中尾墩
         </button>
-        <button type="button" className="th-btn th-btn-gold" disabled={submitted} onClick={act({ type: "recommend" })}>
+        <button type="button" className="th-btn" disabled={submitted} onClick={act({ type: "recommend" })}>
           推薦排法
         </button>
         <button type="button" className={`th-btn th-btn-submit${canSubmit ? " is-ready" : ""}`} disabled={!canSubmit} onClick={act({ type: "submit" })}>

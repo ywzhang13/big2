@@ -5,7 +5,7 @@
 .stc-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .stc-hd b { font-size: 20px; font-weight: 800; color: #F3D68A; letter-spacing: .06em; }
 .stc-sec { min-width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums;
-  color: #2A1408; background: linear-gradient(180deg, #E3C27A, #C9A14A); }
+  color: var(--gold-ink); background: var(--btn-gold); }
 .stc-bar { height: 4px; border-radius: 4px; background: rgba(255,244,220,.1); overflow: hidden; }
 .stc-bar i { display: block; height: 100%; background: linear-gradient(90deg, #E3C27A, #C9A14A); transition: width .25s linear; }
 /* 四家排在同一行（老闆 2026-11-27：第四位會換到第二行）：不換行；放不下時小牌子一起縮，名字太長用「…」截斷 */
@@ -15,14 +15,15 @@
 .stc-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .stc-chip i { font-style: normal; flex: none; }
 /* 桌機空間夠：視窗放寬，6 個字的名字也能完整顯示（手機維持 520，更窄的直拿手機放不下就截斷） */
 @media (min-width: 1000px) { .stc-card { width: min(560px, 100%); } .stc-chip { max-width: 124px; } }
-.stc-chip.ok { background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; border: 1px solid #F3D68A; }
+.stc-chip.ok { background: var(--btn-gold); color: var(--gold-ink); border: 1px solid #F3D68A; }
 .stc-chip.wait { color: rgba(255,244,220,.6); border: 1px dashed rgba(255,244,220,.35); }
 .stc-err { margin: 0; font-size: 14px; color: #FF8A7A; }
 .stc-act { display: flex; gap: 8px; }
-.stc-btn { flex: 1; height: 48px; border-radius: 14px; border: 0; background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.stc-btn:disabled { opacity: .4; cursor: not-allowed; }
-.stc-btn.mute { background: rgba(255,244,220,.08); color: rgba(255,244,220,.6); font-weight: 600; cursor: default; }
-.stc-btn.line { flex: none; padding: 0 16px; background: rgba(0,0,0,.2); border: 1px solid rgba(217,178,95,.55); color: #F3D68A; font-size: 15px; }
+.stc-btn { flex: 1; height: 48px; border-radius: var(--btn-r); border: 0; background: var(--btn-gold); color: var(--gold-ink); box-shadow: var(--btn-gold-shadow); font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.stc-btn:active:not(:disabled):not(.mute) { transform: scale(.95); }
+.stc-btn:disabled { opacity: var(--btn-off); cursor: not-allowed; }
+.stc-btn.mute { background: rgba(255,244,220,.08); color: rgba(255,244,220,.6); font-weight: 600; cursor: default; box-shadow: none; }
+.stc-btn.line { flex: none; padding: 0 16px; background: var(--btn-line-bg); border: var(--btn-line-border); color: var(--gold-l); font-size: 15px; font-weight: 700; box-shadow: none; }
 /* 等人畫面上方的提示（上一次開局沒開成：誰沒按同意、房主取消…） */
 .stc-note { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 70; max-width: min(520px, calc(100vw - 32px));
   box-sizing: border-box; min-height: 36px; display: flex; align-items: center; justify-content: center; padding: 6px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; text-align: center;

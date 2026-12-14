@@ -146,9 +146,8 @@ export default function MjHand({ tiles, canDiscard, onDiscard, drawnTileId, eyeA
       {canDiscard && picked && !chiBlocked(picked) && (
         <button
           onClick={handleDiscard}
-          className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#C9A96E] to-[#e8c97a] text-[#0f2a1a] font-bold text-sm
-                     cursor-pointer active:scale-95 transition-all duration-150
-                     shadow-md shadow-[#C9A96E]/30"
+          className="px-6 py-2.5 btn-gold text-sm
+                     cursor-pointer active:scale-95 transition-all duration-150"
         >
           打牌
         </button>

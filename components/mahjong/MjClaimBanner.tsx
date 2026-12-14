@@ -65,7 +65,7 @@ export default function MjClaimBanner({
           data-claim-turn
           style={{
             position: "absolute", left: desk ? 22 : 10, bottom: `calc(${desk ? 78 : 62}px + 6px)`, padding: desk ? "4px 14px" : "3px 10px", borderRadius: 999,
-            font: `700 ${desk ? 15 : 13}px/1.2 system-ui, sans-serif`, color: "#f0d68a", background: "rgba(10,22,14,.88)", border: "1px solid rgba(201,169,110,.55)",
+            font: `700 ${desk ? 15 : 13}px/1.2 system-ui, sans-serif`, color: "var(--gold-l)", background: "rgba(10,22,14,.88)", border: "1px solid rgba(201,169,110,.55)",
             whiteSpace: "nowrap", pointerEvents: "none",
           }}
         >

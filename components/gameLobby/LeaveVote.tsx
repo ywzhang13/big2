@@ -26,8 +26,8 @@ export function LeaveConfirm({ onCancel, onConfirm }: { onCancel: () => void; on
         <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">解散房間？</h3>
         <p className="text-white/60 text-sm text-center mb-4">其他玩家都同意才會解散；已打完的局會留紀錄</p>
         <div className="flex gap-3">
-          <button onClick={onCancel} className="flex-1 py-3 rounded-xl bg-white/10 text-white/70 font-bold">取消</button>
-          <button onClick={onConfirm} data-lv-go className="flex-1 py-3 rounded-xl bg-[#C9A96E] text-[#0f2a1a] font-bold">發起解散</button>
+          <button onClick={onCancel} className="flex-1 py-[11px] btn-line">取消</button>
+          <button onClick={onConfirm} data-lv-go className="flex-1 py-3 btn-gold">發起解散</button>
         </div>
       </div>
     </div>
@@ -79,9 +79,9 @@ export default function LeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
         {!mine && (
           <div className="flex gap-3 mt-3">
             <button disabled={busy} onClick={() => void cast(false)} data-lv-vote="no"
-              className={`flex-1 py-3 rounded-xl font-bold ${voted === "no" ? "bg-white/25 text-white" : "bg-white/10 text-white/70"}`}>{voted === "no" ? "已不同意" : "不同意"}</button>
+              className={`flex-1 ${voted === "no" ? "py-3 rounded-xl font-bold bg-white/25 text-white" : "py-[11px] btn-line"}`}>{voted === "no" ? "已不同意" : "不同意"}</button>
             <button disabled={busy} onClick={() => void cast(true)} data-lv-vote="yes"
-              className={`flex-1 py-3 rounded-xl font-bold ${voted === "yes" ? "bg-[#8a7346] text-[#0f2a1a]" : "bg-[#C9A96E] text-[#0f2a1a]"}`}>{voted === "yes" ? "已同意" : "同意"}</button>
+              className={`flex-1 py-3 ${voted === "yes" ? "rounded-xl font-bold bg-[#8a7346] text-(--gold-ink)" : "btn-gold"}`}>{voted === "yes" ? "已同意" : "同意"}</button>
           </div>
         )}
         {err && <p className="text-red-400 text-sm mt-2" role="alert">{err}</p>}
