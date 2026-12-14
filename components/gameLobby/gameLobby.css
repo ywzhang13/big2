@@ -47,6 +47,8 @@
 .gl-in.code::placeholder { font-size: 16px; letter-spacing: 0; text-indent: 0; }
 .gl-in.bad { box-shadow: 0 0 0 2px rgba(255,122,107,.75); }
 .gl-line { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; font-size: 14px; color: rgba(255,244,220,.6); background: rgba(0,0,0,.4); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
+/* 有「● LINE」時名字只在標籤左邊那一塊置中，8 個中文字也不會被蓋到；標籤寬約 64 */
+.gl-field.is-line .gl-in { padding-left: 6px; padding-right: 72px; }
 .gl-line i { width: 8px; height: 8px; border-radius: 50%; background: #06C755; }
 
 /* 按鈕 */

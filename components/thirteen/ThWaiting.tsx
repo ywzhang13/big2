@@ -5,6 +5,7 @@
 //   四家都同意伺服器就發牌（畫面跟著狀態換成理牌）；時間到有人沒按就回等人，上面一條提示「○○ 沒按同意」，房主的開始鈕照常可以再按。
 //   全部照 GET state 的 startConfirm、lastStartConfirm 畫（廣播只當「該重抓了」），重新整理也一樣
 import { useEffect, useRef, useState } from "react";
+import GameToast from "@/components/gameLobby/GameToast";
 import { KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import type { KickEvent, KickResult } from "@/components/gameLobby/kick";
 import StartConfirm, { type StartConfirmSeat } from "@/components/gameLobby/StartConfirm";
@@ -92,7 +93,7 @@ export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, on
         summary={waitingSummary(view)} isHost={isHost} onStart={onStart} onLeave={onLeave}
         onKick={isHost && !sc ? onKick : undefined}
         seats={view.seats.map((s) => ({ id: s.playerId, seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
-      {note && <div className="stc-note" role="status" data-th-start-note={view.lastStartConfirm?.reason}>{note}</div>}
+      {note && <GameToast role="status" data-th-start-note={view.lastStartConfirm?.reason}>{note}</GameToast>}
       <KickNote ev={kickEvent} />
       {sc && (
         <StartConfirm seats={confirmSeats(view, myPlayerId)} secondsLeft={secs} totalSeconds={START_CONFIRM_MS / 1000} busy={busy} error={err}

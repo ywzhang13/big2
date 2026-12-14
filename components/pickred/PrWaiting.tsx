@@ -2,6 +2,7 @@
 // 撿紅點等人（照十三支 ThWaiting）：共用的等人畫面＋開局確認（四家都同意才發牌；10 秒倒數）。
 //   撿紅點沒有 tick：倒數到 0 就重抓 state（伺服器照時間判斷，四家都能按取消）
 import { useEffect, useRef, useState } from "react";
+import GameToast from "@/components/gameLobby/GameToast";
 import { KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import type { KickEvent, KickResult } from "@/components/gameLobby/kick";
 import StartConfirm from "@/components/gameLobby/StartConfirm";
@@ -54,7 +55,7 @@ export default function PrWaiting({ view, myPlayerId, clockSkew, onStart, onLeav
       <WaitingRoom game="pickred" className="mjl" code={view.code} inviteUrl={`${origin}/pickred#room=${view.code}`}
         summary={prSummary(view)} isHost={isHost} onStart={onStart} onLeave={onLeave} onKick={isHost && !sc ? onKick : undefined}
         seats={view.seats.map((s) => ({ id: s.playerId, seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
-      {note && <div className="stc-note" role="status" data-pr-start-note={view.lastStartConfirm?.reason}>{note}</div>}
+      {note && <GameToast role="status" data-pr-start-note={view.lastStartConfirm?.reason}>{note}</GameToast>}
       <KickNote ev={kickEvent} />
       {sc && (
         <StartConfirm seats={confirmSeats(tv, myPlayerId)} secondsLeft={secs} totalSeconds={START_CONFIRM_MS / 1000} busy={busy} error={err}

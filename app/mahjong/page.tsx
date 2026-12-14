@@ -23,6 +23,7 @@ import MjTile, { TILE_FACE_SRCS } from "@/components/mahjong/MjTile";
 import { warmImages } from "@/lib/perf/tableFirst";
 import type { Tile } from "@/lib/mahjong/tiles";
 import RoomClosed from "@/components/RoomClosed";
+import GameToast from "@/components/gameLobby/GameToast";
 import { closedFromResponse } from "@/hooks/roomClosed";
 import MjGameOver from "@/components/mahjong/MjGameOver";
 import MjFx from "@/components/mahjong/MjFx";
@@ -1123,7 +1124,7 @@ function MjStartConfirm({ players, myId, isHost, info, onAgree, onCancel, onTime
   const note = mjConfirmNote(info.lastStartConfirm, !!sc, players, myId, isHost);
   return (
     <>
-      {note && <div className="stc-note" role="status" data-mj-start-note={info.lastStartConfirm?.reason}>{note}</div>}
+      {note && <GameToast role="status" data-mj-start-note={info.lastStartConfirm?.reason}>{note}</GameToast>}
       {sc && (
         <StartConfirm seats={mjConfirmSeats(players, sc.readyIds, myId)} secondsLeft={secs} totalSeconds={START_CONFIRM_MS / 1000} busy={busy} error={err}
           onAgree={() => void run(onAgree)} onCancel={() => void run(onCancel)} />

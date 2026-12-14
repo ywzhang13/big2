@@ -24,14 +24,9 @@
 .stc-btn:disabled { opacity: var(--btn-off); cursor: not-allowed; }
 .stc-btn.mute { background: rgba(255,244,220,.08); color: rgba(255,244,220,.6); font-weight: 600; cursor: default; box-shadow: none; }
 .stc-btn.line { flex: none; padding: 0 16px; background: var(--btn-line-bg); border: var(--btn-line-border); color: var(--gold-l); font-size: 15px; font-weight: 700; box-shadow: none; }
-/* 等人畫面上方的提示（上一次開局沒開成：誰沒按同意、房主取消…） */
-.stc-note { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 70; max-width: min(520px, calc(100vw - 32px));
-  box-sizing: border-box; min-height: 36px; display: flex; align-items: center; justify-content: center; padding: 6px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; text-align: center;
-  background: rgba(42,24,14,.95); border: 1px solid rgba(217,178,95,.6); color: #FFE9B8; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
 @media (orientation: landscape) and (max-height: 500px) {
   .stc-card { gap: 8px; padding: 12px 14px; }
   .stc-hd b { font-size: 17px; } .stc-sec { min-width: 36px; height: 36px; font-size: 18px; }
   .stc-chip { height: 24px; font-size: 12px; }
   .stc-btn { height: 40px; font-size: 15px; }
-  .stc-note { top: calc(6px + env(safe-area-inset-top, 0px)); }
 }

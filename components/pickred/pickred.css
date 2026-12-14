@@ -261,7 +261,3 @@
   .pr-card, .pr-card::after, .pr-be b, .gp-sc { animation-duration: .12s !important; }
   .pr-plus { animation-name: pr-plus-rm; } /* 減少動態：不彈不飄，照樣停 1 秒才淡出 */
 }
-
-/* 正式房間：下一局、解散被拒的提示（畫面上方中央） */
-.pr-toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 90; padding: 8px 16px; border-radius: 12px;
-  background: rgba(127, 29, 29, .85); border: 1px solid rgba(239, 68, 68, .4); color: #fecaca; font-size: 14px; }

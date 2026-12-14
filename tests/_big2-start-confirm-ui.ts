@@ -58,9 +58,9 @@ const P = [{ id: "pc", name: "阿明", seat: 2 }, { id: "pa", name: "阿華", se
   const page = readFileSync("app/big2/page.tsx", "utf8");
   const wait = page.slice(page.indexOf('if (state.status === "waiting")'), page.indexOf("// Game Over"));
   ok(/<WaitingRoom game="big2"/.test(wait) && wait.includes("data-big2-start-note") && !/等待玩家加入<\/h2>/.test(page), "P1 大老二等人用共用的 WaitingRoom（大老二大廳背景），提示條在等人畫面裡；沒有舊的「等待玩家加入」標題");
-  const gl = readFileSync("components/gameLobby/gameLobby.css", "utf8"), stc = readFileSync("components/gameLobby/startConfirm.css", "utf8");
+  const gl = readFileSync("components/gameLobby/gameLobby.css", "utf8"), toast = readFileSync("components/gameLobby/gameToast.css", "utf8");
   // 手機橫拿：提示條在 top 6px、高 36px（底 42px）；面板從招牌下緣 66×--m（852×393 是 66px）開始，提示條碰不到房號
-  ok(/\.gl\.gl-st \{ padding-top: calc\(66 \* var\(--m\)\); \}/.test(gl) && /\.stc-note \{ top: calc\(6px \+ env\(safe-area-inset-top, 0px\)\); \}/.test(stc) && /min-height: 36px/.test(stc),
+  ok(/\.gl\.gl-st \{ padding-top: calc\(66 \* var\(--m\)\); \}/.test(gl) && /\.game-toast \{[^}]*top: calc\(6px \+ env\(safe-area-inset-top, 0px\)\);[^}]*min-height: 36px;/.test(toast),
     "P2 提示條（上 6、高 36）在面板上方（面板從招牌下緣 66px 開始），不會蓋到房號");
   ok((page.match(/data-big2-start-note/g) ?? []).length === 1, "P3 只畫一條提示（開局確認視窗那邊不再另外畫）");
 }

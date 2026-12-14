@@ -72,7 +72,6 @@
 .th-clock.is-low { color: #ff6b61; }
 /* 局數標籤的位置；字型、字級、顏色在共用的 gameLobby/handsTag.css */
 .th-hands { top: 20px; left: max(66px, calc(env(safe-area-inset-left) + 52px)); /* 左邊讓給 ⚙ 設定 */ }
-.th-toast { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 70; background: #8c241f; color: #fff; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
 
 @media (min-width: 100000px) /* v8-A：桌機改成整塊等比放大（stageScale.ts），這段舊的桌機尺寸不再套用 */ {
   .th-table { --o-w: 72px; --o-h: 101px; --o-x: 44px; --o-y: 52px; --m-w: 96px; --m-h: 134px; --m-x: 60px; --m-y: 70px; --side: 400px; --top: 150px; --bottom: 170px; }

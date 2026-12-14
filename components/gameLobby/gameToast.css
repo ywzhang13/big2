@@ -1,0 +1,7 @@
+/* 畫面上方的短提示（GameToast.tsx）。z 90：蓋過牌桌、吃碰槓橫幅（70）、觀戰管理（72）、解散視窗（80），在設定面板（950）底下。
+   width: max-content：left 50% 時自動寬度只剩半個畫面，長句會太早折行。不擋點擊；可以點掉的（有 onClick）才收點擊 */
+.game-toast { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 90; box-sizing: border-box; width: max-content; max-width: min(520px, calc(100vw - 32px));
+  min-height: 36px; display: flex; align-items: center; justify-content: center; padding: 6px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; text-align: center; pointer-events: none;
+  background: rgba(42,24,14,.95); border: 1px solid rgba(217,178,95,.6); color: #FFE9B8; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+.game-toast.is-err { background: rgba(140,36,31,.95); border-color: rgba(255,138,122,.6); color: #fff; }
+.game-toast.is-tap { pointer-events: auto; }

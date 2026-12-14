@@ -32,6 +32,10 @@
   --btn-off: .45;         /* 不能按時的透明度 */
   --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
+/* 輪到誰的膠囊（麻將手機牌桌、大老二共用；小宜〈四款遊戲樣式統一方案〉第 5 節）：自己＝金色、等別人＝暗色。位置各款自己給 */
+.turn-pill { box-sizing: border-box; height: 26px; line-height: 24px; padding: 0 14px; border-radius: 13px; font-size: 13px; font-weight: 400; white-space: nowrap;
+  background: rgba(0,0,0,.3); border: 1px solid transparent; color: rgba(255,255,255,.75); }
+.turn-pill.on { background: rgba(232,195,106,.2); border-color: rgba(255,217,112,.7); color: #FFE08A; font-weight: 700; }
 /* 沒有自己樣式檔的地方（解散視窗、關房畫面、電腦版打牌鈕）直接用這兩個 class */
 .btn-gold { background: var(--btn-gold); color: var(--gold-ink); border-radius: var(--btn-r); font-weight: 800; box-shadow: var(--btn-gold-shadow); }
 .btn-line { background: var(--btn-line-bg); color: var(--gold-l); border: var(--btn-line-border); border-radius: var(--btn-r); font-weight: 700; }
@@ -220,9 +224,7 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 
 /* 動作列 */
 .mjm-action { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 10px; min-width: 0; overflow: hidden; }
-.mjm-status { font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; }
-.mjm-status.me { color: var(--gold-l); }
-.mjm-status.wait { color: rgba(255,255,255,.4); font-weight: 400; }
+.mjm-status { flex: none; } /* 樣子是共用的 .turn-pill */
 .mjm-btn {
   height: 44px; min-width: 60px; padding: 0 16px; border-radius: var(--btn-r); flex: 0 0 auto;
   font-size: 15px; font-weight: 800; line-height: 1; white-space: nowrap;

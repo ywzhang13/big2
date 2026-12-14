@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clockSkew, fetchManage, respondSpectate, revokeSpectate, secondsLeft, type SpectateGame, type SpectateManageInfo } from "@/lib/mahjong/spectateClient";
 import { browserManageSyncEnv, startManageSync } from "@/lib/mahjong/spectate/manageSync";
+import GameToast from "@/components/gameLobby/GameToast";
 import "./spectate.css";
 
 export function SpxAvatar({ url, name, large }: { url?: string | null; name: string; large?: boolean }) {
@@ -35,7 +36,7 @@ export function useTick(active: boolean) {
 export function SpxToast({ text, assertive }: { text: string | null; assertive?: boolean }) {
   return (
     <div aria-live={assertive ? "assertive" : "polite"} style={{ position: "fixed", width: 0, height: 0, overflow: "visible" }}>
-      {text && <div className="spx-toast" data-spectate-toast>{text}</div>}
+      {text && <GameToast data-spectate-toast>{text}</GameToast>}
     </div>
   );
 }

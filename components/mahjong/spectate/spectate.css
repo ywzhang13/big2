@@ -71,11 +71,6 @@
 .spx-manage .foot .spx-btn { flex: 1; }
 .spx-manage .confirm { margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,138,122,.5); background: rgba(198,40,31,.14); font-size: 14px; }
 
-/* ---------- 提示（同四畫面 .stc-note） ---------- */
-.spx-toast { position: fixed; z-index: 73; left: 50%; top: 14px; transform: translateX(-50%); box-sizing: border-box; min-height: 36px; width: max-content; max-width: calc(100vw - 36px);
-  display: flex; align-items: center; padding: 6px 16px; border-radius: 999px; background: rgba(42,24,14,.95); border: 1px solid rgba(217,178,95,.6); color: #FFE9B8;
-  font-size: 14px; font-weight: 700; box-shadow: 0 6px 16px rgba(0,0,0,.5); pointer-events: none; animation: spx-fade .18s ease-out; }
-
 /* ---------- 觀戰頁（入口、選玩家）：麻將大廳背景＋一塊面板（.gl .gl-st .gl-pn），這裡只寫寬度和面板裡的排法 ---------- */
 .gl-pn.spx-entry { width: 480px; gap: 12px; }
 .gl-pn.spx-list { width: 520px; gap: 12px; }

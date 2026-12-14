@@ -23,6 +23,7 @@ import { warmImages } from "@/lib/perf/tableFirst";
 import { useGamePrefsAccount } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
+import GameToast from "@/components/gameLobby/GameToast";
 import { InviteNamePrompt, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
@@ -188,7 +189,7 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
           onKick={isHost && !state.readyCheck && !confirm.startConfirm ? kickPlayer : undefined}
           seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
         {/* 上一次開局沒開成（誰沒按同意、房主取消…）：畫面上方一條提示（同十三支、麻將） */}
-        {waitNote && <div className="stc-note" role="status" data-big2-start-note={confirm.lastStartConfirm?.reason}>{waitNote}</div>}
+        {waitNote && <GameToast role="status" data-big2-start-note={confirm.lastStartConfirm?.reason}>{waitNote}</GameToast>}
         <KickNote ev={kickEvent} />
         {/* 開局確認（老闆 2026-11-20）：房主按開始後蓋共用的 StartConfirm（四家小牌子、10 秒倒數、同意／房主取消）；
             四家都同意伺服器就發牌（畫面跟著狀態換成牌桌）；時間到沒到齊就回等人，上面一條提示誰沒按 */}
@@ -222,7 +223,7 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
           myName={state.players.find((p) => p.id === state.myId)?.name ?? playerName} onPlay={playCards} onPass={pass} />
       )}
       {/* 解散房間（決策 136，同撿紅點）：投票中不管在牌桌還是每局結算都蓋在上面 */}
-      {leaveMsg && <div className="stc-note" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</div>}
+      {leaveMsg && <GameToast tone="error" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</GameToast>}
       {askLeave && !closed && <LeaveConfirm onCancel={() => setAskLeave(false)} onConfirm={() => void askDissolve()} />}
       {leaveVote && !closed && <LeaveVote key={leaveVote.requesterSeat} vote={leaveVote} myId={state.myId} mySeat={state.mySeat} onVote={(approve) => voteLeave({ approve })} onCheck={() => voteLeave({ check: true })} />}
     </>

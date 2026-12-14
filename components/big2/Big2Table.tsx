@@ -11,6 +11,7 @@ import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import Hand from "@/components/Hand";
 import PlayArea from "@/components/PlayArea";
 import GamePlate from "@/components/GamePlate";
+import GameToast from "@/components/gameLobby/GameToast";
 import HandsTag from "@/components/gameLobby/HandsTag";
 import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import Big2FeltMenu from "./Big2FeltMenu";
@@ -71,11 +72,20 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
     setPicked(selectedCards.includes(card) ? selectedCards.filter((c) => c !== card) : [...selectedCards, card]);
     setPlayError("");
   };
+  // 選的牌不能出（不成牌型、打不過、第一手沒有梅花 3）：「出牌」照樣暗著，但按得到，按了在上方說為什麼
+  const illegal = !combo ? "無效的出牌" : !canBeat ? (lastPlay ? "打不過" : "要先出梅花 3") : "";
   const play = () => {
+    if (illegal) { setPlayError(illegal); return; }
     const r = onPlay(selectedCards);
     if (r.success) { setPicked([]); setPlayError(""); } else setPlayError(r.error || "無效的出牌");
   };
   const pass = () => { onPass(); setPicked([]); setPlayError(""); };
+
+  useEffect(() => {
+    if (!playError) return;
+    const t = setTimeout(() => setPlayError(""), 2500); // 同觀戰的短提示
+    return () => clearTimeout(t);
+  }, [playError]);
 
   const at = (offset: number) => players.find((p) => p.seat === (state.mySeat + offset) % 4);
   return (
@@ -98,18 +108,19 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
         {hands && <HandsTag {...hands} className="b2-hands" />}
         <span className="b2-chip" data-b2-base={baseScore}>底分 {baseScore}</span>
         <PlayArea lastPlay={lastPlay ? { cards: lastPlay.cards, comboType: COMBO_NAMES[lastPlay.combo.type], playerName: lastPlay.playerName } : null} />
-        <div className={`b2-turn${isMyTurn ? " on" : ""}`} data-b2-turn>
+        <div className={`b2-turn turn-pill${isMyTurn ? " on" : ""}`} data-b2-turn>
           {isMyTurn ? "輪到你出牌" : `等待 ${players.find((p) => p.seat === state.currentTurn)?.name || "..."}`}
         </div>
 
-        {playError ? <span className="b2-pick bad" role="alert">{playError}</span>
-          : combo && <span className={`b2-pick${canBeat ? "" : " bad"}`} data-b2-pick>{COMBO_NAMES[combo.type]}{canBeat ? "" : lastPlay ? "（打不過）" : "（要先出梅花 3）"}</span>}
+        {combo && <span className={`b2-pick${canBeat ? "" : " bad"}`} data-b2-pick>{COMBO_NAMES[combo.type]}{canBeat ? "" : lastPlay ? "（打不過）" : "（要先出梅花 3）"}</span>}
         <Hand cards={myHand} selectedCards={selectedCards} onToggleCard={toggle} />
-        <button type="button" className="b2-btn is-play" disabled={!isMyTurn || !canBeat} onClick={play} data-b2-play>出牌</button>
+        <button type="button" className={`b2-btn is-play${illegal ? " is-off" : ""}`} disabled={!isMyTurn || selectedCards.length === 0} aria-disabled={!!illegal} onClick={play} data-b2-play>出牌</button>
         <button type="button" className="b2-btn is-pass" disabled={!isMyTurn || lastPlay === null} onClick={pass} data-b2-pass>Pass</button>
         <Big2FeltMenu items={menuItems} />
         {children}
       </div>
+      {/* 放在舞台外面：舞台有 transform，裡面的 fixed 會跟著縮放 */}
+      {playError && <GameToast tone="error" role="alert" data-b2-error>{playError}</GameToast>}
     </div>
   );
 }

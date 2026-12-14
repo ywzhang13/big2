@@ -12,6 +12,7 @@ import { preloadFxGently } from "@/lib/social/fx";
 import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
+import GameToast from "@/components/gameLobby/GameToast";
 import { GEO } from "./layout";
 import { nextWait } from "./nextWait";
 import { play, preloadSfx } from "./sfx";
@@ -375,8 +376,8 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       )}
     </div>
     {/* 視窗、提示、聊天互動放在 .pr-root 外面：.pr-root button 的重設會蓋掉 Tailwind 的按鈕樣式（都是 fixed，位置不受影響） */}
-      {nextErr && <div className="pr-toast" role="alert">{nextErr}</div>}
-      {leaveMsg && <div className="pr-toast" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</div>}
+      {nextErr && <GameToast tone="error" role="alert">{nextErr}</GameToast>}
+      {leaveMsg && <GameToast tone="error" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</GameToast>}
       {askLeave && <LeaveConfirm onCancel={() => setAskLeave(false)} onConfirm={() => void requestLeave()} />}
       {leaveVote && !closed && <LeaveVote vote={leaveVote} myId={join.playerId} mySeat={me} onVote={(approve) => room.leaveVote({ approve })} onCheck={() => room.leaveVote({ check: true })} />}
       {players.length === 4 && (

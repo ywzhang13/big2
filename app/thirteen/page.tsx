@@ -3,6 +3,7 @@
 //   → 亮牌（開始比牌、三墩輪流翻、牌型特效、打槍、全壘打）→ 本局結算 → 下一局 …… → 整場總結算 → 回十三支大廳
 // 房號放在網址 #room=1234：重新整理、斷線回來都用同一個房號再呼叫 join，伺服器認回原座位（同一局、同一手牌）
 // 登入沿用麻將（LINE／測試用遊客）；資料同步見 components/thirteen/useThirteenRoom.ts
+import GameToast from "@/components/gameLobby/GameToast";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildDeck, handRuleOf, type Arrangement, type ThirteenMode } from "@/lib/thirteen";
@@ -434,7 +435,7 @@ function ThirteenScreens() {
       <>
         <ThArrange key={`${view.handNo}-${arrangeKey}`} cards={me.hand} deadline={view.arrangeDeadline - room.clockSkew - SUBMIT_EARLY_MS} onSubmit={onSubmitArr}
           rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} ghost={ghostRoom} lucky={view.luckyCard ?? null} spectate={spectateMenu} onRowsChange={draft.onRowsChange} />
-        {notice && <div className="th-toast" role="alert">{notice}</div>}
+        {notice && <GameToast tone="error" role="alert">{notice}</GameToast>}
         {social("arrange")}
         {spectate("arrange")}
       </>

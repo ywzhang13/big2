@@ -5,6 +5,7 @@
 //   2026-12-02 換成中式賭坊風格（小宜〈賭坊風格四畫面〉）：傳 game 就用那款大廳的背景＋招牌（LobbyStage），內容包進一塊深木色金框面板（.gl-pn）
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import LobbyStage from "@/components/lobby/LobbyStage";
+import GameToast from "./GameToast";
 import { cutName, validName } from "./name";
 import "./gameLobby.css";
 
@@ -22,7 +23,7 @@ export function NameField({ value, fromLine, onChange, onEnter }: {
 }) {
   const composing = useRef(false);
   return (
-    <div className="gl-field gl-name">
+    <div className={`gl-field gl-name${fromLine ? " is-line" : ""}`}>
       <input className="gl-in" data-gl-name placeholder="暱稱" aria-label="暱稱" value={value} autoComplete="off"
         // 輸入時就擋住第 9 個字；注音、拼音組字中先不切，組完再切（不然組字會被打斷）
         onChange={(e) => onChange(composing.current ? e.target.value : cutName(e.target.value))}
@@ -362,5 +363,5 @@ export function KickNote({ ev }: { ev: { seq: number; name: string; self: boolea
     return () => clearTimeout(t);
   }, [ev]);
   if (!ev || ev.self || gone === ev.seq) return null;
-  return <div className="stc-note gl-kick-note" role="status" data-gl-kick-note>{ev.name} 已被房主請出房間</div>;
+  return <GameToast role="status" data-gl-kick-note>{ev.name} 已被房主請出房間</GameToast>;
 }

@@ -608,10 +608,10 @@ export default function MjBoardMobile({
             <MjClaimBanner actions={availableActions} onAction={onAction} winLabel={winLabel} passLabel={robKong || robFlower ? "不搶" : "過"} extra={eyeToggle} turnLabel={isMyTurn && needsDiscard ? "輪到你打牌" : undefined} />
           </>
         ) : chiHint && needsDiscard ? (
-          <span className="mjm-status me" data-chi-hint>{forbidHint(chiForbiddenBy)}</span>
+          <span className="mjm-status turn-pill on" data-chi-hint>{forbidHint(chiForbiddenBy)}</span>
         ) : canPick && selected && !chiBlocked(selected) ? (
           <>
-            <span className="mjm-status me">輪到你打牌</span>
+            <span className="mjm-status turn-pill on">輪到你打牌</span>
             {eyeToggle}
             <button
               type="button"
@@ -627,11 +627,11 @@ export default function MjBoardMobile({
           </>
         ) : canEye ? (
           <>
-            <span className="mjm-status me">輪到你打牌</span>
+            <span className="mjm-status turn-pill on">輪到你打牌</span>
             {eyeToggle}
           </>
         ) : (
-          <span className={`mjm-status ${status.me ? "me" : "wait"}`}>{status.text}</span>
+          <span className={`mjm-status turn-pill${status.me ? " on" : ""}`}>{status.text}</span>
         )}
       </div>
 
