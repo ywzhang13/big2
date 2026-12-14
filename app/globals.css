@@ -635,11 +635,11 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 .mjl-join-ttl { font-size: 24px; font-weight: 800; color: var(--gold-l); letter-spacing: .04em; text-align: center; }
 .mjl-join-ttl b { font-variant-numeric: tabular-nums; letter-spacing: .14em; }
 .mjl-btn {
-  height: var(--btn-h); border-radius: 16px; font-size: 17px; font-weight: 700; cursor: pointer; width: 100%;
+  height: var(--btn-h); border-radius: var(--btn-r); font-size: 17px; font-weight: 700; cursor: pointer; width: 100%;
   display: flex; align-items: center; justify-content: center; gap: 8px; line-height: 1; transition: all .15s;
 }
 .mjl-btn:active { transform: scale(.97); }
-.mjl-btn.primary { background: var(--gold); color: var(--felt-1); }
+.mjl-btn.primary { background: var(--btn-gold); color: var(--gold-ink); font-weight: 800; box-shadow: var(--btn-gold-shadow); }
 .mjl-btn.primary:hover { filter: brightness(1.1); }
 .mjl-btn.second { background: transparent; color: var(--gold-l); border: 2px solid rgba(201,169,110,.6); }
 .mjl-btn.second:hover { border-color: var(--gold); background: rgba(201,169,110,.05); }
@@ -854,7 +854,7 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   .mjl-col { gap: 10px; max-width: 300px; }
   .mjl-col.mjl-form { max-width: 330px; }
   .mjl-join-ttl { font-size: 19px; }
-  .mjl-btn { font-size: 15px; border-radius: 13px; }
+  .mjl-btn { font-size: 15px; }
   .mjl-btn.ghost { height: 40px; font-size: 14px; }
   .mjl-foot { font-size: 12px; }
   .mjl-rec-head { height: 44px; }
@@ -1405,7 +1405,7 @@ body:has(.zf-l, .mt, .b8L, [data-win-cele]) .mjc-panel { z-index: 66; } /* èƒ¡ç‰
 .mjc-panel .row { display: flex; gap: 6px; }
 .mjc-panel input { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 16px; color: #fff; background: rgba(255,255,255,.06); border: 1px solid rgba(201,169,110,.4); }
 .mjc-panel input::placeholder { color: rgba(255,255,255,.45); }
-.mjc-panel .send { flex: 0 0 auto; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #0f2a1a; background: linear-gradient(135deg, #C9A96E, #e8c97a); cursor: pointer; }
+.mjc-panel .send { flex: 0 0 auto; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 800; color: var(--gold-ink); background: var(--btn-gold); box-shadow: var(--btn-gold-shadow); cursor: pointer; }
 .mjc-panel button:disabled { opacity: .4; cursor: default; }
 .mjc-panel .hint { font-size: 11px; line-height: 16px; color: rgba(255,255,255,.68); min-height: 16px; }
 .mjc-panel .hint .warn { display: flex; flex-direction: column; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(201,169,110,.7); color: rgba(255,255,255,.8); }

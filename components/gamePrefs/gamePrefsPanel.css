@@ -50,7 +50,7 @@
 .gpp-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-top: 1px solid rgba(255,255,255,.06); }
 .gpp-card .gpp-reset { color: rgba(255,255,255,.55); font-size: 13px; cursor: pointer; min-height: 44px; }
 .gpp-card .gpp-reset:hover { color: rgba(255,255,255,.8); }
-.gpp-card .gpp-done { min-height: 40px; padding: 8px 26px; border-radius: 10px; font-weight: 800; color: #0f2a1a; background: linear-gradient(135deg, #C9A96E, #e8c97a); cursor: pointer; }
+.gpp-card .gpp-done { min-height: 40px; padding: 8px 26px; border-radius: var(--btn-r); font-weight: 800; color: var(--gold-ink); background: var(--btn-gold); box-shadow: var(--btn-gold-shadow); cursor: pointer; }
 .gpp-card .gpp-done:hover { filter: brightness(1.08); } .gpp-card .gpp-done:active { transform: scale(.96); }
 .gpp-card button:focus-visible, .gpp-card input:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; }
 /* 聲音頁：一條音量一行（名稱 64、拉霸、百分比 44、靜音鈕 96）；互動音效 70% 刻度＝原本的大小 */

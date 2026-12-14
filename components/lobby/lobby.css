@@ -127,7 +127,6 @@
   animation: lb-up .3s ease-out .3s both;
 }
 .lb-game .mjl-btn { --btn-h: calc(56 * var(--m)); height: var(--btn-h); min-height: 36px; }
-.lb-game .mjl-btn.primary { background: var(--btn-gold); color: var(--gold-ink); }
 .lb-game .mjl-btn.second { border: 2px solid rgba(217,178,95,.75); color: #F3D68A; background: rgba(0,0,0,.2); }
 .lb-game .mjl-btn.ghost { height: calc(44 * var(--m)); min-height: 32px; border: 1px solid rgba(217,178,95,.35); color: rgba(240,214,138,.9); background: rgba(255,255,255,.05); }
 .lb-game .mjl-foot { font-size: 13px; color: rgba(255,255,255,.55); padding: 4px 0 0; }
