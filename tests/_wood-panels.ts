@@ -47,6 +47,10 @@ ok(!css.some(([, t]) => /\.(gpp|grp|gr|rc|mjp)-tabs[^{}]*\{[^}]*(background|colo
 ok(/\.gl-err, \.stc-err, \.gr-err, \.fxs-err, \.rc-red \{ font-size: 14px; font-weight: 700; color: var\(--err\); \}/.test(read(G)), "W6 錯誤字一份：14／700／共用紅");
 ok(rule("components/gameResult/gameResult.css", ".gr-err").includes("line-height: 18px") && rule(G, ".mjl-err").includes("color: var(--err)"), "W6 結算錯誤字行高 18；有框的錯誤列只換紅色");
 
+// 設定面板「自摸特效」頁的重新播放：看得出是線框鈕，而且蓋得過 .gpp-card button 的重設（決策 161）
+const replay = rule(G, ".mjp-fx-stage .mjp-replay");
+ok(["background: var(--btn-line-bg)", "border: var(--btn-line-border)", "color: var(--gold-l)", "border-radius: var(--btn-r)"].every((x) => replay.includes(x)) && !/\n\s*\.mjp-replay \{/.test(read(G)), "W8 重新播放用共用線框鈕，權重蓋過設定面板的按鈕重設");
+
 // 舊色號：整檔都屬於規格範圍的樣式檔裡不能再出現
 const OLD = /#20321f|#101c14|#153a25|#0b2115|#1a1408|#0f2a1a|#0b1d14|#d7b554|#f3d68a|#d9b25f|#e8c97a|#8b6914|#be9530|#ff9b92|rgba\(217, ?178, ?95|rgba\(3, ?12, ?7/i;
 for (const f of [PREFS, LOBBY, START, RULES, "components/lobby/lobby.css", "components/gameResult/gameResult.css", "components/mahjong/spectate/spectate.css"]) {
