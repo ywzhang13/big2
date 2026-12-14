@@ -7,6 +7,7 @@ import type { Combo } from "@/lib/combo";
 import { finishBig2Match } from "@/lib/big2/finish";
 import { big2Final, big2HandResult, type Big2HandResult } from "@/lib/big2/match";
 import { seatDenied } from "@/lib/big2/seatAuth";
+import { endedResponse } from "@/lib/records/close";
 import { big2RoomBaseScore } from "@/lib/scoring";
 
 interface RoomRow {
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
 
     // 座位本人才能出牌（2026-11-27）：先驗再讀牌桌，冒名的人拿不到「沒有這張牌」這種回應來試探別人的手牌
     const denied = await seatDenied(request, roomId, playerId, seatKey, "請重新整理後再出牌");
-    if (denied) return denied;
+    if (denied) return (await endedResponse("big2", { roomId })) ?? denied; // 整場打完或已經解散
 
     const supabase = getSupabaseAdmin();
 
@@ -204,6 +205,7 @@ export async function POST(request: Request) {
     if (!allPlayers) {
       return Response.json({ error: "查詢玩家失敗" }, { status: 500 });
     }
+    if (allPlayers.length === 0) return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "找不到房間" }, { status: 404 }); // 這手還沒存完，房間剛好解散了
 
     // Update the current player's data in allPlayers for accurate check
     const currentPlayerIdx = allPlayers.findIndex(
@@ -263,7 +265,8 @@ export async function POST(request: Request) {
     const final = matchOver ? big2Final(allPlayers.map((p) => ({ seat: p.seat, playerName: p.name })), { totalHands: typedRoom.total_hands!, baseScore: big2RoomBaseScore(typedRoom), history }) : undefined;
 
     // sv＝這次存檔後的 row_version（trigger 每次更新 +1；從同一次寫入讀回來，不另外查，免得拿到別人更新後的號碼）
-    const { data: saved } = await supabase.from("big2_rooms").update(roomUpdate).eq("id", roomId).select("row_version").single();
+    const { data: saved, error: saveError } = await supabase.from("big2_rooms").update(roomUpdate).eq("id", roomId).select("row_version").single();
+    if (saveError?.code === "PGRST116") return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "找不到房間" }, { status: 404 }); // 同上：一列都沒改到＝房間不在了，這手（這局）不算，不廣播
     const sv = saved?.row_version == null ? undefined : Number(saved.row_version);
 
     // Find winner name

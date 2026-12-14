@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { broadcast } from "@/lib/broadcast";
 import { seatDenied } from "@/lib/big2/seatAuth";
+import { endedResponse } from "@/lib/records/close";
 
 interface RoomRow {
   id: string;
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
 
     // 座位本人才能過（2026-11-27，同出牌）
     const denied = await seatDenied(request, roomId, playerId, seatKey);
-    if (denied) return denied;
+    if (denied) return (await endedResponse("big2", { roomId })) ?? denied; // 整場打完或已經解散
 
     const supabase = getSupabaseAdmin();
 
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const { data: saved } = await supabase
+      const { data: saved, error: saveError } = await supabase
         .from("big2_rooms")
         .update({
           current_turn: nextTurn,
@@ -127,6 +128,7 @@ export async function POST(request: Request) {
         .eq("id", roomId)
         .select("row_version")
         .single();
+      if (saveError?.code === "PGRST116") return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "找不到房間" }, { status: 404 }); // 房間剛好解散了
       sv = saved?.row_version == null ? undefined : Number(saved.row_version);
     } else {
       // Advance to next active player
@@ -140,7 +142,7 @@ export async function POST(request: Request) {
         }
       }
 
-      const { data: saved } = await supabase
+      const { data: saved, error: saveError } = await supabase
         .from("big2_rooms")
         .update({
           current_turn: nextTurn,
@@ -149,6 +151,7 @@ export async function POST(request: Request) {
         .eq("id", roomId)
         .select("row_version")
         .single();
+      if (saveError?.code === "PGRST116") return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "找不到房間" }, { status: 404 }); // 房間剛好解散了
       sv = saved?.row_version == null ? undefined : Number(saved.row_version);
     }
 

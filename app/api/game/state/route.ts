@@ -1,5 +1,6 @@
 import { type NextRequest } from "next/server";
 import { finishBig2Match } from "@/lib/big2/finish";
+import { leaveVoteView } from "@/lib/big2/leave";
 import { big2Final, isBig2MatchOver } from "@/lib/big2/match";
 import { loadRoomPlayers, loadRoomState, roomHistory } from "@/lib/big2/roomStore";
 import { checkSeat, seatDenied } from "@/lib/big2/seatAuth";
@@ -98,6 +99,7 @@ export async function GET(request: NextRequest) {
       myHand: seatOk ? (me.hand as Card[]) : [],
       mySeat: me.seat,
       finishedHands, // 只有這局結束時才有
+      leaveVote: leaveVoteView(room, allPlayers), // 進行中的解散投票（格式同撿紅點），沒有＝null
       final: over ? big2Final(allPlayers.map((p) => ({ seat: p.seat, playerName: p.name })), { totalHands: room.total_hands, baseScore: big2RoomBaseScore(room), history: roomHistory(room) }) : undefined, // 整場打完才有
     });
   } catch {
