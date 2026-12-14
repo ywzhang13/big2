@@ -4,10 +4,15 @@
 //   只做橫式（老闆決策 15，2026-12-09）：直拿手機時蓋麻將的「請把手機轉成橫向」提示。
 //   座位方向（老柯 API.md §2、§11）：座位 +1＝下一家，逆時針，所以 +1 畫在自己的右手邊、+2 對家、+3 左手邊。
 import type { Card, Seat } from "@/lib/pickred";
-import { BACK_ROT, STAGE_H, STAGE_W } from "@/components/big2/layout";
+import { BACK_ROT, NO_FILL, STAGE_H, STAGE_W, type Fill } from "@/components/big2/layout";
 
-/** 只有橫式（決策 15）；參數保留，版面函式都吃這個 */
-export type Orient = "land";
+/** 手機怎麼橫拿：沒有瀏海那一側要往外移多少（決策 150；只有橫式，決策 15），版面函式都吃這個。LAND＝沒有瀏海、電腦 */
+export type Orient = Fill;
+export const LAND: Orient = NO_FILL;
+/** 最外緣的基準 x：左家名牌左緣、右家名牌右緣 */
+export const EDGE = { l: 50, r: 794 };
+/** 中間那組（看板、海底、手牌、對家、提示、吃牌特效）跟著移一半，離兩邊名牌才一樣寬 */
+export const midShift = (o: Orient) => (o.er - o.el) / 2;
 /** 畫面上的四個位置：b＝自己（下）、r＝右家（座位 +1）、t＝對家（+2）、l＝左家（+3） */
 export type Spot = "b" | "r" | "t" | "l";
 const SPOTS: Spot[] = ["b", "r", "t", "l"];
@@ -31,28 +36,36 @@ export interface Geo {
   cutStrip: { w: number; h: number; pad: number }; // 切牌牌列每張、左右邊距
 }
 
-export const GEO: Record<Orient, Geo> = {
-  land: {
-    W: STAGE_W, H: STAGE_H,
-    plate: { t: [378, 4], l: [50, 121], r: [706, 121], b: [131, 325] },
-    backs: { t: [487, 26], l: [94, 186], r: [750, 186] },
-    board: [358, 120, 128, 112], bd: { row: 22, col: 37, font: 18 },
-    deck: [38, 53], tip: [53, 328], sea: [44, 62],
-    hand: { x: 227, y: 285, w: 60, h: 84, step: 66 },
-    note: 238, chat: [745, 317], info: [97, 15],
-    cutBig: [96, 134], cutStrip: { w: 44, h: 62, pad: 53 },
-  },
+const BASE: Geo = {
+  W: STAGE_W, H: STAGE_H,
+  plate: { t: [378, 4], l: [50, 121], r: [706, 121], b: [131, 325] },
+  backs: { t: [487, 26], l: [94, 186], r: [750, 186] },
+  board: [358, 120, 128, 112], bd: { row: 22, col: 37, font: 18 },
+  deck: [38, 53], tip: [53, 328], sea: [44, 62],
+  hand: { x: 227, y: 285, w: 60, h: 84, step: 66 },
+  note: 238, chat: [745, 317], info: [97, 15],
+  cutBig: [96, 134], cutStrip: { w: 44, h: 62, pad: 53 },
 };
+/** 這個拿法的版面：左邊那組往左 el、右邊那組往右 er、中間那組移 midShift；切牌、重洗、切到的牌是蓋全桌的，照舊置中 */
+export function geo(o: Orient): Geo {
+  const m = midShift(o), g = BASE, at = ([x, y]: XY, dx: number): XY => [x + dx, y];
+  return {
+    ...g,
+    plate: { t: at(g.plate.t, m), l: at(g.plate.l, -o.el), r: at(g.plate.r, o.er), b: at(g.plate.b, -o.el) },
+    backs: { t: at(g.backs.t, m), l: at(g.backs.l, -o.el), r: at(g.backs.r, o.er) },
+    board: [g.board[0] + m, g.board[1], g.board[2], g.board[3]],
+    tip: at(g.tip, -o.el), info: at(g.info, -o.el), chat: at(g.chat, o.er),
+    hand: { ...g.hand, x: g.hand.x + m },
+  };
+}
 
 /** 海底 26 個固定位置（中心 x,y、角度），依使用順序：離看板近的先用（小宜〈統一方案規格〉9-3；角度最多 ±6°） */
-export const SEA_SLOTS: Record<Orient, readonly [number, number, number][]> = {
-  land: [
+export const SEA_SLOTS: readonly [number, number, number][] = [
     [328, 158, 2], [387, 84, 5], [457, 83, -3], [516, 160, -2], [328, 236, 2], [516, 230, 4], [328, 88, -2], [516, 89, 2],
     [275, 162, 3], [569, 160, -3], [275, 231, -6], [569, 234, 4], [569, 84, -2], [275, 86, 2], [222, 164, 4], [622, 158, 6],
     [222, 228, 2], [622, 235, -5], [622, 84, 4], [222, 87, 3], [169, 161, -3], [675, 156, 2], [675, 230, 2], [169, 237, 2],
     [675, 85, -2], [169, 86, -4],
-  ],
-};
+];
 export const SLOT_COUNT = 26;
 
 /** 牌在舞台上的樣子：中心點、角度、寬高、正反面 */
@@ -60,39 +73,39 @@ export interface Pose { x: number; y: number; a: number; w: number; h: number; u
 
 /** 海底第 i 個位置的牌；超過 26 張時疊在第 1 個位置起、往右下錯開 14px（README §2-3） */
 export function seaPose(o: Orient, i: number): Pose {
-  const [w, h] = GEO[o].sea;
-  if (i < SLOT_COUNT) { const [x, y, a] = SEA_SLOTS[o][i]; return { x, y, a, w, h, up: true }; }
-  const k = i - SLOT_COUNT, [x, y, a] = SEA_SLOTS[o][k % SLOT_COUNT];
-  return { x: x + 14, y: y + 14, a, w, h, up: true };
+  const [w, h] = BASE.sea, m = midShift(o);
+  if (i < SLOT_COUNT) { const [x, y, a] = SEA_SLOTS[i]; return { x: x + m, y, a, w, h, up: true }; }
+  const k = i - SLOT_COUNT, [x, y, a] = SEA_SLOTS[k % SLOT_COUNT];
+  return { x: x + m + 14, y: y + 14, a, w, h, up: true };
 }
 
 /** 自己第 i 張手牌（共 n 張，不滿 6 張時置中）；lift＝浮起來的高度 */
 export function handPose(o: Orient, i: number, n: number, lift = 0): Pose {
-  const g = GEO[o].hand;
+  const g = geo(o).hand;
   const x = g.x + ((6 - n) * g.step) / 2 + i * g.step;
   return { x: x + g.w / 2, y: g.y + g.h / 2 - lift, a: 0, w: g.w, h: g.h, up: true };
 }
 
-export const boardCenter = (o: Orient): XY => { const [x, y, w, h] = GEO[o].board; return [x + w / 2, y + h / 2]; };
+export const boardCenter = (o: Orient): XY => { const [x, y, w, h] = geo(o).board; return [x + w / 2, y + h / 2]; };
 /** 牌堆最上面那張 */
-export function pilePose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = GEO[o].deck; return { x, y, a: 0, w, h, up: false }; }
+export function pilePose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = geo(o).deck; return { x, y, a: 0, w, h, up: false }; }
 /** 翻開的牌：在牌堆原地放大 */
 /** 翻出來的牌：就在牌堆最上面那張的位置、一樣大（決策 49：原地翻上來，不是浮上來） */
-export function flipPose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = GEO[o].deck; return { x, y, a: 0, w, h, up: true }; }
+export function flipPose(o: Orient): Pose { const [x, y] = boardCenter(o), [w, h] = geo(o).deck; return { x, y, a: 0, w, h, up: true }; }
 /** 他家牌背（決策 142）：30×42、每張錯開 14；朝各自方向，轉向和大老二、十三支同一份（左 90°、右 −90°、對家 180°） */
 export const BACK = { w: 30, h: 42, step: 14 };
 /** 他家第 i 張牌背：對家往右排、左右家往下排；張數變少時從最後一張拿掉。發牌飛到這裡、出牌從這裡飛出 */
 export function backPose(o: Orient, s: Exclude<Spot, "b">, i: number): Pose {
-  const [x, y] = GEO[o].backs[s], d = i * BACK.step;
+  const [x, y] = geo(o).backs[s], d = i * BACK.step;
   return { x: s === "t" ? x + d : x, y: s === "t" ? y : y + d, a: BACK_ROT[s], w: BACK.w, h: BACK.h, up: false };
 }
 /** 吃到的牌收到那家的名牌（縮成 40%）；得分區小牌子拿掉了（決策 20） */
 export function capPose(o: Orient, s: Spot): Pose {
-  const [x, y] = GEO[o].plate[s], [w, h] = GEO[o].sea;
+  const [x, y] = geo(o).plate[s], [w, h] = geo(o).sea;
   return { x: x + 44, y: y + 22, a: 0, w: w * 0.4, h: h * 0.4, up: true };
 }
 /** 莊家的底牌小牌 */
-export function tipPose(o: Orient): Pose { const [x, y] = GEO[o].tip; return { x: x + 14, y: y + 19.5, a: 0, w: 28, h: 39, up: true }; }
+export function tipPose(o: Orient): Pose { const [x, y] = geo(o).tip; return { x: x + 14, y: y + 19.5, a: 0, w: 28, h: 39, up: true }; }
 
 /** 牌轉了角度之後的外框（軸對齊） */
 export function rotatedBox(p: Pose): { x0: number; y0: number; x1: number; y1: number } {
@@ -143,5 +156,5 @@ export function dropTarget(o: Orient, sea: readonly (Card | null)[], cands: read
     const c = sea[i];
     if (c && cands.includes(c.id) && hitPose(seaPose(o, i), x, y)) return { kind: "sea", id: c.id };
   }
-  return y < GEO[o].hand.y - 8 ? { kind: "table" } : { kind: "hand" };
+  return y < geo(o).hand.y - 8 ? { kind: "table" } : { kind: "hand" };
 }

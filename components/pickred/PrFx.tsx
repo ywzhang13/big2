@@ -7,6 +7,10 @@
 //   圖手機用 .m、寬螢幕用 .d（照十三支 th-fx-* 的分法）；時長表 FX_MS 給 PrPlay 排節奏、測試用。
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import type { Seat } from "@/lib/pickred";
+import { STAGE_H, STAGE_W } from "@/components/big2/layout";
+import { capPose, spotOf } from "./layout";
+import type { PrStage } from "./desk";
 import { FINALE_WORD_AT } from "./sfx";
 
 export type FxKind = "a-red" | "a-spade" | "a-club" | "red5" | "tongsha" | "zero";
@@ -60,7 +64,8 @@ export function finaleCast(r: { kind: string; final: readonly number[]; items: r
 const cut10 = (n: string) => (Array.from(n).length > 10 ? `${Array.from(n).slice(0, 10).join("")}…` : n);
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
-export default function PrFx({ kind, cast, onSkip }: { kind: FxKind; cast?: FinaleCast; onSkip?: () => void }) {
+/** stage＝現在的舞台（演出中改變時跟著動）；me＝畫面下方是哪個座位 */
+export default function PrFx({ kind, cast, stage, me, onSkip }: { kind: FxKind; cast?: FinaleCast; stage: PrStage; me: Seat; onSkip?: () => void }) {
   const desk = big();
   const src = fxSrc(kind, desk);
   if (kind === "a-red" || kind === "a-spade" || kind === "a-club" || kind === "red5") {
@@ -71,7 +76,7 @@ export default function PrFx({ kind, cast, onSkip }: { kind: FxKind; cast?: Fina
       </div>
     );
   }
-  return <Finale kind={kind} cast={cast} desk={desk} onSkip={onSkip} />;
+  return <Finale kind={kind} cast={cast} desk={desk} stage={stage} me={me} onSkip={onSkip} />;
 }
 
 type V = CSSProperties & Record<`--${string}`, string | number>;
@@ -82,41 +87,27 @@ const rain = (n: number, start: number, gap: number, size: [number, number]) => 
 /** 拚零分：金幣從三個富人身上沿弧線吸進碗（README §5-4，畫面比例） */
 const RICH: [number, number][] = [[18, 45], [68, 33], [85, 45]];
 
-function Finale({ kind, cast, desk, onSkip }: { kind: "tongsha" | "zero"; cast?: FinaleCast; desk: boolean; onSkip?: () => void }) {
+function Finale({ kind, cast, desk, stage, me, onSkip }: { kind: "tongsha" | "zero"; cast?: FinaleCast; desk: boolean; stage: PrStage; me: Seat; onSkip?: () => void }) {
   const rm = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const [skippable, setSkippable] = useState(false);
   const [skip, setSkip] = useState(false);
-  // 牌桌引子：開演那一刻量四家名牌的中心（舞台座標）；這個元件只在牌局中途掛上（不會在伺服器畫），牌桌已經在畫面上
-  const [pts] = useState(() => {
-    const out: Record<number, { x: number; y: number }> = {};
-    const st = typeof document !== "undefined" ? document.querySelector<HTMLElement>(".pr-stage") : null;
-    if (!st) return out;
-    const r = st.getBoundingClientRect(), k = r.width / st.offsetWidth;
-    for (const el of st.querySelectorAll<HTMLElement>("[data-gp-seat]")) {
-      const b = el.getBoundingClientRect();
-      out[Number(el.dataset.gpSeat)] = { x: (b.left + b.width / 2 - r.left) / k, y: (b.top + b.height / 2 - r.top) / k };
-    }
-    return out;
-  });
   useEffect(() => {
     const t = setTimeout(() => setSkippable(true), rm ? 0 : FINALE_WORD_AT);
     return () => clearTimeout(t);
   }, [rm]);
+  // 牌桌引子：某家名牌的中心（舞台座標）；演出中轉向、改視窗大小時跟著算
+  const at = (seat: number) => capPose(stage.orient, spotOf(seat as Seat, me));
   // 集氣光是黑底圖、靠 screen 疊在桌布上；桌布鋪在舞台外面（滿版，決策 141），舞台有 transform 疊不到，
-  // 所以演出時在舞台最底下墊一張和螢幕那張完全重疊的桌布（舞台本來就在螢幕正中央）
-  const [mat] = useState(() => {
-    const st = typeof document !== "undefined" ? document.querySelector<HTMLElement>(".pr-stage") : null;
-    if (!st) return null;
-    const s = st.getBoundingClientRect().width / st.offsetWidth, w = window.innerWidth / s, h = window.innerHeight / s;
-    return { width: w, height: h, left: (st.offsetWidth - w) / 2, top: (st.offsetHeight - h) / 2 };
-  });
+  // 所以演出時在舞台最底下墊一張和螢幕那張完全重疊的桌布（舞台左上角在螢幕的 (x, y)、倍數 s；舞台在正中央）
+  const mat = { left: -stage.x / stage.s, top: -stage.y / stage.s, width: STAGE_W + (2 * stage.x) / stage.s, height: STAGE_H + (2 * stage.y) / stage.s };
   const ts = kind === "tongsha";
   const k = desk ? 1.5 : 1; // 蓋滿畫面那層的錢：桌機放大 1.5 倍（README §3）；牌桌引子在舞台裡，跟著舞台縮放
   const winners = cast?.winners ?? [], losers = cast?.losers ?? [];
   // ① 金幣：通殺三家同時出發、每家 6 枚每 50 一枚、飛 380；拚零分三家輪流（0、150、300）、每家 5 枚每 40 一枚、飛 300
   const flights = losers.flatMap((l, li) => {
-    const from = pts[l.seat], w = winners[li % Math.max(1, winners.length)], to = w && pts[w.seat];
-    if (!from || !to) return [];
+    const w = winners[li % Math.max(1, winners.length)];
+    if (!w) return [];
+    const from = at(l.seat), to = at(w.seat);
     return Array.from({ length: ts ? 6 : 5 }, (_, i) => ({ key: `${l.seat}-${i}`, i: li * 6 + i, from, to, t: ts ? i * 50 : li * 150 + i * 40, d: ts ? 380 : 300 }));
   });
   const cells = winners.length > 1 ? [20, 53] : [4.5, 36, 67.5];
@@ -187,9 +178,9 @@ function Finale({ kind, cast, desk, onSkip }: { kind: "tongsha" | "zero"; cast?:
       {/* ① 牌桌上（舞台座標）：三家變灰（通殺）、金幣飛向贏家、贏家集氣光、贏家分數彈 */}
       <div className={`pr-fx pr-fvt is-${kind}${rm ? " is-rm" : ""}`} aria-hidden>
         {!rm && <style>{`${ts && plates ? `${plates}{animation:pr-fv-gray ${FINALE_MS}ms linear both}` : ""}${wins ? `${wins}{display:inline-block;animation:${ts ? "pr-fv-pop 300ms ease-out 630ms" : "pr-fv-pop3 600ms linear"} both}` : ""}`}</style>}
-        {mat && <div className="pr-fvt-mat" style={mat} />}
-        {winners.map((w) => pts[w.seat] && (
-          <div key={w.seat} className="pr-fvt-at" data-pr-shot="1" style={{ left: pts[w.seat].x, top: pts[w.seat].y }}>
+        <div className="pr-fvt-mat" style={mat} />
+        {winners.map((w) => (
+          <div key={w.seat} className="pr-fvt-at" data-pr-shot="1" style={{ left: at(w.seat).x, top: at(w.seat).y }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="pr-fvt-glow" src={TH("burst", desk)} alt="" draggable={false} />
             {!ts && <i className="pr-fvt-swirl" />}

@@ -17,7 +17,7 @@
 import { createMatch, recordHand, startHand, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
 import { captureGroups, dispFromView, emptyDisp, sortHand } from "../components/pickred/disp";
 import { points } from "../lib/pickred";
-import { BACK, backPose, capPose, dropTarget, flipPose, pilePose, GEO, rotatedBox, tipPose, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
+import { BACK, backPose, capPose, dropTarget, flipPose, pilePose, geo, LAND, midShift, rotatedBox, tipPose, hitPose, ROUND_MAX_MS, SEA_SLOTS, SLOT_COUNT, TIMING, handPose, seaPose, seaPut, seaSync, seaTake, spotOf, type Orient, type Pose } from "../components/pickred/layout";
 import { readFileSync } from "node:fs";
 import { actor, apply, botAct, eventsFor, rigHand, seeded } from "../components/pickred/previewGame";
 
@@ -40,40 +40,42 @@ function overlap(a: V[], b: V[]): boolean {
   return true;
 }
 
-for (const o of ["land"] as Orient[]) {
-  const g = GEO[o];
+// 三種拿法：沒有瀏海／電腦、瀏海在左（右邊往外）、瀏海在右（左邊往外）；數字是 852×393 的位移（決策 150）
+const HOLDS: [string, Orient][] = [["沒瀏海", LAND], ["瀏海在左", { el: 0, er: 53.1 }], ["瀏海在右", { el: 53.1, er: 0 }]];
+for (const [hold, o] of HOLDS) {
+  const g = geo(o);
   const poses = Array.from({ length: SLOT_COUNT }, (_, i) => seaPose(o, i));
-  check(SEA_SLOTS[o].length === 26, `U1 ${o}：26 個位置`);
+  check(SEA_SLOTS.length === 26, `U1 ${hold}：26 個位置`);
   const out = poses.filter((p) => corners(p).some(([x, y]) => x < 0 || y < 0 || x > g.W || y > g.H)).length;
-  check(out === 0, `U1 ${o}：海底 26 張都在舞台裡（超出 ${out} 張）`);
+  check(out === 0, `U1 ${hold}：海底 26 張都在舞台裡（超出 ${out} 張）`);
   let pairs = 0;
   for (let i = 0; i < poses.length; i++) for (let j = i + 1; j < poses.length; j++) if (overlap(corners(poses[i]), corners(poses[j]))) pairs++;
-  check(pairs === 0, `U1 ${o}：海底 26 張兩兩不重疊（重疊 ${pairs} 對）→ 左上角點數花色不會被別張蓋住`);
+  check(pairs === 0, `U1 ${hold}：海底 26 張兩兩不重疊（重疊 ${pairs} 對）→ 左上角點數花色不會被別張蓋住`);
   // 別的元件（他家牌背以 6 張算；手牌以 6 張算）
   const ui: [string, V[]][] = [
     ...(["t", "l", "r", "b"] as const).map((k) => [`名牌${k}`, rect(...g.plate[k], 88, 44)] as [string, V[]]),
     ...(["t", "l", "r"] as const).flatMap((k) => Array.from({ length: 6 }, (_, i) => [`牌背${k}`, corners(backPose(o, k, i))] as [string, V[]])),
-    ["看板", rect(...g.board)], ["聊天鈕", rect(...g.chat, 44, 44)], ["選單", rect(47 + 6, 2 + 4, 36, 36)], ["局數", rect(...g.info, 200, 16)],
+    ["看板", rect(...g.board)], ["聊天鈕", rect(...g.chat, 44, 44)], ["選單", rect(47 + 6 - o.el, 2 + 4, 36, 36)], ["局數", rect(...g.info, 200, 16)],
     ["莊家底牌", rect(...g.tip, 28 + 4 + 34, 39)],
     ...Array.from({ length: 6 }, (_, i) => [`手牌${i}`, corners(handPose(o, i, 6))] as [string, V[]]),
   ];
   const hits: string[] = [];
   poses.forEach((p, i) => { for (const [n, r] of ui) if (overlap(corners(p), r)) hits.push(`${i + 1}↔${n}`); });
-  check(hits.length === 0, `U1 ${o}：海底不壓到名牌／牌背／看板／手牌／聊天鈕／選單／局數${hits.length ? `（${hits.slice(0, 6).join("、")}）` : ""}`);
+  check(hits.length === 0, `U1 ${hold}：海底不壓到名牌／牌背／看板／手牌／聊天鈕／選單／局數${hits.length ? `（${hits.slice(0, 6).join("、")}）` : ""}`);
   // 「離看板近的先用」：前 4 個（開局海底）都貼著看板
   const [bx, by, bw, bh] = g.board, cx = bx + bw / 2, cy = by + bh / 2;
   const dist = poses.map((p) => Math.hypot(p.x - cx, p.y - cy));
-  check(dist.slice(0, 4).every((d) => d <= Math.min(...dist.slice(4)) + 1), `U1 ${o}：前 4 個位置離看板最近（開局 4 張圍在看板旁邊）`);
+  check(dist.slice(0, 4).every((d) => d <= Math.min(...dist.slice(4)) + 1), `U1 ${hold}：前 4 個位置離看板最近（開局 4 張圍在看板旁邊）`);
   // 角度 2～6 度（欄距變窄，轉太多會互相壓到），而且每次都一樣（常數）
-  check(poses.every((p) => Math.abs(p.a) >= 2 && Math.abs(p.a) <= 6), `U1 ${o}：每個位置轉 2～6 度`);
+  check(poses.every((p) => Math.abs(p.a) >= 2 && Math.abs(p.a) <= 6), `U1 ${hold}：每個位置轉 2～6 度`);
   // 滿版（決策 141）：舞台鋪滿螢幕，東西自己排在左右安全區 47 以內；會按的手牌不進下方 21
-  const inX = (v: V[]) => v.every(([x]) => x >= 47 && x <= g.W - 47);
+  const inX = (v: V[]) => v.every(([x]) => x >= 47 - o.el && x <= g.W - 47 + o.er);
   const bad = [...ui, ...poses.map((p, i) => [`海底${i + 1}`, corners(p)] as [string, V[]])].filter(([, v]) => !inX(v)).map(([n]) => n);
-  check(g.W === 844 && g.H === 390 && bad.length === 0, `U1 ${o}：844×390，名牌／牌背／看板／手牌／底牌／選單／局數／聊天鈕／海底都在 x 47～797${bad.length ? `（${bad.join("、")}）` : ""}`);
-  check(g.hand.w === 60 && g.hand.h === 84 && g.hand.y + g.hand.h === g.H - 21, `U1 ${o}：手牌 60×84，底部正好停在下方安全區上緣`);
+  check(g.W === 844 && g.H === 390 && bad.length === 0, `U1 ${hold}：844×390，名牌／牌背／看板／手牌／底牌／選單／局數／聊天鈕／海底都在左右安全線裡${bad.length ? `（${bad.join("、")}）` : ""}`);
+  check(g.hand.w === 60 && g.hand.h === 84 && g.hand.y + g.hand.h === g.H - 21, `U1 ${hold}：手牌 60×84，底部正好停在下方安全區上緣`);
   const uiHit: string[] = [];
   for (let i = 0; i < ui.length; i++) for (let j = i + 1; j < ui.length; j++) if (ui[i][0] !== ui[j][0] && overlap(ui[i][1], ui[j][1])) uiHit.push(`${ui[i][0]}↔${ui[j][0]}`);
-  check(uiHit.length === 0, `U1 ${o}：名牌、牌背、看板、手牌、底牌、選單、局數、聊天鈕兩兩不相碰${uiHit.length ? `（${uiHit.slice(0, 6).join("、")}）` : ""}`);
+  check(uiHit.length === 0, `U1 ${hold}：名牌、牌背、看板、手牌、底牌、選單、局數、聊天鈕兩兩不相碰${uiHit.length ? `（${uiHit.slice(0, 6).join("、")}）` : ""}`);
 
   // U15 他家牌背（決策 142）：30×42、朝各自方向、對家在名牌右邊、左右家在名牌正下方；發牌、出牌用的就是畫面上那一張的位置
   check(BACK.w === 30 && BACK.h === 42 && backPose(o, "t", 0).a === 180 && backPose(o, "l", 0).a === 90 && backPose(o, "r", 0).a === -90, "U15 牌背 30×42，對家 180°、左家 90°、右家 −90°");
@@ -91,13 +93,32 @@ for (const o of ["land"] as Orient[]) {
   const read = (f: string) => readFileSync(new URL(`../components/pickred/${f}`, import.meta.url), "utf8");
   const tbl = read("PrTable.tsx"), desk = read("desk.tsx"), room = read("PrRoom.tsx");
   check(/\.pr-root \{[^}]*background: var\(--pr-mat\) center \/ cover no-repeat/.test(css) && !/\.pr-mat \{/.test(css) && !/className="pr-mat"/.test(tbl), "U16 桌布貼在整個螢幕（.pr-root）鋪滿，沒有牌桌大小的桌布層和圓角");
-  check(/fitStage\(window\.innerWidth, window\.innerHeight/.test(desk), "U16 舞台縮放和大老二同一條算法");
-  const g = GEO.land, names = [["844×390", 844, 390, 47], ["852×393", 852, 393, 59], ["956×440", 956, 440, 62], ["667×375", 667, 375, 0], ["1280×720", 1280, 720, 0]] as const;
+  check(/useFitStage\(EDGE\)/.test(desk), "U16 舞台縮放和大老二同一條算法");
+  const g = geo(LAND), names = [["844×390", 844, 390, 47], ["852×393", 852, 393, 59], ["956×440", 956, 440, 62], ["667×375", 667, 375, 0], ["1280×720", 1280, 720, 0]] as const;
   check(names.every(([, w, h, sa]) => { const f = fitStage(w, h, { l: sa, r: sa }); return f.x + 47 * f.s >= sa - 0.01 && f.x + (g.W - 47) * f.s <= w - sa + 0.01 && f.y >= -0.01 && f.y + g.H * f.s <= h + 0.01; }), "U16 五種尺寸換算後，內容都在左右安全區裡、不超出上下");
   check(fitStage(844, 390, { l: 47, r: 47 }).s === 1, "U16 844×390 上是 1 倍（手牌就是 60×84）");
   check(["pr-cutp", "pr-cutmask", "pr-rsmask"].every((k) => new RegExp(`\\.${k} \\{[^}]*box-shadow: 0 0 0 200vmax`).test(css)), "U16 切牌、重洗的壓暗蓋到舞台外面");
-  check(/\.pr-fvt-mat \{[^}]*z-index: -1; background: var\(--pr-mat\) center \/ cover/.test(css) && /mat && <div className="pr-fvt-mat"/.test(read("PrFx.tsx")), "U16 通殺、拚零分演出時舞台底下墊同一張桌布（集氣光的黑底不會露出來）");
+  check(/\.pr-fvt-mat \{[^}]*z-index: -1; background: var\(--pr-mat\) center \/ cover/.test(css) && /<div className="pr-fvt-mat" style=\{mat\}/.test(read("PrFx.tsx")), "U16 通殺、拚零分演出時舞台底下墊同一張桌布（集氣光的黑底不會露出來）");
   check(/className="mjl fixed inset-0[^"]*" data-pr-closed="dissolved"/.test(room), "U16 「房間已解散」鋪滿整個螢幕，瀏海那一側不露底色");
+}
+
+// ── U17 沒有瀏海那一側往外填滿（決策 150） ──
+{
+  const { fillOf, fitStage } = await import("../components/big2/layout");
+  const { EDGE } = await import("../components/pickred/layout");
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.06;
+  // 小宜規格 3-1 的表：[寬, 高, 瀏海側安全區, 位移]
+  check(([[844, 390, 47, 40], [852, 393, 59, 53.1], [956, 440, 62, 49.9]] as const).every(([w, h, sa, d]) => {
+    const L = { l: sa, r: 10 }, R = { l: 10, r: sa }, st = fitStage(w, h, L), a = fillOf(w, st, L, EDGE), b = fillOf(w, fitStage(w, h, R), R, EDGE);
+    return st.s === fitStage(w, h, { l: sa, r: sa }).s && a.el === 0 && near(a.er, d) && b.er === 0 && near(b.el, d);
+  }), "U17 三種尺寸、瀏海左右：位移照規格的表，倍數不變");
+  const a = geo({ el: 0, er: 50 }), b = geo({ el: 50, er: 0 }), z = geo(LAND);
+  const dx = (g: typeof z) => [g.plate.r, g.backs.r, g.chat, g.plate.l, g.backs.l, g.plate.b, g.tip, g.info, g.plate.t, g.backs.t, g.board].map((p, i) => p[0] - [z.plate.r, z.backs.r, z.chat, z.plate.l, z.backs.l, z.plate.b, z.tip, z.info, z.plate.t, z.backs.t, z.board][i][0]).join();
+  check(dx(a) === "50,50,50,0,0,0,0,0,25,25,25" && dx(b) === "0,0,0,-50,-50,-50,-50,-50,-25,-25,-25", "U17 右邊那組、左邊那組往外，中間那組移一半");
+  check(seaPose({ el: 0, er: 50 }, 3).x - seaPose(LAND, 3).x === 25 && handPose({ el: 50, er: 0 }, 2, 6).x - handPose(LAND, 2, 6).x === -25 && midShift({ el: 50, er: 0 }) === -25, "U17 海底、手牌跟著中間那組移");
+  check(a.W === z.W && a.cutStrip === z.cutStrip && a.cutBig === z.cutBig, "U17 切牌、切到的牌照舊置中");
+  const fx = readFileSync("components/pickred/PrFx.tsx", "utf8");
+  check(!/querySelector|getBoundingClientRect|innerWidth/.test(fx) && /const mat = \{ left: -stage\.x \/ stage\.s/.test(fx), "U17 通殺、拚零分的墊底桌布和名牌位置每次照現在的舞台算，不是開演時量一次");
 }
 
 // ── U2 座位方向 ──
@@ -192,7 +213,7 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
 
 // ── U8 拖曳目標 ──
 {
-  const o: Orient = "land";
+  const o: Orient = LAND;
   const sea = [seaPose(o, 0), seaPose(o, 1), seaPose(o, 2)];
   const slots: (Card | null)[] = [C("SA"), C("SB"), C("SC")].map((c, i) => ({ ...c, id: "ABC"[i] }));
   const t1 = dropTarget(o, slots, ["A", "B"], sea[1].x, sea[1].y);
@@ -201,7 +222,7 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   check(t2.kind !== "sea", "U8 放在不能吃的 C 上＝不算吃");
   const hp = handPose(o, 0, 6);
   check(dropTarget(o, slots, ["A"], hp.x, hp.y).kind === "hand", "U8 放回手牌區＝取消");
-  check(dropTarget(o, slots, ["A"], GEO[o].W / 2, 30).kind === "table", "U8 放在桌面空白＝桌面");
+  check(dropTarget(o, slots, ["A"], geo(o).W / 2, 30).kind === "table", "U8 放在桌面空白＝桌面");
   const flat = { ...sea[0], a: 0 };
   check(hitPose(flat, flat.x + flat.w / 2 + 4, flat.y) && !hitPose(flat, flat.x + flat.w / 2 + 12, flat.y), "U8 命中範圍是牌外擴 6");
   check(dropTarget(o, [null, ...slots.slice(1)], ["B"], sea[0].x, sea[0].y).kind !== "sea", "U8 空格不算目標");
@@ -270,7 +291,7 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   const lic = readFileSync(new URL("../public/tiles/pickred/sfx/Freesound-CC0-License.txt", import.meta.url), "utf8");
   const fs = Object.values(SFX).filter((f) => /coin20|tongsha|zero/.test(f)).map((f) => f.split("/").pop()!);
   check(fs.length === 7 && fs.every((f) => lic.includes(f)) && /CC0/.test(lic), "U12 新加的 7 個 Freesound 音效都列在授權檔裡（CC0）");
-  for (const o of ["land"] as Orient[]) {
+  for (const [, o] of HOLDS) {
     const fp = flipPose(o), pp = pilePose(o);
     check(fp.x === pp.x && fp.y === pp.y && fp.w === pp.w && fp.h === pp.h && fp.up, "U12 牌墩翻牌：翻開的牌就在牌堆上、一樣大（原地翻面，不是浮上來）");
   }
@@ -281,7 +302,7 @@ check(sumZero === matches, `U5 每場 4 局、累計總和 0（${sumZero}／${ma
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { default: PrFx, FX_MS, fxSrc } = await import("../components/pickred/PrFx");
-  const html = (k: "a-red" | "a-spade" | "a-club" | "red5") => renderToStaticMarkup(createElement(PrFx, { kind: k }));
+  const html = (k: "a-red" | "a-spade" | "a-club" | "red5") => renderToStaticMarkup(createElement(PrFx, { kind: k, stage: { orient: LAND, s: 1, x: 0, y: 0 }, me: 0 }));
   const one = (["a-red", "a-spade", "a-club", "red5"] as const).every((k) => (html(k).match(/<img /g) ?? []).length === 1 && (html(k).match(/<div/g) ?? []).length === 1);
   check(one, "U13 吃 A 三級、雙紅五：只有一張圖（沒有壓暗、光、光環、金幣、煙火）");
   check(html("a-red").replace(/a-red/g, "x") === html("a-club").replace(/a-club/g, "x") && FX_MS["a-red"] === FX_MS["a-club"] && FX_MS["a-spade"] === FX_MS["a-club"], "U13 吃 A 三張一樣大、一樣長（決策 53）");

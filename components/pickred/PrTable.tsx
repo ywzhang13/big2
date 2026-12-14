@@ -9,7 +9,7 @@ import { matchesIn, points, type Card } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import type { Card as ThCard } from "@/lib/thirteen";
 import { eatableHand, type Disp } from "./disp";
-import { GEO, backPose, handPose, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
+import { geo, backPose, handPose, midShift, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
 import { SEAT_NAMES } from "./previewGame";
 import PrFeltMenu from "./PrFeltMenu";
 import GamePlate from "@/components/GamePlate";
@@ -58,7 +58,7 @@ export interface TableProps {
 
 export default function PrTable(p: TableProps) {
   const { disp: d, orient: o } = p;
-  const g = GEO[o];
+  const g = geo(o);
   const spot = (seat: number) => spotOf(seat as 0 | 1 | 2 | 3, d.me);
 
   // ── 有牌面的牌：手牌、海底、飛行中、莊家的底牌 ──
@@ -183,7 +183,7 @@ export default function PrTable(p: TableProps) {
     const el = e.currentTarget, pt = toStage(el, e.clientX, e.clientY);
     const first = !dr.moved;
     if (first) { dr.moved = true; el.getAnimations().forEach((a) => a.cancel()); }
-    const g2 = GEO[o].hand;
+    const g2 = geo(o).hand;
     dr.pose = { x: pt.x, y: pt.y - 20, a: 0, w: g2.w * 1.05, h: g2.h * 1.05, up: true }; // 牌在手指上面一點，看得到要放的那張
     el.style.transform = cardTransform(dr.pose);
     el.style.zIndex = "70";
@@ -291,7 +291,7 @@ export default function PrTable(p: TableProps) {
         const sp = seaPose(o, i);
         return <div key={`gain${c.id}`} className="pr-gain" style={{ left: sp.x, top: sp.y + sp.h / 2 - 9 }}>+{gains[c.id]}</div>;
       })}
-      {p.note && <div className="pr-abs pr-note" style={{ top: g.note }}>{p.note}</div>}
+      {p.note && <div className="pr-abs pr-note" style={{ left: g.W / 2 + midShift(o), top: g.note }}>{p.note}</div>}
       {p.children}
     </>
   );

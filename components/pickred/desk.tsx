@@ -2,7 +2,7 @@
 // 撿紅點牌桌的動畫引擎（2026-12-09 從 PrPlay 抽出來）：試玩頁（PrPlay，本機規則引擎）和正式房間（PrRoom，伺服器事件）共用同一套
 //   畫面狀態（disp）、事件動畫（切牌、發牌、重洗、出牌、翻牌、吃牌、收牌）、音效、吃 A／雙紅五特效、通殺／拚零分演出。
 //   誰要動手、什麼時候結算由各自的頁面決定；這裡只負責「照事件把畫面一步一步演出來」。
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { isRedFivePair, points, type Card, type HandResult, type PrEvent, type RedealReason, type Seat } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import { makeCard } from "@/lib/thirteen";
@@ -10,11 +10,12 @@ import type { Card as ThCard } from "@/lib/thirteen";
 import { EASE_IO, EASE_OUT, type Motion } from "./PrTable";
 import { emptyDisp, sortHand, type Disp, type Float } from "./disp";
 import {
-  GEO, backPose, capPose, flipPose, handPose, pilePose, seaPose, seaPut, seaTake, spotOf,
+  EDGE, geo, backPose, capPose, flipPose, handPose, midShift, pilePose, seaPose, seaPut, seaTake, spotOf,
   tipPose, TIMING, type Orient, type Pose, type Spot,
 } from "./layout";
 import { cue, finaleCues, landingCues, play, aceOf } from "./sfx";
-import { fitStage } from "@/components/big2/layout";
+import { STAGE_H, STAGE_W } from "@/components/big2/layout";
+import { useFitStage } from "@/components/big2/useFitStage";
 import PrFx, { FINALE_MS, FINALE_MS_RM, FX_LATE, FX_MS, preloadFx, type FinaleCast, type FxKind } from "./PrFx";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 
@@ -34,26 +35,16 @@ export const preloadFaces = () => (preloaded ??= Promise.race([
 export const REASON: Record<RedealReason, string> = { allBlank: "起手無分", fourKind: "起手鐵支", dealerFour: "莊家四同" };
 export const FORCED: Record<string, string> = { seaRedFives: "海底雙紅五", seaBlackFives: "海底雙黑五" };
 
-// ── 舞台縮放：844×390 等比放大、在整個螢幕置中（和大老二同一條算法，決策 141：桌布滿版，內容自己排在左右安全區內；只有橫式；直拿時蓋轉向提示，舞台照樣算，不影響牌局） ──
-export function useStage(): { orient: Orient; s: number; x: number; y: number } {
-  const [st, set] = useState<{ orient: Orient; s: number; x: number; y: number }>({ orient: "land", s: 1, x: 0, y: 0 });
-  useLayoutEffect(() => {
-    const probe = document.createElement("div");
-    probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)";
-    document.body.appendChild(probe);
-    const calc = () => {
-      const cs = getComputedStyle(probe), n = (v: string) => parseFloat(v) || 0;
-      set({ orient: "land", ...fitStage(window.innerWidth, window.innerHeight, { l: n(cs.paddingLeft), r: n(cs.paddingRight) }) });
-    };
-    calc();
-    const later = () => setTimeout(calc, 120);
-    window.addEventListener("resize", calc);
-    window.addEventListener("orientationchange", later);
-    window.visualViewport?.addEventListener("resize", calc);
-    return () => { window.removeEventListener("resize", calc); window.removeEventListener("orientationchange", later); window.visualViewport?.removeEventListener("resize", calc); probe.remove(); };
-  }, []);
-  return st;
+// ── 舞台縮放：844×390 等比放大、在整個螢幕置中（和大老二同一個 hook，決策 141：桌布滿版，內容自己排在左右安全區內；只有橫式；直拿時蓋轉向提示，舞台照樣算，不影響牌局） ──
+export interface PrStage { orient: Orient; s: number; x: number; y: number }
+export function useStage(): PrStage {
+  const { fill: orient, s, x, y } = useFitStage(EDGE);
+  return { orient, s, x, y };
 }
+/** 舞台的大小、縮放；--pr-el／--pr-er／--pr-m＝左邊、右邊、中間那組移多少（給寫在 pickred.css 的位置用） */
+export const stageStyle = ({ orient: o, s, x, y }: PrStage) => ({
+  width: STAGE_W, height: STAGE_H, transform: `translate(${x}px, ${y}px) scale(${s})`, "--pr-el": `${o.el}px`, "--pr-er": `${o.er}px`, "--pr-m": `${midShift(o)}px`,
+}) as CSSProperties;
 
 export interface Ui {
   note: string | null;
@@ -164,7 +155,7 @@ export function usePrDesk(opts: { fast: boolean; dealer: () => Seat }) {
       case "cut_card": {
         // 只有莊家收到：牌從牌堆翻面放大到畫面中央（0.3），停 1.2 秒或點一下，再縮小飛到自己這一側變成底牌
         const c = e.card;
-        const big = (oo: Orient): Pose => { const g = GEO[oo]; return { x: g.W / 2, y: g.H / 2, a: 0, w: g.cutBig[0], h: g.cutBig[1], up: true }; };
+        const big = (oo: Orient): Pose => { const g = geo(oo); return { x: g.W / 2, y: g.H / 2, a: 0, w: g.cutBig[0], h: g.cutBig[1], up: true }; };
         setUi({ cutMask: true });
         await show({ ...D(), floats: { ...D().floats, [c.id]: { card: c, at: big, z: 68, gold: true } } }, { dur: ms(300), ease: EASE_IO, spawn: { [c.id]: { ...pilePose(o()), up: false } } }, tok);
         await new Promise<void>((res) => { const t = setTimeout(res, ms(1200)); holdRef.current = () => { clearTimeout(t); res(); }; });
@@ -319,7 +310,7 @@ export type PrDesk = ReturnType<typeof usePrDesk>;
 
 /** 牌桌上蓋的東西：切到的牌放大時的遮罩、莊家切牌條、重洗詢問、特效演出（兩個頁面一樣） */
 export function DeskOverlays({ desk, onCut, onRedeal }: { desk: PrDesk; onCut: (i: number) => void; onRedeal: (choice: "redeal" | "continue") => void }) {
-  const { ui, fx, stage } = desk;
+  const { ui, fx, stage, frame } = desk;
   return (
     <>
       {ui.cutMask && <div className="pr-cutmask" onClick={() => desk.holdRef.current?.()} data-pr="cutshow" />}
@@ -340,14 +331,14 @@ export function DeskOverlays({ desk, onCut, onRedeal }: { desk: PrDesk; onCut: (
           </div>
         </>
       )}
-      {fx && <PrFx key={fx.key} kind={fx.kind} cast={fx.cast} onSkip={() => desk.fxSkip.current?.()} />}
+      {fx && <PrFx key={fx.key} kind={fx.kind} cast={fx.cast} stage={stage} me={frame.disp.me} onSkip={() => desk.fxSkip.current?.()} />}
     </>
   );
 }
 
 // ── 切牌（莊家）：52 張牌背排成一列，手指滑到哪張就浮起來，放開停在那張，按「切牌」才送出 ──
 export function CutPicker({ orient, scale, onCut }: { orient: Orient; scale: number; onCut: (i: number) => void }) {
-  const g = GEO[orient], { w: cw, h: ch, pad } = g.cutStrip;
+  const g = geo(orient), { w: cw, h: ch, pad } = g.cutStrip;
   const W = g.W - 2 * pad, step = (W - cw) / 51;
   const [pick, setPick] = useState(26);
   const ref = useRef<HTMLDivElement>(null);

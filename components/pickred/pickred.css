@@ -55,9 +55,9 @@
 .pr-sm { position: absolute; border-radius: 3px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); background: #fff; display: block; max-width: none; }
 
 /* 左上角 ≡（三款共用 GameMenu，外觀是麻將的 .mjm-menu）；舞台裡的座標，不再加安全區；右上角「試玩」只在預覽站 */
-.pr-gmenu { position: absolute; left: 47px; top: 2px; width: 0; height: 0; z-index: 60; --sa-l: 0px; }
+.pr-gmenu { position: absolute; left: calc(47px - var(--pr-el, 0px)); top: 2px; width: 0; height: 0; z-index: 60; --sa-l: 0px; }
 .pr-gmenu .mjm-menu { cursor: pointer; }
-.pr-devbtn { left: 735px; top: 6px; height: 30px; padding: 0 10px !important; border-radius: 999px; background: rgba(0,0,0,.45) !important; border: 1px solid rgba(201,169,110,.3) !important;
+.pr-devbtn { left: calc(735px + var(--pr-er, 0px)); top: 6px; height: 30px; padding: 0 10px !important; border-radius: 999px; background: rgba(0,0,0,.45) !important; border: 1px solid rgba(201,169,110,.3) !important;
   color: var(--gold-l); font-size: 12px; font-weight: 700; z-index: 60; }
 .pr-info { font: 800 13px "Chakra Petch", system-ui, sans-serif; color: rgba(240,214,138,.85); letter-spacing: .06em; white-space: nowrap; }
 
@@ -96,7 +96,7 @@
 .pr-tag { height: 16px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: #C6281F; border: 1px solid #FFD9B0; color: #fff; font-size: 10px; font-weight: 800; line-height: 14px; white-space: nowrap; }
 
 /* 提示橫幅（只有三種情況：斷線、等待玩家操作、莊家切牌中；強制重洗時寫原因） */
-.pr-note { left: 50%; transform: translateX(-50%); min-height: 28px; box-sizing: border-box; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap;
+.pr-note { transform: translateX(-50%); min-height: 28px; box-sizing: border-box; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap;
   background: rgba(42,24,14,.95); border: 1px solid rgba(201,169,110,.6); color: #FFE9B8; box-shadow: 0 6px 16px rgba(0,0,0,.5); display: flex; align-items: center; z-index: 50; pointer-events: none; }
 
 .pr-btn { height: 44px; padding: 0 22px; border-radius: var(--btn-r); background: var(--btn-gold) !important; color: var(--gold-ink) !important; font-size: 16px !important; font-weight: 800 !important;
@@ -135,11 +135,11 @@
 .pr-fx { position: absolute; inset: 0; z-index: 80; pointer-events: none; }
 .pr-fx img { position: absolute; max-width: none; display: block; -webkit-user-drag: none; }
 /* 吃 A：三張一樣大、只放圖（決策 53：圖本身已分等級，不加壓暗、光、光環、金幣）；以看板中心（422,176）為中心，高 144 */
-.pr-fxa-img { left: 422px; top: 176px; height: 144px; width: 144px; margin: -72px 0 0 -72px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); animation: pr-fxa-in 900ms linear both; }
+.pr-fxa-img { left: calc(422px + var(--pr-m, 0px)); top: 176px; height: 144px; width: 144px; margin: -72px 0 0 -72px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); animation: pr-fxa-in 900ms linear both; }
 /* 進場 0～120 放大到 1.1、120～180 回 1；最後 190 毫秒淡出 */
 @keyframes pr-fxa-in { 0% { opacity: 0; transform: scale(.55); } 13% { opacity: 1; transform: scale(1.1); } 20% { transform: scale(1); } 79% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08); } }
 /* 雙紅五 1.4 秒：只放圖（決策 58：不壓暗、不放煙火；無字版 v2），中心 422,186、框 300 見方 */
-.pr-fx5-img { left: 272px; top: 36px; width: 300px; height: 300px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.6)); animation: pr-fx5-img 1400ms both; }
+.pr-fx5-img { left: calc(272px + var(--pr-m, 0px)); top: 36px; width: 300px; height: 300px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.6)); animation: pr-fx5-img 1400ms both; }
 @keyframes pr-fx5-img { 0% { opacity: 0; transform: scale(.4); } 13% { opacity: 1; transform: scale(1.08); } 19% { transform: scale(1); } 79% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.05); } }
 /* 通殺、拚零分第二版（README §5，決策 51）：5 秒、五個鏡頭；時間都寫成 animation-delay（毫秒＝分鏡表上的點）
    ① 牌桌上（舞台座標 .pr-fvt）0～750；②～⑤ 蓋滿畫面的一層（.pr-fv，portal 到 body，W＝100vw、H＝100vh） */

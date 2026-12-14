@@ -13,12 +13,11 @@ import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
 import GameToast from "@/components/gameLobby/GameToast";
-import { GEO } from "./layout";
 import { nextWait } from "./nextWait";
 import { play, preloadSfx } from "./sfx";
 import { useBgm } from "@/lib/bgm";
 import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
-import { ABORT, DeskOverlays, preloadFaces, UI0, usePrDesk } from "./desk";
+import { ABORT, DeskOverlays, preloadFaces, UI0, stageStyle, usePrDesk } from "./desk";
 import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import type { PrBatch, PrClosed, PrGameView, PrJoin, usePickredRoom } from "./usePickredRoom";
 import "./pickred.css";
@@ -330,7 +329,6 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const baseScore = view?.settings.baseScore ?? metaRef.current.settings.baseScore;
   const info = `第 ${Math.ceil(handNo / 4)} 輪・第 ${((handNo - 1) % 4) + 1}／4 局　底分 ${baseScore}`;
   const { orient } = stage;
-  const g = GEO[orient];
   // 等四家按「下一局」：誰按過照伺服器的 nextReady；自己按了以伺服器收下為準（nextOk），畫面還沒更新時也算按過。
   // view 已經走到下一局、結算還沒收起來＝四家都按了
   const seats = [0, 1, 2, 3].map((s) => ({ id: view?.players.find((p) => p.seat === s)?.playerId ?? String(s), name: names[s] }));
@@ -364,7 +362,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const lastClosed = !!closed && closed.endReason !== "dissolved";
   return (<>
     <div className="pr-root" data-pr-phase={view?.hand?.phase} data-pr-viewer={me} data-pr-dealer={view?.hand?.dealer} data-pr-sv={playedSv.current ?? ""} data-pr-live>
-      <div className={`pr-stage is-${orient}`} style={{ width: g.W, height: g.H, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
+      <div className="pr-stage is-land" style={stageStyle(stage)}>
         <PrTable disp={d} orient={orient} motion={frame.motion} totals={view?.match?.totals ?? [0, 0, 0, 0]} info={info} note={ui.note} pops={pops} tongsha={ts} pileFx={pileFx}
           names={names} avatars={avatars} menuItems={menuItems} onHand={onHand} onSea={onSea} onDrop={onDrop}>
           <DeskOverlays desk={desk} onCut={onCut} onRedeal={onRedeal} />

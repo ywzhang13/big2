@@ -13,11 +13,11 @@ import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
 import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
-import { GEO, TIMING } from "./layout";
+import { TIMING } from "./layout";
 import { actor, apply, beginHand, botAct, eventsFor, redealWaiting, SEAT_NAMES, type Act, type Rig } from "./previewGame";
 import { cue, landingCues, play, preloadSfx } from "./sfx";
 import { FX_EARLY, FX_LATE, finaleCast, preloadFx, type FxKind } from "./PrFx";
-import { ABORT, DEMO_NAME, DeskOverlays, mk, preloadFaces, UI0, usePrDesk } from "./desk";
+import { ABORT, DEMO_NAME, DeskOverlays, mk, preloadFaces, UI0, stageStyle, usePrDesk } from "./desk";
 import "./pickred.css";
 
 export type ViewMode = "dealer" | "other" | "hot";
@@ -277,12 +277,11 @@ export default function PrPlay({ initial }: { initial: { mode: ViewMode; fast: b
   const handNo = hand?.handNo ?? 1;
   const info = m ? `第 ${Math.ceil(handNo / 4)} 輪・第 ${((handNo - 1) % 4) + 1}／4 局　底分 ${m.settings.baseScore}` : "";
   const { orient } = stage;
-  const g = GEO[orient];
   const d = frame.disp;
 
   return (
     <div className="pr-root" data-pr-phase={hand?.phase} data-pr-viewer={viewerRef.current} data-pr-dealer={hand?.dealer} data-pr-busy={busyRef.current ? 1 : 0}>
-      <div className={`pr-stage is-${orient}`} style={{ width: g.W, height: g.H, transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})` }}>
+      <div className="pr-stage is-land" style={stageStyle(stage)}>
         <PrTable disp={d} orient={orient} motion={frame.motion} totals={m?.totals ?? [0, 0, 0, 0]} info={info} note={ui.note} pops={pops} tongsha={ts} pileFx={pileFx}
           onHand={onHand} onSea={onSea} onDrop={onDrop} onDev={() => { preloadFx(FX_LATE); setUi({ menu: !uiRef.current.menu }); }}>
           <DeskOverlays desk={desk} onCut={onCut} onRedeal={onRedeal} />
