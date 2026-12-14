@@ -165,7 +165,7 @@ await flush();
   const b2 = stateCalls;
   await gameStart(); await flush();
   await tick(); await tick();
-  eq([api.state.myHand.length, stateCalls - b2], [0, 0], "D2 房間關閉後輪詢不再讀狀態");
+  eq([api.state.myHand.length, stateCalls - b2], [13, 0], "D2 房間關閉後晚到的開局不理（手牌沒被清掉）、也不再讀狀態");
   await React.act(async () => { root.unmount(); });
   eq([[...intervals.values()].filter((t) => t.ms === 4000).length, sb.channels.live], [0, 0], "D3 卸載後輪詢計時器清掉、頻道移除");
 }

@@ -1,6 +1,6 @@
 // 大老二改用私人頻道＋通行票（Supabase 方案 B 卡 M4，老馬 2026-12-06）：真的把 useGame 掛起來跑
 // （React 19＋假的 lib/realtime/client、假 fetch、手動推進的輪詢計時器）。M1 的換票、計時在 tests/_realtime-client.ts
-//   T1 拿到 roomId、有入座憑證：joinRoom 帶 { game, roomId, playerId, seatKey } 一次；照票上的頻道名開頻道、掛上原本 11 個事件，收得到出牌事件
+//   T1 拿到 roomId、有入座憑證：joinRoom 帶 { game, roomId, playerId, seatKey } 一次；照票上的頻道名開頻道、掛上 13 個事件，收得到出牌事件
 //   T2 票過期重新拿到票（onResubscribe）：舊頻道退掉、重開一個，事件照收
 //   T3 換票被拒（onRevoked，房間還在）：頻道退掉、讀一次狀態、照「被踢」處理（kickEvent.self）
 //   T4 換票被拒、房間已關（state 回 410、404）：顯示「這場已結束」，不當成被踢
@@ -134,8 +134,8 @@ const reset = () => { rt.joins = []; rt.opts = null; rt.chans = []; rt.left = 0;
   await flush();
   eq(rt.joins, [{ game: "big2", roomId: "R", playerId: "me", seatKey: "k-me" }], "T1 joinRoom 帶 game、roomId、playerId、seatKey 一次");
   eq(live().map((c) => c.topic), ["big2-1234"], "T1 照票上的頻道名開一個頻道");
-  const EVENTS = ["player_joined", "player_left", "ready_check", "player_ready", "ready_check_cancelled", "next_game_ready", "game_start", "play_cards", "pass", "game_over", "room_closed"];
-  eq(Object.keys(live()[0].handlers).sort(), [...EVENTS].sort(), `T1 頻道掛上原本的 ${EVENTS.length} 個事件`);
+  const EVENTS = ["player_joined", "player_left", "ready_check", "player_ready", "ready_check_cancelled", "next_game_ready", "game_start", "play_cards", "pass", "game_over", "room_closed", "leave_request", "leave_vote"];
+  eq(Object.keys(live()[0].handlers).sort(), [...EVENTS].sort(), `T1 頻道掛上 ${EVENTS.length} 個事件（含解散投票 2 個）`);
   await emitOn(live()[0], "play_cards", play(1, 2));
   eq(api.state.currentTurn, 2, "T1 收得到出牌事件（輪到 2 號）");
 

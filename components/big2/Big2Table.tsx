@@ -12,6 +12,7 @@ import Hand from "@/components/Hand";
 import PlayArea from "@/components/PlayArea";
 import GamePlate from "@/components/GamePlate";
 import HandsTag from "@/components/gameLobby/HandsTag";
+import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import Big2FeltMenu from "./Big2FeltMenu";
 import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fitStage, PLATE } from "./layout";
 import "./big2.css";
@@ -40,11 +41,13 @@ function useFitStage() {
 
 export type Big2TableState = Pick<GameState, "players" | "mySeat" | "myId" | "myHand" | "currentTurn" | "lastPlay" | "scores">;
 
-export default function Big2Table({ state, baseScore, hands = null, myName, onPlay, onPass, children }: {
+export default function Big2Table({ state, baseScore, hands = null, menuItems, myName, onPlay, onPass, children }: {
   state: Big2TableState;
   baseScore: number;
   /** 第幾局／共幾局；null＝LINE 登入上線前開的舊房，沒有局數 */
   hands?: { handNo: number; totalHands: number } | null;
+  /** 左上角選單多放的項目（解散房間） */
+  menuItems?: FeltMenuItem[];
   myName: string;
   onPlay: (cards: Card[]) => { success: boolean; error?: string };
   onPass: () => void;
@@ -104,7 +107,7 @@ export default function Big2Table({ state, baseScore, hands = null, myName, onPl
         <Hand cards={myHand} selectedCards={selectedCards} onToggleCard={toggle} />
         <button type="button" className="b2-btn is-play" disabled={!isMyTurn || !canBeat} onClick={play} data-b2-play>出牌</button>
         <button type="button" className="b2-btn is-pass" disabled={!isMyTurn || lastPlay === null} onClick={pass} data-b2-pass>Pass</button>
-        <Big2FeltMenu />
+        <Big2FeltMenu items={menuItems} />
         {children}
       </div>
     </div>

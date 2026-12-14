@@ -3,7 +3,8 @@ import type { LobbySection } from "@/components/gameLobby/GameLobby";
 import { compareCardsDisplay, getCardRank } from "@/lib/card";
 import type { Card } from "@/lib/constants";
 import type { GameState } from "@/lib/gameState";
-import { BIG2_TOTAL_HANDS, BIG2_TOTAL_HANDS_DEFAULT } from "@/lib/big2/match";
+import { closedFromEvent, closedFromResponse, type RoomClosedInfo } from "@/hooks/roomClosed";
+import { BIG2_TOTAL_HANDS, BIG2_TOTAL_HANDS_DEFAULT, type Big2Final } from "@/lib/big2/match";
 import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN, calculateScore } from "@/lib/scoring";
 
 export const BIG2_SECTIONS: LobbySection[] = [
@@ -19,6 +20,23 @@ export const createError = (data: { message?: string; error?: string }) => data.
 /** 加入失敗要顯示的話（同撿紅點）：被請出、已經開打伺服器帶中文說明，直接顯示 */
 export const joinError = (status: number, data: { message?: string; error?: string }) =>
   data.message ?? (data.error === "房間已滿" ? "這房已經坐滿了" : status === 404 ? "找不到這個房號" : "加入失敗");
+
+/** 這場結束了；final＝整場總結算，舊房、一局都沒打完就解散的是 null */
+export type Big2Closed = RoomClosedInfo & { final?: Big2Final | null };
+type WithFinal = { final?: Big2Final | null } | null | undefined;
+/** room_closed 廣播的內容 */
+export const big2ClosedOfEvent = (payload: unknown): Big2Closed => ({ ...closedFromEvent(payload), final: (payload as WithFinal)?.final ?? null });
+/** 410「這場已結束」的回應 */
+export const big2ClosedOfResponse = (body: unknown): Big2Closed => ({ ...closedFromResponse(body), final: (body as { record?: WithFinal } | null)?.record?.final ?? null });
+
+/** 有局數的房打到最後一局（舊房沒有局數＝永遠不是） */
+export const isLastHand = (s: { handNo: number | null; totalHands: number | null }) => s.totalHands !== null && (s.handNo ?? 0) >= s.totalHands;
+/** 房間關了之後該看什麼：ended＝總結算（或「房間已解散」）；last-result＝先看完最後一局的結算、按「看整場結算」才換；
+ *  catching-up＝整場打完，但最後一手還沒到這台：先留著牌桌等一下（頁面 3 秒後當 seen）。解散、重新整理回來都直接 ended */
+export function closedView(s: { status: string; stateLoaded: boolean; handNo: number | null; totalHands: number | null; seen: boolean; endReason?: string }): "ended" | "last-result" | "catching-up" {
+  if (s.seen || s.endReason !== "completed" || !s.stateLoaded || s.totalHands === null) return "ended";
+  return s.status === "finished" && isLastHand(s) ? "last-result" : "catching-up";
+}
 
 /** 這一局四家的分數：輸家照剩牌和底分扣，贏家拿三家扣分的總和；score＝加上之前的累計。hand 沒有＝這家的剩牌還沒拿到 */
 export function roundResults(s: Pick<GameState, "players" | "finishedHands" | "scores">, baseScore: number) {

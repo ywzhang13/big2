@@ -1,10 +1,12 @@
 "use client";
-// 大老二每局結算（決策 127；小宜〈大老二與撿紅點結算-共用外框規格〉第 1～4 節）：外框用三款共用的 GameResultFrame（不改它），這裡只交內容。
+// 大老二每局結算、整場總結算（在最下面）。每局結算（決策 127；小宜〈大老二與撿紅點結算-共用外框規格〉第 1～4 節）：外框用三款共用的 GameResultFrame（不改它），這裡只交內容。
 //   左欄：底分、贏家最後一手、自己的扣分明細；右欄：自己在第一列、其餘照座位，剩下的牌一排、輸贏和累計。
-//   大老二沒有固定局數，每局都有「下一局」（四家都按才開）和「回大廳」
-import { useState } from "react";
+//   「下一局」四家都按才開；最後一局換成「看整場結算」（自己按自己看，不用等人）。上線前開的舊房沒有局數，副標只寫底分、每局都是「下一局」
+import { useEffect, useState } from "react";
 import type { GameState } from "@/lib/gameState";
+import type { Big2Final } from "@/lib/big2/match";
 import GameResultFrame from "@/components/gameResult/GameResultFrame";
+import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { nextWait } from "@/components/pickred/nextWait";
 import { big2CardSrc, COMBO_NAMES } from "./layout";
 import { lossSteps, multiplierMarks, roundResults } from "./room";
@@ -18,9 +20,13 @@ const Cards = ({ cards }: { cards: readonly string[] }) => (
 
 export type Big2ResultState = Pick<GameState, "players" | "finishedHands" | "scores" | "winnerLastPlay" | "myId" | "mySeat" | "readyPlayers">;
 
-export default function Big2Result({ state, baseScore, onNext, onLobby }: {
+export default function Big2Result({ state, baseScore, handNo = null, last = false, onNext, onLobby }: {
   state: Big2ResultState;
   baseScore: number;
+  /** 第幾局；null＝舊房 */
+  handNo?: number | null;
+  /** 整場最後一局 */
+  last?: boolean;
   /** 回傳沒送成功的原因；成功＝null */
   onNext: () => Promise<string | null>;
   onLobby: () => void;
@@ -39,16 +45,16 @@ export default function Big2Result({ state, baseScore, onNext, onLobby }: {
   const items = !loaded || !me ? undefined : me.win
     ? losers.map((r) => ({ label: `${r.name} ${r.hand!.length} 張`, value: -r.roundScore }))
     : lossSteps(me.hand!, baseScore);
-  const last = state.winnerLastPlay;
+  const lastPlay = state.winnerLastPlay;
   const bySeat = [...state.players].sort((a, b) => a.seat - b.seat);
   const wait = nextWait(bySeat, state.readyPlayers, state.myId, sending);
   return (
     <GameResultFrame
       title="本局結算" attrs={{ "data-big2-result": "" }}
-      sub={`底分 ${baseScore}`}
-      subs={last ? [
-        <span key="who" className="b2-res-last"><span><span className="who">{last.playerName}</span> 最後一手</span></span>,
-        <span key="cards" className="b2-res-last"><span className="cs"><Cards cards={last.cards} /></span><span className="gr-mark hu">{COMBO_NAMES[last.comboType] ?? last.comboType}</span></span>,
+      sub={`${handNo === null ? "" : `第 ${handNo} 局・`}底分 ${baseScore}`}
+      subs={lastPlay ? [
+        <span key="who" className="b2-res-last"><span><span className="who">{lastPlay.playerName}</span> 最後一手</span></span>,
+        <span key="cards" className="b2-res-last"><span className="cs"><Cards cards={lastPlay.cards} /></span><span className="gr-mark hu">{COMBO_NAMES[lastPlay.comboType] ?? lastPlay.comboType}</span></span>,
       ] : undefined}
       items={items} total={items && { label: "本局", value: me!.roundScore }}
       rows={[...results].sort((a, b) => (a.seat - state.mySeat + 4) % 4 - (b.seat - state.mySeat + 4) % 4).map((r) => ({
@@ -63,9 +69,28 @@ export default function Big2Result({ state, baseScore, onNext, onLobby }: {
         delta: loaded ? r.roundScore : null, sub: `累計 ${signed(r.score)}`,
         attrs: { "data-b2-res-seat": r.seat },
       }))}
-      next={wait.next} ready={wait.ready} error={error}
+      next={last ? null : wait.next} ready={last ? null : wait.ready} error={error}
       secondary={{ label: "回大廳", onClick: onLobby, attrs: { "data-big2-back-lobby": "" } }}
-      primary={{ label: wait.label, disabled: wait.disabled, onClick: () => void press(), attrs: { "data-big2-next": "" } }}
+      primary={{ label: last ? "看整場結算" : wait.label, disabled: last ? sending : wait.disabled, onClick: () => void press(), attrs: { "data-big2-next": "" } }}
     />
+  );
+}
+
+/** 整場總結算（決策 135、142；小宜規格第 6 節）：和十三支、撿紅點同一個外框；名次（同分並列）、總分、統計都照伺服器的 final（lib/big2/match.ts） */
+export function Big2FinalResult({ final, mySeat, onLobby }: { final: Big2Final; mySeat: number; onLobby: () => void }) {
+  useEffect(() => { applyFelt(loadFelt(), false); }, []); // 重新整理直接進來時還沒套過桌布
+  const { totalHands, handsPlayed, baseScore, rows } = final;
+  return (
+    <div className="b2-root">
+      <GameResultFrame
+        title="總結算" attrs={{ "data-big2-final": "" }}
+        sub={`${totalHands} 局${handsPlayed < totalHands ? `・打了 ${handsPlayed} 局` : ""}・底分 ${baseScore}`}
+        rows={rows.map((r) => ({
+          key: r.seat, me: r.seat === mySeat, name: r.playerName, rank: r.rank - 1, delta: r.totalScore, attrs: { "data-b2-fin-seat": r.seat },
+          stats: [{ label: "贏", value: r.wins }, { label: "被加倍", value: r.doubled }],
+        }))}
+        primary={{ label: "回大廳", onClick: onLobby, attrs: { "data-big2-back-lobby": "" } }}
+      />
+    </div>
   );
 }

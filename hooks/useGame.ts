@@ -7,7 +7,9 @@ import type { Card } from "@/lib/constants";
 import type { GameState, Player } from "@/lib/gameState";
 import type { Combo } from "@/lib/combo";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { closedFromEvent, closedFromResponse, type RoomClosedInfo } from "./roomClosed";
+import { big2ClosedOfEvent, big2ClosedOfResponse, type Big2Closed } from "@/components/big2/room";
+import type { LeaveVoteState } from "@/components/gameLobby/LeaveVote";
+import type { Big2Final } from "@/lib/big2/match";
 import { StateRequestGate } from "@/lib/mahjong/stateSync";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import { BIG2_CLIENT_PROTO } from "@/lib/big2/clientProto";
@@ -95,17 +97,20 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
   const stateRef = useRef(state);
   stateRef.current = state;
   const roomIdRef = useRef(roomId);
-  // 房間已關閉（閒置清除後刪房）：顯示「這場已結束」，不再輪詢
-  const [closed, setClosed] = useState<RoomClosedInfo | null>(null);
+  // 這場結束（整場打完、解散、閒置清除後刪房）：總結算在 closed.final，不再輪詢
+  const [closed, setClosed] = useState<Big2Closed | null>(null);
+  // 進行中的解散投票（lib/big2/API.md 第 6.1 節）：照 GET state 和廣播，重新整理也還在
+  const [leaveVote, setLeaveVote] = useState<LeaveVoteState | null>(null);
   // 房主踢人的推播（老闆 2026-12-02）：被踢的是我 → 頁面回大廳；別人 → 畫面上方一條提示
   const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
   const kickSeqRef = useRef(0);
   // 讀狀態回 403：這個座位已經不是我的（斷線時被請出、在別的裝置退出）→ 頁面照房號重新加入一次，由伺服器說原因（同撿紅點）
   const [forbidden, setForbidden] = useState(false);
   const closedRef = useRef(false);
-  const markClosed = useCallback((info: RoomClosedInfo) => {
+  const markClosed = useCallback((info: Big2Closed) => {
     closedRef.current = true;
-    setClosed((prev) => (prev && prev.players.length > 0 && info.players.length === 0 ? prev : info));
+    // 同一次關房會從廣播、投票回應、讀狀態各來一次：後到的沒有總結算、也沒有多說原因就不蓋
+    setClosed((prev) => (prev && !info.final && !(info.endReason && !prev.endReason) ? prev : info));
   }, []);
   roomIdRef.current = roomId;
   // state 請求的先後與本機變更（和麻將同一套，老闆 2026-10-25「打出去畫面回朔」）：
@@ -143,6 +148,8 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
         baseScore?: number;
         totalHands?: number | null;
         handNo?: number | null;
+        leaveVote?: LeaveVoteState | null;
+        final?: Big2Final;
       }>("GET", `/api/game/state?roomId=${rid}&playerId=${myId}`, undefined, seatKeyHeader(rid)); // 手牌只給座位本人：登入帳號，舊座位認入座憑證
       const recvAt = Date.now();
       const verdict = stateGateRef.current.settle(reqId, NO_HOLD.gen, NO_HOLD);
@@ -196,19 +203,21 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
         readyCheck: isReadyCheck,
         readyPlayers: new Set(data.readyPlayers || []),
       }));
+      setLeaveVote(data.leaveVote ?? null);
       const sc = data.startConfirm ?? null;
       setConfirm((prev) => ({
         startConfirm: sc, lastStartConfirm: data.lastStartConfirm ?? null,
         clockSkew: sc ? sc.serverNow - recvAt : prev.clockSkew, // 只有確認中才有伺服器時間；回應剛收到時的本機時間當基準（輕微高估延遲，倒數寧可早一點到 0）
       }));
       setStateLoaded(true);
+      if (data.final) markClosed({ endReason: "completed", players: [], final: data.final }); // 整場打完、房間還沒關好
     } catch (err) {
       // 房間已刪：410 附總結算；404 表示房間不在了但沒有紀錄
       const status = (err as { status?: number }).status;
       if (status === 410 || status === 404) {
         let body: unknown = null;
         try { body = JSON.parse((err as Error).message); } catch {}
-        markClosed(status === 410 ? closedFromResponse(body) : { players: [] });
+        markClosed(big2ClosedOfResponse(body));
         return;
       }
       if (status === 403) { setForbidden(true); return; }
@@ -237,6 +246,8 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     // 收到任何廣播＝牌局變了：先記下來，比這早送出的輪詢回應回來時就不會蓋回舊狀態
     const onEvent = (event: string, fn: (msg: { payload: Record<string, unknown> }) => void) =>
       binds.push([event, (msg) => {
+        // 房間關了：只剩最後一手還可能晚到，其他（解散和發下一局剛好同時的 game_start…）都不理
+        if (closedRef.current && event !== "play_cards" && event !== "game_over" && event !== "room_closed") return;
         const payload = (msg.payload ?? {}) as Record<string, unknown>;
         const sv = payload.sv;
         const svKey = typeof sv === "number" ? `${event}|${JSON.stringify(payload)}` : "";
@@ -439,9 +450,14 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
       }));
     });
 
+    // 解散投票：有人發起、有人投票。有人不同意（denied）＝這次投票結束、繼續打；成立的不送這兩個，只送 room_closed
+    const onVote = ({ payload }: { payload: Record<string, unknown> }) => setLeaveVote(payload.result === "vote" ? payload as unknown as LeaveVoteState : null);
+    onEvent("leave_request", onVote);
+    onEvent("leave_vote", onVote);
+
     // --- room_closed：這場已寫紀錄並刪房 ---
     onEvent("room_closed", ({ payload }) => {
-      markClosed(closedFromEvent(payload));
+      markClosed(big2ClosedOfEvent(payload));
     });
 
     const build = (topic: string) => {
@@ -489,7 +505,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
         if (status === 403) { setKickEvent({ seq: ++kickSeqRef.current, self: true, name: "" }); return; }
         let body: unknown = null;
         try { body = JSON.parse((err as Error).message); } catch {}
-        markClosed(status === 410 ? closedFromResponse(body) : { players: [] });
+        markClosed(big2ClosedOfResponse(body));
       } finally {
         probing = false;
       }
@@ -620,6 +636,29 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     } finally { if (roomIdRef.current) await fetchStateRef.current?.(roomIdRef.current); }
   }, [myId]);
 
+  /** 看整場結算：最後一局的關房通知還沒到就讀一次。false＝還拿不到 */
+  const loadFinal = useCallback(async (): Promise<boolean> => {
+    if (!closedRef.current && roomIdRef.current) await fetchStateRef.current?.(roomIdRef.current);
+    return closedRef.current;
+  }, []);
+
+  /** 解散投票的兩支 API：成立就直接關房，其他結果重讀狀態。錯誤：伺服器有中文說明就顯示 */
+  const postLeave = useCallback(async (path: string, input: Record<string, unknown>): Promise<{ ok: boolean; message?: string }> => {
+    const rid = roomIdRef.current;
+    try {
+      const r = await api<{ result: string; final?: Big2Final }>("POST", path, { roomId: rid, playerId: myId, ...input });
+      if (r.result === "granted" && roomIdRef.current === rid) markClosed({ endReason: "dissolved", players: [], final: r.final ?? null });
+      return { ok: true };
+    } catch (err) {
+      const body = parseBody((err as Error).message) as { error?: string; message?: string } | null;
+      // 別人先發起了、投票剛結束、這場剛結束：重讀狀態就會換成對的畫面
+      if ((err as { status?: number }).status === 410 || body?.error === "already_requested" || body?.error === "no_request") return { ok: true };
+      return { ok: false, message: body?.message ?? "網路不穩，請再試一次" };
+    } finally { if (rid) void fetchStateRef.current?.(rid); }
+  }, [myId, markClosed]);
+  const requestLeave = useCallback(() => postLeave("/api/game/leave-request", {}), [postLeave]);
+  const voteLeave = useCallback((input: { approve: boolean } | { check: true }) => postLeave("/api/game/leave-vote", input), [postLeave]);
+
   // Play cards
   const playCards = useCallback((selectedCards: Card[]): { success: boolean; error?: string } => {
     const s = stateRef.current;
@@ -748,5 +787,9 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     closed,
     markClosed,
     leaveWaiting,
+    leaveVote,
+    requestLeave,
+    voteLeave,
+    loadFinal,
   };
 }

@@ -7,16 +7,15 @@
 //   ・座位讀不到（403）只自動重新加入一次；再 403 就停在大廳寫明原因，等使用者自己按（retriedRef）
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasOldSeat } from "@/hooks/useGame";
-import { closedFromResponse, type RoomClosedInfo } from "@/hooks/roomClosed";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
 import { mjFetch, mjStorage } from "@/lib/mahjong/clientAuth";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 import { refreshMyCards } from "@/components/roomCard/useMyCards";
-import { createBody, createError, joinError } from "./room";
+import { big2ClosedOfResponse, createBody, createError, joinError, type Big2Closed } from "./room";
 
 /** 入座成功（join 的回應） */
-export interface Big2Join { roomId: string; code: string; playerId: string; name: string }
+export interface Big2Join { roomId: string; code: string; seat: number; playerId: string; name: string }
 
 const newPlayerId = () => Math.random().toString(36).slice(2, 10);
 function getMyId(): string {
@@ -34,6 +33,13 @@ function adoptQueryRoom(): void {
 const clearHash = () => window.history.replaceState(null, "", window.location.pathname);
 const storedName = () => loadGameName(mjStorage(), { mj: mjStorage(), big2: window.localStorage });
 
+/** 最後一次入座的房號和座位：整場打完後重新整理，總結算才知道哪一列是自己 */
+const LAST_SEAT = "big2_last_seat";
+function lastSeatOf(code: string): number {
+  const [c, seat] = (mjStorage().getItem(LAST_SEAT) ?? "").split(":");
+  return c === code ? Number(seat) : -1;
+}
+
 async function call<T>(path: string, body?: Record<string, unknown>): Promise<{ status: number; body: T & { error?: string; message?: string } }> {
   const res = await mjFetch(path, body ? { method: "POST", body: JSON.stringify(body) } : undefined);
   return { status: res.status, body: await res.json().catch(() => ({})) };
@@ -44,7 +50,7 @@ export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) 
   const ready = !!userId || auth.status === "out"; // 登入狀態確定了
   const [join, setJoin] = useState<Big2Join | null>(null);
   const joinRef = useRef<Big2Join | null>(null);
-  const [closed, setClosed] = useState<RoomClosedInfo | null>(null);
+  const [closed, setClosed] = useState<(Big2Closed & { mySeat: number }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [blocked, setBlocked] = useState<Blocked | null>(null);
@@ -70,12 +76,12 @@ export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) 
   }, []);
 
   const joinJob = useCallback(async (stale: () => boolean, code: string, name: string, save: boolean) => {
-    const post = (playerId: string) => call<{ roomId: string; playerId: string }>("/api/game/join", { code, playerId, name });
+    const post = (playerId: string) => call<{ roomId: string; seat: number; playerId: string }>("/api/game/join", { code, playerId, name });
     let r = await post(getMyId());
     if (stale()) return;
     // 這台存的玩家 id 被別的帳號用掉了（同一台換帳號登入）：換一個再試；之後都用伺服器回的 playerId
     if (r.body.error === "player_taken" || r.body.error === "host_reserved") { r = await post(newPlayerId()); if (stale()) return; }
-    if (r.status === 410) { setInvite(null); setClosed(closedFromResponse(r.body)); return; } // 這場已結束
+    if (r.status === 410) { setInvite(null); setClosed({ ...big2ClosedOfResponse(r.body), mySeat: lastSeatOf(code) }); return; } // 這場已結束
     if (r.status === 401) { if (userId) setError(r.body.message ?? "請先用 LINE 登入"); return; } // 房號留在網址上，登入後接著進
     if (r.status !== 200) {
       const block = blockedFrom(r.body);
@@ -85,7 +91,8 @@ export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) 
       return;
     }
     if (save) saveGameName(mjStorage(), name);
-    const j: Big2Join = { roomId: r.body.roomId, code, playerId: r.body.playerId, name };
+    mjStorage().setItem(LAST_SEAT, `${code}:${r.body.seat}`);
+    const j: Big2Join = { roomId: r.body.roomId, code, seat: r.body.seat, playerId: r.body.playerId, name };
     joinRef.current = j;
     setInvite(null); setResume(null);
     setJoin(j);
@@ -131,7 +138,7 @@ export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) 
     drop();
     if (!had && ready) enter(); // 本來在房裡的，join 變 null 後上面的 effect 會做
   }, [drop, ready, enter]);
-  const backToLobby = useCallback(() => { clearHash(); setError(""); restart(); }, [restart]);
+  const backToLobby = useCallback(() => { clearHash(); setError(""); setClosed(null); restart(); }, [restart]);
 
   // 按上一頁、在同一頁貼上別間房的連結（只有 # 後面變）
   useEffect(() => {

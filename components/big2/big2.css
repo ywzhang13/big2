@@ -1,4 +1,4 @@
-/* 大老二牌桌（小宜乙版橫拿，座標見 layout.ts）。舞台 844×390 整塊等比縮放，裡面一律用基準座標。
+/* 大老二牌桌（小宜乙版橫拿，座標見 layout.ts）。舞台 844×390 整塊等比縮放，裡面一律用基準座標；桌布鋪滿整個螢幕，不跟舞台縮放。
    桌墊和撿紅點、十三支同一組圖，跟著共用的桌布設定（<html data-th-felt>） */
 :root { --b2-mat-out: #01321F; --b2-mat: url("/tiles/thirteen/th-mat-dragon.v4.m.webp"); }
 :root[data-th-felt="wine"] { --b2-mat-out: #3D0107; --b2-mat: url("/tiles/thirteen/th-mat-phoenix.v4.m.webp"); }
@@ -10,9 +10,9 @@
   :root[data-th-felt="gray"] { --b2-mat: url("/tiles/thirteen/th-mat-tiger.v4.webp"); }
   :root[data-th-felt="blue"] { --b2-mat: url("/tiles/thirteen/th-mat-tortoise.v4.webp"); }
 }
-.b2-root { position: fixed; inset: 0; overflow: hidden; background: var(--b2-mat-out); color: #fff; touch-action: manipulation;
+.b2-root { position: fixed; inset: 0; overflow: hidden; background: var(--b2-mat) center / cover no-repeat, var(--b2-mat-out); color: #fff; touch-action: manipulation;
   font-family: "PingFang TC", "Noto Sans TC", sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.b2-stage { position: absolute; left: 0; top: 0; width: 844px; height: 390px; transform-origin: 0 0; background: var(--b2-mat) center / 100% 100% no-repeat; }
+.b2-stage { position: absolute; left: 0; top: 0; width: 844px; height: 390px; transform-origin: 0 0; }
 .b2-stage > * { position: absolute; }
 /* 左上角 ≡（共用 GameMenu）：按鈕左上角在 (53, 6)；安全區已經算在舞台裡，不再加 */
 .b2-gmenu { left: 47px; top: 2px; width: 0; height: 0; z-index: 60; --sa-l: 0px; }

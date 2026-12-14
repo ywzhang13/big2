@@ -1,5 +1,5 @@
 "use client";
-// 大老二：LINE 登入（決策 139，同十三支、撿紅點）→ 大廳（Big2Lobby）→ 等人 → 牌桌 → 這局結算。
+// 大老二：LINE 登入（決策 139，同十三支、撿紅點）→ 大廳（Big2Lobby）→ 等人 → 牌桌 → 每局結算 → 整場總結算；牌桌的選單可以發起解散。
 // 房號、入座、回到房間的規則在 components/big2/useBig2Entry.ts
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -11,10 +11,11 @@ import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { big2RoomSafe, useAutoUpdate } from "@/lib/autoUpdate";
 import Big2Lobby, { Big2Brand } from "@/components/big2/Big2Lobby";
 import Big2Table from "@/components/big2/Big2Table";
-import { waitingSummary } from "@/components/big2/room";
+import { closedView, isLastHand, waitingSummary } from "@/components/big2/room";
 import { useBig2Entry, type Big2Join } from "@/components/big2/useBig2Entry";
 import Big2Result from "@/components/big2/Big2Result";
-import RoomClosed from "@/components/RoomClosed";
+import Big2Ended from "@/components/big2/Big2Ended";
+import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import { deckSrcs } from "@/components/thirteen/cardArt";
 import { buildDeck } from "@/lib/thirteen";
@@ -48,13 +49,13 @@ function Home() {
   const [kickedFrom, setKickedFrom] = useState("");
   // 自動換新版（lib/autoUpdate.ts）：沒登入、大廳首頁、這場已結束才算安全；取名、送出中不動；進房間後由 RoomView 判斷（建立、加入的表單由 Big2Lobby 擋）
   useAutoUpdate(join ? null : !busy && !invite);
-  // 背景音樂（lib/bgm.ts）：牌桌那層（RoomView）掛著時交給它，登入、大廳、開房、加入播大廳 A
-  useBgm(join ? null : "lobby");
+  // 背景音樂（lib/bgm.ts）：牌桌那層（RoomView）掛著時交給它，登入、大廳、開房、加入播大廳 A；重新整理後的總結算播 D
+  useBgm(join ? null : closed?.final ? "end" : "lobby");
 
   const goHome = () => { window.location.href = "/"; };
   const onKicked = useCallback((code: string) => { setKickedFrom(code); backToLobby(); }, [backToLobby]);
 
-  if (closed) return <RoomClosed info={closed} onGoHome={goHome} />;
+  if (closed) return <Big2Ended closed={closed} rounds={false} mySeat={closed.mySeat} onLobby={backToLobby} onHome={goHome} />;
   // 房間：照房號重新加入時（座位換人、換帳號）key 變了就整個重掛
   if (join) {
     return <RoomView key={`${join.roomId}:${join.playerId}`} join={join} onGoHome={goHome} onLeft={backToLobby} onKicked={onKicked} onForbidden={entry.onForbidden} />;
@@ -102,8 +103,11 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
   onForbidden: () => void;
 }) {
   const { code, roomId, name: playerName } = join;
-  const { kickEvent, kickPlayer, state, stateLoaded, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting } = useGame(code, playerName, join.playerId);
+  const { kickEvent, kickPlayer, state, stateLoaded, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting, leaveVote, requestLeave, voteLeave, loadFinal } = useGame(code, playerName, join.playerId);
   const [blocked, setBlocked] = useState<Blocked | null>(null);
+  const [finalSeen, setFinalSeen] = useState(false); // 最後一局按過「看整場結算」
+  const [askLeave, setAskLeave] = useState(false);
+  const [leaveMsg, setLeaveMsg] = useState("");
 
   // 等人時就在背景先載整副牌面和牌背（同十三支），開局手牌不會空白
   useEffect(() => { warmImages(deckSrcs(buildDeck())); }, []);
@@ -136,14 +140,27 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
 
   useEffect(() => { if (forbidden) onForbidden(); }, [forbidden, onForbidden]);
 
-  // 自動換新版（lib/autoUpdate.ts big2RoomSafe）：確定等人（拿到房間資料、沒有開局確認）、這局結束、房間已關才重新整理；出牌中不動
-  useAutoUpdate(big2RoomSafe({ nameReady: true, inRoom: stateLoaded && state.players.some((p) => p.id === state.myId), status: state.status,
-    confirming: !!confirm.startConfirm, closed: !!closed }));
+  const { handNo, totalHands } = state;
+  const rounds = totalHands !== null; // 舊房（登入上線前開的）沒有局數、總結算、解散
+  const last = isLastHand(state);
+  const closing = closed ? closedView({ status: state.status, stateLoaded, handNo, totalHands, seen: finalSeen, endReason: closed.endReason }) : null;
+  const ended = closing === "ended";
+  // 整場打完了，但漏了最後一手（斷線）：等 3 秒還沒到就直接看總結算（同撿紅點）
+  useEffect(() => {
+    if (closing !== "catching-up") return;
+    const t = setTimeout(() => setFinalSeen(true), 3000);
+    return () => clearTimeout(t);
+  }, [closing]);
 
-  // 背景音樂（lib/bgm.ts）：等人、房間已關播大廳 A；出牌中 B；一局打完的結算 D 一次
-  useBgm(closed || state.status === "waiting" ? "lobby" : state.status === "finished" ? "end" : "game");
+  // 自動換新版（lib/autoUpdate.ts big2RoomSafe）：確定等人（拿到房間資料、沒有開局確認）、這局結束、房間已關才重新整理；出牌中不動。
+  // 最後一局的結算還在看時也不動：房間已經關了，重新整理會跳過它直接到總結算
+  useAutoUpdate(big2RoomSafe({ nameReady: true, inRoom: stateLoaded && state.players.some((p) => p.id === state.myId), status: last && !ended ? "playing" : state.status,
+    confirming: !!confirm.startConfirm, closed: ended }));
 
-  if (closed) return <RoomClosed info={closed} onGoHome={onGoHome} />;
+  // 背景音樂（lib/bgm.ts，同撿紅點、十三支）：等人播大廳 A；牌局和每局結算 B，最後一局 C，整場結束（含解散）D 一次。舊房照舊：每局結算 D、房間已關 A
+  useBgm(ended ? (rounds ? "end" : "lobby") : state.status === "waiting" ? "lobby" : !rounds && state.status === "finished" ? "end" : last ? "final" : "game");
+
+  if (ended) return <Big2Ended closed={closed!} rounds={rounds} mySeat={stateLoaded ? state.mySeat : join.seat} onLobby={onLeft} onHome={onGoHome} />;
 
   // Lobby：三款共用的等人畫面（房號、複製邀請連結、四列座位、開始、退出房間）
   if (state.status === "waiting") {
@@ -182,16 +199,33 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
     );
   }
 
-  // Game Over
-  if (state.status === "finished") {
-    // 任何玩家都能按「下一局」（四家同意制，跟麻將一致）
-    return <Big2Result state={state} baseScore={state.baseScore} onNext={continueGame} onLobby={onGoHome} />;
-  }
-
-  // Playing
-  const { handNo, totalHands } = state;
-  return <Big2Table state={state} baseScore={state.baseScore} hands={handNo !== null && totalHands !== null ? { handNo, totalHands } : null}
-    myName={state.players.find((p) => p.id === state.myId)?.name ?? playerName} onPlay={playCards} onPass={pass} />;
+  if (askLeave && leaveVote) setAskLeave(false); // 別人先發起了：直接換成投票視窗
+  const seeFinal = async () => {
+    if (!(await loadFinal())) return "讀取失敗，請再按一次";
+    setFinalSeen(true);
+    return null;
+  };
+  const askDissolve = async () => {
+    setAskLeave(false); setLeaveMsg("");
+    const r = await requestLeave();
+    if (!r.ok) setLeaveMsg(r.message ?? "現在不能解散");
+  };
+  return (
+    <>
+      {state.status === "finished" ? (
+        // 任何玩家都能按「下一局」（四家同意制，跟麻將一致）；最後一局換成「看整場結算」
+        <Big2Result state={state} baseScore={state.baseScore} handNo={handNo} last={last} onNext={last ? seeFinal : continueGame} onLobby={onGoHome} />
+      ) : (
+        <Big2Table state={state} baseScore={state.baseScore} hands={handNo !== null && totalHands !== null ? { handNo, totalHands } : null}
+          menuItems={rounds && !closed ? [{ label: "解散房間", onClick: () => setAskLeave(true), attr: "leave" }] : undefined}
+          myName={state.players.find((p) => p.id === state.myId)?.name ?? playerName} onPlay={playCards} onPass={pass} />
+      )}
+      {/* 解散房間（決策 136，同撿紅點）：投票中不管在牌桌還是每局結算都蓋在上面 */}
+      {leaveMsg && <div className="stc-note" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</div>}
+      {askLeave && !closed && <LeaveConfirm onCancel={() => setAskLeave(false)} onConfirm={() => void askDissolve()} />}
+      {leaveVote && !closed && <LeaveVote key={leaveVote.requesterSeat} vote={leaveVote} myId={state.myId} mySeat={state.mySeat} onVote={(approve) => voteLeave({ approve })} onCheck={() => voteLeave({ check: true })} />}
+    </>
+  );
 }
 
 // ─── 開局確認（共用 StartConfirm；倒數照伺服器截止時間，到 0 讀一次狀態讓伺服器判斷） ───
