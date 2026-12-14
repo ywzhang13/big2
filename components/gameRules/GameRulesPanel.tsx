@@ -159,7 +159,7 @@ function Big2Rules() {
       <Sec title="局數和底分">
         <Rows rows={[
           { name: "局數", value: `${BIG2_MATCH.hands.join("／")} 局`, note: `開房時選，預設 ${BIG2_MATCH.defaultHands} 局。打完選的局數，整場就結束` },
-          { name: "第幾局", value: `1/${BIG2_MATCH.defaultHands}`, note: `牌桌左上角的數字。1/${BIG2_MATCH.defaultHands} 就是總共 ${BIG2_MATCH.defaultHands} 局，現在打第 1 局` },
+          { name: "第幾局", value: `1/${BIG2_MATCH.defaultHands}`, note: `牌桌左上角的數字。1/${BIG2_MATCH.defaultHands} 就是 ${BIG2_MATCH.defaultHands} 局裡的第 1 局` },
           { name: "底分", note: `開房時選 ${BIG2_MATCH.bases.join("、")}，或自己輸入 ${BIG2_PENALTY.min} 到 ${BIG2_PENALTY.max}` },
           { name: "整場結算", note: "把每一局的分數加起來就是總分，照總分排名次。總分一樣就是同一名" },
         ]} />

@@ -37,7 +37,7 @@ const s4 = shown(renderToStaticMarkup(createElement(RevenueView, { data: four })
 ok(adds(sDemo) && JSON.stringify(s4) === JSON.stringify({ parts: [11, 12, 13, 14], total: 50 }), `V 麻將＋十三支＋撿紅點＋大老二＝合計（假資料 ${sDemo.parts.join("＋")}＝${sDemo.total}；四款都有 ${s4.parts.join("＋")}＝${s4.total}）`);
 ok([...data.daily, ...four.daily, ...Object.values(data.periods)].every(({ used: u }) => u.mahjong + u.thirteen + u.pickred + u.big2 === u.total), "V 每一天、每個期間四款加起來都＝合計");
 const tabSrc = readFileSync(new URL("../components/roomCard/RevenueTab.tsx", import.meta.url), "utf8");
-ok(tabSrc.includes("（麻將 {hd.used.mahjong}・十三支 {hd.used.thirteen}・撿紅點 {hd.used.pickred}・大老二 {hd.used.big2}）"), "V 趨勢圖滑過去的當天數字也有四款");
+ok(tabSrc.includes("<em>（麻將 {hd.used.mahjong}・十三支 {hd.used.thirteen}・撿紅點 {hd.used.pickred}・大老二 {hd.used.big2}）"), "V 趨勢圖滑過去的當天數字也有四款");
 // 後台流水帳：大老二寫中文名、單位是局
 const { Row } = await import("../components/roomCard/LedgerAll");
 const led = renderToStaticMarkup(createElement(Row, { e: { cursor: "1", kind: "charge", at: now, userId: "u", shortId: "a", name: "老王", avatarUrl: null, cards: -1, balanceAfter: 3, game: "big2", roomCode: "1234", handNo: 2, actor: "system", actorKind: "system" } }));

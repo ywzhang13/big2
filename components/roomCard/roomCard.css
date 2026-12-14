@@ -151,6 +151,7 @@
 .rv-tip { position: absolute; top: 4px; transform: translateX(10px); display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 10px; pointer-events: none;
   background: #0a1a14; border: 1px solid rgba(215,181,84,.4); font-size: 13px; color: #F8F2DF; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.4); font-variant-numeric: tabular-nums; }
 .rv-tip.left { transform: translateX(calc(-100% - 10px)); }
+.rv-tip em { font-style: normal; margin-left: -6px; }
 @media (max-width: 899px) {
   .rv-sum { gap: 6px; }
   .rv-sum .cell { padding: 8px; }
@@ -159,6 +160,10 @@
 @media (max-width: 480px) {
   .rv-bar { gap: 8px; }
   .rv-bar .fxs-seg button { padding: 0 10px; }
+  /* 手機直拿：四款的明細比半張圖寬，跟著手指會跑出畫面；提示固定在圖的中間，明細換到第二行 */
+  .rv-tip, .rv-tip.left { left: 0 !important; right: 0; width: max-content; max-width: 100%; margin: 0 auto; transform: none; }
+  .rv-tip span { flex-wrap: wrap; row-gap: 0; }
+  .rv-tip em { margin-left: 0; width: 100%; }
 }
 /* 房卡後台的頁籤列：手機直向（≤560px）四個頁籤和標題擠在一行會把字擠成直的（三個頁籤時就已經擠成兩行），頁籤換到下一行撐滿寬度 */
 @media (max-width: 560px) {

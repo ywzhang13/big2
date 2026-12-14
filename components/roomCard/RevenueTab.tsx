@@ -143,7 +143,7 @@ function Trend({ daily }: { daily: Revenue["daily"] }) {
             <div className={`rv-tip${x(hover!) > w / 2 ? " left" : ""}`} style={{ left: x(hover!) }} role="status" data-rv-tip={hd.date}>
               <b>{md(hd.date)}</b>
               <span><i style={{ background: LINE.topup }} />加卡 {hd.topup}</span>
-              <span><i style={{ background: LINE.used }} />扣卡 {usedOf(hd)}（麻將 {hd.used.mahjong}・十三支 {hd.used.thirteen}・撿紅點 {hd.used.pickred}・大老二 {hd.used.big2}）</span>
+              <span><i style={{ background: LINE.used }} />扣卡 {usedOf(hd)}<em>（麻將 {hd.used.mahjong}・十三支 {hd.used.thirteen}・撿紅點 {hd.used.pickred}・大老二 {hd.used.big2}）</em></span>
             </div>
           )}
         </div>

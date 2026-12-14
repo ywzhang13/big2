@@ -108,7 +108,7 @@ ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.tes
   const note = (name: string) => new RegExp(`data-grp-row="${name}">.*?<dd>([^<]*)</dd>`).exec(b2)?.[1] ?? "";
   const same = (got: unknown, want: unknown, m: string) => ok(JSON.stringify(got) === JSON.stringify(want), `${m}（${JSON.stringify(got)}）`);
   same([val("局數"), note("局數"), val("第幾局"), note("第幾局")],
-    ["4／8／16 局", "開房時選，預設 8 局。打完選的局數，整場就結束", "1/8", "牌桌左上角的數字。1/8 就是總共 8 局，現在打第 1 局"], "H1 局數 4／8／16、預設 8，左上角 1/8 的意思");
+    ["4／8／16 局", "開房時選，預設 8 局。打完選的局數，整場就結束", "1/8", "牌桌左上角的數字。1/8 就是 8 局裡的第 1 局"], "H1 局數 4／8／16、預設 8，左上角 1/8 的意思");
   same([note("底分"), BIG2_MATCH.bases], ["開房時選 1、5、10，或自己輸入 1 到 100", [1, 5, 10]], "H2 底分 1／5／10 或自訂 1～100");
   same([val("手上每留一張 2"), BIG2_PENALTY.steps, val("剩 7 張以上"), val("剩 10 張以上"), note("剩 10 張以上")],
     ["×2", [{ at: 7, times: 2 }, { at: 10, times: 2 }], "×2", "再 ×2", "合計 ×4"], "H3 加倍：每張 2 ×2、剩 7 張以上 ×2、剩 10 張以上再 ×2");
