@@ -76,7 +76,9 @@ export interface ThFinalRecord {
   finalHand: ThReveal | null;
   /** 整場累計（伺服器）；舊紀錄沒有 */
   stats?: MatchStat[] | null;
+  /** 打了幾局、底分：解散的紀錄沒有 finalHand，看這兩個；舊紀錄沒有 */
   handsPlayed?: number;
+  baseScore?: number;
 }
 export interface ThClosed { roomId: string; message: string; record: ThFinalRecord | null }
 

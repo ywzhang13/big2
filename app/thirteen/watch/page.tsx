@@ -228,7 +228,7 @@ export default function ThirteenWatchPage() {
       const last = closed.finalHand;
       return (
         <div className="th-bg">
-          <ThFinalResult watching players={closed.players} mySeat={target.seat} hands={last?.handNo ?? closed.handsPlayed ?? null} stats={closed.stats ?? null} onLobby={home} baseScore={last?.baseScore ?? null} />
+          <ThFinalResult watching players={closed.players} mySeat={target.seat} hands={last?.handNo ?? closed.handsPlayed ?? null} stats={closed.stats ?? null} onLobby={home} baseScore={last?.baseScore ?? closed.baseScore ?? null} />
           {tag(true)}
           {portrait}
         </div>

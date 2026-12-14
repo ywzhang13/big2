@@ -385,13 +385,13 @@ function ThirteenScreens() {
 
   // 整場結束（例如中途解散）：伺服器有紀錄就直接給總結算，沒有就一行字＋回大廳
   if (room.closed && closedRec && join) {
-    // 解散的紀錄沒帶局數、底分：用關房前最後的牌局畫面（打到一半的那一局不算）
+    // 舊的解散紀錄沒帶局數、底分：用關房前最後的牌局畫面（打到一半的那一局不算）
     const last = view && view.status !== "waiting" ? view : null;
     return (
       <div className="th-bg">
         <div className="th-felt" />
         <ThFinalResult players={closedRec.players} mySeat={join.seat} hands={closedRec.finalHand?.handNo ?? closedRec.handsPlayed ?? (last && (last.phase === "revealed" ? last.handNo : last.handNo - 1))}
-          stats={matchStats} onLobby={backToLobby} baseScore={closedRec.finalHand?.baseScore ?? last?.settings.baseScore ?? null} />
+          stats={matchStats} onLobby={backToLobby} baseScore={closedRec.finalHand?.baseScore ?? closedRec.baseScore ?? last?.settings.baseScore ?? null} />
       </div>
     );
   }

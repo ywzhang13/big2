@@ -122,9 +122,11 @@ function newRoom(hands = 0) {
 }
 function finishHand() { s.arrangeDeadline = now; F.advance(s, now); }
 const save = () => { s.stateVersion++; };
+/** 解散紀錄最上層另外帶的欄位（handsPlayed、baseScore）；舊紀錄沒有＝空的 */
+let recExtra: { handsPlayed?: number; baseScore?: number } = {};
 function close() {
   const rec = DB.buildThirteenRecord("A", "1234", s, "dissolved");
-  gone = rec ? { status: 410, body: { error: "ended", record: { endReason: "dissolved", players: rec.players, finalHand: null, stats: F.matchStats(s) } } } : { status: 404, body: { error: "room_not_found" } };
+  gone = rec ? { status: 410, body: { error: "ended", record: { endReason: "dissolved", players: rec.players, finalHand: null, stats: F.matchStats(s), ...recExtra } } } : { status: 404, body: { error: "room_not_found" } };
 }
 /** 發起、投票（照 app/api/thirteen/leave-request、leave-vote 的規則和回應） */
 function leaveApi(path: string, b: { playerId: string; approve?: boolean }): Reply {
@@ -355,6 +357,15 @@ const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.
   await done(); const again = await open();
   ok(all("data-th-fin-seat").length === 4 && !/0\s*局/.test(body0.textContent.replace(/10\s*局/g, "")) && !all("data-th-fin-sub").length, "H6 解散後重新整理：照樣是總結算，不知道局數就不寫");
   await again();
+}
+{
+  recExtra = { handsPlayed: 2, baseScore: 50 };
+  newRoom(2); const done = await open();
+  await other("leave-request", 1); await other("leave-vote", 2, true); await other("leave-vote", 3, true); await vote("yes"); await step(300);
+  const live = all("data-th-fin-sub")[0]?.textContent;
+  await done(); const again = await open();
+  eq([live, all("data-th-fin-sub")[0]?.textContent, all("data-th-fin-seat").length], ["2 局・底分 50", "2 局・底分 50", 4], "H7 紀錄有帶局數、底分：解散當下和重新整理後都寫「2 局・底分 50」");
+  await again(); recExtra = {};
 }
 for (const ev of ["th_leave_vote", "th_room_closed"] as const) {
   newRoom(0); const done = await open();

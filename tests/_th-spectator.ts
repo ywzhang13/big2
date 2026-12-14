@@ -240,6 +240,16 @@ async function open() {
   ok(pushed().at(-1) === "/thirteen" && saved() === null, "R1 總結算按離開：回大廳、存的清掉");
   await done();
 
+  // R1b 中途解散的場次：紀錄有局數、底分就寫，舊紀錄沒有就不寫
+  for (const [extra, want] of [[{ handsPlayed: 3, baseScore: 200 }, "3 局・底分 200"], [{}, null]] as const) {
+    save({ roomId: "A", playerId: "p1", seat: 1 });
+    viewRes = () => ({ status: 410, body: { error: "room_closed", record: { endReason: "dissolved", players: NAMES.map((playerName, seat) => ({ seat, playerName, totalScore: 0 })), finalHand: null, stats: null, ...extra } } });
+    done = await open();
+    const sub = doc.querySelector("[data-th-fin-sub]")?.textContent ?? null;
+    ok(doc.querySelectorAll("[data-th-fin-seat]").length === 4 && sub === want, `R1b 看的那場解散了：總結算四家都在，${want ? `寫「${want}」` : "舊紀錄沒有局數、底分就不寫"}（${sub}）`);
+    await done();
+  }
+
   // R2 房號被別場重用：查得到房、roomId 不一樣 → 不接回舊的那一場
   save({ roomId: "A", playerId: "p1", seat: 1 });
   roomRes = () => roomOf("B", ["approved", "available", "available", "available"]);
