@@ -860,6 +860,11 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   .mjl-lobby.is-create > .mjl-brand { display: none; }
   /* 建房表單撐滿寬度，右上的帳號列會壓到暱稱欄：建房時先收起（回大廳就看得到、也能登出） */
   .mjl-lobby.is-create > .mjl-authbar { display: none; }
+  /* 右上帳號列：名字很長時先縮名字，不往左蓋到招牌字（招牌右緣最多到畫面寬 57%；16＝帳號列右邊距 14＋間隔 2）。短名字寬度不變 */
+  .mjl-authbar { max-width: calc(43vw - 16px - env(safe-area-inset-right, 0px)); }
+  .mjl-authbar > * { flex: none; }
+  .mjl-authbar > .mjl-who { flex: 0 1 auto; min-width: 0; }
+  .mjl-authbar > .mjl-who .nm { min-width: 0; }
   .mjl-col.mjl-form { max-width: 560px; }
   .mjl-create { gap: 6px; }
   .mjl-create .mjl-field input { height: 40px; padding: 0 16px; font-size: 16px; border-radius: 14px; }

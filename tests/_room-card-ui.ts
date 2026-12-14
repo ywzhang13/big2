@@ -54,6 +54,15 @@ const html = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el).
   ok(/player_suspended/.test(hook) && /!playerSuspended\) onAuthErrorRef/.test(hook), "E3 麻將開局回 403 player_suspended 不當成登入問題（不會把房主踢回大廳）");
 }
 
+// ── F 右上帳號列在 iPhone 橫拿（老馬 2026-12-14）：右邊照系統安全區讓開；名字很長時縮名字，不往左蓋到招牌字 ──
+{
+  const css = readFileSync("app/globals.css", "utf8");
+  ok(/\n\.mjl-authbar \{[^}]*right: calc\(14px \+ env\(safe-area-inset-right\)\);/.test(css), "F1 帳號列右邊距＝14＋系統安全區");
+  const phone = css.slice(css.indexOf(".mjl-lobby.is-create > .mjl-authbar"));
+  ok(/^[^@]*\.mjl-authbar \{ max-width: calc\(43vw - 16px - env\(safe-area-inset-right, 0px\)\); \}/.test(phone), "F2 手機橫拿：帳號列左緣最多到畫面寬 57%（招牌字右緣）");
+  ok(/^[^@]*\.mjl-authbar > \* \{ flex: none; \}\s*\.mjl-authbar > \.mjl-who \{ flex: 0 1 auto; min-width: 0; \}/.test(phone), "F3 放不下時只縮名字，房卡、登出、設定不縮");
+}
+
 console.log(results.join("\n"));
 const fail = results.filter((r) => r.startsWith("❌")).length;
 console.log(`合計：通過 ${results.length - fail}、失敗 ${fail}`);
