@@ -36,12 +36,16 @@ export function LeaveConfirm({ title = "解散房間？", note = "其他玩家�
   );
 }
 
-export default function LeaveVote({ vote, myId, mySeat, ask = "想解散房間", note = "同意的話這場結束，已打完的局會留紀錄", onVote, onCheck }: {
+export default function LeaveVote({ vote, myId, mySeat, ask = "想解散房間", note = "同意的話這場結束，已打完的局會留紀錄", idleLead = "輪到他", onVote, onCheck, onClose }: {
   vote: LeaveVoteState; myId: string; mySeat: number;
   /** 別人發起時的標題（接在名字後面）和說明 */
   ask?: string; note?: string;
+  /** 不計票那一行的開頭；沒有輪流的遊戲（十三支）給空字串 */
+  idleLead?: string;
   onVote: (approve: boolean) => Promise<{ ok: boolean; message?: string }>;
   onCheck: () => Promise<unknown>;
+  /** 發起人可以先收起等待視窗（有倒數的遊戲）；不給＝沒有「關閉」 */
+  onClose?: () => void;
 }) {
   const mine = vote.requesterSeat === mySeat;
   const [busy, setBusy] = useState(false);
@@ -74,7 +78,7 @@ export default function LeaveVote({ vote, myId, mySeat, ask = "想解散房間",
             {vote.idleSeats.map((p) => (
               <li key={p.seat} data-lv-idle={p.seat} className="inline-flex items-center gap-1.5 mx-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[11px] text-white/55">
                 <span className="text-white/75 max-w-[7em] truncate">{p.name}</span>
-                <span>輪到他超過 {mins} 分鐘未動作，不計票</span>
+                <span>{idleLead}超過 {mins} 分鐘未動作，不計票</span>
               </li>
             ))}
           </ul>
@@ -88,6 +92,7 @@ export default function LeaveVote({ vote, myId, mySeat, ask = "想解散房間",
               className={`flex-1 px-px py-3 ${voted === "yes" ? "rounded-xl font-bold bg-[#8a7346] text-(--gold-ink)" : "btn-gold"}`}>{voted === "yes" ? "已同意" : "同意"}</button>
           </div>
         )}
+        {mine && onClose && <button onClick={onClose} data-lv-close className="w-full mt-3 py-[11px] btn-line">關閉</button>}
         {err && <p className="text-red-400 text-sm mt-2" role="alert">{err}</p>}
       </div>
     </div>

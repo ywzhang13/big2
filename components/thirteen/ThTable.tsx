@@ -6,6 +6,7 @@
 //   還在理牌的人頭上一個「思考中…」對話泡泡（參考老闆圖五），送出後泡泡消失
 //   亮牌（小宜 v5 §2）：傳 reveal 進來就照時間軸的那一刻畫——四家先都是牌背，翻開的墩換成牌面、正在翻的那排金色光暈、
 //   那排正中央蓋牌型徽章（永遠是正的，不跟著牌轉）、這墩翻完在旁邊跳得失分；被打槍的人名字旁小彈孔＋「−N」
+import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import { memo, useEffect, type ReactNode } from "react";
 import type { Card } from "@/lib/thirteen";
 import { CARD_BACK_SRC, cardSrc, isGold } from "./cardArt";
@@ -127,7 +128,7 @@ export function PickPlate({ seat, name, onPick, children }: { seat: number; name
 const fmt = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 /** memo：內容（view、reveal、人數）沒變就不重畫；亮牌時 ThReveal 內容沒變會傳同一個 reveal 物件（now 亮牌時用不到，倒數已經收起來） */
-export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true, watchSeat, onPick, spectate, viewers }: {
+export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true, watchSeat, onPick, spectate, menuItems, viewers }: {
   view: ThGameView; now: number; clockSkew: number;
   /** 左上角設定（換牌桌）；特效測試頁有自己的按鈕就不放 */
   menu?: boolean;
@@ -137,6 +138,8 @@ export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true
   onPick?: (seat: number) => void;
   /** 被觀戰的玩家：☰ 裡的觀戰管理 */
   spectate?: { count: number; onOpen: () => void };
+  /** ☰ 裡的「解散房間」（觀戰者沒有） */
+  menuItems?: FeltMenuItem[];
   /** 四家各有幾個人在觀戰（玩家 id → 人數），掛在名牌旁；0 人不顯示 */
   viewers?: Record<string, number>;
   /** 亮牌中：伺服器的亮牌內容＋時間軸現在這一刻（沒有＝理牌中的牌桌） */
@@ -193,7 +196,7 @@ export default memo(function ThTable({ view, now, clockSkew, reveal, menu = true
         // eslint-disable-next-line @next/next/no-img-element
         <img key={`bh${i}`} className="th-hole-big" data-th-hole-big={i} src={HOLE_BIG_SRC} alt="" draggable={false} style={{ left: x, top: y, "--hr": `${HOLE_ROT[i]}deg` } as React.CSSProperties} />
       ))}
-      {menu && <ThFeltMenu spectate={spectate} />}
+      {menu && <ThFeltMenu spectate={spectate} items={menuItems} />}
       <HandsTag handNo={view.handNo} totalHands={view.settings.totalHands} className="th-hands" />
       {!revealed && (
         <div className="th-center" role="timer">

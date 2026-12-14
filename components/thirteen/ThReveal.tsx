@@ -3,6 +3,7 @@
 // 等其他人送出的牌桌也是這一個元件（rv＝null）：開始比牌時牌桌、名牌沿用同一份，不拆掉重建。
 //   拆掉的話，手指正按在名牌上的那一下 iPhone 不會給 click，互動卡點不開（老馬 2026-12-04，模擬器每次都重現）
 // 時間軸起點 startAt（本機時間）由頁面給：一般局用伺服器的亮牌時間換算（四家同步、重新整理接著播），整場最後一局用第一次看到的時間
+import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ThTable from "./ThTable";
 import ThRevealFx from "./ThRevealFx";
@@ -22,6 +23,7 @@ type Desk = {
   watch?: { seat: number; onLeave: () => void; /** 點名牌換人看（整場結束後不給） */ onPick?: (seat: number) => void };
   /** 觀戰管理、四家觀戰人數：轉給 ThTable */
   spectate?: { count: number; onOpen: () => void };
+  menuItems?: FeltMenuItem[];
   viewers?: Record<string, number>;
 };
 /** 等其他人送出：只有倒數 */
@@ -47,7 +49,7 @@ type Revealing = {
 const NO_STEPS: ReturnType<typeof buildTimeline> = { steps: [], end: 0 };
 const noop = () => {};
 
-export default function ThReveal({ view, rv, now: waitNow = 0, clockSkew = 0, startAt = 0, settleAt = null, confirmBy = null, confirmed = false, sending = false, error = null, onConfirm = noop, confirmLabel, onSocial, watch, spectate, viewers }:
+export default function ThReveal({ view, rv, now: waitNow = 0, clockSkew = 0, startAt = 0, settleAt = null, confirmBy = null, confirmed = false, sending = false, error = null, onConfirm = noop, confirmLabel, onSocial, watch, spectate, menuItems, viewers }:
   Desk & (Waiting | Revealing) & Partial<Omit<Waiting, "rv"> & Omit<Revealing, "rv">>) {
   const tl = useMemo(() => (rv ? buildTimeline(rv) : NO_STEPS), [rv]);
   const hand = rv?.handNo ?? null;
@@ -98,7 +100,7 @@ export default function ThReveal({ view, rv, now: waitNow = 0, clockSkew = 0, st
   });
   return (
     <>
-      <ThTable view={view} now={rv ? 0 : waitNow} clockSkew={clockSkew} reveal={table?.reveal} watchSeat={watch?.seat} onPick={watch?.onPick} spectate={spectate} viewers={viewers} />
+      <ThTable view={view} now={rv ? 0 : waitNow} clockSkew={clockSkew} reveal={table?.reveal} watchSeat={watch?.seat} onPick={watch?.onPick} spectate={spectate} menuItems={menuItems} viewers={viewers} />
       {/* 起點到了（t ≥ 0）才掛特效：伺服器把起點排在決定亮牌之後 1.2 秒（REVEAL_TIMING.LEAD_MS，老柯 2026-11-19），收到時 t 通常是負的；
           提早掛，「開始比牌」大字會比開頭音效（t＝0 才播）早出現、四家也不同步。t＜0 時牌桌照第 0 秒（牌蓋著、看板隱藏） */}
       {rv && !showPanel && t >= 0 && <ThRevealFx key={hand} active={frame.active} t={t} mySeat={bottomSeat} names={names} />}

@@ -21,6 +21,7 @@ import ThReveal from "@/components/thirteen/ThReveal";
 import { ThFinalResult, type MatchStat } from "@/components/thirteen/ThResult";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
 import ThWaiting from "@/components/thirteen/ThWaiting";
+import { useThLeave } from "@/components/thirteen/ThLeave";
 import ThSpectateHost from "@/components/thirteen/ThSpectateHost";
 import { useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
 import ThSocial, { LAST_CHAT_GRACE_MS, type ThSocialPhase } from "@/components/thirteen/ThSocial";
@@ -271,6 +272,9 @@ function ThirteenScreens() {
   const { stop: stopDraft } = draft;
   const onSubmitArr = useCallback((a: Arrangement) => { stopDraft(); void onSubmit(a); }, [stopDraft, onSubmit]);
 
+  // 中途解散（決策 157、158）：☰「解散房間」、確認框、投票視窗；等人、關房、整場最後一局亮牌沒有
+  const leave = useThLeave(join && view && view.status !== "waiting" && !room.closed ? view : null, join?.playerId ?? "", room);
+
   // 互動元件要的四家：有牌局狀態就用狀態的，順便把 playerId 存在這個分頁；最後一局比牌中重新整理只有紀錄（沒有 playerId），用存的，沒存到就只收不送
   const tablePlayers = view && view.status !== "waiting" ? view.players : null;
   useEffect(() => { if (roomId && tablePlayers) saveSeatIds(tabStore(), roomId, tablePlayers); }, [roomId, tablePlayers]);
@@ -372,9 +376,10 @@ function ThirteenScreens() {
         onConfirm={() => {
           if (show.final) { setConfirmedKey(show.key); markFinalSeen(tabStore(), join.roomId); return; }
           void sendConfirm(room.next, show.key, setConfirmSt);
-        }} spectate={spectateMenu} viewers={viewers} />
+        }} spectate={spectateMenu} menuItems={show.final ? undefined : leave.menuItems} viewers={viewers} />
       {social(rs.phase, rs.hold)}
       {show.final ? null : spectate(rs.phase)}
+      {leave.node}
     </>);
   }
 
@@ -384,7 +389,7 @@ function ThirteenScreens() {
       <div className="th-bg">
         <div className="th-felt" />
         <ThFinalResult players={closedRec.players} mySeat={join.seat} hands={closedRec.finalHand?.handNo ?? closedRec.handsPlayed ?? 0}
-          stats={matchStats} onLobby={backToLobby} baseScore={closedRec.finalHand?.baseScore ?? null} />
+          stats={matchStats} onLobby={backToLobby} baseScore={closedRec.finalHand?.baseScore ?? (view && view.status !== "waiting" ? view.settings.baseScore : null) ?? null} />
       </div>
     );
   }
@@ -425,13 +430,14 @@ function ThirteenScreens() {
     return (
       <>
         <ThArrange key={`${view.handNo}-${arrangeKey}`} cards={me.hand} deadline={view.arrangeDeadline - room.clockSkew - SUBMIT_EARLY_MS} onSubmit={onSubmitArr}
-          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} ghost={ghostRoom} lucky={view.luckyCard ?? null} spectate={spectateMenu} onRowsChange={draft.onRowsChange} />
+          rule={handRuleOf(view.scoreRule ?? "v1", view.luckyCard?.rank ?? null)} ghost={ghostRoom} lucky={view.luckyCard ?? null} spectate={spectateMenu} menuItems={leave.menuItems} onRowsChange={draft.onRowsChange} />
         {notice && <GameToast tone="error" role="alert">{notice}</GameToast>}
         {social("arrange")}
         {spectate("arrange")}
+        {leave.node}
       </>
     );
   }
   // 和亮牌同一個元件、同一個 key：開始比牌時牌桌不拆掉重建
-  return <><ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={room.clockSkew} spectate={spectateMenu} viewers={viewers} />{social("table")}{spectate("table")}</>;
+  return <><ThReveal key="th-desk" view={view} rv={null} now={now} clockSkew={room.clockSkew} spectate={spectateMenu} menuItems={leave.menuItems} viewers={viewers} />{social("table")}{spectate("table")}{leave.node}</>;
 }

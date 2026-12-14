@@ -63,7 +63,10 @@ export interface ThGameView {
   mode?: ThirteenMode;
   /** 四家各有幾個人在觀戰（playerId → 人數；老柯 2026-12-03）。查不到時不帶 */
   spectatorCounts?: Record<string, number>;
+  /** 中途解散投票（lib/thirteen/flow.ts evaluateLeave）：沒有在投＝null。idleSeats＝不計票的座位，needed、approvedCount 已經扣掉他們 */
+  leaveRequest?: { requesterId: string; approvedBy: string[]; needed: number; approvedCount: number; idleSeats: number[] } | null;
 }
+export interface LeaveReply { ok: boolean; message?: string }
 export type ThView = ThWaitingView | ThGameView;
 export interface ThJoin { roomId: string; code: string; playerId: string; seat: number; channel: string }
 /** 整場結束（410）時伺服器附的紀錄：四家總分、最後一局的亮牌內容（lib/thirteen/db.ts findThirteenRecord） */
@@ -129,6 +132,8 @@ export function useThirteenRoom(join: ThJoin | null) {
   /** 畫面目前的版本（完整狀態或直接套用的事件）、最近套用的完整狀態版本（M4） */
   const viewSvRef = useRef<number | null>(null);
   const stateSvRef = useRef<number | null>(null);
+  /** 知道是解散關房的房間 id（關房後沒有紀錄可讀時，標題要寫「房間已解散」） */
+  const dissolvedRef = useRef<string | null>(null);
   const joinRef = useRef(join);
   useEffect(() => { joinRef.current = join; }, [join]); // 要在下面訂閱的 effect 之前（同一輪 effect 依宣告順序跑）
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -147,7 +152,7 @@ export function useThirteenRoom(join: ThJoin | null) {
         const record = r.status === 410 ? ((r.body as { record?: ThFinalRecord }).record ?? null) : null;
         // 410 沒有 serverNow：時差用分頁記過的，沒有就用回應的 Date 標頭估（末局重新整理也接得上亮牌進度；審伯必修 2）
         setClockSkew((cur) => skewOnClosed(tabSkew(), skewFromDateHeader(r.date, sentAt, Date.now()), cur));
-        setClosedRoom({ roomId: j.roomId, message: r.status === 410 ? "這場已經結束" : "房間已經關閉", record });
+        setClosedRoom({ roomId: j.roomId, message: r.status === 410 ? "這場已經結束" : dissolvedRef.current === j.roomId ? "房間已解散" : "房間已經關閉", record });
         return;
       }
       if (r.status === 403) { setForbiddenJoin(j); return; }
@@ -210,6 +215,7 @@ export function useThirteenRoom(join: ThJoin | null) {
             const counts = (msg.payload as { counts?: Record<string, number> } | undefined)?.counts;
             if (counts) setSpectatorCounts(counts);
           }
+          if ((ev === "th_leave_vote" && msg.payload?.result === "granted") || (ev === "th_room_closed" && msg.payload?.endReason === "dissolved")) dissolvedRef.current = join.roomId;
           const sv = (msg.payload as Record<string, unknown> | undefined)?.sv;
           // 比畫面舊的事件：完整狀態已涵蓋就不抓（見 syncPolicy）
           if (typeof sv === "number" && sync.isStale(sv) && !sync.needsRefetchAfterStale(sv, Date.now())) return;
@@ -361,6 +367,22 @@ export function useThirteenRoom(join: ThJoin | null) {
     return r.status === 200 || r.status === 404 ? { ok: true } : { ok: false, message: r.body.message ?? "現在不能離開" };
   }, []);
 
+  /** 中途解散：發起、投票。成立（granted）＝伺服器已經關房，重抓就會看到；沒有投票了（別人先取消）＝重抓就好、不算錯 */
+  const postLeave = useCallback(async (path: "leave-request" | "leave-vote", extra: { approve?: boolean }): Promise<LeaveReply> => {
+    const j = joinRef.current;
+    if (!j) return { ok: false, message: "還沒入座" };
+    try {
+      const r = await apiJson(`/api/thirteen/${path}`, { method: "POST", body: JSON.stringify({ roomId: j.roomId, playerId: j.playerId, ...extra }) });
+      if (r.status === 200 && (r.body as { result?: string }).result === "granted") dissolvedRef.current = j.roomId;
+      if (r.status === 200 || r.body.error === "no_request" || r.body.error === "already_requested") return { ok: true };
+      return { ok: false, message: r.body.message };
+    } catch {
+      return { ok: false, message: "網路不穩，請再按一次" };
+    } finally { kick(); }
+  }, [kick]);
+  const requestLeave = useCallback(() => postLeave("leave-request", {}), [postLeave]);
+  const voteLeave = useCallback((approve: boolean) => postLeave("leave-vote", { approve }), [postLeave]);
+
   /** 房主踢人（POST /api/thirteen/kick，帶登入）：之後重抓狀態；對方已經不在也算成功 */
   const kickPlayer = useCallback(async (targetPlayerId: string): Promise<KickResult> => {
     const j = joinRef.current;
@@ -383,5 +405,5 @@ export function useThirteenRoom(join: ThJoin | null) {
     } catch (e) { kick(); throw e; }
   }, [kick]);
 
-  return { kickEvent, kickPlayer, spectateTick, spectatorCounts, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next };
+  return { kickEvent, kickPlayer, spectateTick, spectatorCounts, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next, requestLeave, voteLeave };
 }

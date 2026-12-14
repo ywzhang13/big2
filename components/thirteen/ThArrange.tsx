@@ -4,6 +4,7 @@
 // 這個元件只管畫面、查拖曳放開的位置、倒數，以及送出時呼叫一次 onSubmit。
 // 操作：點選（點手牌選取→點墩放入；點墩裡的牌退回）和拖曳（手牌↔墩、墩↔墩；拖到滿的墩的某張牌上＝兩張互換）。
 // 拖曳用 Pointer Events，滑鼠和觸控同一套；牌加 touch-action:none，iPhone 上拖的時候畫面不會捲動。
+import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Arrangement, Card, HandRule, Row } from "@/lib/thirteen";
 import { cardSrc, isGold } from "./cardArt";
@@ -31,11 +32,13 @@ export interface ThArrangeProps {
   lucky?: Card | null;
   /** ☰ 裡的觀戰管理 */
   spectate?: { count: number; onOpen: () => void };
+  /** ☰ 裡的「解散房間」（觀戰者沒有） */
+  menuItems?: FeltMenuItem[];
   /** 排列改變時通知（觀戰理牌看牌：交給 useDraftSync 送給同意看自己的觀戰者）；只讀，不影響理牌 */
   onRowsChange?: (rows: Rows) => void;
 }
 
-export default function ThArrange({ cards, deadline, onSubmit, rule, ghost = false, lucky = null, spectate, onRowsChange }: ThArrangeProps) {
+export default function ThArrange({ cards, deadline, onSubmit, rule, ghost = false, lucky = null, spectate, menuItems, onRowsChange }: ThArrangeProps) {
   const lr = lucky?.rank ?? null;
   const gold = (c: Card) => (isGold(c, lr) ? " is-gold" : "");
   const [state, dispatch] = useReducer(arrangeReducer, { cards, rule }, (x) => initArrange(x.cards, x.rule));
@@ -126,7 +129,7 @@ export default function ThArrange({ cards, deadline, onSubmit, rule, ghost = fal
 
   return (
     <div className={`th-arr${submitted ? " is-done" : ""}${drag?.moving ? " is-dragging" : ""}`}>
-      <ThFeltMenu spectate={spectate} />{/* 左上角 ⚙ 換牌桌（和牌桌畫面同一個；v7 §1：理牌畫面底色跟著同一款） */}
+      <ThFeltMenu spectate={spectate} items={menuItems} />{/* 左上角 ⚙ 換牌桌（和牌桌畫面同一個；v7 §1：理牌畫面底色跟著同一款） */}
       <div className="th-arr-stage">{/* 844×390 一塊，整塊等比放大置中（v8-A §1） */}
       {lucky && (
         // 彩金牌（小宜 v15 §2）：三墩左邊、和中墩同高，左上角 (84, 66)；上面「彩金」小標
