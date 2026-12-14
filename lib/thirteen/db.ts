@@ -311,10 +311,13 @@ export async function closeThirteen(roomId: string, rec: MatchRecordInput | null
   return data as CloseResult;
 }
 
-/** 房間已經關掉時，用房間 id 找這場的紀錄（重新整理、晚到的請求用）；沒有回 null。finalHand：最後亮的那一局（有的話）；stats：整場累計 */
-export async function findThirteenRecord(roomId: string): Promise<(MatchRecordSummary & { finalHand: unknown; stats: unknown }) | null> {
+/**
+ * 房間已經關掉時，用房間 id 找這場的紀錄（重新整理、晚到的請求、觀戰者用）；沒有回 null。finalHand：最後亮的那一局（有的話）；stats：整場累計。
+ * handsPlayed：實際打完幾局；baseScore：底分。舊紀錄沒存的回 null，不猜（決策 160）
+ */
+export async function findThirteenRecord(roomId: string): Promise<(MatchRecordSummary & { finalHand: unknown; stats: unknown; handsPlayed: number | null; baseScore: number | null }) | null> {
   const db = getSupabaseAdmin();
-  const { data: m, error } = await db.from("match_records").select("id, room_code, end_reason, ended_at, settings")
+  const { data: m, error } = await db.from("match_records").select("id, room_code, end_reason, ended_at, settings, hands_played")
     .eq("game", "thirteen").eq("room_id", roomId).maybeSingle();
   if (error) throw new Error(`讀取十三支紀錄失敗：${error.message}`);
   if (!m) return null;
@@ -324,7 +327,9 @@ export async function findThirteenRecord(roomId: string): Promise<(MatchRecordSu
   return { game: "thirteen", roomCode: m.room_code, endReason: m.end_reason, endedAt: m.ended_at,
     players: (ps ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })),
     finalHand: (m.settings as { finalHand?: unknown } | null)?.finalHand ?? null,
-    stats: (m.settings as { stats?: unknown } | null)?.stats ?? null };
+    stats: (m.settings as { stats?: unknown } | null)?.stats ?? null,
+    handsPlayed: m.hands_played ?? null,
+    baseScore: (m.settings as { baseScore?: number } | null)?.baseScore ?? null };
 }
 
 /** 整場打完、房間已關：這場的房號、同桌四人（含帳號，只在伺服器用）、最後一局結算面板出現的時間；解散或沒有紀錄回 null */
