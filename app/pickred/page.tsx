@@ -11,6 +11,7 @@ import { bindPrefsAccount } from "@/lib/mahjong/prefs";
 import { mjStorage } from "@/lib/mahjong/clientAuth";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import { InviteNamePrompt, KickedNotice } from "@/components/gameLobby/GameLobby";
+import EnteringRoom from "@/components/gameLobby/EnteringRoom";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
@@ -189,7 +190,7 @@ function PickredScreens() {
       initialName={initialName(storedName(), lineName)} busy={busy} error={error} onJoin={(name) => void doJoin(invite, name, true)} onBack={backToLobby} />{blockedDialog}</>;
   }
   if (!join || !view) {
-    if (join || (busy && hashRoom())) return <div className="mjl flex flex-1 min-h-dvh items-center justify-center bg-[#1b1614] text-[#f0d68a]" data-pr-loading>進入房間中…</div>;
+    if (join || (busy && hashRoom())) return <EnteringRoom data-pr-loading="" />;
     return <><PrLobby user={auth.user!} onSignOut={auth.signOut} busy={busy} error={error} resume={resume} nameInit={initialName(storedName(), lineName)}
       onCreate={(c, name) => void doCreate(c, name)} onJoin={(code, name) => void doJoin(code, name, true)} onResume={(code) => void doJoin(code, autoName())} onHome={goHome}
       onRecords={() => router.push("/records?game=pickred")} />{blockedDialog}{kickedDialog}</>;

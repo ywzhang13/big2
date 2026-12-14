@@ -25,6 +25,7 @@ import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
 import GameToast from "@/components/gameLobby/GameToast";
 import { InviteNamePrompt, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
+import EnteringRoom from "@/components/gameLobby/EnteringRoom";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 
@@ -62,7 +63,7 @@ function Home() {
     return <RoomView key={`${join.roomId}:${join.playerId}`} join={join} onGoHome={goHome} onLeft={backToLobby} onKicked={onKicked} onForbidden={entry.onForbidden} />;
   }
   if (entry.entering) {
-    return <div className="mjl flex flex-1 min-h-dvh items-center justify-center bg-[#1b1614] text-[#f0d68a]" data-big2-loading>進入房間中…</div>;
+    return <EnteringRoom data-big2-loading="" />;
   }
   if (!loggedIn) {
     return (
