@@ -191,7 +191,7 @@ ok(/總結算/.test(f) && />回大廳</.test(f), "R3 標題「總結算」、按
 const none = end({});
 ok(/房間已解散/.test(none) && /一局都還沒打完，不留紀錄/.test(none) && !/總結算/.test(none), "R4 第 1 局沒打完就解散：和撿紅點同樣的「房間已解散」，沒有總結算");
 const pr = readFileSync("components/pickred/PrRoom.tsx", "utf8"), be = readFileSync("components/big2/Big2Ended.tsx", "utf8");
-eq([...be.matchAll(/className="([^"]+)"/g)].map((m) => m[1]).filter((c) => !pr.includes(`className="${c}"`)), [], "R4 樣式和撿紅點那個畫面完全一樣");
+eq([...be.matchAll(/className="([^"]+)"/g)].map((m) => m[1]).filter((c) => !c.startsWith("mjl fixed inset-0 ") && !pr.includes(`className="${c}"`)), [], "R4 樣式和撿紅點那個畫面一樣（只有最外層改成蓋滿整個螢幕）");
 ok(/這場已結束/.test(end({ players: [{ seat: 0, playerName: "舊", totalScore: 5 }] }, false)), "R5 舊房：照舊「這場已結束」");
 
 // ---------- W ----------

@@ -20,9 +20,10 @@ export type FlowView = "create" | "wait" | "table" | "menu" | "ask" | "vote" | "
 const NAMES = ["老闆", "小美", "阿明", "金牌小華大哥哥"];
 const PLAYERS = NAMES.map((name, seat) => ({ id: `p${seat}`, name, seat, cardCount: 13, isFinished: false }));
 const HAND: Card[] = ["3C", "4D", "5S", "6H", "7C", "7H", "9S", "10H", "JC", "QD", "KS", "AH", "2S"];
-/** 一局的四家剩牌，第 k 局由座位 k % 4 贏，其餘照順序輪流剩下面三種 */
+/** 每局誰贏；其他三家照順序輪流剩下面三種 */
+const WINNERS = [0, 2, 1, 0, 3, 0, 2, 3];
 const LEFT: Card[][] = [["3C", "9D"], ["4C", "6D", "8H", "10S", "JD"], ["5C", "2H", "KC"]];
-const handsOf = (k: number) => PLAYERS.map((p) => ({ player_id: p.id, seat: p.seat, hand: p.seat === k % 4 ? [] : LEFT[(p.seat + k) % 3] }));
+const handsOf = (k: number) => PLAYERS.map((p) => ({ player_id: p.id, seat: p.seat, hand: p.seat === WINNERS[k] ? [] : LEFT[(p.seat + k) % 3] }));
 const BASE = 5;
 const finalOf = (played: number) => big2Final(NAMES.map((playerName, seat) => ({ seat, playerName })),
   { totalHands: 8, baseScore: BASE, history: Array.from({ length: played }, (_, i) => big2HandResult(i + 1, handsOf(i), BASE)) });
@@ -48,7 +49,7 @@ export default function Big2FlowPreview({ initial }: { initial: FlowView }) {
   if (view === "final" || view === "dissolved" || view === "empty") return <Big2Ended rounds mySeat={0} onLobby={() => setView("create")} onHome={() => {}}
     closed={{ endReason: view === "final" ? "completed" : "dissolved", players: [], final: view === "empty" ? null : finalOf(view === "final" ? 8 : 5) }} />;
   if (view === "result" || view === "last") {
-    const no = view === "last" ? 8 : 3, hands = handsOf(no - 1), win = (no - 1) % 4;
+    const no = view === "last" ? 8 : 3, hands = handsOf(no - 1), win = WINNERS[no - 1];
     return <Big2Result baseScore={BASE} handNo={no} last={view === "last"} onLobby={() => setView("create")} onNext={async () => { setView(view === "last" ? "final" : "table"); return null; }}
       state={{ players: PLAYERS, myId: "p0", mySeat: 0, scores: scoresAfter(no - 1), finishedHands: Object.fromEntries(hands.map((h) => [h.player_id, h.hand])), readyPlayers: new Set(["p1"]),
         winnerLastPlay: { cards: ["6C", "6S", "9D", "9H", "9S"], comboType: "fullHouse", playerName: NAMES[win] } }} />;

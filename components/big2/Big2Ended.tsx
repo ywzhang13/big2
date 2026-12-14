@@ -18,7 +18,8 @@ export default function Big2Ended({ closed, rounds, mySeat, onLobby, onHome }: {
   if (!rounds) return <RoomClosed info={closed} onGoHome={onHome} />;
   const dissolved = closed.endReason === "dissolved";
   return (
-    <div className="mjl flex flex-col flex-1 min-h-dvh bg-[#1b1614] items-center justify-center px-6" data-big2-closed={closed.endReason ?? ""}>
+    // fixed：蓋滿整個螢幕，左右瀏海區不露出網頁底色
+    <div className="mjl fixed inset-0 flex flex-col bg-[#1b1614] items-center justify-center px-6" data-big2-closed={closed.endReason ?? ""}>
       <div className="flex flex-col items-center gap-6 w-full max-w-sm">
         <h2 className="text-xl font-bold text-[#f0d68a] font-heading">{dissolved ? "房間已解散" : "房間已經關閉"}</h2>
         {dissolved && <p className="text-white/60 text-sm">一局都還沒打完，不留紀錄</p>}
