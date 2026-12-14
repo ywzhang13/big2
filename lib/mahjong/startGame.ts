@@ -7,7 +7,7 @@ import { saveGameStateIfUnchanged, toPublicGameState, type MjPlayer, type MjRoom
 import { getPictureUrls } from "@/lib/auth";
 import { mjBroadcast, mjBroadcastBatch } from "@/lib/mahjong/broadcast";
 import { applyPace, dealPaceMs } from "@/lib/mahjong/pace";
-import { initGame, dealTiles, eyeDiscardOptions, canDeclareTingNow, shuffleSeats } from "@/lib/mahjong/gameLogic";
+import { initGame, dealTiles, eyeDiscardOptions, canDeclareTingNow, rollDice, shuffleSeats } from "@/lib/mahjong/gameLogic";
 import { applySettlement, flowerRobEvents, gameOverEvent } from "@/lib/mahjong/events";
 import { closeMahjongIfOver } from "@/lib/records/close";
 import { chargeMahjongHand } from "@/lib/roomCard/charge";
@@ -43,9 +43,7 @@ export async function startMahjongGame(room: MjRoom, roomId: string, players: Mj
   // 起莊者 = 開門者（第一局同一顆骰子）
   const hostSeat = state.players.findIndex((p) => p.id === room.host_id);
   const baseSeat = hostSeat >= 0 ? hostSeat : 0;
-  const d1 = 1 + Math.floor(Math.random() * 6);
-  const d2 = 1 + Math.floor(Math.random() * 6);
-  const d3 = 1 + Math.floor(Math.random() * 6);
+  const [d1, d2, d3] = rollDice();
   const sum = d1 + d2 + d3;
   const firstDealerSeat = (baseSeat + ((sum - 1) % 4)) % 4;
   state.dealerSeat = firstDealerSeat;

@@ -20,6 +20,7 @@ import { paceClock } from "../../lib/mahjong/pace";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
 import type { Tile, TileSuit } from "../../lib/mahjong/tiles";
 import { asSeat } from "../support/stub-auth";
+import { fixCrypto } from "../support/fixed-crypto";
 
 opts.autoBind = false;
 paceClock.sleep = async () => {}; // 不測節奏
@@ -52,15 +53,25 @@ eq(shuffleSeats(["A", "B", "C", "D"], () => 0), ["B", "C", "D", "A"], "R1 打亂
   eq(seen.size > 12, true, "R2 隨機 200 次：出現多種座位排列（不是固定照入座順序）");
 }
 
+// 房號（決策 157 改用安全亂數）
+{
+  const open = async (u: number) => { const restore = fixCrypto(() => (u + 0.5) / 2 ** 32); const r = await post(create, { hostId: "pA" }, "s0"); restore(); return r.body.code; };
+  eq([await open(0), await open(4500), await open(8999)], ["1000", "5500", "9999"], "N1 麻將房號照舊是 1000～9999 的四位數：亂數最小 1000、最大 9999");
+  const before = Object.keys(rooms).length, desc = Object.getOwnPropertyDescriptor(globalThis, "crypto")!;
+  Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
+  const r = await post(create, { hostId: "pA" }, "s0");
+  Object.defineProperty(globalThis, "crypto", desc);
+  eq([r.status, Object.keys(rooms).length - before], [500, 0], "N2 取不到安全亂數：麻將開房失敗、沒有建出房間，不退回一般亂數");
+}
+
 let roomId = "", code = "";
 {
   const c = await post(create, { hostId: "pA", totalRounds: 1, basePoints: 100, fanPoints: 20 }, "s0");
   roomId = c.body.roomId; code = c.body.code;
   for (let i = 0; i < 4; i++) await post(join, { code, name: `玩家${"ABCD"[i]}`, playerId: P[i] }, `s${i}`);
-  const realRandom = Math.random;
-  Math.random = () => 0; // 座位：B0 C1 D2 A3；三顆骰子都是 1（和 3）→ 從房主 A（座位 3）算起第 3 家＝座位 1
+  const restore = fixCrypto(() => 0); // 座位：B0 C1 D2 A3；三顆骰子都是 1（和 3）→ 從房主 A（座位 3）算起第 3 家＝座位 1
   const s = await post(start, { roomId, playerId: "pA" }, "s0");
-  Math.random = realRandom;
+  restore();
   const gs = rooms[roomId].game_state as MahjongGameState;
   eq([s.status, gs.players.map((p) => p.id), gs.players.map((p) => p.seat)], [200, ["pB", "pC", "pD", "pA"], [0, 1, 2, 3]],
     "R3 開局後座位照打亂結果：B 座位 0、C 1、D 2、房主 A 3");
