@@ -6,76 +6,19 @@
 //   ・成功 → 廣播 mj_effect 到同桌四人各自的座位頻道＋已同意觀戰者各自的觀戰頻道（和聊天一樣，公開頻道收不到）；回 { ok, effect, cooldownMs }。不入庫
 //   ・整場最後一局亮牌就關房：到比牌動畫播完（伺服器的 settleAt＋3 秒）之前照樣能丟，規則、冷卻、頻道都一樣；時間過了、解散等其他關房 → 404 room_not_found
 //   ・「關閉互動」只記在收件人自己的分頁、不通知伺服器（設計如此），由前端收到時不播
-import { randomUUID } from "node:crypto";
-import { getAuthUser } from "@/lib/auth";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
-import { SPECTATORS, spectatorChannelName } from "@/lib/mahjong/access";
 import { approvedSpectators } from "@/lib/mahjong/chat/send";
-import { EFFECT_GROUP, GROUP_COOLDOWN_MS, isEffect } from "@/lib/mahjong/effects/rules";
-import { takeEffect } from "@/lib/mahjong/effects/store";
+import { effectPost } from "@/lib/social/roomRoutes";
 import { loadRoom } from "@/lib/thirteen/db";
-import { chatMembers, fail, json, lastHandMembers, privateChannel } from "@/lib/thirteen/server";
+import { chatMembers, fail, lastHandMembers } from "@/lib/thirteen/server";
 
-export async function POST(request: Request) {
-  try {
-    return await handle(request);
-  } catch (err) {
-    console.error("[th-effect]", err instanceof Error ? err.message : err);
-    return fail(500, "server_error");
-  }
-}
-
-async function handle(request: Request): Promise<Response> {
-  const raw = await request.text();
-  if (raw.length > 1000) return fail(413, "too_large");
-  let body: Record<string, unknown>;
-  try { body = JSON.parse(raw); if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error(); } catch { return fail(400, "bad_request"); }
-
-  const user = await getAuthUser(request);
-  if (!user) return fail(401, "not_logged_in");
-  let room = await chatMembers(body.roomId);
-  if (room instanceof Response) {
-    const last = room.status === 404 ? await lastHandMembers(body.roomId as string) : null;
-    if (!last) return room;
-    room = last;
-  }
-  const me = room.members.find((m) => m.userId && m.userId === user.id);
-  if (!me) return fail(403, "not_in_room");
-  if (body.playerId !== undefined && body.playerId !== me.playerId) return fail(403, "not_your_seat");
-  if (user.isGuest) return fail(403, "guest_not_allowed");
-
-  if (!isEffect(body.effect)) return fail(400, "unknown_effect");
-  if (body.to === undefined || body.to === null) return fail(400, "target_required");
-  const target = typeof body.to === "string" ? room.members.find((m) => m.playerId === body.to) : undefined;
-  if (!target || !target.userId) return fail(400, "bad_target"); // 沒綁帳號的舊座位沒辦法記保護期，當成不在桌
-  if (target.playerId === me.playerId) return fail(400, "cannot_target_self");
-
+export const POST = effectPost({
+  prefix: "th", members: chatMembers, lastHand: lastHandMembers, spectators: approvedSpectators,
   // 理牌中：目標還沒送出三墩就不能丟（伺服器擋）
-  const live = await loadRoom(room.id);
-  if (!live && !(await lastHandMembers(room.id))) return fail(404, "room_not_found"); // 上面讀完之後才關的房也照同一個規則
-  const gs = live?.game_state;
-  if (gs?.phase === "arranging" && !gs.players?.find((p) => p.id === target.playerId)?.arrangement) {
-    return fail(409, "target_arranging", undefined, { reason: "target_arranging" });
-  }
-
-  const took = await takeEffect(room.id, me.userId!, target.userId, body.effect);
-  if (!took.ok) return fail(429, took.reason, undefined, { reason: took.reason, retryAfterMs: took.retryAfterMs, retryAfterSec: Math.ceil(took.retryAfterMs / 1000) });
-
-  const effect = {
-    id: randomUUID(),
-    effect: body.effect,
-    from: me.playerId, fromName: me.name, fromSeat: me.seat,
-    to: target.playerId, toName: target.name, toSeat: target.seat,
-    ts: Date.now(),
-  };
-  const spectators = await approvedSpectators(room.id);
-  try {
-    await mjBroadcastBatch(room.code, [
-      ...room.members.map((m) => ({ event: "mj_effect", payload: { playerId: m.playerId, effect }, channel: privateChannel(room.id, room.code, m.playerId, m.userId) })),
-      ...spectators.map((u) => ({ event: "mj_effect", payload: { playerId: SPECTATORS, effect }, channel: spectatorChannelName(room.code, room.id, u) })),
-    ]);
-  } catch (err) {
-    console.error("[th-effect] 廣播失敗（冷卻已記，送的人照回應播）：", err instanceof Error ? err.message : err);
-  }
-  return json({ ok: true, effect, cooldownMs: GROUP_COOLDOWN_MS[EFFECT_GROUP[body.effect]] });
-}
+  blockEffect: async (roomId, target) => {
+    const live = await loadRoom(roomId);
+    if (!live && !(await lastHandMembers(roomId))) return fail(404, "room_not_found"); // 前面讀完之後才關的房也照同一個規則
+    const gs = live?.game_state;
+    return gs?.phase === "arranging" && !gs.players?.find((p) => p.id === target.playerId)?.arrangement
+      ? fail(409, "target_arranging", undefined, { reason: "target_arranging" }) : null;
+  },
+});
