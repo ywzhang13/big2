@@ -2,18 +2,25 @@
 // 視窗預覽本體（只在預覽站）：視窗都是正式的元件，資料是假的。帳號選單要登入才看得到，照 HomeAccount 的結構排一份
 import { useEffect, useState } from "react";
 import LobbyStage from "@/components/lobby/LobbyStage";
+import GamePlate from "@/components/GamePlate";
 import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import { GearIcon } from "@/components/mahjong/MjIcons";
+import MjFx from "@/components/mahjong/MjFx";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
 import { Avatar } from "@/components/mahjong/MjLobbyAuth";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import RoomCardChip from "@/components/roomCard/RoomCardChip";
+import SocialFxMenu from "@/components/social/SocialFxMenu";
 import ThFeltMenu from "@/components/thirteen/ThFeltMenu";
 import { useThLeave } from "@/components/thirteen/ThLeave";
 import { ThFinalResult } from "@/components/thirteen/ThResult";
+import { menuPlacement, plateKey } from "@/components/thirteen/ThSocial";
 import { openPrefs } from "@/lib/mahjong/prefs";
 import { ZIMO_FX_LIST, type MyZimoFx, type ZimoFxChoice } from "@/lib/mahjong/zimoFxClient";
+import { isDesk } from "@/lib/social/anchors";
+import { preloadFx } from "@/lib/mahjong/fx/engine";
+import type { EffectEvent } from "@/lib/social/events";
 import type { ThGameView } from "@/components/thirteen/useThirteenRoom";
 
 const NAMES = ["老闆", "小美", "阿明", "阿德"];
@@ -24,6 +31,7 @@ const LINKS: [string, string][] = [
   ["麻將：離開確認", "?view=mjask"], ["麻將：離開投票", "?view=mjvote"],
   ["十三支：選單裡的解散房間", "?view=thmenu"], ["十三支：別人發起解散", "?view=thvote"],
   ["十三支：解散後的總結算", "?view=thfinal"], ["十三支：觀戰看到的總結算", "?view=thwatch"],
+  ["麻將：互動特效選單", "?view=mjfx"], ["十三支：互動特效選單", "?view=thfx"],
   ["大老二：解散投票", "/big2/preview/flow?view=vote"], ["房卡後台：收益", "/admin/cards/preview"],
 ];
 
@@ -80,6 +88,41 @@ function Mahjong({ start }: { start: "ask" | "vote" }) {
   );
 }
 
+const PLAYERS = NAMES.map((name, seat) => ({ id: `p${seat}`, name, seat }));
+const PLATE_AT: React.CSSProperties[] = [
+  { left: "calc(50% - 44px)", bottom: 28 }, { right: "max(16px, calc(env(safe-area-inset-right) + 8px))", top: "calc(50% - 22px)" },
+  { left: "calc(50% - 44px)", top: 16 }, { left: "max(16px, calc(env(safe-area-inset-left) + 8px))", top: "calc(50% - 22px)" },
+];
+/** 點名牌丟特效：選單是麻將（MjFx）、十三支（SocialFxMenu）正式的元件；送出改回假的成功，特效照播 */
+function FxMenus({ game }: { game: "mj" | "th" }) {
+  const [desk, setDesk] = useState<boolean | null>(null);
+  useEffect(() => {
+    const real = window.fetch;
+    let n = 0;
+    window.fetch = async (input, init) => {
+      if (input !== "/api/mahjong/effect" && input !== "/api/thirteen/effect") return real(input, init);
+      const { effect, to } = JSON.parse(String(init?.body)) as { effect: string; to: string };
+      const toSeat = Number(to.slice(1)), e: EffectEvent = { id: `pv${++n}`, effect, from: "p0", fromName: NAMES[0], fromSeat: 0, to, toName: NAMES[toSeat], toSeat, ts: 0 };
+      return Response.json({ effect: e, cooldownMs: 2000 });
+    };
+    setDesk(isDesk(window.innerWidth, window.innerHeight));
+    return () => { window.fetch = real; };
+  }, []);
+  return (
+    <div className="th-bg" data-mj-shake>
+      <div className="th-felt" />
+      <div data-mj-table className="absolute inset-x-[22%] top-[24%] bottom-[24%]" />
+      {NAMES.map((name, seat) => <GamePlate key={seat} seat={plateKey(seat, 0)} fxSeat={game === "mj" ? seat : undefined} name={name} score={[120, -40, 0, -80][seat]} me={seat === 0} style={PLATE_AT[seat]} />)}
+      {desk !== null && (game === "mj"
+        ? <MjFx players={PLAYERS} mySeat={0} suspended={false} desk={desk} hand="1" roomId="preview" />
+        : <SocialFxMenu players={PLAYERS} mySeat={0} enabled desk={desk} hand="1" roomId="preview" effectUrl="/api/thirteen/effect"
+            keyOf={thKey} placement={thPlace} preload={preloadFx} />)}
+    </div>
+  );
+}
+const thKey = (seat: number) => plateKey(seat, 0);
+const thPlace = (seat: number) => menuPlacement(thKey(seat));
+
 const Final = ({ watching }: { watching?: boolean }) => (
   <div className="th-bg">
     <div className="th-felt" />
@@ -112,6 +155,7 @@ export default function WindowsLab({ view }: { view: string }) {
   if (view === "blocked") return <div className="th-bg"><div className="th-felt" /><BlockedDialog blocked={shut ? null : { kind: "suspended", at: Date.parse("2026-12-14T11:00:00+08:00") }} onClose={() => setShut(true)} /></div>;
   if (view === "mjask" || view === "mjvote") return <Mahjong start={view === "mjask" ? "ask" : "vote"} />;
   if (view === "thmenu" || view === "thvote") return <Thirteen asked={view === "thvote"} />;
+  if (view === "mjfx" || view === "thfx") return <FxMenus game={view === "mjfx" ? "mj" : "th"} />;
   if (view === "thfinal" || view === "thwatch") return <Final watching={view === "thwatch"} />;
   return (
     <main className="fixed inset-0 overflow-y-auto py-6 px-[max(20px,env(safe-area-inset-left),env(safe-area-inset-right))] bg-[#150B06]">

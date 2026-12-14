@@ -1,4 +1,4 @@
-// 這一批視窗的預覽頁（決策 161）：沒帶 ?view= 是連結清單；?view=prefs｜account｜blocked｜mjask｜mjvote｜thmenu｜thvote｜thfinal｜thwatch。假資料、不接 API。
+// 這一批視窗的預覽頁（決策 161）：沒帶 ?view= 是連結清單；?view=prefs｜account｜blocked｜mjask｜mjvote｜thmenu｜thvote｜mjfx｜thfx｜thfinal｜thwatch。假資料、不接 API。
 // 和其他預覽頁同一個開關：本機開發可開；正式 build 要設 THIRTEEN_PREVIEW=1，沒設就 404
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
