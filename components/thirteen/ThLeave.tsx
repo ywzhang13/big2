@@ -25,9 +25,9 @@ export function useThLeave(view: ThGameView | null, myId: string, api: ThLeaveAp
   const [opened, setOpened] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
-  // 投票開始、取消：視窗狀態重來。還在打牌、投票卻不見了＝有人不同意（成立的話房間會關掉，不會走到這裡）
+  // 投票開始、取消：視窗狀態重來（已經同意過的人重新整理，不用再跳一次）。還在打牌、投票卻不見了＝有人不同意（成立的話房間會關掉，不會走到這裡）
   if (who !== prevWho) {
-    setPrevWho(who); setOpened(false); setHidden(false);
+    setPrevWho(who); setOpened(false); setHidden(who !== myId && !!req?.approvedBy.includes(myId));
     setToast(prevWho && !who && view ? { text: "有玩家不同意，繼續打牌" } : null);
   }
   useEffect(() => {

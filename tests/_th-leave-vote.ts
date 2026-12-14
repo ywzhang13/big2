@@ -124,7 +124,7 @@ function finishHand() { s.arrangeDeadline = now; F.advance(s, now); }
 const save = () => { s.stateVersion++; };
 function close() {
   const rec = DB.buildThirteenRecord("A", "1234", s, "dissolved");
-  gone = rec ? { status: 410, body: { error: "room_closed", record: { endReason: "dissolved", players: rec.players, finalHand: null, stats: F.matchStats(s), handsPlayed: rec.handsPlayed } } } : { status: 404, body: { error: "room_not_found" } };
+  gone = rec ? { status: 410, body: { error: "ended", record: { endReason: "dissolved", players: rec.players, finalHand: null, stats: F.matchStats(s) } } } : { status: 404, body: { error: "room_not_found" } };
 }
 /** 發起、投票（照 app/api/thirteen/leave-request、leave-vote 的規則和回應） */
 function leaveApi(path: string, b: { playerId: string; approve?: boolean }): Reply {
@@ -299,6 +299,11 @@ const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.
   await openLeave(); await click(all("data-lv-go")[0]); await step(300); await done(); done = await open();
   eq([win(), count()], ["wait", "已同意：0 / 3"], "E2 發起人重新整理：等待視窗還在");
   await done();
+  newRoom(1); done = await open();
+  await other("leave-request", 1); await vote("yes"); await step(300); await done(); done = await open();
+  eq([win(), F.viewFor(s, "p0", now).leaveRequest?.approvedBy], ["", ["p1", "p0"]], "E3 已經同意的人重新整理：不再跳出來擋牌");
+  await openLeave(); eq([win(), count()], ["vote", "已同意：1 / 3"], "E4 從選單照樣打得開");
+  await done();
 }
 
 // ---------- F 投票中進到下一局 ----------
@@ -346,8 +351,10 @@ const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.
   await other("leave-vote", 1, true); await other("leave-vote", 2, true); await other("leave-vote", 3, true); await step(300);
   const t = body0.textContent;
   ok(win() === "" && toast() === null && NAMES.every((n) => t.includes(n)) && !!btn("回大廳") && !all("data-room-gone").length, "H1 有打完的局：進總結算，四家都在");
-  ok(/底分\s*50/.test(t) && /2\s*局/.test(t), "H2 總結算有底分 50、共 2 局");
-  await done();
+  ok(/底分\s*50/.test(t) && /2\s*局/.test(t), "H2 總結算有底分 50、共 2 局（伺服器的紀錄沒帶，用關房前的畫面）");
+  await done(); const again = await open();
+  ok(all("data-th-fin-seat").length === 4 && !/0\s*局/.test(body0.textContent.replace(/10\s*局/g, "")) && !all("data-th-fin-sub").length, "H6 解散後重新整理：照樣是總結算，不知道局數就不寫");
+  await again();
 }
 for (const ev of ["th_leave_vote", "th_room_closed"] as const) {
   newRoom(0); const done = await open();

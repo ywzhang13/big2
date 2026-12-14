@@ -109,7 +109,8 @@ export interface MatchStat { guns: number; gunned: number; homeRuns: number; hom
 export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScore = null, watching = false }: {
   players: { seat: number; playerName: string; totalScore: number }[];
   mySeat: number;
-  hands: number;
+  /** 打了幾局；null＝不知道（解散後才重新整理：伺服器的紀錄沒帶局數）就不寫 */
+  hands: number | null;
   /** 伺服器的整場累計；舊紀錄沒有就是 null（只顯示總分） */
   stats: MatchStat[] | null;
   onLobby: () => void;
@@ -124,7 +125,7 @@ export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScor
   return (
     <GameResultFrame
       title="總結算" attrs={{ "data-th-result": "final" }}
-      sub={<span data-th-fin-sub>{hands} 局{baseScore && baseScore > 1 ? `・底分 ${baseScore}` : ""}</span>}
+      sub={hands === null ? undefined : <span data-th-fin-sub>{hands} 局{baseScore && baseScore > 1 ? `・底分 ${baseScore}` : ""}</span>}
       rows={ranked.map((p, i) => {
         const st = stats?.[p.seat];
         return {
