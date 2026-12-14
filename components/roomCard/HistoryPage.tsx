@@ -2,7 +2,7 @@
 // 總大廳歷史紀錄（小宜〈房卡 v1.2〉第 3 節 h1～h4、h6；API：老柯〈房卡第二批〉第 2 節 GET /api/records）
 //   最上面一列：返回 ‹、標題、頁籤（全部／麻將／十三支／撿紅點／大老二）、自己的名字。
 //   統計條：「全部」只有場數；單一遊戲：場數、總輸贏。每一筆：日期時間、遊戲標籤、房號、局數、（中途解散）、自己的輸贏 ›；第二行同桌四家，自己金框。
-//   不顯示扣幾張房卡（伺服器也不給）。大老二一律「沒有紀錄」（大老二紀錄沒有記是誰打的）。
+//   不顯示扣幾張房卡（伺服器也不給）。大老二只有登入版（2026-12-14）之後的場次，以前的紀錄沒有記帳號、伺服器不會回。
 //   點一筆開單場明細：房號、遊戲標籤、時間、局數、四個人各一列（各遊戲自己的明細這一版沒有接，麻將回放照舊在麻將大廳的歷史紀錄）。
 // 帳號綁定：外層用 key＝帳號 id 掛 HistoryList，換人就整個重來；換頁籤時舊的回應晚到也不寫回（seq 比對）
 import { useEffect, useRef, useState } from "react";
@@ -24,15 +24,20 @@ function fmtTime(iso: string): string {
 }
 const scoreText = (n: number) => { const a = Math.abs(n).toLocaleString("en-US"); return n > 0 ? `+${a}` : n < 0 ? `−${a}` : "0"; };
 const scoreCls = (n: number) => (n > 0 ? "pos" : n < 0 ? "neg" : "zero");
-/** 局數：麻將「1 圈・共 6 把」；十三支、撿紅點「8 局」，中途解散加「・打了 5 局」 */
+/** 局數：麻將「1 圈・共 6 把」；十三支、撿紅點、大老二「8 局」，中途解散加「・打了 5 局」 */
 export function roundsLabel(r: HistoryItem): string {
   if (r.game === "mahjong") return `${r.totalRounds ?? "—"} 圈${r.handsPlayed ? `・共 ${r.handsPlayed} 把` : ""}`;
-  if (r.game === "thirteen" || r.game === "pickred") return `${r.totalHands ?? "—"} 局${r.endReason === "dissolved" && r.handsPlayed != null ? `・打了 ${r.handsPlayed} 局` : ""}`;
-  return "";
+  return `${r.totalHands ?? "—"} 局${r.endReason === "dissolved" && r.handsPlayed != null ? `・打了 ${r.handsPlayed} 局` : ""}`;
 }
 
 export default function HistoryPageView({ initialTab }: { initialTab: RecordGame }) {
-  const auth = useMjAuth();
+  return <HistoryView auth={useMjAuth()} initialTab={initialTab} />;
+}
+
+/** 畫面本體；預覽頁（app/records/preview）給假的登入和假資料，用的是同一份畫面 */
+export function HistoryView({ auth, initialTab, fetchPage = getHistory }: {
+  auth: Pick<ReturnType<typeof useMjAuth>, "status" | "user" | "signIn">; initialTab: RecordGame; fetchPage?: typeof getHistory;
+}) {
   // 從哪個頁籤開：頁面從網址 ?game= 讀好傳進來（十三支大廳的入口是 thirteen）；預設全部
   const [tab, setTab] = useState<RecordGame>(initialTab);
   const pick = (g: RecordGame) => {
@@ -58,7 +63,7 @@ export default function HistoryPageView({ initialTab }: { initialTab: RecordGame
         <span className="sp" />
         {user && <div className="mjl-who"><Avatar user={user} /><span className="nm">{user.displayName}</span></div>}
       </div>
-      {user ? <HistoryList key={user.id} tab={tab} />
+      {user ? <HistoryList key={user.id} tab={tab} fetchPage={fetchPage} />
         : (
           <div className="mjl-rec-wrap">
             {auth.status === "checking" || auth.status === "pairing" || auth.status === "handoff"
@@ -71,7 +76,7 @@ export default function HistoryPageView({ initialTab }: { initialTab: RecordGame
   );
 }
 
-function HistoryList({ tab }: { tab: RecordGame }) {
+function HistoryList({ tab, fetchPage }: { tab: RecordGame; fetchPage: typeof getHistory }) {
   const [data, setData] = useState<{ items: HistoryItem[]; next: string | null; summary: HistoryPage["summary"] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -80,7 +85,7 @@ function HistoryList({ tab }: { tab: RecordGame }) {
   const load = async (cursor: string | null) => {
     const my = ++seq.current;
     setBusy(true); setFailed(false);
-    const r = await getHistory(tab, cursor);
+    const r = await fetchPage(tab, cursor);
     if (my !== seq.current) return; // 頁籤已經換了
     setBusy(false);
     if (!r.ok) { setFailed(true); return; }
@@ -88,13 +93,12 @@ function HistoryList({ tab }: { tab: RecordGame }) {
   };
   useEffect(() => {
     setData(null); setOpen(null);
-    if (tab !== "big2") void load(null); // 大老二一律沒有紀錄，不問
+    void load(null);
     const s = seq;
     return () => { s.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load 只依賴 tab
   }, [tab]);
 
-  if (tab === "big2") return <div className="mjl-rec-wrap"><p className="rc-hist-empty" data-rc-hist-empty="big2">沒有紀錄</p></div>;
   const total = data?.summary.totalScore ?? null;
   return (
     <div className="mjl-rec-wrap">
