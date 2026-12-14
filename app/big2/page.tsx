@@ -1,22 +1,20 @@
 "use client";
 // 大老二：LINE 登入（決策 139，同十三支、撿紅點）→ 大廳（Big2Lobby）→ 等人 → 牌桌 → 這局結算。
-// 房號放在網址 #room=1234：重新整理、邀請連結、「回到房間」都用同一個房號呼叫 join，伺服器照登入帳號認回原座位，
-// 回傳的 playerId 才是這個座位的（換裝置回來不一定等於這台存的 big2_pid），之後每一支都用它（lib/big2/API.md）
+// 房號、入座、回到房間的規則在 components/big2/useBig2Entry.ts
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { hasOldSeat, useGame, type Big2ActResult, type Big2ConfirmInfo } from "@/hooks/useGame";
+import { useGame, type Big2ActResult, type Big2ConfirmInfo } from "@/hooks/useGame";
 import { useMjAuth } from "@/hooks/useMjAuth";
-import { mjFetch, mjStorage } from "@/lib/mahjong/clientAuth";
 import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm";
 import { big2ConfirmNote, big2ConfirmSeats } from "@/hooks/big2StartConfirmView";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { big2RoomSafe, useAutoUpdate } from "@/lib/autoUpdate";
 import Big2Lobby, { Big2Brand } from "@/components/big2/Big2Lobby";
 import Big2Table from "@/components/big2/Big2Table";
-import { createBody, createError, joinError, waitingSummary } from "@/components/big2/room";
+import { waitingSummary } from "@/components/big2/room";
+import { useBig2Entry, type Big2Join } from "@/components/big2/useBig2Entry";
 import Big2Result from "@/components/big2/Big2Result";
 import RoomClosed from "@/components/RoomClosed";
-import { closedFromResponse, type RoomClosedInfo } from "@/hooks/roomClosed";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import { deckSrcs } from "@/components/thirteen/cardArt";
 import { buildDeck } from "@/lib/thirteen";
@@ -25,34 +23,8 @@ import { useGamePrefsAccount } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
 import { InviteNamePrompt, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
-import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
-import { refreshMyCards } from "@/components/roomCard/useMyCards";
-
-/** 入座成功（join 的回應）；noLogin＝沒登入回到的舊座位（LINE 登入上線前入座），打完之前不要求登入 */
-interface Big2Join { roomId: string; code: string; playerId: string; name: string; noLogin: boolean }
-
-const newPlayerId = () => Math.random().toString(36).slice(2, 10);
-function getMyId(): string {
-  const store = mjStorage();
-  let id = store.getItem("big2_pid");
-  if (!id) { id = newPlayerId(); store.setItem("big2_pid", id); }
-  return id;
-}
-const hashRoom = () => /^#room=(\d{4})$/.exec(window.location.hash)?.[1] ?? null;
-/** LINE 登入回來房號在 ?room=（loginReturnUrl）：換成 #room= */
-function adoptQueryRoom(): void {
-  const room = new URLSearchParams(window.location.search).get("room");
-  if (room && /^\d{4}$/.test(room)) window.history.replaceState(window.history.state, "", `${window.location.pathname}#room=${room}`);
-}
-const clearHash = () => window.history.replaceState(null, "", window.location.pathname);
-const storedName = () => loadGameName(mjStorage(), { mj: mjStorage(), big2: window.localStorage });
-
-async function call<T>(path: string, body?: Record<string, unknown>): Promise<{ status: number; body: T & { error?: string; message?: string } }> {
-  const res = await mjFetch(path, body ? { method: "POST", body: JSON.stringify(body) } : undefined);
-  return { status: res.status, body: await res.json().catch(() => ({})) };
-}
 
 export default function Big2Page() {
   return (
@@ -70,115 +42,24 @@ function Home() {
   // 共用設定（左上 ≡ →「設定」）跟著登入的人：LINE 帳號讀寫帳號的、訪客和沒登入用這台；換帳號、登出不殘留（同十三支、麻將）
   useGamePrefsAccount(auth);
   const loggedIn = auth.status === "in" && !!auth.user;
-  const [join, setJoin] = useState<Big2Join | null>(null);
-  const joinRef = useRef<Big2Join | null>(null); // 網址換房號時比對用（hashchange）
-  const [closed, setClosed] = useState<RoomClosedInfo | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [blocked, setBlocked] = useState<Blocked | null>(null);
-  const [resume, setResume] = useState<{ code: string; waiting: boolean } | null>(null);
-  const [invite, setInvite] = useState<string | null>(null);
+  const entry = useBig2Entry(auth);
+  const { join, closed, busy, error, blocked, resume, invite, backToLobby } = entry;
   // 被房主請出房間：回大老二大廳，蓋「你已被請出房間」（按「知道了」才關）
   const [kickedFrom, setKickedFrom] = useState("");
-  const inRoom = !!join && (loggedIn || join.noLogin);
-  const lineName = auth.user?.displayName ?? null;
-  const autoName = useCallback(() => initialName(storedName(), lineName).name || "玩家", [lineName]);
   // 自動換新版（lib/autoUpdate.ts）：沒登入、大廳首頁、這場已結束才算安全；取名、送出中不動；進房間後由 RoomView 判斷（建立、加入的表單由 Big2Lobby 擋）
-  useAutoUpdate(inRoom ? null : !busy && !invite);
+  useAutoUpdate(join ? null : !busy && !invite);
   // 背景音樂（lib/bgm.ts）：牌桌那層（RoomView）掛著時交給它，登入、大廳、開房、加入播大廳 A
-  useBgm(inRoom ? null : "lobby");
-
-  const doJoin = useCallback(async (code: string, name: string, save = false) => {
-    setBusy(true); setError("");
-    try {
-      const post = (playerId: string) => call<{ roomId: string; playerId: string }>("/api/game/join", { code, playerId, name });
-      let r = await post(getMyId());
-      // 這台存的玩家 id 被別的帳號用掉了（同一台換帳號登入）：換一個再試；之後都用伺服器回的 playerId
-      if (r.body.error === "player_taken" || r.body.error === "host_reserved") r = await post(newPlayerId());
-      if (r.status === 410) { setInvite(null); setClosed(closedFromResponse(r.body)); return; } // 這場已結束
-      if (r.status === 401) { setError(r.body.message ?? "請先用 LINE 登入"); return; } // 房號留在網址上，登入後接著進
-      if (r.status !== 200) {
-        const block = blockedFrom(r.body);
-        if (block) { setBlocked(block); refreshMyCards(); }
-        else setError(joinError(r.status, r.body));
-        if (hashRoom() === code) clearHash();
-        return;
-      }
-      if (save) saveGameName(mjStorage(), name);
-      const j: Big2Join = { roomId: r.body.roomId, code, playerId: r.body.playerId, name, noLogin: !loggedIn };
-      joinRef.current = j;
-      setInvite(null); setResume(null);
-      setJoin(j);
-      if (hashRoom() !== code) window.location.hash = `room=${code}`;
-    } catch {
-      setError("網路不穩，請再試一次");
-    } finally { setBusy(false); }
-  }, [loggedIn]);
-
-  async function doCreate(values: Record<string, number>, name: string) {
-    setBusy(true); setError("");
-    try {
-      const r = await call<{ code: string }>("/api/game/create", createBody(getMyId(), values));
-      if (r.status !== 200) {
-        const block = blockedFrom(r.body);
-        if (block) { setBlocked(block); refreshMyCards(); } else setError(createError(r.body));
-        return;
-      }
-      await doJoin(r.body.code, name, true); // 開完房還要入座
-    } catch {
-      setError("網路不穩，請再試一次");
-    } finally { setBusy(false); }
-  }
-
-  // 網址有房號就直接入座（重新整理、邀請連結）；沒有就查有沒有還沒打完的房。
-  // 沒登入時只有這台存過舊座位才試：LINE 登入上線前開的房要能打完（不是舊座位伺服器回 401，留在登入畫面）
-  const enter = useCallback(() => {
-    adoptQueryRoom();
-    const code = hashRoom();
-    if (!loggedIn) { if (code && hasOldSeat()) void doJoin(code, autoName()); return; }
-    if (code) {
-      if (inviteNeedsName(storedName())) setInvite(code);
-      else void doJoin(code, autoName());
-      return;
-    }
-    call<{ room: { code: string; status: string } | null }>("/api/game/my-room")
-      .then((r) => setResume(r.status === 200 && r.body.room ? { code: r.body.room.code, waiting: r.body.room.status === "waiting" || r.body.room.status === "ready_check" } : null))
-      .catch(() => {});
-  }, [loggedIn, doJoin, autoName]);
-  const ready = loggedIn || auth.status === "out";
-  useEffect(() => {
-    // 登入狀態確定、或離開房間後接著做一次
-    if (ready && !join) enter();
-  }, [ready, join, enter]);
-
-  const leaveRoom = useCallback(() => {
-    joinRef.current = null;
-    setInvite(null); setResume(null);
-    setJoin(null);
-  }, []);
-  const backToLobby = useCallback(() => { clearHash(); leaveRoom(); }, [leaveRoom]);
-  // 按上一頁、在同一頁貼上別間房的連結（只有 # 後面變）：離開現在的畫面，照新的網址再走一次
-  useEffect(() => {
-    const onHash = () => {
-      if (joinRef.current && hashRoom() === joinRef.current.code) return; // 入座後自己改的網址
-      setClosed(null); setError("");
-      const had = !!joinRef.current;
-      leaveRoom();
-      if (!had && ready) enter();
-    };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [leaveRoom, enter, ready]);
+  useBgm(join ? null : "lobby");
 
   const goHome = () => { window.location.href = "/"; };
   const onKicked = useCallback((code: string) => { setKickedFrom(code); backToLobby(); }, [backToLobby]);
 
   if (closed) return <RoomClosed info={closed} onGoHome={goHome} />;
   // 房間：照房號重新加入時（座位換人、換帳號）key 變了就整個重掛
-  if (join && inRoom) {
-    return <RoomView key={`${join.roomId}:${join.playerId}`} join={join} onGoHome={goHome} onLeft={backToLobby} onKicked={onKicked} onForbidden={leaveRoom} />;
+  if (join) {
+    return <RoomView key={`${join.roomId}:${join.playerId}`} join={join} onGoHome={goHome} onLeft={backToLobby} onKicked={onKicked} onForbidden={entry.onForbidden} />;
   }
-  if (busy && !join && typeof window !== "undefined" && hashRoom() && !invite) {
+  if (entry.entering) {
     return <div className="mjl flex flex-1 min-h-dvh items-center justify-center bg-[#1b1614] text-[#f0d68a]" data-big2-loading>進入房間中…</div>;
   }
   if (!loggedIn) {
@@ -187,22 +68,23 @@ function Home() {
         {auth.guestMode ? (
           <GuestGate checking={auth.status === "checking"} roomCode={null} onSubmit={auth.signInGuest} onBack={goHome} />
         ) : (
-          <LoginGate status={auth.status === "in" ? "checking" : auth.status} roomCode={null} errorText={auth.errorText} handoff={auth.handoff}
+          // 沒登入回舊座位失敗（房間沒了、座位失效）：原因寫在登入畫面
+          <LoginGate status={auth.status === "in" ? "checking" : auth.status === "out" && error ? "error" : auth.status} roomCode={null} errorText={auth.status === "out" && error ? error : auth.errorText} handoff={auth.handoff}
             onCancelPairing={auth.cancelPairing} onContinueHere={auth.continueHere} onLogin={() => auth.signIn(null)} onBack={goHome} />
         )}
       </div>
     );
   }
-  const blockedDialog = <BlockedDialog blocked={blocked} onClose={() => setBlocked(null)} />;
+  const blockedDialog = <BlockedDialog blocked={blocked} onClose={entry.clearBlocked} />;
   // 點邀請連結進來、這台還沒有名字（三款共用的取名畫面）
   if (invite) {
     return <><InviteNamePrompt game="big2" className="mjl" brand={<Big2Brand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} />} code={invite}
-      initialName={initialName(storedName(), lineName)} busy={busy} error={error} onJoin={(name) => void doJoin(invite, name, true)} onBack={backToLobby} />{blockedDialog}</>;
+      initialName={entry.nameInit()} busy={busy} error={error} onJoin={(name) => entry.joinRoom(invite, name)} onBack={backToLobby} />{blockedDialog}</>;
   }
   return (
     <>
-      <Big2Lobby user={auth.user!} onSignOut={auth.signOut} busy={busy} error={error} resume={resume} nameInit={initialName(storedName(), lineName)}
-        onCreate={(v, name) => void doCreate(v, name)} onJoin={(code, name) => void doJoin(code, name, true)} onResume={(code) => void doJoin(code, autoName())}
+      <Big2Lobby user={auth.user!} onSignOut={auth.signOut} busy={busy} error={error} resume={resume} nameInit={entry.nameInit()}
+        onCreate={entry.createRoom} onJoin={(code, name) => entry.joinRoom(code, name)} onResume={entry.resumeRoom} onBack={backToLobby}
         onHome={goHome} onRecords={() => router.push("/records?game=big2")} />
       {blockedDialog}
       {kickedFrom && <KickedNotice code={kickedFrom} onClose={() => setKickedFrom("")} />}
@@ -216,7 +98,7 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
   /** 等人時退出房間成功：清掉網址的 #room=，回大老二大廳（重新整理也不會再進去） */
   onLeft: () => void;
   onKicked: (code: string) => void;
-  /** 這個座位已經不是我的：房號留在網址，重新加入一次，由伺服器說原因 */
+  /** 這個座位已經不是我的：房號留在網址，重新加入一次（useBig2Entry） */
   onForbidden: () => void;
 }) {
   const { code, roomId, name: playerName } = join;

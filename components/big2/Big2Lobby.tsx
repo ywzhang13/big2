@@ -29,7 +29,7 @@ export function Big2Brand() {
   );
 }
 
-export default function Big2Lobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onHome, onRecords }: {
+export default function Big2Lobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onBack, onHome, onRecords }: {
   user: MjAuthUser;
   onSignOut: () => void;
   busy: boolean;
@@ -40,6 +40,8 @@ export default function Big2Lobby({ user, onSignOut, busy, error, resume, nameIn
   onCreate: (values: Record<string, number>, name: string) => void;
   onJoin: (code: string, name: string) => void;
   onResume: (code: string) => void;
+  /** 從建立、加入退回首頁：送出中的開房、加入不算了 */
+  onBack: () => void;
   onHome: () => void;
   onRecords: () => void;
 }) {
@@ -47,12 +49,13 @@ export default function Big2Lobby({ user, onSignOut, busy, error, resume, nameIn
   useAutoUpdate(screen === "home" ? null : false); // 表單填到一半不能自動重新整理（lib/autoUpdate.ts）
   const top = <AuthBar user={user} onSignOut={onSignOut} />;
   const sus = !!useMyCards(user)?.suspended;
+  const back = () => { setScreen("home"); onBack(); };
   if (screen === "create") {
     return <CreateRoomShell game="big2" className="mjl" attrs={{ "data-big2-lobby": "create" }} brand={<Big2Brand />} top={top} sections={BIG2_SECTIONS} initialName={nameInit} busy={busy} error={error}
-      onCreate={onCreate} onBack={() => setScreen("home")} />;
+      onCreate={onCreate} onBack={back} />;
   }
   if (screen === "join") {
-    return <JoinByCode game="big2" className="mjl" brand={<Big2Brand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
+    return <JoinByCode game="big2" className="mjl" brand={<Big2Brand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={back} />;
   }
   return (
     <div className="mjl mjl-lobby lb-game flex-1" data-big2-lobby="home">
