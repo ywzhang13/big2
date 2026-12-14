@@ -136,8 +136,8 @@ if (B) {
 {
   const src = readFileSync("app/big2/page.tsx", "utf8");
   const home = src.slice(src.indexOf("function Home()"), src.indexOf("function RoomView"));
-  ok(/useGamePrefsAccount\(useSessionAuth\(\)\)/.test(home) && !/useMjAuth|loginReturnUrl|signInWithOAuth/.test(src),
-    "B6 大老二頁面一進來（Home，所有畫面共用）就用登入狀態綁定共用設定；只讀登入狀態，沒有登入入口（不用 useMjAuth，同 _login-return-url L4）");
+  ok(/const auth = useMjAuth\(\);[\s\S]{0,200}useGamePrefsAccount\(auth\)/.test(home),
+    "B6 大老二頁面一進來（Home，所有畫面共用）就用登入狀態綁定共用設定");
 }
 
 // ---- V 震動開關：storage 讀寫都失敗 ----

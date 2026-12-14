@@ -3,7 +3,6 @@
 //   存在這台裝置的 game_name（三款共用；麻將、十三支的遊客分頁由呼叫端傳 sessionStorage）
 //   第一次讀而且是空的：搬舊名字——mj_name_source 是 manual 搬 mj_name，否則有 big2_name 搬 big2_name（超過 8 個字取前 8 個，舊 key 不刪）
 //   欄位預設值：game_name → 有登入用 LINE 名稱前 8 個字 → 空白
-// 這個檔不能引用任何登入程式（大老二頁面不能有 LINE 登入入口）
 
 export const NAME_MAX = 8;
 export const GAME_NAME_KEY = "game_name";

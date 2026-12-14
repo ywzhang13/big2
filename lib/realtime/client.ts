@@ -11,9 +11,9 @@
 import { createClient, REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 
-/** 票請求（老柯〈Realtime通行票API說明〉）：大老二用入座憑證；麻將、十三支靠登入 token（getRealtimeClient 的 mjFetch 會帶），roomId 是 uuid */
+/** 票請求（老柯〈Realtime通行票API說明〉）：都靠登入 token（getRealtimeClient 的 mjFetch 會帶）；大老二的舊座位（LINE 登入上線前入座）另外帶入座憑證。大老二以外的 roomId 是 uuid */
 export type TicketRequest =
-  | { game: "big2"; roomId: string; playerId: string; seatKey: string }
+  | { game: "big2"; roomId: string; playerId: string; seatKey?: string }
   | { game: "mahjong" | "thirteen" | "pickred"; roomId: string; playerId: string }
   | { game: "mahjong" | "thirteen"; roomId: string; as: "spectator"; target: string };
 
@@ -254,7 +254,7 @@ export function getRealtimeClient(): RealtimeTicketClient {
   });
   shared = createRealtimeTicketClient({
     realtime: sb.realtime,
-    fetch: (url, init) => mjFetch(url, init), // 帶登入 token（麻將、十三支的票要；大老二的票不看，帶了也沒影響）
+    fetch: (url, init) => mjFetch(url, init), // 帶登入 token（四款的票都要）
     now: () => Date.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),

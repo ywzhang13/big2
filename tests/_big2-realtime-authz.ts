@@ -8,11 +8,15 @@
 //   T9 第一次 500：先不決定；下一輪 200 → 被踢
 //   T10 第一次網路斷：先不決定；下一輪 410 → 結束
 //   T11 問不出結果時卸載：之後不再問、不更新畫面
-//   T5 沒有入座憑證：不拿票、不開頻道，保險輪詢照斷線的 5 秒跑
+//   T5 登入後入座的座位沒有入座憑證（2026-12-14 起不發了）：照樣拿票、開頻道，只是不帶 seatKey；每一支 API 都帶登入 token
+//   T12 換票被拒、狀態回 403（登入帳號的座位被踢之後伺服器不給讀）：照「被踢」處理
+//   T13 平常讀狀態回 403：forbidden，頁面照房號重新加入（不當成房間結束）
+//   T14 大頭照、局數從狀態和 game_start 來；事件不帶大頭照時留著原本的；舊房沒有局數是 null
 //   T6 拿票失敗（403）：不開頻道、不當成被踢，保險輪詢照斷線的 5 秒跑
 //   T7 卸載：頻道退掉、叫 M1 停止換票
 import { register } from "node:module";
 register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/realtime/client" ? { url: "data:text/javascript," + encodeURIComponent("export const getRealtimeClient = () => globalThis.__rt;"), shortCircuit: true } : n(s, c); }`));
+register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok-me' } } }) } });"), shortCircuit: true } : n(s, c); }`)); // 登入 token（mjFetch 每一支都帶）
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {
@@ -23,8 +27,9 @@ function eq(a: unknown, e: unknown, msg: string) {
 // ── 假瀏覽器環境 ──
 const g = globalThis as unknown as Record<string, unknown>;
 g.IS_REACT_ACT_ENVIRONMENT = true;
-const mem = new Map<string, string>([["big2_pid", "me"], ["big2_seat_key:R", "k-me"]]);
+const mem = new Map<string, string>([["big2_seat_key:R", "k-me"]]);
 g.window = globalThis;
+g.sessionStorage = { getItem: () => null, setItem() {} };
 g.HTMLIFrameElement = class {};
 g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
 g.document = { activeElement: null, hidden: false, visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
@@ -71,20 +76,23 @@ g.__rt = {
 // ── 假伺服器 ──
 const ids = ["me", "p1", "p2", "p3"];
 // mode：ok＝200（sv＝srv.sv）；stale＝200 但 sv 比看過的舊（快取落後）；404、410＝房間沒了；500；net＝網路斷
-const srv = { status: "playing", currentTurn: 1, mode: "ok" as "ok" | "stale" | "404" | "410" | "500" | "net", sv: 10 };
+const srv = { status: "playing", currentTurn: 1, mode: "ok" as "ok" | "stale" | "403" | "404" | "410" | "500" | "net", sv: 10, extra: {} as Record<string, unknown> };
+const auths: { path: string; token: string | undefined }[] = [];
 let stateCalls = 0;
 const json = (status: number, b: unknown) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
-g.fetch = (async (url: string) => {
+g.fetch = (async (url: string, init?: RequestInit) => {
   const path = url.split("?")[0];
+  auths.push({ path, token: (init?.headers as Record<string, string> | undefined)?.Authorization });
   if (path === "/api/game/state") {
     stateCalls++;
     if (srv.mode === "net") throw new TypeError("fetch failed");
     if (srv.mode === "500") return json(500, { error: "伺服器錯誤" });
+    if (srv.mode === "403") return json(403, { error: "你不在這個房間" });
     if (srv.mode === "404") return json(404, { error: "room_not_found" });
     if (srv.mode === "410") return json(410, { error: "room_closed", record: { endReason: "idle", players: [] } });
     return json(200, {
       status: srv.status, currentTurn: srv.currentTurn, lastPlay: null, passCount: 0, roundStarter: 0, scores: {}, hostId: "me",
-      players: ids.map((id, seat) => ({ id, name: id, seat, cardCount: 13, isFinished: false })),
+      players: ids.map((id, seat) => ({ id, name: id, seat, cardCount: 13, isFinished: false, avatarUrl: id === "me" ? "https://x.test/me.png" : null })), ...srv.extra,
       myHand: ["3C", "4D"], mySeat: 0, startConfirm: null, lastStartConfirm: null, sv: srv.mode === "stale" ? srv.sv - 1 : srv.sv,
     });
   }
@@ -97,7 +105,7 @@ const { useGame } = await import("./../hooks/useGame");
 const { POLL_TICK_MS, OFFLINE_POLL_MS } = await import("../lib/mahjong/syncPolicy");
 
 const box: { api?: ReturnType<typeof useGame> } = {};
-function Probe() { const v = useGame("1234", "me"); React.useEffect(() => { box.api = v; }); return null; }
+function Probe() { const v = useGame("1234", "me", "me"); React.useEffect(() => { box.api = v; }); return null; }
 const api = new Proxy({} as ReturnType<typeof useGame>, { get: (_t, k) => (box.api as unknown as Record<string | symbol, unknown>)[k] });
 const flush = async () => { for (let i = 0; i < 5; i++) await React.act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 const advance = async (ms: number) => {
@@ -206,9 +214,53 @@ for (const [first, then, want] of [["stale", "410", "closed"], ["500", "ok", "ki
   await React.act(async () => { root.render(React.createElement(Probe)); });
   await React.act(async () => { api.setRoomId("NOKEY"); });
   await flush();
-  eq([rt.joins.length, rt.chans.length], [0, 0], "T5 沒有入座憑證：不拿票、不開頻道");
-  const n = await advance(OFFLINE_POLL_MS);
-  eq(n >= 1, true, `T5 保險輪詢照斷線的 ${OFFLINE_POLL_MS / 1000} 秒跑（抓了 ${n} 次）`);
+  eq([rt.joins, live().length], [[{ game: "big2", roomId: "NOKEY", playerId: "me" }], 1], "T5 沒有入座憑證（登入後入座）：照樣拿票、開頻道，不帶 seatKey");
+  await React.act(async () => { await api.continueGame(); api.pass(); await api.kickPlayer("p1"); await api.leaveWaiting(); });
+  await flush();
+  const bare = auths.filter((a) => a.token !== "Bearer tok-me").map((a) => a.path);
+  eq([bare, ["state", "continue", "kick", "leave"].filter((x) => !auths.some((a) => a.path === `/api/game/${x}`))], [[], []], "T5 讀狀態、下一局、踢人、退出都帶登入 token");
+  await React.act(async () => { root.unmount(); });
+}
+
+// T12、T13
+{
+  for (const revoked of [true, false]) {
+    reset();
+    const root = mkRoot();
+    await React.act(async () => { root.render(React.createElement(Probe)); });
+    await React.act(async () => { api.setRoomId("R"); });
+    await flush();
+    srv.mode = "403";
+    if (revoked) {
+      await React.act(async () => { rt.opts?.onRevoked?.(); });
+      await flush();
+      eq([api.kickEvent?.self, api.closed], [true, null], "T12 換票被拒、狀態回 403：照「被踢」回大廳");
+    } else {
+      await React.act(async () => { api.refreshState(); });
+      await flush();
+      eq([api.forbidden, api.closed, api.kickEvent], [true, null, null], "T13 平常讀狀態回 403：forbidden，不當成房間結束");
+    }
+    await React.act(async () => { root.unmount(); });
+  }
+}
+
+// T14
+{
+  reset();
+  srv.extra = { totalHands: 8, handNo: 1 };
+  const root = mkRoot();
+  await React.act(async () => { root.render(React.createElement(Probe)); });
+  await React.act(async () => { api.setRoomId("R"); });
+  await flush();
+  const faces = () => api.state.players.map((p) => p.avatarUrl);
+  eq([api.state.handNo, api.state.totalHands, faces()], [1, 8, ["https://x.test/me.png", null, null, null]], "T14 狀態帶 8 局、第 1 局、大頭照");
+  srv.mode = "500"; // 接著的補抓失敗，只看事件本身
+  const start = { currentTurn: 1, roundStarter: 1, players: ids.map((id, seat) => ({ id, name: id, seat, cardCount: 13 })) };
+  await emitOn(live()[0], "game_start", { ...start, sv: 11, handNo: 2, totalHands: 8 });
+  eq([api.state.handNo, api.state.totalHands, faces()], [2, 8, ["https://x.test/me.png", null, null, null]], "T14 game_start：換成第 2 局，大頭照留著");
+  await emitOn(live()[0], "game_start", { ...start, sv: 12 });
+  eq([api.state.handNo, api.state.totalHands], [null, null], "T14 舊房的 game_start 沒有局數：是 null");
+  srv.extra = {};
   await React.act(async () => { root.unmount(); });
 }
 

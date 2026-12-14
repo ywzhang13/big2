@@ -1,17 +1,24 @@
-// 大老二建房的底分（決策 126）和一局的結算。純函式，畫面和測試共用。
+// 大老二建房的局數（決策 135）、底分（決策 126）和一局的結算。純函式，畫面和測試共用。
 import type { LobbySection } from "@/components/gameLobby/GameLobby";
 import { compareCardsDisplay, getCardRank } from "@/lib/card";
 import type { Card } from "@/lib/constants";
 import type { GameState } from "@/lib/gameState";
+import { BIG2_TOTAL_HANDS, BIG2_TOTAL_HANDS_DEFAULT } from "@/lib/big2/match";
 import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN, calculateScore } from "@/lib/scoring";
 
 export const BIG2_SECTIONS: LobbySection[] = [
+  { kind: "single", key: "hands", title: "局數", cols: 3, options: [...BIG2_TOTAL_HANDS], unit: "局", value: BIG2_TOTAL_HANDS_DEFAULT },
   { kind: "custom", key: "base", title: "底分", cols: 4, options: [1, 5, 10], value: BIG2_BASE_SCORE_DEFAULT, min: BIG2_BASE_SCORE_MIN, max: BIG2_BASE_SCORE_MAX },
 ];
-/** POST /api/game/create 的內容：底分要送數字 */
-export const createBody = (hostId: string, values: Record<string, number>) => ({ hostId, baseScore: values.base });
+/** POST /api/game/create 的內容：局數、底分都要送數字 */
+export const createBody = (hostId: string, values: Record<string, number>) => ({ hostId, totalHands: values.hands, baseScore: values.base });
+/** 等人畫面的設定摘要；舊房沒有局數就只有底分 */
+export const waitingSummary = (s: { totalHands: number | null; baseScore: number }) => [...(s.totalHands === null ? [] : [`${s.totalHands}局`]), `底分 ${s.baseScore}`];
 /** 建房失敗：有中文說明就顯示（底分不合規定、底分暫時不能選…），沒有才用舊的 error */
 export const createError = (data: { message?: string; error?: string }) => data.message || data.error || "建立房間失敗";
+/** 加入失敗要顯示的話（同撿紅點）：被請出、已經開打伺服器帶中文說明，直接顯示 */
+export const joinError = (status: number, data: { message?: string; error?: string }) =>
+  data.message ?? (data.error === "房間已滿" ? "這房已經坐滿了" : status === 404 ? "找不到這個房號" : "加入失敗");
 
 /** 這一局四家的分數：輸家照剩牌和底分扣，贏家拿三家扣分的總和；score＝加上之前的累計。hand 沒有＝這家的剩牌還沒拿到 */
 export function roundResults(s: Pick<GameState, "players" | "finishedHands" | "scores">, baseScore: number) {

@@ -8,6 +8,7 @@ export interface Player {
   cardCount: number;
   isFinished: boolean;
   finishOrder?: number;
+  avatarUrl?: string | null; // LINE 大頭照；沒有＝null
   hand?: Card[];
 }
 

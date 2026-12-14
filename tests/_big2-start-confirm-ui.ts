@@ -40,17 +40,16 @@ const P = [{ id: "pc", name: "阿明", seat: 2 }, { id: "pa", name: "阿華", se
   ok(!html("pb", 9, false).includes("data-start-confirm-cancel"), "V4 倒數中沒有入座憑證：沒有取消");
 }
 
-{ // K 入座憑證（老柯第 8 節）：第一次入座回應有 seatKey 才存；重新加入沒有 seatKey 不會蓋掉；依房間分開；沒有就是 null
+{ // K 舊座位的入座憑證（lib/big2/API.md 第 0 節）：不再發新的，這台存過的照帶；依房間分開；沒有就是 null
   const mem = new Map<string, string>();
-  (globalThis as unknown as { window: unknown }).window = { localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) } };
-  const { saveSeatKey, loadSeatKey, NO_SEAT_KEY_MSG } = await import("../hooks/useGame");
-  ok(loadSeatKey("r1") === null, "K1 還沒入座：沒有憑證");
-  saveSeatKey({ roomId: "r1", seatKey: "k-abc" });
-  ok(loadSeatKey("r1") === "k-abc", "K2 第一次入座：存下 seatKey");
-  saveSeatKey({ roomId: "r1" }); // 重新整理、用連結回來：回應沒有 seatKey
-  ok(loadSeatKey("r1") === "k-abc", "K3 重新加入（回應沒有 seatKey）：不會蓋掉原本的");
+  (globalThis as unknown as { window: unknown }).window = { localStorage: new Proxy({ getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }, { ownKeys: () => [...mem.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }) };
+  const { loadSeatKey, hasOldSeat, NO_SEAT_KEY_MSG } = await import("../hooks/useGame");
+  mem.set("big2_pid", "pa");
+  ok(loadSeatKey("r1") === null && !hasOldSeat(), "K1 沒有舊座位：沒有憑證，沒登入時不試著回座位");
+  mem.set("big2_seat_key:r1", "k-abc"); // 上線前存的
+  ok(loadSeatKey("r1") === "k-abc" && hasOldSeat(), "K2 存過舊座位：讀得到憑證，沒登入也先試著回座位");
   ok(loadSeatKey("r2") === null && loadSeatKey(null) === null, "K4 別的房間、沒有房間：沒有憑證");
-  ok(mem.has("big2_seat_key:r1") && NO_SEAT_KEY_MSG.includes("退出") && NO_SEAT_KEY_MSG.length <= 24, "K5 存在 big2_seat_key:<房間 id>；沒有憑證的提示是一句短話（請他退出再入座）");
+  ok(NO_SEAT_KEY_MSG.includes("退出") && NO_SEAT_KEY_MSG.length <= 24, "K5 不是本人、不是房主的提示是一句短話（請他退出再入座）");
 }
 
 { // P 等人畫面的提示條（老闆 2026-11-27：取消後的提示條蓋到「等待玩家加入」和房號）。

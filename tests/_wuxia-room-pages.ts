@@ -66,17 +66,17 @@ ok(/onKick=\{isHost && !state\.readyCheck && !confirm\.startConfirm \? kickPlaye
   "KA6 三款：送出時直接用確認框那個人的 playerId（不再依座位查）；只有房主、還沒進開局確認才給踢出（開局後不是等人畫面，本來就沒有）");
 ok(/if \(kickEvent\?\.self\) onKicked\(code\)/.test(readFileSync("app/big2/page.tsx", "utf8")) && /if \(kickEvent\?\.self\) onKicked\(code\)/.test(mjp) && /setKickedFrom\(joinCode\);\s*backToLobby\(\)/.test(thp),
   "KA7 三款：被踢的是我 → 回該遊戲大廳、蓋「你已被請出房間」");
-ok(/res\.status === 403 && data\.error === "kicked"/.test(readFileSync("app/big2/page.tsx", "utf8")) && /code === "kicked"/.test(mjp), "KA8 被踢的人再用同一房號加入：顯示伺服器的明確提示（十三支 join 原本就顯示 message）");
+ok(/setError\(joinError\(r\.status, r\.body\)\)/.test(readFileSync("app/big2/page.tsx", "utf8")) && /code === "kicked"/.test(mjp), "KA8 被踢的人再用同一房號加入：顯示伺服器的明確提示（十三支 join 原本就顯示 message）");
 ok(/api\("POST", "\/api\/mahjong\/kick"/.test(readFileSync("hooks/useMahjong.ts", "utf8")) && !/call\("\/api\/mahjong\/kick"/.test(readFileSync("hooks/useMahjong.ts", "utf8")),
   "KA9 麻將踢人不經過 call（403 not_host 不能被當成登入失效把房主退回大廳）");
 
 // ---------- B ----------
-const b2 = readFileSync("app/big2/page.tsx", "utf8");
-ok(/<CreateRoomShell game="big2"[^\n]*sections=\{BIG2_SECTIONS\}/.test(b2) && /<JoinByCode game="big2"/.test(b2) && /<InviteNamePrompt game="big2"/.test(b2) && /<WaitingRoom game="big2"/.test(b2),
-  "B1 大老二：建立（設定只有底分，決策 126）、加入、邀請取名、等人都用共用元件、大老二大廳背景");
+const b2 = readFileSync("app/big2/page.tsx", "utf8"), b2l = readFileSync("components/big2/Big2Lobby.tsx", "utf8");
+ok(/<CreateRoomShell game="big2"[^\n]*sections=\{BIG2_SECTIONS\}/.test(b2l) && /<JoinByCode game="big2"/.test(b2l) && /<InviteNamePrompt game="big2"/.test(b2) && /<WaitingRoom game="big2"/.test(b2),
+  "B1 大老二：建立（局數、底分）、加入、邀請取名、等人都用共用元件、大老二大廳背景");
 ok(!/房間碼 \(4位數\)|你的暱稱|加入遊戲|點擊複製連結|等待玩家加入|座位 \{seat \+ 1\}/.test(b2), "B2 舊的大老二開房畫面（Tailwind）拿掉");
-ok(/localStorage\.setItem\("big2_name", nm\)/.test(b2) && /\/api\/game\/create/.test(b2) && /\/api\/game\/join/.test(b2) && /leaveWaiting\(\)/.test(b2) && /onStart=\{startGame\}/.test(b2) && /<Big2StartConfirm /.test(b2),
-  "B3 送 API、存名字（big2_name）、退出、開始、開局確認照舊");
+ok(/saveGameName\(mjStorage\(\), name\)/.test(b2) && /\/api\/game\/create/.test(b2) && /\/api\/game\/join/.test(b2) && /leaveWaiting\(\)/.test(b2) && /onStart=\{\(\) => orBlocked\(startGame\(\)\)\}/.test(b2) && /<Big2StartConfirm /.test(b2),
+  "B3 送 API、存名字（三款共用的 game_name）、退出、開始、開局確認照舊");
 
 // ---------- R ----------
 const hp = readFileSync("components/roomCard/HistoryPage.tsx", "utf8"), mr = readFileSync("components/mahjong/MjRecords.tsx", "utf8");

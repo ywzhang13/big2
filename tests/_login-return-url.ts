@@ -4,12 +4,9 @@
 //   L2 帶房號的十三支邀請：/thirteen#room=1234、/thirteen?room=1234 → 回 /thirteen?room=1234（#room 會被登入流程蓋掉，所以改放 query）；
 //      其他查詢參數保留，登入用的參數（pairing、error…）不帶回去
 //   L3 麻將：所有 /mahjong 開頭的頁面照舊回 /mahjong（有房號帶 ?room=），和修改前的結果逐字相同
-//   L4 大老二：大老二頁面沒有 LINE 登入入口（不 import useMjAuth、loginReturnUrl），回跳行為不受影響
+//   L4 大老二（2026-12-14 起要登入，決策 139）：同十三支，從 /big2 登入回 /big2，邀請房號放 ?room= 帶回來
 //   L5 只回站內：網址是別的網域、//evil.com、/\\evil.com、/api/…、編碼過的 //，一律回 /mahjong（不會開放式重導）；
 //      含 .. 的路徑會先被網址解析化成站內路徑，結果一定還在本站
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { loginReturnUrl } from "../lib/mahjong/clientAuth";
 
 const results: string[] = [];
@@ -44,11 +41,7 @@ const cases: [string, string | null][] = [["/mahjong", null], ["/mahjong#room=12
 eq(cases.map(([h, r]) => from(h, r)), cases.map(([, r]) => oldMahjong(r)), "L3 麻將（大廳、帶房號、觀戰、遊客入口、管理頁）：回跳網址和修改前逐字相同（一律 /mahjong，有房號帶 ?room=）");
 
 // L4
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = path.join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(f) ? [p] : []; });
-const big2Files = [...files(path.join(ROOT, "app/big2")), ...(readdirSync(path.join(ROOT, "components")).includes("big2") ? files(path.join(ROOT, "components/big2")) : [])];
-eq([big2Files.length > 0, big2Files.filter((f) => /useMjAuth|loginReturnUrl|signInWithOAuth/.test(readFileSync(f, "utf8"))).map((f) => path.relative(ROOT, f))], [true, []],
-  "L4 大老二頁面沒有 LINE 登入入口（沒有用 useMjAuth、loginReturnUrl、signInWithOAuth），登入回跳行為不受影響");
+eq([from("/big2"), from("/big2#room=1234")], [`${SITE}/big2`, `${SITE}/big2?room=1234`], "L4 從大老二登入：回大老二，邀請房號用 ?room= 帶回來");
 
 // L5
 const evil = ["https://evil.com/thirteen", "//evil.com/x", "/\\evil.com", "/api/thirteen/state?x=1", "/%2F%2Fevil.com", "/thirteen/../../evil"];

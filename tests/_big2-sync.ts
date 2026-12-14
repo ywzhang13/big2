@@ -12,6 +12,7 @@ import { register } from "node:module";
 // "@/lib/realtime/client"（方案 B 卡 M4 起 useGame 走這裡）換成假的：拿票直接回頻道名，頻道物件放在 globalThis.__sb，測試能改訂閱狀態（SUBSCRIBED／CLOSED）
 const FAKE_RT = "data:text/javascript," + encodeURIComponent(`export const getRealtimeClient = () => ({ joinRoom: async () => ["big2-1234"], channel: (t) => globalThis.__sb.channel(t), removeChannel: (ch) => globalThis.__sb.removeChannel(ch), leaveRoom: () => {} });`);
 register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/realtime/client" ? { url: ${JSON.stringify(FAKE_RT)}, shortCircuit: true } : n(s, c); }`));
+register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok-me' } } }) } });"), shortCircuit: true } : n(s, c); }`)); // 登入 token（mjFetch 每一支都帶）
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {
@@ -22,8 +23,9 @@ function eq(a: unknown, e: unknown, msg: string) {
 // ── 假瀏覽器環境 ──
 const g = globalThis as unknown as Record<string, unknown>;
 g.IS_REACT_ACT_ENVIRONMENT = true;
-const mem = new Map<string, string>([["big2_pid", "me"], ["big2_seat_key:R", "k-me"]]);
+const mem = new Map<string, string>([["big2_seat_key:R", "k-me"]]);
 g.window = globalThis;
+g.sessionStorage = { getItem: () => null, setItem() {} };
 g.HTMLIFrameElement = class {};
 g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
 const docListeners = new Map<string, (() => void)[]>();
@@ -84,7 +86,7 @@ const { useGame } = await import("./../hooks/useGame");
 const { POLL_TICK_MS, SAFETY_POLL_MS, OFFLINE_POLL_MS } = await import("../lib/mahjong/syncPolicy");
 
 const box: { api?: ReturnType<typeof useGame> } = {};
-function Probe() { const v = useGame("1234", "me"); React.useEffect(() => { box.api = v; }); return null; }
+function Probe() { const v = useGame("1234", "me", "me"); React.useEffect(() => { box.api = v; }); return null; }
 const api = new Proxy({} as ReturnType<typeof useGame>, { get: (_t, k) => (box.api as unknown as Record<string | symbol, unknown>)[k] });
 const root = createRoot({ nodeType: 1, tagName: "DIV", nodeName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", ownerDocument: g.document, addEventListener() {}, removeEventListener() {} } as unknown as Element);
 const flush = async () => { for (let i = 0; i < 5; i++) await React.act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };

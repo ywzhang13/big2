@@ -11,6 +11,7 @@ import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import Hand from "@/components/Hand";
 import PlayArea from "@/components/PlayArea";
 import GamePlate from "@/components/GamePlate";
+import HandsTag from "@/components/gameLobby/HandsTag";
 import Big2FeltMenu from "./Big2FeltMenu";
 import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fitStage, PLATE } from "./layout";
 import "./big2.css";
@@ -39,9 +40,11 @@ function useFitStage() {
 
 export type Big2TableState = Pick<GameState, "players" | "mySeat" | "myId" | "myHand" | "currentTurn" | "lastPlay" | "scores">;
 
-export default function Big2Table({ state, baseScore, myName, onPlay, onPass, children }: {
+export default function Big2Table({ state, baseScore, hands = null, myName, onPlay, onPass, children }: {
   state: Big2TableState;
   baseScore: number;
+  /** 第幾局／共幾局；null＝LINE 登入上線前開的舊房，沒有局數 */
+  hands?: { handNo: number; totalHands: number } | null;
   myName: string;
   onPlay: (cards: Card[]) => { success: boolean; error?: string };
   onPass: () => void;
@@ -79,7 +82,7 @@ export default function Big2Table({ state, baseScore, myName, onPlay, onPass, ch
           const p = at(offset);
           return p && (
             <Fragment key={side}>
-              <GamePlate seat={side} name={p.name} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={PLATE[side]} />
+              <GamePlate seat={side} name={p.name} avatarUrl={p.avatarUrl} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={PLATE[side]} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {backCenters(side, p.cardCount).map(({ x, y }, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left: x - BACK.w / 2, top: y - BACK.h / 2, transform: `rotate(${BACK_ROT[side]}deg)` }} data-b2-back={side} />)}
               {p.cardCount > 0 && (
@@ -88,7 +91,8 @@ export default function Big2Table({ state, baseScore, myName, onPlay, onPass, ch
             </Fragment>
           );
         })}
-        <GamePlate seat="b" me name={myName} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={PLATE.b} />
+        <GamePlate seat="b" me name={myName} avatarUrl={at(0)?.avatarUrl} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={PLATE.b} />
+        {hands && <HandsTag {...hands} className="b2-hands" />}
         <span className="b2-chip" data-b2-base={baseScore}>底分 {baseScore}</span>
         <PlayArea lastPlay={lastPlay ? { cards: lastPlay.cards, comboType: COMBO_NAMES[lastPlay.combo.type], playerName: lastPlay.playerName } : null} />
         <div className={`b2-turn${isMyTurn ? " on" : ""}`} data-b2-turn>

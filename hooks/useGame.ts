@@ -13,45 +13,36 @@ import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import { BIG2_CLIENT_PROTO } from "@/lib/big2/clientProto";
 import { BIG2_BASE_SCORE_DEFAULT } from "@/lib/scoring";
 import { kickEventOf, kickOutcome, parseBody, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
+import { mjFetch } from "@/lib/mahjong/clientAuth";
 
 /** 開局確認（老柯〈大老二開局確認 API〉2026-11-20）：房主按開始後 10 秒內四家都同意才發牌；deadline、serverNow 是伺服器毫秒 */
 /** id：這一輪確認的編號（老柯 R1 修正）；同意、取消都要帶，舊一輪晚到的請求伺服器回 409 stale_confirm */
 export interface Big2StartConfirm { id: string; startedBy: string; readyIds: string[]; seatIds: string[]; deadline: number; serverNow: number }
-/** 入座憑證（老柯〈大老二開局確認 API〉第 8 節，取代 cancelToken）：第一次入座成功時 join 回應帶 seatKey，
- *  跟玩家 id 一樣存在 localStorage（依房間 id），重新整理、用連結回來都還在；房主按開始、取消都要帶。只填房主 id、別人的憑證一律 403 */
+/** 入座憑證（2026-12-14 起不再發新的，lib/big2/API.md 第 0 節）：LINE 登入上線前入座的舊座位，伺服器只認它，
+ *  所以這台已經存著的（localStorage，依房間 id）每一支都要照帶；登入後入座的座位只看登入帳號，帶了也不看 */
 const seatKeyKey = (roomId: string) => `big2_seat_key:${roomId}`;
 export function loadSeatKey(roomId: string | null | undefined): string | null {
   if (!roomId || typeof window === "undefined") return null;
   try { return window.localStorage.getItem(seatKeyKey(roomId)); } catch { return null; }
 }
-/** join 回應有 seatKey（只有第一次入座有）就存起來；重新加入、用連結回來不會再給，留著原本的 */
-export function saveSeatKey(join: { roomId?: string; seatKey?: string } | null | undefined) {
-  if (!join?.roomId || !join.seatKey || typeof window === "undefined") return;
-  try { window.localStorage.setItem(seatKeyKey(join.roomId), join.seatKey); } catch { /* 存不了：這個座位不能當房主開局，退出再入座 */ }
+/** 這台有沒有舊座位：有的話沒登入也先試著回座位，把上線前開的那場打完 */
+export function hasOldSeat(): boolean {
+  try { return Object.keys(window.localStorage).some((k) => k.startsWith("big2_seat_key:")); } catch { return false; }
 }
-/** 沒有入座憑證（例如上線前就坐在房裡）或伺服器說不是房主：請他退出再入座 */
+/** 伺服器說不是房主、不是本人（403）：請他退出再入座 */
 export const NO_SEAT_KEY_MSG = "這個座位沒有開局權限，請退出房間再重新入座";
 /** 上一次開局確認為什麼沒開成：timeout＝有人沒按、host＝房主取消、seats_changed＝有人退出；房主重按或開局後＝null */
-export interface Big2LastStartConfirm { reason: "timeout" | "host" | "seats_changed" | "cancelled"; missingIds: string[]; at: number; by?: string }
+export interface Big2LastStartConfirm { reason: "timeout" | "host" | "seats_changed" | "cancelled" | "suspended"; missingIds: string[]; at: number; by?: string }
 export interface Big2ConfirmInfo { startConfirm: Big2StartConfirm | null; lastStartConfirm: Big2LastStartConfirm | null; clockSkew: number }
 
 /** 大老二沒有慢慢摸牌的排隊：給 StateRequestGate 一個永遠沒在排隊的狀態 */
 const NO_HOLD = { on: false, gen: 0 };
 
-function getMyId(): string {
-  if (typeof window === "undefined") return "";
-  let id = localStorage.getItem("big2_pid");
-  if (!id) {
-    id = Math.random().toString(36).slice(2, 10);
-    localStorage.setItem("big2_pid", id);
-  }
-  return id;
-}
-
+/** 每一支都帶登入 token（mjFetch，同撿紅點） */
 async function api<T>(method: "GET" | "POST", path: string, body?: Record<string, unknown>, headers?: Record<string, string>): Promise<T> {
-  const opts: RequestInit = { method, headers: { "Content-Type": "application/json", ...headers } };
+  const opts: RequestInit = { method, headers };
   if (body && method === "POST") opts.body = JSON.stringify(body);
-  const res = await fetch(path, opts);
+  const res = await mjFetch(path, opts);
   if (!res.ok) {
     const text = await res.text();
     const err = new Error(text || `API error ${res.status}`) as Error & { status?: number };
@@ -67,12 +58,16 @@ function seatKeyHeader(roomId: string | null | undefined): Record<string, string
   return k ? { "x-big2-seat-key": k } : undefined;
 }
 
-export function useGame(roomCode: string, playerName: string) {
-  const myId = useRef(getMyId()).current;
+/** 開局、同意的結果；body＝伺服器的錯誤內容（有人被停權時頁面用它顯示「不能開局」） */
+export type Big2ActResult = { ok: boolean; message?: string; body?: unknown };
 
-  // baseScore＝這間房的底分（決策 126；整場不變，GET state 每個階段都回）
-  const [state, setState] = useState<GameState & { baseScore: number }>({
+/** myId＝join 回的 playerId（同一個帳號換裝置回來是原本那個，不一定是這台存的） */
+export function useGame(roomCode: string, playerName: string, myId: string) {
+  // baseScore＝這間房的底分（決策 126；整場不變，GET state 每個階段都回）；totalHands、handNo＝共幾局、第幾局（LINE 登入上線前開的舊房是 null）
+  const [state, setState] = useState<GameState & { baseScore: number; totalHands: number | null; handNo: number | null }>({
     baseScore: BIG2_BASE_SCORE_DEFAULT,
+    totalHands: null,
+    handNo: null,
     roomCode,
     status: "waiting",
     players: [],
@@ -105,6 +100,8 @@ export function useGame(roomCode: string, playerName: string) {
   // 房主踢人的推播（老闆 2026-12-02）：被踢的是我 → 頁面回大廳；別人 → 畫面上方一條提示
   const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
   const kickSeqRef = useRef(0);
+  // 讀狀態回 403：這個座位已經不是我的（斷線時被請出、在別的裝置退出）→ 頁面照房號重新加入一次，由伺服器說原因（同撿紅點）
+  const [forbidden, setForbidden] = useState(false);
   const closedRef = useRef(false);
   const markClosed = useCallback((info: RoomClosedInfo) => {
     closedRef.current = true;
@@ -127,7 +124,7 @@ export function useGame(roomCode: string, playerName: string) {
     try {
       const data = await api<{
         status: string;
-        players: { id: string; name: string; seat: number; cardCount: number; isFinished: boolean; finishOrder?: number }[];
+        players: { id: string; name: string; seat: number; cardCount: number; isFinished: boolean; finishOrder?: number; avatarUrl?: string | null }[];
         currentTurn: number;
         lastPlay: { seat: number; cards: Card[]; combo: Combo; playerName: string } | null;
         passCount: number;
@@ -144,7 +141,9 @@ export function useGame(roomCode: string, playerName: string) {
         lastStartConfirm?: Big2LastStartConfirm | null;
         sv?: number;
         baseScore?: number;
-      }>("GET", `/api/game/state?roomId=${rid}&playerId=${myId}`, undefined, seatKeyHeader(rid)); // 手牌只給帶入座憑證的本人
+        totalHands?: number | null;
+        handNo?: number | null;
+      }>("GET", `/api/game/state?roomId=${rid}&playerId=${myId}`, undefined, seatKeyHeader(rid)); // 手牌只給座位本人：登入帳號，舊座位認入座憑證
       const recvAt = Date.now();
       const verdict = stateGateRef.current.settle(reqId, NO_HOLD.gen, NO_HOLD);
       if (verdict === "refetchNow") { fetchStateRef.current?.(rid); return; }
@@ -167,6 +166,8 @@ export function useGame(roomCode: string, playerName: string) {
       setState((prev) => ({
         ...prev,
         baseScore: data.baseScore ?? prev.baseScore,
+        totalHands: data.totalHands ?? null,
+        handNo: data.handNo ?? null,
         status: mappedStatus,
         players: data.players.map((p) => ({
           id: p.id,
@@ -175,6 +176,7 @@ export function useGame(roomCode: string, playerName: string) {
           cardCount: p.cardCount,
           isFinished: p.isFinished,
           finishOrder: p.finishOrder,
+          avatarUrl: p.avatarUrl ?? null,
         })),
         currentTurn: data.currentTurn,
         lastPlay: data.lastPlay,
@@ -209,6 +211,7 @@ export function useGame(roomCode: string, playerName: string) {
         markClosed(status === 410 ? closedFromResponse(body) : { players: [] });
         return;
       }
+      if (status === 403) { setForbidden(true); return; }
       console.error("[big2] fetchState failed:", err);
     }
   }, [myId, markClosed]);
@@ -219,8 +222,8 @@ export function useGame(roomCode: string, playerName: string) {
     if (roomId) fetchState(roomId);
   }, [roomId, fetchState]);
 
-  // Subscribe to Supabase Realtime（方案 B 卡 M4）：私人頻道＋通行票。拿到 roomId、有入座憑證才拿票訂閱；
-  // 拿不到票（沒憑證、403）就不訂閱，靠下面的保險輪詢（斷線時每 5 秒）。下面的 onEvent 先記下要掛的事件，build() 開頻道時才掛上
+  // Subscribe to Supabase Realtime（方案 B 卡 M4）：私人頻道＋通行票。拿到 roomId 就拿票訂閱（認登入帳號；舊座位認入座憑證，有存就帶）；
+  // 拿不到票（403）就不訂閱，靠下面的保險輪詢（斷線時每 5 秒）。下面的 onEvent 先記下要掛的事件，build() 開頻道時才掛上
   useEffect(() => {
     if (!playerName || !roomCode || !myId) return;
 
@@ -329,6 +332,8 @@ export function useGame(roomCode: string, playerName: string) {
         currentTurn: number;
         roundStarter: number;
         players: { id: string; name: string; seat: number; cardCount: number }[];
+        handNo?: number;
+        totalHands?: number;
       };
       const gamePlayers: Player[] = msg.players.map((p) => ({
         id: p.id,
@@ -341,12 +346,14 @@ export function useGame(roomCode: string, playerName: string) {
       setState((prev) => ({
         ...prev,
         status: "playing",
+        handNo: msg.handNo ?? null, // 舊房的事件沒有這兩欄
+        totalHands: msg.totalHands ?? null,
         mySeat,
         currentTurn: msg.currentTurn,
         roundStarter: msg.roundStarter,
         lastPlay: null,
         passCount: 0,
-        players: gamePlayers,
+        players: gamePlayers.map((p) => ({ ...p, avatarUrl: prev.players.find((o) => o.id === p.id)?.avatarUrl ?? null })), // 事件不帶大頭照
         readyCheck: false,
         readyPlayers: new Set(),
         finishedHands: undefined,
@@ -462,7 +469,7 @@ export function useGame(roomCode: string, playerName: string) {
       sync.setChannel("room", false);
       if (ch) rt.removeChannel(ch);
     };
-    // 換票被拒後問一次伺服器這間房還在不在：確定還在（200、版本不比看過的舊）→ 照「被房主踢」回大廳；確定沒了（404／410）→「這場已結束」。
+    // 換票被拒後問一次伺服器這間房還在不在：確定還在（200 而且版本不比看過的舊、或 403 你不在這房）→ 照「被房主踢」回大廳；確定沒了（404／410）→「這場已結束」。
     // 回舊版本（快取落後）、網路或 5xx 失敗都不算數，下一輪保險輪詢（2.5 秒）再問，不留在收不到推播的牌桌、也不把關房誤當成被踢
     let revokePending = false;
     let probing = false;
@@ -477,8 +484,9 @@ export function useGame(roomCode: string, playerName: string) {
         setKickEvent({ seq: ++kickSeqRef.current, self: true, name: "" });
       } catch (err) {
         const status = (err as { status?: number }).status;
-        if (disposed || !revokePending || (status !== 404 && status !== 410)) return;
+        if (disposed || !revokePending || (status !== 403 && status !== 404 && status !== 410)) return;
         revokePending = false;
+        if (status === 403) { setKickEvent({ seq: ++kickSeqRef.current, self: true, name: "" }); return; }
         let body: unknown = null;
         try { body = JSON.parse((err as Error).message); } catch {}
         markClosed(status === 410 ? closedFromResponse(body) : { players: [] });
@@ -486,10 +494,10 @@ export function useGame(roomCode: string, playerName: string) {
         probing = false;
       }
     };
-    const seatKey = roomId ? loadSeatKey(roomId) : null;
-    if (roomId && seatKey) {
+    if (roomId) {
+      const seatKey = loadSeatKey(roomId);
       let topic = "";
-      rt.joinRoom({ game: "big2", roomId, playerId: myId, seatKey }, {
+      rt.joinRoom({ game: "big2", roomId, playerId: myId, ...(seatKey ? { seatKey } : {}) }, {
         // 換票被拒（403／410：被踢、憑證不對、房間沒了）：頻道已退訂，接著用 probeRevoked 判斷去向
         onRevoked: () => {
           if (disposed) return;
@@ -545,23 +553,21 @@ export function useGame(roomCode: string, playerName: string) {
   const isHost = state.hostId === myId || (state.hostId === "" && state.mySeat === 0);
 
   // 開始遊戲（老闆 2026-11-20）：房主按開始＝發起開局確認（ready-check），倒數 10 秒、四家都同意伺服器才發牌
-  const startGame = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
+  const startGame = useCallback(async (): Promise<Big2ActResult> => {
     const s = stateRef.current;
     if (s.players.length !== 4 || s.status !== "waiting" || s.hostId !== myId) return { ok: false, message: "還不能開始" };
     try {
-      const seatKey = loadSeatKey(roomIdRef.current);
-      if (!seatKey) return { ok: false, message: NO_SEAT_KEY_MSG };
-      await api("POST", "/api/game/ready-check", { roomId: roomIdRef.current, playerId: myId, seatKey, proto: BIG2_CLIENT_PROTO }); // proto：伺服器擋舊版前端開局（lib/big2/clientProto.ts）
+      await api("POST", "/api/game/ready-check", { roomId: roomIdRef.current, playerId: myId, seatKey: loadSeatKey(roomIdRef.current), proto: BIG2_CLIENT_PROTO }); // proto：伺服器擋舊版前端開局（lib/big2/clientProto.ts）
       return { ok: true };
     } catch (err) {
-      if ((err as { status?: number }).status === 403) return { ok: false, message: NO_SEAT_KEY_MSG }; // 憑證不對或不是房主
+      if ((err as { status?: number }).status === 403) return { ok: false, message: NO_SEAT_KEY_MSG, body: parseBody((err as Error).message) }; // 不是本人或不是房主；房裡有人被停權也是 403，頁面看 body
       console.error("[big2] ready-check failed:", err);
       return { ok: false, message: "開始失敗，請再按一次" };
     } finally { if (roomIdRef.current) void fetchStateRef.current?.(roomIdRef.current); }
   }, [myId]);
 
   // 開局確認：按「同意」（第四家同意＝伺服器直接發牌）
-  const confirmReady = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
+  const confirmReady = useCallback(async (): Promise<Big2ActResult> => {
     try {
       const confirmId = confirmRef.current.startConfirm?.id;
       if (!confirmId) return { ok: false, message: "這次開局已經取消" };
@@ -570,7 +576,7 @@ export function useGame(roomCode: string, playerName: string) {
     } catch (err) {
       const m = (err as Error).message;
       if (/stale_confirm|"started"/.test(m)) return { ok: true }; // 按的是上一輪、或已經開局：重讀狀態就好，不顯示錯誤
-      return { ok: false, message: /expired/.test(m) ? "時間到了，請房主重新開始" : /no_confirm|room_changed/.test(m) ? "這次開局已經取消" : "送出失敗，請再按一次" };
+      return { ok: false, message: /expired/.test(m) ? "時間到了，請房主重新開始" : /no_confirm|room_changed/.test(m) ? "這次開局已經取消" : "送出失敗，請再按一次", body: parseBody(m) };
     } finally { if (roomIdRef.current) void fetchStateRef.current?.(roomIdRef.current); }
   }, [myId]);
 
@@ -578,9 +584,8 @@ export function useGame(roomCode: string, playerName: string) {
   const cancelReady = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
     try {
       const confirmId = confirmRef.current.startConfirm?.id;
-      const seatKey = loadSeatKey(roomIdRef.current);
-      if (!confirmId || !seatKey) return { ok: false, message: NO_SEAT_KEY_MSG };
-      await api("POST", "/api/game/ready-cancel", { roomId: roomIdRef.current, playerId: myId, confirmId, seatKey });
+      if (!confirmId) return { ok: true }; // 這一輪已經結束：重讀狀態就好
+      await api("POST", "/api/game/ready-cancel", { roomId: roomIdRef.current, playerId: myId, confirmId, seatKey: loadSeatKey(roomIdRef.current) });
       return { ok: true };
     } catch (err) {
       if (/stale_confirm/.test((err as Error).message)) return { ok: true }; // 上一輪：重讀狀態就好
@@ -609,7 +614,7 @@ export function useGame(roomCode: string, playerName: string) {
       return null;
     } catch (err) {
       const status = (err as { status?: number }).status;
-      if (status === 400 || status === 404 || status === 409) return null; // 已經開下一局、房間沒了：重讀狀態就好，不顯示錯誤
+      if (status === 400 || status === 404 || status === 409 || status === 410) return null; // 已經開下一局、整場打完、房間沒了：重讀狀態就好，不顯示錯誤
       console.error("[big2] continue failed:", err);
       return status === 403 ? "請重新整理後再操作" : "送出失敗，請再按一次";
     } finally { if (roomIdRef.current) await fetchStateRef.current?.(roomIdRef.current); }
@@ -688,7 +693,7 @@ export function useGame(roomCode: string, playerName: string) {
     const rid = roomIdRef.current;
     if (!rid) return { ok: false, message: "操作失敗，請重新整理" };
     try {
-      const res = await fetch("/api/game/kick", { method: "POST", headers: { "Content-Type": "application/json" },
+      const res = await mjFetch("/api/game/kick", { method: "POST",
         body: JSON.stringify({ roomId: rid, playerId: myId, seatKey: loadSeatKey(rid), targetPlayerId }) });
       const r = kickOutcome(res.status, res.ok ? null : parseBody(await res.text()));
       if (!r.ok || res.status !== 200) fetchState(rid);
@@ -726,14 +731,13 @@ export function useGame(roomCode: string, playerName: string) {
     kickPlayer,
     state,
     stateLoaded,
+    forbidden,
     isHost,
     startGame,
     confirmReady,
     cancelReady,
     refreshState,
     confirm,
-    /** 這個分頁有沒有這間房的入座憑證（沒有就不能開局、不能取消） */
-    hasSeatKey: !!loadSeatKey(roomId),
     dealAndStart,
     continueGame,
     playCards,

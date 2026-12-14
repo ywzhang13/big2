@@ -15,7 +15,7 @@ export async function resolve(s, c, n) { return n(s === "next/navigation" ? "nex
 export async function load(u, c, n) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : n(u, c); }`));
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
-const { BIG2_SECTIONS, createBody, createError, roundResults } = await import("../components/big2/room");
+const { BIG2_SECTIONS, createBody, createError, joinError, roundResults, waitingSummary } = await import("../components/big2/room");
 const { sectionValue } = await import("../components/gameLobby/GameLobby");
 const { BACK, big2CardSrc, fitStage, HAND, handXs, STAGE_W, STAGE_H } = await import("../components/big2/layout");
 const { sizedCardUrl } = await import("../components/thirteen/cardArt");
@@ -30,15 +30,18 @@ const eq = (a: unknown, e: unknown, m: string) => ok(JSON.stringify(a) === JSON.
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 // ---------- C ----------
-const base = BIG2_SECTIONS[0];
-ok(BIG2_SECTIONS.length === 1 && base.kind === "custom" && base.options.join() === "1,5,10" && base.value === 5 && base.min === 1 && base.max === 100 && base.title === "底分",
-  "C1 建房只有底分：1／5／10＋自訂 1～100、預設 5、標題只有「底分」（畫面不放引導文字，決策 134）");
-const sent = (st: { value: number; custom: boolean; text: string }) => { const v = sectionValue(base, st); return v === null ? null : JSON.parse(JSON.stringify(createBody("host1", { base: v }))) as { hostId: string; baseScore: unknown }; };
+const rounds = BIG2_SECTIONS[0], base = BIG2_SECTIONS[1];
+ok(BIG2_SECTIONS.length === 2 && rounds.kind === "single" && rounds.title === "局數" && rounds.options.join() === "4,8,16" && rounds.value === 8 && rounds.unit === "局" && base.kind === "custom" && base.options.join() === "1,5,10" && base.value === 5 && base.min === 1 && base.max === 100 && base.title === "底分",
+  "C1 建房：局數 4／8／16 預設 8 在上、底分 1／5／10＋自訂 1～100、預設 5、標題只有「底分」（畫面不放引導文字，決策 134）");
+const sent = (st: { value: number; custom: boolean; text: string }) => { const v = sectionValue(base, st); return v === null ? null : JSON.parse(JSON.stringify(createBody("host1", { hands: 16, base: v }))) as { hostId: string; totalHands: unknown; baseScore: unknown }; };
 const picks = [{ value: 5, custom: false, text: "5" }, { value: 1, custom: false, text: "5" }, { value: 10, custom: false, text: "5" }, { value: 5, custom: true, text: "37" }, { value: 5, custom: true, text: "100" }].map(sent);
-eq(picks, [5, 1, 10, 37, 100].map((baseScore) => ({ hostId: "host1", baseScore })), "C2 送出的底分照選的（含自訂打字）");
+eq(picks, [5, 1, 10, 37, 100].map((baseScore) => ({ hostId: "host1", totalHands: 16, baseScore })), "C2 送出的底分照選的（含自訂打字）");
 ok(picks.every((p) => typeof p!.baseScore === "number" && isBig2BaseScore(p!.baseScore)), "C3 baseScore 是數字，通過伺服器同一個檢查");
 eq(["0", "101", "", "5.5", "abc"].map((text) => sent({ value: 5, custom: true, text })), [null, null, null, null, null], "C4 自訂 0、101、空白、小數、文字：不能建房");
 eq([createError({ error: "bad_base_score", message: "底分要是 1～100 的整數" }), createError({ error: "無法產生房間代碼，請重試" }), createError({})], ["底分要是 1～100 的整數", "無法產生房間代碼，請重試", "建立房間失敗"], "C5 建房失敗顯示伺服器的 message，不顯示英文代碼");
+eq([joinError(400, { error: "房間已滿" }), joinError(404, { error: "找不到房間" }), joinError(403, { error: "kicked", message: "你已被房主請出這間房，不能再加入" }), joinError(500, {})],
+  ["這房已經坐滿了", "找不到這個房號", "你已被房主請出這間房，不能再加入", "加入失敗"], "C6 加入失敗的話和撿紅點一樣");
+eq([waitingSummary({ totalHands: 4, baseScore: 10 }), waitingSummary({ totalHands: null, baseScore: 5 })], [["4局", "底分 10"], ["底分 5"]], "C7 等人畫面寫局數、底分；舊房沒有局數就只寫底分");
 
 // ---------- S ----------
 const P = (finish: number) => [0, 1, 2, 3].map((seat) => ({ id: `p${seat}`, name: `玩家${seat}`, seat, cardCount: 0, isFinished: seat === finish, finishOrder: seat === finish ? 1 : undefined }));
@@ -138,10 +141,29 @@ ok(!dis(mine, "data-b2-pass") && dis(wait, "data-b2-pass") && dis(free, "data-b2
 ok(mine.includes('data-gpm="big2"') && !/開局中不能離開|打完這場才能離開|noleave/.test(mine + wait + free + css), "T7 左上角 ≡ 選單在、牌桌沒有「開局中不能離開」的引導文字（決策 134）");
 ok(!/剩一張牌扣幾分/.test(JSON.stringify(BIG2_SECTIONS)) && !/\.gl\[data-big2-lobby/.test(css), "T8 建房畫面沒有「剩一張牌扣幾分」，底分標題用共用開房元件原本的樣式");
 
+// ---------- R 局數、大頭照、大廳（決策 135、136、139） ----------
+{
+  const st = { players: [0, 1, 2, 3].map((seat) => ({ id: `p${seat}`, name: `玩家${seat}`, seat, cardCount: 13, isFinished: false, avatarUrl: seat === 3 ? null : `https://x.test/${seat}.png` })),
+    mySeat: 0, myId: "p0", myHand: ["3C"], currentTurn: 0, lastPlay: null, scores: {} } as const;
+  const table = (hands?: { handNo: number; totalHands: number } | null) => renderToStaticMarkup(createElement(Big2Table, { state: st as unknown as Parameters<typeof Big2Table>[0]["state"], baseScore: 5, hands, myName: "玩家0", onPlay: () => ({ success: true }), onPass: () => {} }));
+  const t = table({ handNo: 2, totalHands: 4 });
+  ok(/<div class="gl-hands b2-hands" aria-label="第 2 局，共 4 局">2\/4<\/div>/.test(t) && /\.b2-hands \{ left: 97px; top: 15px; \}/.test(css), "R1 左上角用共用的局數標籤「2/4」，在選單按鈕右邊");
+  ok(!/gl-hands/.test(table(null)), "R1 舊房沒有局數：不顯示標籤");
+  eq([...t.matchAll(/data-gp-seat="(\d)"[^]*?<span class="gp-tx">/g)].map((m) => [m[1], /class="gp-pic" src="([^"]+)"/.exec(m[0])?.[1] ?? null]).sort(),
+    [["0", "https://x.test/0.png"], ["1", "https://x.test/1.png"], ["2", "https://x.test/2.png"], ["3", null]], "R2 四個名牌各自的大頭照；沒有的照舊顯示名字第一個字");
+  const { default: Big2Lobby } = await import("../components/big2/Big2Lobby");
+  const noop = () => {};
+  const lobby = (resume: { code: string; waiting: boolean } | null) => renderToStaticMarkup(createElement(Big2Lobby, { user: { id: "u1", displayName: "阿明", pictureUrl: null }, onSignOut: noop, busy: false, error: "", resume, nameInit: { name: "", fromLine: false },
+    onCreate: noop, onJoin: noop, onResume: noop, onHome: noop, onRecords: noop }));
+  const l = lobby(null);
+  ok(["建立房間", "加入房間", "歷史紀錄", "返回首頁"].every((x) => l.includes(`>${x}<`)) && l.includes('href="/records?game=big2"') && /mjl-authbar[^]*阿明/.test(l) && !l.includes("data-big2-resume"), "R3 大廳四顆按鈕、右上角帳號列；沒有進行中的房就沒有「回到房間」");
+  ok(/你有一局還沒打完，<b>回到房間 1234<\/b>/.test(lobby({ code: "1234", waiting: false })) && /你在房間等開局，<b>回到房間 1234<\/b>/.test(lobby({ code: "1234", waiting: true })), "R4 有進行中的房：多一顆「回到房間 1234」，等開局和打到一半的字不同（同撿紅點）");
+}
+
 // ---------- W ----------
 const page = src("app/big2/page.tsx"), hook = src("hooks/useGame.ts");
-ok(/JSON\.stringify\(createBody\(getMyId\(\), values\)\)/.test(page) && /setError\(createError\(data\)\)/.test(page), "W1 建房送 createBody、失敗用 createError");
-ok(/baseScore: data\.baseScore \?\? prev\.baseScore/.test(hook) && /<Big2Result state=\{state\} baseScore=\{state\.baseScore\}/.test(page) && /summary=\{stateLoaded \? \[`底分 \$\{state\.baseScore\}`\]/.test(page), "W2 底分從 GET state 來，等待室、牌桌、結算都用它");
+ok(/"\/api\/game\/create", createBody\(getMyId\(\), values\)/.test(page) && /setError\(createError\(r\.body\)\)/.test(page), "W1 建房送 createBody、失敗用 createError");
+ok(/baseScore: data\.baseScore \?\? prev\.baseScore/.test(hook) && /<Big2Result state=\{state\} baseScore=\{state\.baseScore\}/.test(page) && /summary=\{stateLoaded \? waitingSummary\(state\)/.test(page), "W2 底分從 GET state 來，等待室、牌桌、結算都用它");
 ok(/<PortraitHint label="返回首頁"/.test(page), "W3 手機直拿提示轉橫（共用 PortraitHint，同撿紅點）");
 const felt = src("components/gamePrefs/FeltMenu.tsx");
 ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.test(felt) && !/localStorage/.test(felt) && /<FeltMenu game="big2"/.test(src("components/big2/Big2FeltMenu.tsx")), "W4 桌布用十三支、撿紅點同一個設定（feltTheme），沒有另外存");

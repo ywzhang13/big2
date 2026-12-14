@@ -1,5 +1,5 @@
 // 麻將前端的登入共用：每次呼叫麻將 API 都帶 Supabase Auth（LINE 登入或遊客登入）的 token。
-// 大老二（/api/game/*）不要用這裡，大老二不登入。
+// 十三支、撿紅點、大老二（/api/game/*，2026-12-14 起要登入）也用這裡。
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
 
