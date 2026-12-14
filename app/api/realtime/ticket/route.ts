@@ -1,6 +1,7 @@
 // POST /api/realtime/ticket：發 Realtime 通行票（Supabase 方案 B，2026-12-07）。回應一律 { token, topics, expiresAt(毫秒) }，前端照 topics 訂閱（private）。
 //   K2a 大老二：{ game: "big2", roomId, playerId, seatKey }
-//     ・驗座位本人（isSeatInPerson：入座憑證對得上這間房、這個玩家 id 的座位）；不通過一律 403（seatKey 錯、沒帶、別房的 roomId 都是）
+//     ・驗座位本人（lib/big2/seatAuth.ts）：有帳號的座位要座位主人登入（沒登入 401、不是本人 403，不用帶 seatKey）；
+//       沒帳號的舊座位照舊認入座憑證，不通過一律 403（seatKey 錯、沒帶、別房的 roomId 都是）
 //     ・票上只有這間房的公開頻道 big2-<房號>（大老二沒有座位頻道），效期 10 分鐘
 //   K2b 麻將、十三支、撿紅點（要登入，沒登入 401；撿紅點 2026-12-09 加入，第一版沒有觀戰，as: "spectator" 一律 403）：
 //     ・玩家 { game, roomId, playerId }：登入帳號要是這個座位的主人（開局後看牌局狀態的座位，等人時看座位表）→
@@ -10,7 +11,7 @@
 //     ・roomId 不是 uuid：400；別人的座位、不在這房：403；房間不在：404
 //   回應不回 seatKey、帳號 id，也不含其他人的資料。
 import { getAuthUser } from "@/lib/auth";
-import { isSeatInPerson } from "@/lib/big2/startConfirm";
+import { checkSeat } from "@/lib/big2/seatAuth";
 import { loadRoomState } from "@/lib/big2/roomStore";
 import { privateChannelName, spectatorChannelName } from "@/lib/mahjong/access";
 import { loadPlayers as loadMjPlayers, loadRoom as loadMjRoom } from "@/lib/mahjong/db";
@@ -90,7 +91,9 @@ export async function POST(request: Request) {
 
   try {
     if (game === "big2") {
-      if (!(await isSeatInPerson(roomId, playerId as string, body.seatKey))) return forbidden();
+      const seat = await checkSeat(request, roomId, playerId as string, body.seatKey);
+      if (seat === "not_logged_in") return res({ error: "not_logged_in" }, 401);
+      if (seat !== "ok") return forbidden();
       const room = await loadRoomState(roomId);
       if (!room) return res({ error: "room_not_found" }, 404); // 剛好在這時關房
       return ticket(`big2:${playerId}`, [`big2-${room.code}`], TICKET_TTL_SEC.player);

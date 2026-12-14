@@ -1,7 +1,7 @@
 // 測試用：lib/roomCard/store.ts 的記憶體版本（老柯 2026-11-20）。
 // 在 PGlite（記憶體 PostgreSQL）跑真的 20261120_room_cards.sql，呼叫真的 SQL 函式，時間用 clock.now 控制。
 // 模擬的部分：Supabase 的角色和 auth.users（遊客 app_metadata.guest = true、LINE 名稱在 user_metadata）；
-// 麻將、十三支的房間和座位只建房卡查詢用得到的欄位（正在打哪一房）。
+// 麻將、十三支、撿紅點、大老二的房間和座位只建房卡查詢用得到的欄位（正在打哪一房）。
 import { PGlite } from "@electric-sql/pglite";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -27,8 +27,10 @@ export function db(): Promise<PGlite> {
       create table public.th_rooms (id uuid primary key, code text, status text);
       create table public.th_players (room_id uuid, user_id uuid);
       create table public.pr_rooms (id uuid primary key, code text, status text);
-      create table public.pr_players (room_id uuid, user_id uuid);`);
-    for (const f of ["20261120_room_cards.sql", ...(existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261120_room_card_charge_definer.sql")) ? ["20261120_room_card_charge_definer.sql"] : []), "20261120_room_cards_ledger_all.sql", "20261208_room_card_revenue.sql", "20261209_pickred_room_cards.sql"])
+      create table public.pr_players (room_id uuid, user_id uuid);
+      create table public.big2_rooms (id uuid primary key, code text, status text);
+      create table public.big2_players (room_id uuid, user_id uuid);`);
+    for (const f of ["20261120_room_cards.sql", ...(existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261120_room_card_charge_definer.sql")) ? ["20261120_room_card_charge_definer.sql"] : []), "20261120_room_cards_ledger_all.sql", "20261208_room_card_revenue.sql", "20261209_pickred_room_cards.sql", "20261214_big2_room_cards.sql"])
       await d.exec(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations", f), "utf8"));
     return d;
   })();

@@ -1,10 +1,12 @@
 import { type NextRequest } from "next/server";
-import { loadRoomPlayers, loadRoomState } from "@/lib/big2/roomStore";
+import { finishBig2Match } from "@/lib/big2/finish";
+import { big2Final, isBig2MatchOver } from "@/lib/big2/match";
+import { loadRoomPlayers, loadRoomState, roomHistory } from "@/lib/big2/roomStore";
+import { checkSeat, seatDenied } from "@/lib/big2/seatAuth";
 import { endedResponse } from "@/lib/records/close";
 import { confirmView, settleBig2Confirm } from "@/lib/big2/startConfirm";
 import { big2RoomBaseScore } from "@/lib/scoring";
 import type { Card } from "@/lib/constants";
-import { isSeatInPerson } from "@/lib/big2/startConfirm";
 
 export async function GET(request: NextRequest) {
   try {
@@ -41,14 +43,28 @@ export async function GET(request: NextRequest) {
       return Response.json({ error: "你不在這個房間" }, { status: 403 });
     }
 
-    // 手牌只給座位本人（2026-11-27）：要帶入座憑證（header x-big2-seat-key，不放網址、不進請求紀錄）。
+    // 有帳號的座位：只有座位主人登入才讀得到（沒登入 401、不是本人 403，同撿紅點）
+    if (me.user_id) {
+      const denied = await seatDenied(request, roomId, playerId, undefined);
+      if (denied) return denied;
+    }
+    // 整場打完但還沒關房：再試一次收尾，關好了回 410 附總結算；還是關不掉就照常回狀態（final 一樣看得到）
+    const over = isBig2MatchOver(room);
+    if (over) {
+      await finishBig2Match(roomId);
+      const ended = await endedResponse("big2", { roomId });
+      if (ended) return ended;
+    }
+
+    // 沒帳號的舊座位，手牌只給座位本人（2026-11-27）：要帶入座憑證（header x-big2-seat-key，不放網址、不進請求紀錄）。
     // 玩家 id 會在 game_start 公開，只靠 id 就能讀別人的手牌；憑證不對照樣回牌桌狀態，只是 myHand 是空的
-    const seatOk = await isSeatInPerson(roomId, playerId, request.headers.get("x-big2-seat-key"));
+    const seatOk = !!me.user_id || (await checkSeat(request, roomId, playerId, request.headers.get("x-big2-seat-key"))) === "ok";
 
     // Build response: only include the requesting player's hand
     const players = allPlayers.map((p) => ({
       id: p.player_id,
       name: p.name,
+      avatarUrl: p.avatar_url ?? null, // LINE 大頭照（入座時的）；沒有＝null
       seat: p.seat,
       cardCount: p.card_count,
       isFinished: p.is_finished,
@@ -73,6 +89,8 @@ export async function GET(request: NextRequest) {
       roundStarter: room.round_starter,
       scores: room.scores,
       baseScore: big2RoomBaseScore(room), // 底分（剩一張牌扣幾分），每個階段都有，整場不變
+      totalHands: room.total_hands ?? null, // 這場共幾局；null＝舊版開的房，沒有局數
+      handNo: room.total_hands == null ? null : Number(room.hand_no), // 目前第幾局（還沒開局＝0）
       readyPlayers: room.ready_players,
       startConfirm: room.status === "ready_check" ? confirmView(room.start_confirm, Date.now()) : null, // 開局確認：誰已同意、截止時間
       lastStartConfirm: room.status === "waiting" ? (room.last_start_confirm ?? null) : null,         // 上一次為什麼沒開成、誰沒按
@@ -80,6 +98,7 @@ export async function GET(request: NextRequest) {
       myHand: seatOk ? (me.hand as Card[]) : [],
       mySeat: me.seat,
       finishedHands, // 只有這局結束時才有
+      final: over ? big2Final(allPlayers.map((p) => ({ seat: p.seat, playerName: p.name })), { totalHands: room.total_hands, baseScore: big2RoomBaseScore(room), history: roomHistory(room) }) : undefined, // 整場打完才有
     });
   } catch {
     return Response.json({ error: "伺服器錯誤" }, { status: 500 });

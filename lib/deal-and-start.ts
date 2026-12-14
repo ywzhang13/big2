@@ -1,5 +1,6 @@
 import { broadcast } from "@/lib/broadcast";
 import { deal } from "./deck";
+import { chargeBig2Hand } from "@/lib/roomCard/charge";
 import { dealRoomIf, loadRoomForDeal, loadSeatedPlayers } from "@/lib/big2/dealStore";
 
 /**
@@ -9,6 +10,7 @@ import { dealRoomIf, loadRoomForDeal, loadSeatedPlayers } from "@/lib/big2/dealS
  * 寫入時用「讀座位之前的 row_version」和狀態做條件（審伯 2026-10-24；2026-12-13 起手牌也在同一個交易，同時送出兩次只發一副牌）：
  * 讀完座位後有人退出（退出會改房間、row_version +1），就不會用舊的 4 人名單開局。
  * statuses：允許從哪些狀態開局（第一場是 waiting／ready_check；/api/game/continue 的下一場是 finished）。
+ * 有局數的房（total_hands）發牌成功後每人扣 1 張房卡；沒發成的不扣，同一局重送也只扣一次（lib/roomCard/charge.ts）。
  * expectedRowVersion：開局確認用，只有房間版本還是這個值才開（lib/big2/startConfirm.ts）。
  */
 export async function dealAndStart(
@@ -44,6 +46,8 @@ export async function dealAndStart(
   const sv = await dealRoomIf(roomId, before.row_version, statuses, Object.fromEntries(players.map((p) => [p.player_id, hands[p.seat]])), starterSeat, existingScores);
   if (sv === null) return false; // 別的請求先發了牌，或中間有人退出：不開局、不廣播，手牌沒動
 
+  const handNo = before.total_hands === null ? null : before.hand_no + 1; // 發牌綁定 before 的版本，所以一定是下一局
+
   // Public broadcast: player info without hands
   const publicPlayers = players.map((p) => ({
     id: p.player_id,
@@ -57,10 +61,12 @@ export async function dealAndStart(
     currentTurn: starterSeat,
     roundStarter: starterSeat,
     players: publicPlayers,
+    ...(handNo !== null ? { handNo, totalHands: before.total_hands } : {}),
     ...(existingScores !== undefined ? { scores: existingScores } : {}),
   }, sv);
 
   // 手牌不廣播（2026-11-27）：big2-<房號> 是公開頻道，知道房號的人都收得到。
   // 前端收到 game_start 後自己讀 /api/game/state，帶入座憑證才拿得到「自己」的手牌
+  if (handNo !== null) await chargeBig2Hand(roomId, roomCode, handNo, players.map((p) => p.user_id));
   return true;
 }

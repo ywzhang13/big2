@@ -4,12 +4,12 @@
 //   ・十三支：奇數局（第 1、3、5…局）開局扣、偶數局不扣。8 局每人 4 張
 //   ・撿紅點：每一局正式開打（重洗確認都過、第一張出牌前）每人扣 1 張；重洗不算局、不扣（老闆 2026-12-08）。1 輪 4 局＝每人 4 張
 //     上線初期限時免費（PICKRED_FREE_PROMO＝true，老闆決策 71）：一張都不扣
-//   ・大老二：不扣（這裡沒有大老二的規則，大老二的路由也沒有呼叫扣卡）
+//   ・大老二：每局發牌成功後每人扣 1 張（老闆決策 135，2026-12-14）。沒有局數的舊房不扣
 //   ・老闆帳號（OWNER_USER_ID）不扣；遊客不扣（資料庫函式 room_card_charge 用 auth.users 排除）
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
 import { isOwner } from "@/lib/mahjong/zimoFx/rules";
 
-export type CardGame = "mahjong" | "thirteen" | "pickred";
+export type CardGame = "mahjong" | "thirteen" | "pickred" | "big2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 要扣卡的帳號：LINE 帳號 id（uuid），去掉老闆、重複的；沒綁帳號的舊座位略過 */

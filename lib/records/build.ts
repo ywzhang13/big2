@@ -2,6 +2,7 @@
 import type { MahjongGameState } from "../mahjong/gameState";
 import type { Card } from "../constants";
 import { big2RoomBaseScore, big2RoundScores } from "../scoring";
+import { big2Totals, type Big2HandResult } from "../big2/match";
 import type { EndReason, MatchRecordInput } from "./types";
 
 /**
@@ -45,17 +46,22 @@ export interface Big2RoomRow {
   records_enabled?: boolean; // 新版程式建房時寫 true；上線前建的房沒有／false → 不補記
   scores: Record<string, number> | null;
   base_score?: number; // 底分；欄位還沒加時沒有＝5
+  total_hands?: number | null; // 共幾局；null＝舊版開的房，沒有局數
+  hand_no?: number;
+  history?: Big2HandResult[]; // 打完的每一局（有局數的房才記）
 }
 export interface Big2PlayerRow {
   player_id: string;
   name: string;
   seat: number;
   hand: Card[];
+  user_id?: string | null;
 }
 
 /**
  * 大老二：分數平常在「四家同意下一局」時才加進總分；房間停在剛打完（status=finished）時，
- * 把這一局也算進去。只記「新版程式建的房間」（records_enabled）而且至少打完一局。
+ * 把這一局也算進去。有局數的房（total_hands）不用這樣算：每局打完就記進 history，總分從那裡加總，中途解散也一樣。
+ * 只記「新版程式建的房間」（records_enabled）而且至少打完一局。
  */
 export function buildBig2Record(
   room: Big2RoomRow,
@@ -64,6 +70,19 @@ export function buildBig2Record(
 ): MatchRecordInput | null {
   if (room.records_enabled !== true) return null;
   const baseScore = big2RoomBaseScore(room);
+  if (room.total_hands != null) {
+    const history = room.history ?? [];
+    if (history.length === 0) return null;
+    const scores = big2Totals(history);
+    return {
+      game: "big2", roomId: room.id, roomCode: room.code, startedAt: room.created_at, endReason,
+      totalRounds: null, basePoints: null, fanPoints: null,
+      settings: { baseScore, totalHands: room.total_hands, history },
+      handsPlayed: history.length,
+      players: [...players].sort((a, b) => a.seat - b.seat)
+        .map((p) => ({ seat: p.seat, playerName: p.name, playerId: p.player_id, userId: p.user_id ?? null, totalScore: scores[p.seat] })),
+    };
+  }
   const totals: Record<string, number> = { ...(room.scores ?? {}) };
   const playedBefore = Object.keys(totals).length > 0;
   const justFinished = room.status === "finished" && players.length === 4;

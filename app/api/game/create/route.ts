@@ -1,3 +1,7 @@
+import { getAuthUser } from "@/lib/auth";
+import { BIG2_TOTAL_HANDS_DEFAULT, isBig2TotalHands } from "@/lib/big2/match";
+import { notLoggedIn } from "@/lib/big2/seatAuth";
+import { suspendedError } from "@/lib/roomCard/guard";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
@@ -17,15 +21,19 @@ function generateCode(): string {
 }
 
 /**
- * 建房。POST { hostId, baseScore? }：baseScore＝底分（剩一張牌扣幾分），1～100 的整數，沒帶＝5；房間建好後不能改。
+ * 建房，要 LINE 登入（沒登入 401 not_logged_in、被停權 403 suspended）。POST { hostId, totalHands?, baseScore? }：
+ * totalHands＝這場共幾局，4／8／16，沒帶＝8，其他值 400 bad_total_hands；房間建好後不能改。
+ * baseScore＝底分（剩一張牌扣幾分），1～100 的整數，沒帶＝5；房間建好後不能改。
  * → { code, roomId }；底分不合規定 400 bad_base_score；資料庫還不能存 5 以外的底分 503 base_score_unavailable（不會默默當成 5）
  */
 export async function POST(request: Request) {
   try {
+    const user = await getAuthUser(request);
+    if (!user) return notLoggedIn();
     const body = await request.json();
-    const { hostId } = body as { hostId?: string };
+    const { hostId } = body as { hostId?: unknown };
 
-    if (!hostId) {
+    if (typeof hostId !== "string" || !hostId || hostId.length > 64) {
       return Response.json({ error: "缺少 hostId" }, { status: 400 });
     }
 
@@ -33,6 +41,13 @@ export async function POST(request: Request) {
     if (!isBig2BaseScore(baseScore)) {
       return Response.json({ error: "bad_base_score", message: "底分要是 1～100 的整數" }, { status: 400 });
     }
+
+    const totalHands = "totalHands" in body ? body.totalHands : BIG2_TOTAL_HANDS_DEFAULT;
+    if (!isBig2TotalHands(totalHands)) {
+      return Response.json({ error: "bad_total_hands", message: "局數只能選 4、8、16 局" }, { status: 400 });
+    }
+    const suspended = await suspendedError(user.id);
+    if (suspended) return suspended;
 
     const supabase = getSupabaseAdmin();
 
@@ -51,6 +66,8 @@ export async function POST(request: Request) {
           code,
           status: "waiting",
           host_id: hostId,
+          host_user_id: user.id,
+          total_hands: totalHands,
           scores: {},
           ready_players: [],
           ...(withRecordFlag ? { records_enabled: true } : {}),

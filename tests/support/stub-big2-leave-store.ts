@@ -1,7 +1,7 @@
 // 測試用：lib/big2/leaveStore.ts 的記憶體版本。房間和座位放在 stub-records-store 的 big2Rooms
 // （關房 closeRoom 也看同一份），另外記 host_id、ready_players；座位陣列順序＝加入順序（created_at 先後）。
 import { big2Rooms, deleted } from "./stub-records-store";
-export const extra: Record<string, { host_id: string | null; ready_players: string[]; start_confirm?: unknown; last_start_confirm?: unknown; kicked_ids?: string[] }> = {};
+export const extra: Record<string, { host_id: string | null; ready_players: string[]; start_confirm?: unknown; last_start_confirm?: unknown; kicked_ids?: string[]; host_user_id?: string | null; kicked_user_ids?: string[] }> = {};
 /** 把更新內容寫進房間（status 在 big2Rooms，其他在 extra）；開局確認、退出、發牌共用 */
 export function applyPatch(roomId: string, patch: Record<string, unknown>) {
   const b = big2Rooms[roomId];
@@ -36,6 +36,8 @@ export async function lobbyRemove(roomId: string, actorId: string, targetId: str
     return { ok: true as const, closed: true as const, code: b.room.code, host_id: null, player_id: targetId, seat: gone.seat };
   }
   const c = confirming ? (x.start_confirm as { seatIds: string[]; readyIds: string[] } | null | undefined) : null;
+  if (x.host_id === targetId) x.host_user_id = b.players[0].user_id ?? null;
+  if (kick && gone.user_id) x.kicked_user_ids = [...new Set([...(x.kicked_user_ids ?? []), gone.user_id])];
   applyPatch(roomId, {
     status: "waiting", ready_players: [], start_confirm: null, host_id: x.host_id === targetId ? b.players[0].player_id : x.host_id,
     ...(c ? { last_start_confirm: { reason: "seats_changed", missingIds: c.seatIds.filter((id) => !c.readyIds.includes(id)), at: Date.now() } } : {}),

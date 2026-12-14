@@ -15,9 +15,14 @@ export async function loadConfirmRoom(roomId: string) {
   return { id: b.room.id, code: b.room.code, status: b.room.status, host_id: x?.host_id ?? null, row_version: b.room.row_version ?? 0,
     start_confirm: x?.start_confirm ?? null, last_start_confirm: x?.last_start_confirm ?? null };
 }
-export async function loadSeatKeyHash(roomId: string, playerId: string) {
+export async function loadSeatOwner(roomId: string, playerId: string) {
   await wait();
-  return big2Rooms[roomId]?.players.some((p) => p.player_id === playerId) ? seatKeyHashes[`${roomId}:${playerId}`] ?? null : null;
+  const p = big2Rooms[roomId]?.players.find((x) => x.player_id === playerId);
+  return p ? { userId: p.user_id ?? null, keyHash: p.user_id ? null : seatKeyHashes[`${roomId}:${playerId}`] ?? null } : null;
+}
+export async function loadSeatAccounts(roomId: string) {
+  await wait();
+  return [...(big2Rooms[roomId]?.players ?? [])].sort((a, b) => a.seat - b.seat).map((p) => ({ userId: p.user_id ?? null, name: p.name, seat: p.seat }));
 }
 export async function loadSeatIds(roomId: string) {
   await wait();

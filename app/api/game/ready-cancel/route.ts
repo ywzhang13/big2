@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const body = await readBody(request);
   if (!body?.roomId || !body.playerId) return Response.json({ error: "缺少必要欄位" }, { status: 400 });
   try {
-    return await cancelBig2Confirm(body.roomId, body.playerId, body.confirmId, body.seatKey);
+    return await cancelBig2Confirm(request, body.roomId, body.playerId, body.confirmId, body.seatKey);
   } catch {
     return Response.json({ error: "伺服器錯誤" }, { status: 500 });
   }

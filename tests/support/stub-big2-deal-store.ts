@@ -9,17 +9,21 @@ const wait = () => new Promise((r) => setTimeout(r, 2));
 export async function loadRoomForDeal(roomId: string) {
   await wait();
   const b = big2Rooms[roomId];
-  return b ? { row_version: b.room.row_version ?? 0, status: b.room.status } : null;
+  return b ? { row_version: b.room.row_version ?? 0, status: b.room.status, hand_no: b.room.hand_no ?? 0, total_hands: b.room.total_hands ?? null } : null;
 }
 export async function loadSeatedPlayers(roomId: string) {
   await wait();
-  return [...(big2Rooms[roomId]?.players ?? [])].sort((a, b) => a.seat - b.seat).map((p) => ({ player_id: p.player_id, name: p.name, seat: p.seat }));
+  return [...(big2Rooms[roomId]?.players ?? [])].sort((a, b) => a.seat - b.seat).map((p) => ({ player_id: p.player_id, name: p.name, seat: p.seat, user_id: p.user_id ?? null }));
 }
 export async function dealRoomIf(roomId: string, rowVersion: number, statuses: string[], hands: Record<string, Card[]>, _starterSeat: number, scores?: Record<string, number>) {
   await dealHooks.beforeStart?.(roomId);
   await wait();
   const b = big2Rooms[roomId];
   if (!b || (b.room.row_version ?? 0) !== rowVersion || !statuses.includes(b.room.status)) return null;
+  if (b.room.total_hands != null) {
+    if ((b.room.hand_no ?? 0) >= b.room.total_hands) return null;
+    b.room.hand_no = (b.room.hand_no ?? 0) + 1;
+  }
   for (const p of b.players) p.hand = hands[p.player_id];
   applyPatch(roomId, { status: "playing", ready_players: [], start_confirm: null, last_start_confirm: null });
   if (scores) b.room.scores = scores;

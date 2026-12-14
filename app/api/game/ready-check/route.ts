@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!body?.roomId || !body.playerId) return Response.json({ error: "缺少必要欄位" }, { status: 400 });
   if (!isCurrentBig2Client(body)) return outdatedBig2Client(); // 舊版前端開局會缺牌（手牌改讀狀態拿，2026-11-27）
   try {
-    return await beginBig2Confirm(body.roomId, body.playerId, body.seatKey);
+    return await beginBig2Confirm(request, body.roomId, body.playerId, body.seatKey);
   } catch {
     return Response.json({ error: "伺服器錯誤" }, { status: 500 });
   }

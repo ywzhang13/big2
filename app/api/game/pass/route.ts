@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { broadcast } from "@/lib/broadcast";
-import { isSeatInPerson } from "@/lib/big2/startConfirm";
+import { seatDenied } from "@/lib/big2/seatAuth";
 
 interface RoomRow {
   id: string;
@@ -31,9 +31,8 @@ export async function POST(request: Request) {
     }
 
     // 座位本人才能過（2026-11-27，同出牌）
-    if (!(await isSeatInPerson(roomId, playerId, seatKey))) {
-      return Response.json({ error: "not_your_seat", message: "請重新整理後再操作" }, { status: 403 });
-    }
+    const denied = await seatDenied(request, roomId, playerId, seatKey);
+    if (denied) return denied;
 
     const supabase = getSupabaseAdmin();
 

@@ -1,9 +1,13 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { broadcast } from "@/lib/broadcast";
-import { isSeatInPerson } from "@/lib/big2/startConfirm";
+import { finishBig2Match } from "@/lib/big2/finish";
+import { big2Totals, isBig2MatchOver } from "@/lib/big2/match";
+import { roomHistory } from "@/lib/big2/roomStore";
+import { seatDenied } from "@/lib/big2/seatAuth";
 import { updateRoomIf } from "@/lib/big2/startConfirmStore";
 import { big2RoomBaseScore, big2RoundScores } from "@/lib/scoring";
 import { dealAndStart } from "@/lib/deal-and-start";
+import { endedResponse } from "@/lib/records/close";
 import type { Card } from "@/lib/constants";
 
 const MAX_ATTEMPTS = 8;
@@ -15,6 +19,8 @@ const MAX_ATTEMPTS = 8;
  *   1. 任一玩家呼叫此端點時，把 playerId 加到 ready_players
  *   2. 廣播 `next_game_ready` 讓其他玩家看到進度
  *   3. 只有當四人都同意時，才結算上局分數並發新牌
+ *
+ * 有局數的房：發牌成功後每人扣 1 張房卡；最後一局打完不能再開，回 410 附總結算（整場已結束）。
  *
  * 原本僅限房主一鍵繼續；改為四家同意以避免有人還在看結算時被拉進下一局。
  */
@@ -32,9 +38,8 @@ export async function POST(request: Request) {
     }
 
     // 座位本人才能按繼續（2026-11-27，同出牌、過）：原本只填別人的玩家 id 就能替他按，湊滿四家就開下一局
-    if (!(await isSeatInPerson(roomId, playerId, seatKey))) {
-      return Response.json({ error: "not_your_seat", message: "請重新整理後再操作" }, { status: 403 });
-    }
+    const denied = await seatDenied(request, roomId, playerId, seatKey);
+    if (denied) return (await endedResponse("big2", { roomId })) ?? denied; // 整場打完、房間已經關了
 
     const supabase = getSupabaseAdmin();
 
@@ -55,12 +60,16 @@ export async function POST(request: Request) {
       if (room.status !== "finished") {
         return Response.json({ error: "遊戲尚未結束" }, { status: 400 });
       }
+      if (isBig2MatchOver(room)) { // 打完了但還沒關房：再試一次收尾
+        await finishBig2Match(roomId);
+        return (await endedResponse("big2", { roomId })) ?? Response.json({ error: "match_over", message: "這場已經打完了" }, { status: 409 });
+      }
       const rowVersion = Number(room.row_version);
 
       // 房裡四家（順便確認呼叫的人在裡面）
       const { data: players, error: playersError } = await supabase
         .from("big2_players")
-        .select("player_id, hand")
+        .select("player_id, seat, hand")
         .eq("room_id", roomId);
       if (playersError || !players) {
         return Response.json({ error: "查詢玩家失敗" }, { status: 500 });
@@ -89,12 +98,17 @@ export async function POST(request: Request) {
         return Response.json({ error: "查詢玩家失敗" }, { status: 500 });
       }
       const scores: Record<string, number> = { ...(room.scores as Record<string, number> | null) };
-      const roundScores = big2RoundScores(
-        players.map((p) => ({ player_id: p.player_id, hand: p.hand as Card[] })),
-        big2RoomBaseScore(room)
-      );
-      for (const p of players) {
-        scores[p.player_id] = (scores[p.player_id] ?? 0) + (roundScores[p.player_id] ?? 0);
+      if (room.total_hands != null) { // 有局數的房：每局結果打完時已經記下，總分從那裡加總
+        const totals = big2Totals(roomHistory(room));
+        for (const p of players) scores[p.player_id] = totals[p.seat];
+      } else {
+        const roundScores = big2RoundScores(
+          players.map((p) => ({ player_id: p.player_id, hand: p.hand as Card[] })),
+          big2RoomBaseScore(room)
+        );
+        for (const p of players) {
+          scores[p.player_id] = (scores[p.player_id] ?? 0) + (roundScores[p.player_id] ?? 0);
+        }
       }
 
       // 下一場從 finished 開局，綁定算分時讀到的版本：版本變了（別人先發了牌）就不發，重讀

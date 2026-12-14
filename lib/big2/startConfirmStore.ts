@@ -7,7 +7,7 @@ import type { StartConfirm } from "@/lib/lobby/startConfirm";
 
 /** 存在資料庫的確認（和十三支、麻將同一個格式） */
 export type Big2StartConfirm = StartConfirm;
-export type Big2CancelReason = "host" | "timeout" | "seats_changed" | "cancelled"; // "cancelled"＝有人按取消對戰（v3c，by＝誰）
+export type Big2CancelReason = "host" | "timeout" | "seats_changed" | "suspended" | "cancelled"; // "cancelled"＝有人按取消對戰（v3c，by＝誰）
 export interface Big2LastStartConfirm { reason: Big2CancelReason; missingIds: string[]; at: number; by?: string }
 export interface Big2ConfirmRoom {
   id: string;
@@ -36,16 +36,24 @@ export async function loadSeatIds(roomId: string): Promise<string[]> {
   return (data ?? []).map((p) => String(p.player_id));
 }
 
-// 入座憑證的雜湊放在 big2_seat_keys：只有伺服器（service_role）讀寫，公開金鑰讀不到也改不了（審伯複審 R4 的資料庫路徑）。入座時由 big2_lobby_join 一起寫入（roomStore.ts）。
+/** 開局前檢查有沒有人被停權用：座位、名字、帳號 */
+export async function loadSeatAccounts(roomId: string): Promise<{ userId: string | null; name: string; seat: number }[]> {
+  const { data, error } = await getSupabaseAdmin().from("big2_players").select("user_id, name, seat").eq("room_id", roomId).order("seat", { ascending: true });
+  if (error) throw new Error(`查詢玩家失敗：${error.message}`);
+  return (data ?? []).map((p) => ({ userId: (p.user_id as string | null) ?? null, name: String(p.name), seat: Number(p.seat) }));
+}
 
-/** 這個座位的入座憑證雜湊（不在這間房、或上線前入座的＝null） */
-export async function loadSeatKeyHash(roomId: string, playerId: string): Promise<string | null> {
-  const seated = await getSupabaseAdmin().from("big2_players").select("player_id").eq("room_id", roomId).eq("player_id", playerId).maybeSingle();
+// 入座憑證的雜湊放在 big2_seat_keys：只有伺服器（service_role）讀寫，公開金鑰讀不到也改不了（審伯複審 R4 的資料庫路徑）。登入入座的座位（2026-12-14 起）認帳號，不再發憑證。
+
+/** 這個座位是誰的（lib/big2/seatAuth.ts）：userId＝登入入座的帳號；沒帳號的舊座位看 keyHash（入座憑證雜湊，沒有＝null）。不在這間房＝null */
+export async function loadSeatOwner(roomId: string, playerId: string): Promise<{ userId: string | null; keyHash: string | null } | null> {
+  const seated = await getSupabaseAdmin().from("big2_players").select("user_id").eq("room_id", roomId).eq("player_id", playerId).maybeSingle();
   if (seated.error) throw new Error(`查詢玩家失敗：${seated.error.message}`);
   if (!seated.data) return null; // 已經離座：舊憑證不算
+  if (seated.data.user_id) return { userId: String(seated.data.user_id), keyHash: null };
   const { data, error } = await getSupabaseAdmin().from("big2_seat_keys").select("key_hash").eq("room_id", roomId).eq("player_id", playerId).maybeSingle();
   if (error) throw new Error(`查詢入座憑證失敗：${error.message}`);
-  return (data?.key_hash as string | null | undefined) ?? null;
+  return { userId: null, keyHash: (data?.key_hash as string | null | undefined) ?? null };
 }
 
 /**

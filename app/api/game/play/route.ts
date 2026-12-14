@@ -4,7 +4,10 @@ import { detectCombo } from "@/lib/combo";
 import { beats } from "@/lib/compare";
 import type { Card } from "@/lib/constants";
 import type { Combo } from "@/lib/combo";
-import { isSeatInPerson } from "@/lib/big2/startConfirm";
+import { finishBig2Match } from "@/lib/big2/finish";
+import { big2Final, big2HandResult, type Big2HandResult } from "@/lib/big2/match";
+import { seatDenied } from "@/lib/big2/seatAuth";
+import { big2RoomBaseScore } from "@/lib/scoring";
 
 interface RoomRow {
   id: string;
@@ -19,6 +22,10 @@ interface RoomRow {
   } | null;
   pass_count: number;
   round_starter: number;
+  total_hands: number | null; // null＝舊版開的房，沒有局數
+  hand_no: number;
+  history: Big2HandResult[];
+  base_score: number;
 }
 
 interface PlayerRow {
@@ -51,16 +58,15 @@ export async function POST(request: Request) {
     }
 
     // 座位本人才能出牌（2026-11-27）：先驗再讀牌桌，冒名的人拿不到「沒有這張牌」這種回應來試探別人的手牌
-    if (!(await isSeatInPerson(roomId, playerId, seatKey))) {
-      return Response.json({ error: "not_your_seat", message: "請重新整理後再出牌" }, { status: 403 });
-    }
+    const denied = await seatDenied(request, roomId, playerId, seatKey, "請重新整理後再出牌");
+    if (denied) return denied;
 
     const supabase = getSupabaseAdmin();
 
     // Get room
     const { data: room, error: roomError } = await supabase
       .from("big2_rooms")
-      .select("id, code, status, current_turn, last_play, pass_count, round_starter")
+      .select("id, code, status, current_turn, last_play, pass_count, round_starter, total_hands, hand_no, history, base_score")
       .eq("id", roomId)
       .single();
 
@@ -244,9 +250,17 @@ export async function POST(request: Request) {
       round_starter: typedPlayer.seat,
     };
 
+    // 有局數的房：這一局的結果和「打完」同一次寫入（總分、總結算、中途解散都從 history 算）
+    let history = typedRoom.history;
     if (gameOver) {
       roomUpdate.status = "finished";
+      if (typedRoom.total_hands !== null) {
+        history = [...history, big2HandResult(typedRoom.hand_no, allPlayers.map((p) => ({ player_id: p.player_id, seat: p.seat, hand: p.player_id === playerId ? newHand : (p.hand as Card[]) })), big2RoomBaseScore(typedRoom))];
+        roomUpdate.history = history;
+      }
     }
+    const matchOver = gameOver && typedRoom.total_hands !== null && typedRoom.hand_no >= typedRoom.total_hands;
+    const final = matchOver ? big2Final(allPlayers.map((p) => ({ seat: p.seat, playerName: p.name })), { totalHands: typedRoom.total_hands!, baseScore: big2RoomBaseScore(typedRoom), history }) : undefined;
 
     // sv＝這次存檔後的 row_version（trigger 每次更新 +1；從同一次寫入讀回來，不另外查，免得拿到別人更新後的號碼）
     const { data: saved } = await supabase.from("big2_rooms").update(roomUpdate).eq("id", roomId).select("row_version").single();
@@ -294,10 +308,13 @@ export async function POST(request: Request) {
           comboType: combo.type,
           playerName: typedPlayer.name,
         },
+        final, // 整場打完才有：總結算
       }, sv); // 和 play_cards 同一次存檔、同一個 sv
     }
 
-    return Response.json({ success: true, gameOver: gameOver ?? false });
+    if (matchOver) await finishBig2Match(roomId); // 寫對局紀錄、關房；失敗的話之後讀狀態會再試
+
+    return Response.json({ success: true, gameOver: gameOver ?? false, final });
   } catch {
     return Response.json({ error: "伺服器錯誤" }, { status: 500 });
   }

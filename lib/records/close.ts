@@ -9,6 +9,7 @@ import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
 import { broadcast as big2Broadcast } from "@/lib/broadcast";
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
 import { buildBig2Record, buildMahjongRecord, type Big2PlayerRow, type Big2RoomRow } from "./build";
+import { big2FinalOfRecord, isBig2MatchOver } from "../big2/match";
 import { IDLE_ACTIVE_MS, IDLE_WAITING_MS, type EndReason, type GameKind, type MatchRecordInput } from "./types";
 
 /** 房間關閉時送給前端的內容（mj_room_closed／room_closed 共用；不含玩家 id） */
@@ -17,6 +18,7 @@ function closedPayload(endReason: EndReason, rec: MatchRecordInput | null) {
     endReason,
     recorded: !!rec,
     players: (rec?.players ?? []).map((p) => ({ seat: p.seat, playerName: p.playerName, totalScore: p.totalScore })),
+    ...(rec?.game === "big2" ? { final: big2FinalOfRecord(rec.settings, rec.players) } : {}), // 有局數的大老二房：總結算
   };
 }
 
@@ -103,7 +105,7 @@ export async function closeMahjongIfOver(roomId: string, roomCode: string, s: Ma
   }
 }
 
-/** 大老二：結束這場（目前只有閒置清除會走到）。expect 用選中時的 row_version */
+/** 大老二：結束這場（整場打完：lib/big2/finish.ts；閒置清除：下面的 sweepIdleRooms）。expect 用選中時的 row_version */
 export async function closeBig2Room(
   room: Big2RoomRow,
   players: Big2PlayerRow[],
@@ -159,7 +161,7 @@ export async function sweepIdleRooms(nowMs = Date.now(), limit = 10): Promise<{ 
   }
   try {
     for (const { room, players } of await store.listIdleBig2Rooms(waitingBefore, activeBefore, limit)) {
-      if (await closeBig2Room(room, players, "dissolved", { rowVersion: room.row_version })) done.big2++;
+      if (await closeBig2Room(room, players, isBig2MatchOver(room) ? "completed" : "dissolved", { rowVersion: room.row_version })) done.big2++;
     }
   } catch (err) {
     console.error("[records] 清理大老二閒置房失敗：", err instanceof Error ? err.message : err);

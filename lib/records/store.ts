@@ -4,6 +4,7 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { invalidateGameState } from "@/lib/mahjong/cache";
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
+import { big2FinalOfRecord } from "@/lib/big2/match";
 import type { Big2PlayerRow, Big2RoomRow } from "./build";
 import type { GameKind, MatchRecordInput, MatchRecordSummary, MyMatch } from "./types";
 
@@ -62,18 +63,21 @@ type RecordRow = {
   room_code: string;
   end_reason: MatchRecordSummary["endReason"];
   ended_at: string;
+  settings: Record<string, unknown>;
   match_record_players: { seat: number; player_name: string; total_score: number }[];
 };
-const SUMMARY_COLUMNS = "game, room_code, end_reason, ended_at, match_record_players(seat, player_name, total_score)";
+const SUMMARY_COLUMNS = "game, room_code, end_reason, ended_at, settings, match_record_players(seat, player_name, total_score)";
 function toSummary(r: RecordRow): MatchRecordSummary {
+  const players = [...r.match_record_players]
+    .sort((a, b) => a.seat - b.seat)
+    .map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score }));
   return {
     game: r.game,
     roomCode: r.room_code,
     endReason: r.end_reason,
     endedAt: r.ended_at,
-    players: [...r.match_record_players]
-      .sort((a, b) => a.seat - b.seat)
-      .map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })),
+    players,
+    ...(r.game === "big2" ? { final: big2FinalOfRecord(r.settings, players) } : {}),
   };
 }
 
@@ -230,7 +234,7 @@ export async function listIdleBig2Rooms(
   if (!rooms || rooms.length === 0) return [];
   const { data: players, error: pe } = await db
     .from("big2_players")
-    .select("room_id, player_id, name, seat, hand")
+    .select("room_id, player_id, name, seat, hand, user_id")
     .in("room_id", rooms.map((r) => r.id));
   if (pe) throw new Error(`查詢大老二玩家失敗：${pe.message}`);
   return rooms.map((room) => ({

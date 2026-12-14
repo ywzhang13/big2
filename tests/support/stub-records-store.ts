@@ -2,6 +2,7 @@
 // closeRoom 模擬 Postgres function close_room_with_record：先等一下（網路），再在不中斷的區段裡
 // 「鎖房 → 檢查有沒有新動作 → 寫紀錄 → 刪房」一次做完；中途失敗時什麼都不改。
 import { rooms as mjRooms, seats as mjSeats } from "./stub-db";
+import { big2FinalOfRecord } from "../../lib/big2/match";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
 import type { Big2PlayerRow, Big2RoomRow } from "../../lib/records/build";
 import type { CloseExpect, CloseResult } from "../../lib/records/store";
@@ -61,6 +62,7 @@ export async function closeRoom(game: GameKind, roomId: string, rec: MatchRecord
 const summary = (r: (typeof records)[number]): MatchRecordSummary => ({
   game: r.game, roomCode: r.roomCode, endReason: r.endReason, endedAt: r.endedAt,
   players: r.players.map((p) => ({ seat: p.seat, playerName: p.playerName, totalScore: p.totalScore })),
+  ...(r.game === "big2" ? { final: big2FinalOfRecord(r.settings, r.players) } : {}),
 });
 export async function findRecordByRoomId(game: GameKind, roomId: string) {
   const r = records.find((x) => x.game === game && x.roomId === roomId);
