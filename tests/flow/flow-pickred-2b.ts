@@ -13,6 +13,7 @@
 import { setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
+import { calls as fxCalls } from "../support/stub-effects-store";
 import { addUser, db as cardDb } from "../support/stub-roomcard-store";
 import { pickredPromo } from "../../lib/roomCard/rules";
 import { seeded, stackedHand } from "../support/pickred-sim";
@@ -281,6 +282,7 @@ await reconnectAll("R1 切牌階段");
   const myRoom = await get(myRoomRoute, "", wb.key);
   eq([(await gs(r.R)) ?? null, leftMsgs, afterChat.status, afterHist.status, myRoom.body.room], [null, 0, 404, 404, null],
     "C3 解散關房後：這房的聊天紀錄刪掉，之後送、讀都 404；my-room 找不到房");
+  eq(fxCalls.deleteRoomEffects.filter((id) => id === r.R).length, 1, "C4 解散關房：特效冷卻馬上刪掉（整場打完才留到寬限過後）");
 }
 
 console.log(results.join("\n"));
