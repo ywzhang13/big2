@@ -15,6 +15,7 @@ import {
 import type { MahjongGameState, Meld } from "../lib/mahjong/gameState";
 import { tileKey, type Tile, type TileSuit } from "../lib/mahjong/tiles";
 import { isWinningHand } from "../lib/mahjong/winCheck";
+import { fixCrypto } from "./support/fixed-crypto";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {
@@ -115,7 +116,7 @@ const tryDiscard = (s: MahjongGameState, key: string) => {
 {
   let seed = 20261021;
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  const realRandom = Math.random; Math.random = rnd;
+  const restore = fixCrypto(rnd); // 洗牌、骰子也用這組固定亂數
   const stats = { hands: 0, finished: 0, wins: 0, draws: 0, chis: 0, pongs: 0, forbidHits: 0, stuck: 0, badDiscard: 0, noLegal: 0, errors: [] as string[] };
   const legal = (s: MahjongGameState) => { const f = chiForbiddenKeys(s, s.currentTurn); return s.players[s.currentTurn].hand.filter((x) => x.suit !== "f" && !f.includes(tileKey(x))); };
   for (let h = 0; h < 2000; h++) {
@@ -154,7 +155,7 @@ const tryDiscard = (s: MahjongGameState, key: string) => {
       }
     } catch (e) { stats.errors.push(`${h}:${(e as Error).message}`); }
   }
-  Math.random = realRandom;
+  restore();
   eq([stats.hands, stats.finished, stats.stuck, stats.noLegal, stats.badDiscard, stats.errors.slice(0, 3), stats.chis > 1000, stats.pongs > 1000, stats.forbidHits === stats.chis + stats.pongs],
     [2000, 2000, 0, 0, 0, [], true, true, true],
     `F9 2000 手模擬：全部打完（胡 ${stats.wins}、流局 ${stats.draws}），吃 ${stats.chis} 次、碰 ${stats.pongs} 次，每次都有牌可打、${stats.forbidHits} 次有禁打的牌，沒有卡局、沒有打出禁打的牌`);

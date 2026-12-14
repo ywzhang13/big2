@@ -11,6 +11,7 @@ import {
   isFlower,
   tileDisplay,
 } from "./tiles";
+import { secureRandomInt } from "../thirteen/cards";
 import {
   Meld,
   PlayerState,
@@ -173,17 +174,17 @@ function markDrawn(s: MahjongGameState, seat: number): void {
 /**
  * Create a new game with 4 players. Dealer is seat 0 by default.
  */
-/** 開局排座位用的亂數（測試可以換掉，例如固定成不打亂） */
-export const seatRng = { next: (): number => Math.random() };
+/** 開局排座位用的亂數：正式流程不設＝安全亂數；只給測試換掉，例如固定成不打亂 */
+export const seatRng: { next?: () => number } = {};
 
-/** 開局隨機排座位（Fisher–Yates）：回傳新陣列，第 i 個元素坐座位 i */
-export function shuffleSeats<T>(list: readonly T[], rng: () => number = seatRng.next): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
+/** 開局隨機排座位：回傳新陣列，第 i 個元素坐座位 i */
+export function shuffleSeats<T>(list: readonly T[], rng: (() => number) | undefined = seatRng.next): T[] {
+  return shuffle(list, rng);
+}
+
+/** 擲三顆骰子，各 1～6（安全亂數，取不到就丟錯） */
+export function rollDice(): [number, number, number] {
+  return [1 + secureRandomInt(6), 1 + secureRandomInt(6), 1 + secureRandomInt(6)];
 }
 
 export function initGame(
@@ -256,9 +257,7 @@ export function dealTiles(state: MahjongGameState): MahjongGameState {
 
   // Roll 3 dice, compute door seat (開門)
   // 骰子從自己(莊家)=1 開始往右(CCW)算
-  const d1 = 1 + Math.floor(Math.random() * 6);
-  const d2 = 1 + Math.floor(Math.random() * 6);
-  const d3 = 1 + Math.floor(Math.random() * 6);
+  const [d1, d2, d3] = rollDice();
   const sum = d1 + d2 + d3;
   s.dice = [d1, d2, d3];
   s.doorSeat = (s.dealerSeat + ((sum - 1) % 4)) % 4;

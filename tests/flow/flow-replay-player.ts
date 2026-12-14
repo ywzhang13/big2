@@ -18,6 +18,7 @@ import { decodeRecord, replayFrames, snapshot, type ReplayRecord } from "../../l
 import { toPlayerGameState } from "../../lib/mahjong/db";
 import { tileKey, type Tile } from "../../lib/mahjong/tiles";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
+import { fixCrypto } from "../support/fixed-crypto";
 import { boardAt, resultAt, type ReplayBoard } from "../../components/mahjong/replay/replayView";
 
 const results: string[] = [];
@@ -27,8 +28,8 @@ function eq(a: unknown, e: unknown, msg: string) {
 }
 
 let seed = 20261114;
-Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const rnd = () => Math.random();
+const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+fixCrypto(rnd); // 洗牌、骰子用的安全亂數也固定成同一組
 let now = Date.parse("2026-11-13T12:00:00Z");
 paceClock.now = () => now;
 paceClock.sleep = async (ms: number) => { now += ms; };

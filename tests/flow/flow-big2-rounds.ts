@@ -9,6 +9,7 @@
 //   F 整場打完但關房失敗：讀狀態照樣有總結算，之後再讀就補關；中途結束用已經打完的局算總結算
 //   G 上線前開的舊房：照舊一直打、不扣卡、沒有局數和總結算
 //   T 名次同分並列
+//   N 房號四位數、取不到安全亂數就開不了房
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
@@ -24,6 +25,7 @@ const { setupThirteenDb } = await import("../support/thirteen-pg");
 const { asUser, tokens, uidOf } = await import("../support/stub-auth");
 const { sent } = await import("../support/stub-broadcast");
 const card = await import("../support/stub-roomcard-store");
+const { fixCrypto } = await import("../support/fixed-crypto");
 const { OWNER_USER_ID } = await import("../../lib/mahjong/zimoFx/rules");
 const { big2RoundScores } = await import("../../lib/scoring");
 const { big2Final } = await import("../../lib/big2/match");
@@ -63,6 +65,19 @@ const get = (fn: (r: Request) => Promise<Response>, q: string, as: string | null
   return fn(Object.assign(new Request(url, { headers: headersOf({}, as) }), { nextUrl: new URL(url) })).then(read);
 };
 const getState = (roomId: string, p: string, as: string | null = p) => get(stateGet, `roomId=${roomId}&playerId=${p}`, as);
+
+// ═══ N 房號（決策 157 改用安全亂數） ═══
+{
+  await card.addUser(uidOf("code-host"), "code-host");
+  const rooms = async () => (await db.query<{ n: number }>("select count(*)::int n from big2_rooms")).rows[0].n;
+  const open = async (u: number) => { const restore = fixCrypto(() => (u + 0.5) / 2 ** 32); const r = await post(create, { hostId: "code-host" }); restore(); return r.body.code; };
+  eq([await open(0), await open(4500), await open(8999)], ["1000", "5500", "9999"], "N1 大老二房號照舊是 1000～9999 的四位數：亂數最小 1000、最大 9999");
+  const before = await rooms(), desc = Object.getOwnPropertyDescriptor(globalThis, "crypto")!;
+  Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
+  const r = await post(create, { hostId: "code-host" });
+  Object.defineProperty(globalThis, "crypto", desc);
+  eq([r.status, await rooms() - before], [500, 0], "N2 取不到安全亂數：大老二開房失敗、沒有建出房間，不退回一般亂數");
+}
 
 interface T { roomId: string; code: string; ps: string[]; as: (p: string) => string }
 let n = 0;

@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
 import { BIG2_BASE_SCORE_DEFAULT, isBig2BaseScore } from "@/lib/scoring";
+import { secureRandomInt } from "@/lib/thirteen/cards";
 
 /** PostgREST 找不到欄位（migration 還沒跑）時的錯誤 */
 function isMissingColumn(error: { code?: string; message?: string }): boolean {
@@ -17,7 +18,7 @@ const isMissingBaseScore = (error: { code?: string; message?: string }) =>
   (error.code === "PGRST204" || error.code === "42703") && /base_score/.test(error.message ?? "");
 
 function generateCode(): string {
-  return String(Math.floor(1000 + Math.random() * 9000));
+  return String(1000 + secureRandomInt(9000));
 }
 
 /**

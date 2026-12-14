@@ -4,9 +4,10 @@ import { notLoggedIn } from "@/lib/mahjong/access";
 import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
 import { suspendedError } from "@/lib/roomCard/guard";
+import { secureRandomInt } from "@/lib/thirteen/cards";
 
 function generateCode(): string {
-  return String(Math.floor(1000 + Math.random() * 9000));
+  return String(1000 + secureRandomInt(9000));
 }
 
 export async function POST(request: Request) {
