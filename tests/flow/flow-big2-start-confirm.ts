@@ -11,7 +11,7 @@
 //   B5 三家同時按同意：都記到、只發一次牌
 //   B6 不是房主不能發起；不在房裡不能同意；倒數中再按開始不重新計時；重複按只記一次
 //   B7 確認期間有人退出：作廢、回到等人，失敗原因 seats_changed
-import { POST as join } from "../../app/api/game/join/route";
+import { legacyJoin as join } from "../support/big2-legacy"; // 上線 LINE 登入前入座的舊座位：新版後端照舊規則跑
 import { GET as state } from "../../app/api/game/state/route";
 import { POST as leave } from "../../app/api/game/leave/route";
 import { POST as readyCheck } from "../../app/api/game/ready-check/route";

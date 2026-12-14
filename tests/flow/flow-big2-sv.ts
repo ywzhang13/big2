@@ -21,6 +21,7 @@ const { PGlite } = await import("@electric-sql/pglite");
 const { readFileSync } = await import("node:fs");
 const { installPostgrest } = await import("../support/thirteen-postgrest");
 const { SUPABASE_SETUP } = await import("../support/pg-mj");
+const { asUser } = await import("../support/stub-auth");
 const { sent } = await import("../support/stub-broadcast");
 const { compareCards } = await import("../../lib/card");
 const { detectCombo } = await import("../../lib/combo");
@@ -38,7 +39,7 @@ const db = new PGlite();
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql",
   "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql",
-  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
+  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql", "migrations/20261214_big2_rounds.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
 const BASE = "http://big2-sv.test", ANON = "test-anon-key";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ANON;
@@ -56,11 +57,11 @@ const { POST: cont } = await import("../../app/api/game/continue/route");
 
 type Res = { status: number; body: Record<string, unknown> };
 type Ev = { event: string; payload: Record<string, unknown> };
-const post = (fn: (r: Request) => Promise<Response>, url: string, body: unknown): Promise<Res> =>
-  fn(new Request(`http://x${url}`, { method: "POST", body: JSON.stringify(body) })).then(async (r) => ({ status: r.status, body: await r.json() }));
-const getState = async (roomId: string, playerId: string, seatKey?: string): Promise<Res> => {
+const post = (fn: (r: Request) => Promise<Response>, url: string, body: object): Promise<Res> =>
+  fn(new Request(`http://x${url}`, { method: "POST", headers: asUser(body), body: JSON.stringify(body) })).then(async (r) => ({ status: r.status, body: await r.json() }));
+const getState = async (roomId: string, playerId: string): Promise<Res> => {
   const url = `http://x/api/game/state?roomId=${roomId}&playerId=${playerId}`;
-  const req = new Request(url, { headers: seatKey ? { "x-big2-seat-key": seatKey } : {} });
+  const req = new Request(url, { headers: asUser(playerId) });
   const r = await state(Object.assign(req, { nextUrl: new URL(url) }) as unknown as Parameters<typeof state>[0]);
   return { status: r.status, body: await r.json() };
 };
@@ -73,12 +74,11 @@ const SV_EVENTS = ["game_start", "play_cards", "pass", "game_over"];
 const ps = ["a", "b", "c", "d"].map((x) => `${x}-sv`);
 const { code, roomId } = (await post(create, "/api/game/create", { hostId: ps[0] })).body as { code: string; roomId: string };
 void code;
-const keys: Record<string, string> = {};
 sent.length = 0;
-for (const p of ps) keys[p] = (await post(join, "/api/game/join", { code, playerId: p, name: "N" + p })).body.seatKey as string;
+for (const p of ps) await post(join, "/api/game/join", { code, playerId: p, name: "N" + p });
 
 // V1 開局
-await post(readyCheck, "/api/game/ready-check", { roomId, playerId: ps[0], seatKey: keys[ps[0]], proto: 2 });
+await post(readyCheck, "/api/game/ready-check", { roomId, playerId: ps[0], proto: 2 });
 const cid = (await room(roomId)).start_confirm?.id;
 for (const p of ps.slice(1)) await post(ready, "/api/game/ready", { roomId, playerId: p, confirmId: cid, proto: 2 });
 const preStart = sent.filter((e) => !SV_EVENTS.includes(e.event));
@@ -91,12 +91,12 @@ eq([preStart.length > 0, preStart.filter((e) => "sv" in e.payload).map((e) => e.
 async function step(): Promise<{ kind: string; status: number; evs: Ev[]; after: number; over: boolean }> {
   const rm = await room(roomId);
   const p = ps[rm.current_turn];
-  const hand = sortC((await getState(roomId, p, keys[p])).body.myHand as Card[]);
+  const hand = sortC((await getState(roomId, p)).body.myHand as Card[]);
   const last = rm.last_play ? detectCombo(rm.last_play.cards) : null;
   const card = last ? hand.find((c) => { const cb = detectCombo([c]); return cb && beats(last, cb); }) : hand[0];
   const b = sent.length;
-  const res = card ? await post(play, "/api/game/play", { roomId, playerId: p, seatKey: keys[p], cards: [card] })
-    : await post(pass, "/api/game/pass", { roomId, playerId: p, seatKey: keys[p] });
+  const res = card ? await post(play, "/api/game/play", { roomId, playerId: p, cards: [card] })
+    : await post(pass, "/api/game/pass", { roomId, playerId: p });
   return { kind: card ? "play" : "pass", status: res.status, evs: sent.slice(b), after: await rv(roomId), over: res.body.gameOver === true };
 }
 
@@ -115,17 +115,17 @@ const go = lastEvs.find((e) => e.event === "game_over");
 eq([lastEvs.map((e) => e.event), go?.payload.sv, go?.payload.sv === svs.at(-1)], [["play_cards", "game_over"], svs.at(-1), true], "V3 結束：game_over 和最後一手 play_cards 同一次存檔、同一個 sv");
 
 // V4
-const st = await Promise.all(ps.map((p) => getState(roomId, p, keys[p])));
+const st = await Promise.all(ps.map((p) => getState(roomId, p)));
 eq(st.map((r) => r.body.sv), ps.map(() => svs.at(-1)), "V4 /api/game/state 回 sv，等於最後一個事件的 sv（四家都一樣）");
 
 // V5 下一局
 const b5 = sent.length;
-for (const p of ps) await post(cont, "/api/game/continue", { roomId, playerId: p, seatKey: keys[p] });
+for (const p of ps) await post(cont, "/api/game/continue", { roomId, playerId: p });
 const gs2 = sent.slice(b5).find((e) => e.event === "game_start");
 const more: Awaited<ReturnType<typeof step>>[] = [];
 for (let i = 0; i < 3; i++) more.push(await step());
 const moreSv = more.map((s) => s.evs[0]?.payload.sv as number);
-const st2 = await getState(roomId, ps[0], keys[ps[0]]);
+const st2 = await getState(roomId, ps[0]);
 eq([(await room(roomId)).status, typeof gs2?.payload.sv, gs2?.payload.sv as number > svs.at(-1)!, moreSv.every((v, i) => v === (i === 0 ? gs2!.payload.sv as number : moreSv[i - 1]) + 1),
   moreSv.every((v, i) => v === more[i].after), st2.body.sv === moreSv.at(-1)],
   ["playing", "number", true, true, true, true], "V5 下一局 game_start 帶 sv（比上一局最後的大）；接著出牌、過照樣每手 +1、等於 row_version；state 的 sv 跟上");

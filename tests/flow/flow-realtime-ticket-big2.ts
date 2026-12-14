@@ -5,9 +5,10 @@
 //   R4 回應只有 token、topics、expiresAt：不含 seatKey，也不含別人的玩家 id、名字
 //   R5 沒設 SUPABASE_JWT_SECRET → 500，沒有票
 //   R6 game 不對、缺欄位、不是 JSON、麻將的 roomId 不是 uuid → 400
-//   R1 也確認：大老二完全沒有登入 token、cookie 也拿得到票（不接登入）
+//   R1 也確認：舊座位（上線 LINE 登入前入座）完全沒有登入 token、cookie 也拿得到票
+//   R7 有帳號的座位（2026-12-14 起）：本人登入 → 200，不用 seatKey；沒登入 401、別人的帳號 403
 import { createHmac } from "node:crypto";
-import { POST as join } from "../../app/api/game/join/route";
+import { legacyJoin as join } from "../support/big2-legacy"; // 上線 LINE 登入前入座的舊座位：新版後端照舊規則跑
 import { POST as ticket } from "../../app/api/realtime/ticket/route";
 import * as rs from "../support/stub-records-store";
 import { extra } from "../support/stub-big2-leave-store";
@@ -60,13 +61,13 @@ ok(["a1", "a2", "a3", "b1"].every((p) => typeof keys[p] === "string" && keys[p].
   const r2 = await ask({ game: "big2", roomId: "RTA", playerId: "a2", seatKey: keys.a2 });
   eq([r2.status, r2.body.topics, claims(r2.body.token).sub], [200, ["big2-8101"], "big2:a2"], "R1 同房另一位本人也拿得到，sub 是自己");
 
-  // 大老二不接登入：完全沒有 Authorization、cookie 也拿得到（上面的請求都沒帶）；帶了亂七八糟的登入資訊也不影響，只看 seatKey
+  // 舊座位不看登入：完全沒有 Authorization、cookie 也拿得到（上面的請求都沒帶）；帶了亂七八糟的登入資訊也不影響，只看 seatKey
   const bare = new Request("http://x/api/realtime/ticket", { method: "POST", body: JSON.stringify({ game: "big2", roomId: "RTA", playerId: "a3", seatKey: keys.a3 }) });
   const noAuth = [bare.headers.get("authorization"), bare.headers.get("cookie")];
-  eq([noAuth, (await ticket(bare)).status], [[null, null], 200], "R1 大老二：完全沒有登入 token、沒有 cookie 也拿得到票");
+  eq([noAuth, (await ticket(bare)).status], [[null, null], 200], "R1 舊座位：完全沒有登入 token、沒有 cookie 也拿得到票");
   const junk = await ticket(new Request("http://x/api/realtime/ticket", { method: "POST", headers: { authorization: "Bearer not-a-real-token", cookie: "sb-access-token=junk" },
     body: JSON.stringify({ game: "big2", roomId: "RTA", playerId: "a3", seatKey: keys.a3 }) }));
-  eq(junk.status, 200, "R1 大老二：帶了無效的登入 token、cookie 也照樣 200（不看登入，只看 seatKey）");
+  eq(junk.status, 200, "R1 舊座位：帶了無效的登入 token、cookie 也照樣 200（不看登入，只看 seatKey）");
 }
 
 // R2
@@ -89,6 +90,20 @@ ok(["a1", "a2", "a3", "b1"].every((p) => typeof keys[p] === "string" && keys[p].
   eq(crossKey.status, 403, "R3 拿 B 房的憑證問 A 房 → 403");
   const noRoom = await ask({ game: "big2", roomId: "NOPE", playerId: "a1", seatKey: keys.a1 });
   eq(noRoom.status, 403, "R3 不存在的房間 → 403");
+}
+
+// R7
+{
+  const { POST: loginJoin } = await import("../../app/api/game/join/route");
+  const { asUser } = await import("../support/stub-auth");
+  await loginJoin(new Request("http://x", { method: "POST", headers: asUser("n1"), body: JSON.stringify({ code: "8102", playerId: "n1", name: "新" }) }));
+  const ask2 = async (as: string | null, seatKey?: string) => {
+    const r = await ticket(new Request("http://x", { method: "POST", headers: as ? asUser(as) : {}, body: JSON.stringify({ game: "big2", roomId: "RTB", playerId: "n1", seatKey }) }));
+    const b = await r.json();
+    return [r.status, b.topics ?? b.error];
+  };
+  eq([await ask2("n1"), await ask2(null), await ask2("b1"), await ask2("b1", keys.b1)], [[200, ["big2-8102"]], [401, "not_logged_in"], [403, "forbidden"], [403, "forbidden"]],
+    "R7 有帳號的座位：本人登入拿得到票、不用 seatKey；沒登入 401、別人的帳號（帶不帶自己的 seatKey）403");
 }
 
 // R5

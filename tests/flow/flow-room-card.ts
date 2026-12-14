@@ -3,7 +3,7 @@
 //   C2 同一把重送 3 次、同時送 3 次：只扣 1 次
 //   C3 麻將：開局每人扣 1 張（老闆不扣）；莊家胡 → 下一把連莊不扣；下莊那一把照扣
 //   C4 扣卡失敗（資料庫錯誤）不擋開局：牌照發、路由照回 200
-//   C5 大老二開局（真的 dealAndStart）：不扣卡，流水帳筆數不變
+//   C5 大老二沒有局數的舊房開局（真的 dealAndStart）：不扣卡，流水帳筆數不變（有局數的房見 flow-big2-rounds）
 //   S1 被暫停的人：十三支、麻將開房都 403 suspended，加入新房都 403 suspended（附暫停時間）
 //   S2 被暫停的人坐在等人中的房 → 房主開局 403 player_suspended，回被暫停的人的座位和名字
 //   S3 打到一半才被暫停：重新加入自己原本的座位照常、下一局照常開、照常扣卡
@@ -165,7 +165,7 @@ async function mjFinishAndNext(id: string, dealerWins: boolean) {
   big2Rooms.B2 = { room: { id: "B2", code: "2222", status: "waiting", updated_at: new Date(NOW).toISOString(), row_version: 0 } as never,
     players: ["a", "b", "c", "d"].map((k, seat) => ({ player_id: `b${seat}`, name: `玩家${k}`, seat })) as never };
   const ok = await dealAndStart("B2", "2222");
-  eq([ok, big2Rooms.B2.room.status, (await ledger()).length - before], [true, "playing", 0], "C5 大老二開局：照常發牌開打，不扣卡（流水帳沒多任何一筆）");
+  eq([ok, big2Rooms.B2.room.status, (await ledger()).length - before], [true, "playing", 0], "C5 大老二舊房開局：照常發牌開打，不扣卡（流水帳沒多任何一筆）");
 }
 
 // S3 的房先開好：打到一半才被暫停（十三支，a 是房主）

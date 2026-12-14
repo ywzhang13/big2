@@ -4,7 +4,7 @@
 //   R3 等人時退出後用房號再進來＝新加入（照舊）；退出後牌局開打，同一個人再加入：409 game_in_progress
 //   R4 finished（打完一場、等繼續）原玩家重新加入：回原座位，state 是 finished、手牌一致；陌生人照樣擋
 //   R5 等人階段的加入不變：依序坐空位、廣播 player_joined；滿 4 人 400 房間已滿；缺欄位 400；房號不存在 404
-import { POST as join } from "../../app/api/game/join/route";
+import { legacyJoin as join } from "../support/big2-legacy"; // 上線 LINE 登入前入座的舊座位：新版後端照舊規則跑
 import { GET as state } from "../../app/api/game/state/route";
 import { POST as leave } from "../../app/api/game/leave/route";
 import { sent } from "../support/stub-broadcast";

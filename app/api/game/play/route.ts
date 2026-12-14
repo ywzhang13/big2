@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     // Get room
     const { data: room, error: roomError } = await supabase
       .from("big2_rooms")
-      .select("id, code, status, current_turn, last_play, pass_count, round_starter, total_hands, hand_no, history, base_score")
+      .select("*") // 不列欄位：base_score 還沒加時也能出牌
       .eq("id", roomId)
       .single();
 

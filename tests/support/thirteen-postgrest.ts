@@ -13,6 +13,12 @@ function col(expr: string): string {
   const path = [...m[2].matchAll(/(->>?)([A-Za-z0-9_]+)/g)].map(([, op, k]) => `${op}'${k}'`).join("");
   return `"${m[1]}"${path}`;
 }
+/** select 的一項：一般欄位，或對局紀錄帶四家 match_record_players(seat,player_name,…)（只支援這一個巢狀查詢） */
+function selectItem(c: string): string {
+  const m = c.match(/^match_record_players\(([^()]+)\)$/);
+  if (!m) return col(c);
+  return `(select coalesce(jsonb_agg(jsonb_build_object(${m[1].split(",").map((x) => { const k = x.trim(); return `'${k}', p.${col(k)}`; }).join(", ")})), '[]'::jsonb) from public.match_record_players p where p.match_id = match_records.id) as match_record_players`;
+}
 const toParam = (v: unknown) => (v !== null && typeof v === "object" ? JSON.stringify(v) : v);
 
 export interface PostgrestLog { method: string; path: string }
@@ -59,7 +65,7 @@ async function handle(db: PGlite, url: URL, init: RequestInit, log: PostgrestLog
     let select = "*", order = "", limit = "", onConflict: string[] | null = null;
     const where: string[] = [];
     for (const [k, v] of url.searchParams) {
-      if (k === "select") select = v === "*" ? "*" : v.split(",").map((c) => col(c.trim())).join(", ");
+      if (k === "select") select = v === "*" ? "*" : v.split(/,(?![^(]*\))/).map((c) => selectItem(c.trim())).join(", ");
       else if (k === "order") order = " order by " + v.split(",").map((o) => { const [c, dir] = o.split("."); return `${col(c)} ${dir === "desc" ? "desc" : "asc"}`; }).join(", ");
       else if (k === "columns") continue;
       else if (k === "on_conflict") onConflict = v.split(",").map((c) => col(c.trim())); // upsert（大老二入座憑證用）

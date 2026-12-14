@@ -32,7 +32,7 @@ const db = new PGlite();
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql",
   "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql", "migrations/20261127_big2_rls_enforce.sql",
-  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql", "migrations/20261213_big2_base_score.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
+  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql", "migrations/20261213_big2_base_score.sql", "migrations/20261214_big2_rounds.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
 const BASE = "http://big2-finished.test";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
@@ -52,8 +52,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   return r;
 }) as typeof fetch;
 
-const { POST: create } = await import("../../app/api/game/create/route");
-const { POST: join } = await import("../../app/api/game/join/route");
+const { legacyCreate: create, legacyJoin: join } = await import("../support/big2-legacy"); // 上線 LINE 登入前開的舊房（沒局數、沒帳號）：新版後端照舊規則跑
 const { GET: state } = await import("../../app/api/game/state/route");
 const { POST: readyCheck } = await import("../../app/api/game/ready-check/route");
 const { POST: ready } = await import("../../app/api/game/ready/route");

@@ -5,7 +5,7 @@
 //   H4 下一局（finished → 再發牌）：公開頻道一樣沒有手牌；四家重新整理後各拿到新的 13 張
 //   H5 出牌、過：沒帶憑證、憑證不對（冒名）一律 403 not_your_seat，在讀牌桌之前就擋（拿不到「沒有這張牌」來試探別人手牌）
 //   H6 結束時亮牌照規則保留：game_over 帶全部手牌（play 路由），這裡只確認發牌、讀狀態不帶
-import { POST as join } from "../../app/api/game/join/route";
+import { legacyJoin as join } from "../support/big2-legacy"; // 上線 LINE 登入前入座的舊座位：新版後端照舊規則跑
 import { GET as state } from "../../app/api/game/state/route";
 import { POST as readyCheck } from "../../app/api/game/ready-check/route";
 import { POST as ready } from "../../app/api/game/ready/route";

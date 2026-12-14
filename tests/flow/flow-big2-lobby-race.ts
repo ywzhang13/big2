@@ -16,12 +16,13 @@ const { PGlite } = await import("@electric-sql/pglite");
 const { readFileSync } = await import("node:fs");
 const { installPostgrest } = await import("../support/thirteen-postgrest");
 const { SUPABASE_SETUP } = await import("../support/pg-mj");
+const { asUser } = await import("../support/stub-auth");
 const { runLobbyRace } = await import("../support/lobby-race");
 const SUPA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase");
 const db = new PGlite();
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql", "migrations/20261019_mahjong_rls_enforce.sql",
-  "migrations/20261120_big2_start_confirm.sql", "migrations/20261127_big2_rls_enforce.sql", "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
+  "migrations/20261120_big2_start_confirm.sql", "migrations/20261127_big2_rls_enforce.sql", "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql", "migrations/20261214_big2_rounds.sql"]) await db.exec(readFileSync(path.join(SUPA, f), "utf8"));
 const BASE = "http://big2-race.test";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
@@ -35,20 +36,15 @@ const { POST: readyCheck } = await import("../../app/api/game/ready-check/route"
 const { POST: ready } = await import("../../app/api/game/ready/route");
 
 const post = async (fn: (r: Request) => Promise<Response>, body: object): Promise<Res> => {
-  const r = await fn(new Request("http://x", { method: "POST", body: JSON.stringify(body) }));
+  const r = await fn(new Request("http://x", { method: "POST", headers: asUser(body), body: JSON.stringify(body) }));
   return { status: r.status, body: await r.json() };
 };
-const keys: Record<string, string> = {}; // 前端 localStorage 裡的入座憑證
 const results = await runLobbyRace({
   create: async (h) => (await post(create, { hostId: h })).body as Room,
-  join: async (r, p) => {
-    const x = await post(join, { code: r.code, playerId: p, name: `N${p}` });
-    if (x.body.seatKey) keys[r.roomId + p] = x.body.seatKey;
-    return x;
-  },
-  leave: (r, p) => post(leave, { roomId: r.roomId, playerId: p, seatKey: keys[r.roomId + p] }),
-  kick: (r, by, t) => post(kick, { roomId: r.roomId, playerId: by, seatKey: keys[r.roomId + by], targetPlayerId: t }),
-  begin: (r, p) => post(readyCheck, { roomId: r.roomId, playerId: p, seatKey: keys[r.roomId + p], proto: 2 }),
+  join: (r, p) => post(join, { code: r.code, playerId: p, name: `N${p}` }),
+  leave: (r, p) => post(leave, { roomId: r.roomId, playerId: p }),
+  kick: (r, by, t) => post(kick, { roomId: r.roomId, playerId: by, targetPlayerId: t }),
+  begin: (r, p) => post(readyCheck, { roomId: r.roomId, playerId: p, proto: 2 }),
   agree: (r, p, confirmId) => post(ready, { roomId: r.roomId, playerId: p, confirmId, proto: 2 }),
   snap: async (id) => {
     const room = (await db.query<{ status: string; host_id: string; start_confirm: { id: string; seatIds: string[]; readyIds: string[] } | null; kicked_ids: string[] }>(

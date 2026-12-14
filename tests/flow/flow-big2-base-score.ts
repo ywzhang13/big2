@@ -21,6 +21,7 @@ const { PGlite } = await import("@electric-sql/pglite");
 const { readFileSync } = await import("node:fs");
 const { installPostgrest } = await import("../support/thirteen-postgrest");
 const { SUPABASE_SETUP } = await import("../support/pg-mj");
+const { asUser } = await import("../support/stub-auth");
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {
@@ -34,7 +35,7 @@ const MIG = "migrations/20261213_big2_base_score.sql", RB = "migrations/20261213
 await db.exec(SUPABASE_SETUP);
 for (const f of ["schema.sql", "mahjong-schema.sql", "migrations/20261016_match_records.sql", "migrations/20261017_mahjong_login.sql",
   "migrations/20261019_mahjong_rls_enforce.sql", "migrations/20261120_big2_start_confirm.sql", "migrations/20261127_big2_rls_enforce.sql",
-  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql"]) await run(f);
+  "migrations/20261202_big2_room_kick.sql", "migrations/20261213_big2_deal.sql", "migrations/20261214_big2_rounds.sql"]) await run(f);
 const BASE = "http://big2-base.test";
 process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
@@ -51,26 +52,25 @@ const { POST: cont } = await import("../../app/api/game/continue/route");
 const { closeBig2Room } = await import("../../lib/records/close");
 
 type Res = { status: number; body: Record<string, unknown> };
-const post = (fn: (r: Request) => Promise<Response>, body: unknown): Promise<Res> =>
-  fn(new Request("http://x/api", { method: "POST", body: JSON.stringify(body) })).then(async (r) => ({ status: r.status, body: await r.json() }));
+const post = (fn: (r: Request) => Promise<Response>, body: object): Promise<Res> =>
+  fn(new Request("http://x/api", { method: "POST", headers: asUser(body), body: JSON.stringify(body) })).then(async (r) => ({ status: r.status, body: await r.json() }));
 const one = async <T>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows[0];
 const rooms = async () => (await one<{ n: number }>(`select count(*)::int n from big2_rooms`)).n;
 
-interface Table { roomId: string; code: string; ps: string[]; keys: Record<string, string> }
+interface Table { roomId: string; code: string; ps: string[] }
 async function seated(tag: string, extra: Record<string, unknown> = {}): Promise<Table> {
   const ps = ["a", "b", "c", "d"].map((x) => `${x}-${tag}`);
   const { code, roomId } = (await post(create, { hostId: ps[0], ...extra })).body as { code: string; roomId: string };
-  const keys: Record<string, string> = {};
-  for (const p of ps) keys[p] = (await post(join, { code, playerId: p, name: "N" + p })).body.seatKey as string;
-  return { roomId, code, ps, keys };
+  for (const p of ps) await post(join, { code, playerId: p, name: "N" + p });
+  return { roomId, code, ps };
 }
 const getState = async (t: Table): Promise<Record<string, unknown>> => {
   const url = `http://x/api/game/state?roomId=${t.roomId}&playerId=${t.ps[0]}`;
-  const r = await state(Object.assign(new Request(url), { nextUrl: new URL(url) }) as unknown as Parameters<typeof state>[0]);
+  const r = await state(Object.assign(new Request(url, { headers: asUser(t.ps[0]) }), { nextUrl: new URL(url) }) as unknown as Parameters<typeof state>[0]);
   return await r.json();
 };
 async function start(t: Table) {
-  await post(readyCheck, { roomId: t.roomId, playerId: t.ps[0], seatKey: t.keys[t.ps[0]], proto: 2 });
+  await post(readyCheck, { roomId: t.roomId, playerId: t.ps[0], proto: 2 });
   const { c } = await one<{ c: string }>(`select start_confirm->>'id' c from big2_rooms where id = $1`, [t.roomId]);
   for (const p of t.ps.slice(1)) await post(ready, { roomId: t.roomId, playerId: p, confirmId: c, proto: 2 });
 }
@@ -81,9 +81,9 @@ async function finishHand(t: Table, hands: string[][]): Promise<Res> {
   await setHand(t, 0, ["3S"]);
   for (let i = 0; i < 3; i++) await setHand(t, i + 1, hands[i]);
   await db.query(`update big2_rooms set current_turn = 0, last_play = null, pass_count = 0 where id = $1`, [t.roomId]);
-  return post(play, { roomId: t.roomId, playerId: t.ps[0], seatKey: t.keys[t.ps[0]], cards: ["3S"] });
+  return post(play, { roomId: t.roomId, playerId: t.ps[0], cards: ["3S"] });
 }
-const again = async (t: Table) => { for (const p of t.ps) await post(cont, { roomId: t.roomId, playerId: p, seatKey: t.keys[p] }); };
+const again = async (t: Table) => { for (const p of t.ps) await post(cont, { roomId: t.roomId, playerId: p }); };
 const scoresOf = (t: Table, s: Record<string, unknown>) => t.ps.map((p) => (s.scores as Record<string, number>)[p]);
 
 // b 剩 2 張、沒有 2 → 2 份；c 剩 7 張、一張 2 → 7×2×2＝28 份；d 剩 10 張、兩張 2 → 10×4×2×2＝160 份；a 贏 190 份（份數 × 底分）
@@ -156,7 +156,8 @@ for (const [label, extra, base] of [["1", { baseScore: 1 }, 1], ["5", { baseScor
   const closed = await closeBig2Room(row, players, "dissolved", { rowVersion: Number(row.row_version) });
   const rec = await one<{ id: string; settings: unknown }>(`select id, settings from match_records where room_id = $1`, [t.roomId]);
   const totals = (await db.query<{ s: number }>(`select total_score::int s from match_record_players where match_id = $1 order by seat`, [rec.id])).rows.map((r) => r.s);
-  eq([closed, rec.settings, totals], [true, { baseScore: base }, U1.map((u, i) => (u + U2[i]) * base)], `S3 底分${label}：兩局累計寫進對局紀錄，紀錄也存底分`);
+  const set = rec.settings as { baseScore: number; totalHands: number };
+  eq([closed, set.baseScore, set.totalHands, totals], [true, base, 8, U1.map((u, i) => (u + U2[i]) * base)], `S3 底分${label}：兩局累計寫進對局紀錄，紀錄也存底分`);
 }
 
 // ═══ J J-Q-K-A-2 ═══
@@ -164,7 +165,7 @@ for (const [label, extra, base] of [["1", { baseScore: 1 }, 1], ["5", { baseScor
   const t = await seated("jqk");
   await start(t);
   const turn = (last: unknown) => db.query(`update big2_rooms set current_turn = 0, last_play = $2, pass_count = 0 where id = $1`, [t.roomId, last === null ? null : JSON.stringify(last)]);
-  const go = (cards: string[]) => post(play, { roomId: t.roomId, playerId: t.ps[0], seatKey: t.keys[t.ps[0]], cards });
+  const go = (cards: string[]) => post(play, { roomId: t.roomId, playerId: t.ps[0], cards });
   const MIX = ["JC", "QD", "KH", "AS", "2C"], SF = ["JH", "QH", "KH", "AH", "2H"];
   await setHand(t, 0, [...new Set([...MIX, ...SF])]); await turn(null);
   const a = await go(MIX), b = await go(SF);
