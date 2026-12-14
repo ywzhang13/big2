@@ -27,7 +27,7 @@ export function LeaveConfirm({ onCancel, onConfirm }: { onCancel: () => void; on
         <p className="text-white/60 text-sm text-center mb-4">其他玩家都同意才會解散；已打完的局會留紀錄</p>
         <div className="flex gap-3">
           <button onClick={onCancel} className="flex-1 py-[11px] btn-line">取消</button>
-          <button onClick={onConfirm} data-lv-go className="flex-1 py-3 btn-gold">發起解散</button>
+          <button onClick={onConfirm} data-lv-go className="flex-1 px-px py-3 btn-gold">發起解散</button>
         </div>
       </div>
     </div>
@@ -79,9 +79,9 @@ export default function LeaveVote({ vote, myId, mySeat, onVote, onCheck }: {
         {!mine && (
           <div className="flex gap-3 mt-3">
             <button disabled={busy} onClick={() => void cast(false)} data-lv-vote="no"
-              className={`flex-1 ${voted === "no" ? "py-3 rounded-xl font-bold bg-white/25 text-white" : "py-[11px] btn-line"}`}>{voted === "no" ? "已不同意" : "不同意"}</button>
+              className={`flex-1 ${voted === "no" ? "px-px py-3 rounded-xl font-bold bg-white/25 text-white" : "py-[11px] btn-line"}`}>{voted === "no" ? "已不同意" : "不同意"}</button>
             <button disabled={busy} onClick={() => void cast(true)} data-lv-vote="yes"
-              className={`flex-1 py-3 ${voted === "yes" ? "rounded-xl font-bold bg-[#8a7346] text-(--gold-ink)" : "btn-gold"}`}>{voted === "yes" ? "已同意" : "同意"}</button>
+              className={`flex-1 px-px py-3 ${voted === "yes" ? "rounded-xl font-bold bg-[#8a7346] text-(--gold-ink)" : "btn-gold"}`}>{voted === "yes" ? "已同意" : "同意"}</button>
           </div>
         )}
         {err && <p className="text-red-400 text-sm mt-2" role="alert">{err}</p>}
