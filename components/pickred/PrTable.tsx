@@ -133,11 +133,12 @@ export default function PrTable(p: TableProps) {
         const a = from.up ? 0 : 1, b = it.pose.up ? 0 : 1, opt = { duration: m.dur, delay, fill: "backwards" as const };
         const fade = (x: number, y: number) => [{ opacity: x, offset: 0 }, { opacity: x, offset: 0.3 }, { opacity: y, offset: 0.7 }, { opacity: y, offset: 1 }];
         back?.animate(fade(a, b), opt);
-        // 他家出牌（決策 142）：牌背照他家的方向離開，整路不轉，中段淡出、正著的牌面同時淡入（牌面和影子先藏著，才不會從橫放的牌背底下露出來）
+        // 他家出牌（決策 142）：牌背照他家的方向離開，整路不轉，中段淡出、正著的牌面同時淡入（牌面、影子、金光先藏著，才不會從橫放的牌背底下露出來）
         if (a === 1 && Math.abs(turnBack) > 45) {
           back?.animate([{ transform: `rotate(${turnBack}deg)` }, { transform: `rotate(${turnBack}deg)` }], opt);
           el.querySelector("img:not(.pr-back)")?.animate(fade(0, 1), opt);
           el.animate([{ boxShadow: "none", offset: 0 }, { boxShadow: "none", offset: 0.7 }, { offset: 1 }], opt);
+          el.animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 0.6, offset: 1 }], { ...opt, pseudoElement: "::after" }); // 吃牌的金光（.is-flash）是正著的框，等牌面出來才亮
         }
       }
     }

@@ -327,7 +327,7 @@ export function DeskOverlays({ desk, onCut, onRedeal }: { desk: PrDesk; onCut: (
       {ui.redeal && (
         <>
           <div className="pr-rsmask" />
-          <div className="pr-dlg" style={{ top: 196 }} data-pr="redeal">
+          <div className="pr-dlg" style={{ top: 184 }} data-pr="redeal">
             <div className="pr-why">
               {ui.redeal.reasons.map((r) => <i key={r}>{REASON[r]}</i>)}
               {/* eslint-disable-next-line @next/next/no-img-element */}

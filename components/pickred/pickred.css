@@ -121,7 +121,7 @@
 .pr-dlg { position: absolute; left: 50%; width: 340px; max-width: calc(100% - 24px); transform: translateX(-50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 20px;
   background: linear-gradient(160deg,#2A180E,#150B06); border: 1px solid rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1); z-index: 71; }
 .pr-dlg-in { animation: pr-dlg .2s cubic-bezier(.2,.8,.2,1) both; display: contents; }
-.pr-stage.is-land .pr-dlg { padding: 12px; gap: 10px; }
+.pr-stage.is-land .pr-dlg { padding: 8px 12px; gap: 8px; } /* 高 100：上面看得到開局 4 張海底，下面不蓋手牌（y 285） */
 .pr-why { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; }
 .pr-why i { flex: none; font-style: normal; height: 28px; box-sizing: border-box; padding: 0 12px; border-radius: 999px; background: #C6281F; border: 1.5px solid #FFD9B0; color: #fff; font-size: 15px; font-weight: 800;
   display: inline-flex; align-items: center; white-space: nowrap; }
