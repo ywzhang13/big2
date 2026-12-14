@@ -19,6 +19,7 @@ import { useBgm } from "@/lib/bgm";
 import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
 import { ABORT, DeskOverlays, preloadFaces, UI0, stageStyle, usePrDesk } from "./desk";
 import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
+import { RoomGone } from "@/components/RoomClosed";
 import type { PrBatch, PrClosed, PrGameView, PrJoin, usePickredRoom } from "./usePickredRoom";
 import "./pickred.css";
 
@@ -340,15 +341,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   if (finalOn) {
     const fd = finalData(metaRef.current, closed, view);
     if (fd.played === 0 && !closed?.record) {
-      return (
-        <div className="mjl fixed inset-0 flex flex-col bg-[#1b1614] items-center justify-center px-6" data-pr-closed="dissolved">
-          <div className="flex flex-col items-center gap-6 w-full max-w-sm">
-            <h2 className="text-xl font-bold text-[#f0d68a] font-heading">{closed?.endReason === "dissolved" ? "房間已解散" : closed?.message ?? "房間已經關閉"}</h2>
-            {closed?.endReason === "dissolved" && <p className="text-white/60 text-sm">一局都還沒打完，不留紀錄</p>}
-            <button type="button" className="mjl-btn primary w-full" data-pr-lobby onClick={onLobby}>回撿紅點大廳</button>
-          </div>
-        </div>
-      );
+      return <RoomGone title={closed?.endReason === "dissolved" ? "房間已解散" : closed?.message ?? "房間已經關閉"} backLabel="回撿紅點大廳" onBack={onLobby} attrs={{ "data-pr-lobby": "" }} />;
     }
     return (
       <div className="pr-root" data-pr-final={closed?.endReason ?? "completed"}>

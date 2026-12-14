@@ -37,6 +37,7 @@ import { useAutoUpdate } from "@/lib/autoUpdate";
 import "@/components/thirteen/thRoom.css";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
+import { RoomGone } from "@/components/RoomClosed";
 import { refreshMyCards } from "@/components/roomCard/useMyCards";
 import { preload } from "react-dom";
 import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
@@ -388,17 +389,7 @@ function ThirteenScreens() {
     );
   }
 
-  if (room.closed) {
-    return (
-      <div className="mjl mjl-wait-page flex flex-col flex-1 min-h-dvh bg-[#0f2a1a] items-center justify-center px-6" data-th-closed>
-        {/* 不用 .mjw：麻將的 .mjw 在手機橫向會變成兩欄、標題隱藏（那是等人畫面的排法） */}
-        <div className="flex flex-col items-center gap-6 w-full max-w-sm">
-          <h2 className="text-xl font-bold text-[#f0d68a] font-heading">{room.closed.message}</h2>
-          <button type="button" data-th-back-lobby className="mjl-btn primary w-full" onClick={backToLobby}>回十三支大廳</button>
-        </div>
-      </div>
-    );
-  }
+  if (room.closed) return <RoomGone title={room.closed.message} backLabel="回十三支大廳" onBack={backToLobby} attrs={{ "data-th-back-lobby": "" }} />;
 
   if (!join && invite) {
     return <><InviteNamePrompt game="thirteen" className="mjl" brand={<ThBrand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} />} code={invite}

@@ -2,6 +2,7 @@
 
 // 「這場已結束」：房間關閉後（打完、解散、重新整理、用房號加入已刪的房）顯示總輸贏和回大廳。
 // 沒有總結算時只顯示標題。
+// RoomGone：十三支、大老二、撿紅點沒有分數可列時（一局都沒打完就解散、重新整理時房間已經不在）共用的一頁：一行標題＋回自己的大廳。
 
 import type { RoomClosedInfo } from "@/hooks/roomClosed";
 
@@ -50,6 +51,19 @@ export default function RoomClosed({ info, onGoHome }: { info: RoomClosedInfo; o
         >
           回大廳
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** attrs：各款自己的測試用標記（按鈕上） */
+export function RoomGone({ title, backLabel, onBack, attrs }: { title: string; backLabel: string; onBack: () => void; attrs?: Record<`data-${string}`, string> }) {
+  return (
+    // fixed：蓋滿整個螢幕，左右瀏海區不露出網頁底色
+    <div className="mjl fixed inset-0 flex flex-col bg-[#1b1614] items-center justify-center px-6" data-room-gone>
+      <div className="flex flex-col items-center gap-6 w-full max-w-sm">
+        <h2 className="text-xl font-bold text-[#f0d68a] font-heading">{title}</h2>
+        <button type="button" className="w-full h-12 text-base btn-gold active:scale-95 transition-all" onClick={onBack} {...attrs}>{backLabel}</button>
       </div>
     </div>
   );

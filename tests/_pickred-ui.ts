@@ -99,7 +99,7 @@ for (const [hold, o] of HOLDS) {
   check(fitStage(844, 390, { l: 47, r: 47 }).s === 1, "U16 844×390 上是 1 倍（手牌就是 60×84）");
   check(["pr-cutp", "pr-cutmask", "pr-rsmask"].every((k) => new RegExp(`\\.${k} \\{[^}]*box-shadow: 0 0 0 200vmax`).test(css)), "U16 切牌、重洗的壓暗蓋到舞台外面");
   check(/\.pr-fvt-mat \{[^}]*z-index: -1; background: var\(--pr-mat\) center \/ cover/.test(css) && /<div className="pr-fvt-mat" style=\{mat\}/.test(read("PrFx.tsx")), "U16 通殺、拚零分演出時舞台底下墊同一張桌布（集氣光的黑底不會露出來）");
-  check(/className="mjl fixed inset-0[^"]*" data-pr-closed="dissolved"/.test(room), "U16 「房間已解散」鋪滿整個螢幕，瀏海那一側不露底色");
+  check(/<RoomGone title=/.test(room) && /className="mjl fixed inset-0[^"]*" data-room-gone/.test(readFileSync(new URL("../components/RoomClosed.tsx", import.meta.url), "utf8")), "U16 「房間已解散」鋪滿整個螢幕，瀏海那一側不露底色");
 }
 
 // ── U17 沒有瀏海那一側往外填滿（決策 150） ──

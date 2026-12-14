@@ -189,9 +189,12 @@ eq(rows, [["1", "1", "小美", "贏1,被加倍0", "+30", false], ["3", "1", "阿
 eq([sub(f), sub(end({ final: { ...FINAL, handsPlayed: 4 } }))], ["4 局・打了 2 局・底分 5", "4 局・底分 5"], "R3 副標：中途解散寫打了幾局，打完只寫共幾局");
 ok(/總結算/.test(f) && />回大廳</.test(f), "R3 標題「總結算」、按鈕「回大廳」");
 const none = end({});
-ok(/房間已解散/.test(none) && /一局都還沒打完，不留紀錄/.test(none) && !/總結算/.test(none), "R4 第 1 局沒打完就解散：和撿紅點同樣的「房間已解散」，沒有總結算");
-const pr = readFileSync("components/pickred/PrRoom.tsx", "utf8"), be = readFileSync("components/big2/Big2Ended.tsx", "utf8");
-eq([...be.matchAll(/className="([^"]+)"/g)].map((m) => m[1]).filter((c) => !c.startsWith("mjl fixed inset-0 ") && !pr.includes(`className="${c}"`)), [], "R4 樣式和撿紅點那個畫面一樣（只有最外層改成蓋滿整個螢幕）");
+ok(/data-room-gone/.test(none) && /房間已解散/.test(none) && !/不留紀錄|總結算/.test(none) && />回大老二大廳</.test(none) && /class="[^"]*btn-gold/.test(none), "R4 第 1 局沒打完就解散：共用的「房間已解散」，統一金鈕回大老二大廳，沒有總結算和說明小字");
+ok(/data-room-gone/.test(end({ endReason: null }, false)) && /房間已經關閉/.test(end({ endReason: null }, false)), "R4 重新整理時房間不在、沒有分數可列：同一頁，寫「房間已經關閉」");
+{
+  const use = ["app/thirteen/page.tsx", "components/pickred/PrRoom.tsx", "components/big2/Big2Ended.tsx"].map((x) => readFileSync(x, "utf8"));
+  ok(use.every((x) => /RoomGone[^"]*from "@\/components\/RoomClosed"/.test(x) && /<RoomGone title=/.test(x) && !/mjl-btn primary w-full/.test(x)), "R4 十三支、撿紅點、大老二都用同一個關房畫面，沒有各寫一份");
+}
 ok(/這場已結束/.test(end({ players: [{ seat: 0, playerName: "舊", totalScore: 5 }] }, false)), "R5 舊房：照舊「這場已結束」");
 
 // ---------- W ----------
