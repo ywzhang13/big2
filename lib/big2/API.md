@@ -1,7 +1,7 @@
 # 大老二 API（LINE 登入、局數、房卡、整場總結算）
 
 老柯，2026-12-14，給老馬串接。依據：決策 135、136、139，規格「大老二下一批畫面-局數房卡登入總結算解散」第 1～6 節。
-解散投票不在這一批，欄位已經預留（見第 6 節）。
+解散投票（決策 136、139，同日第二張卡）在第 6.1 節；前面各節已有的欄位都沒有改名。
 
 ## 0. 前端一定要改的三件事
 
@@ -67,6 +67,7 @@
 | `players[].avatarUrl` | LINE 大頭照網址，沒有＝null |
 | `totalHands` | 共幾局；**舊房＝null**，畫面不要顯示局數 |
 | `handNo` | 目前第幾局；還沒開局＝0，局間＝剛打完的那一局；舊房＝null |
+| `leaveVote` | 進行中的解散投票（第 6.1 節），沒有＝null |
 | `final` | 只有整場打完、但房間還沒關好時才有（第 5 節）。平常整場打完會直接回 410 |
 
 - 有帳號的座位：沒登入 401、不是本人 403，整包都不給。`myHand` 一定是自己的牌，出牌中不會有別家的牌。
@@ -91,7 +92,7 @@
 
 - 有局數的房，**每局發牌成功後每人扣 1 張**（打滿 4 局＝4 張）。老闆帳號、遊客不扣；餘額可以是負數，不擋開局。
 - 同一局重送、四家同時按，都只扣一次；沒發成的不扣。舊房不扣。
-- 前端不用呼叫任何 API。後台流水帳的 `game` 會出現 `"big2"`，收益的 `used` 多一欄 `big2`，`total` 有含它。
+- 前端不用呼叫任何 API。後台流水帳的 `game` 會出現 `"big2"`，收益 `GET /api/admin/cards/revenue` 的 `periods.*.used` 和 `daily[].used` 都有 `big2`（大老二用掉的張數），`total` 有含它；畫面目前還沒有這一欄，要顯示直接讀就有。
 
 ## 5. 整場總結算 `final`
 
@@ -122,7 +123,7 @@ interface Big2Final {
 
 舊房的 410 沒有 `final`，`record.players` 照舊有四家總分。
 
-## 6. 廣播和預留
+## 6. 廣播和中途解散
 
 | 事件 | 多了什麼 |
 |---|---|
@@ -133,10 +134,60 @@ interface Big2Final {
 
 中途解散：每局結果打完就存進房間，所以解散時 `room_closed`、410 一樣會有 `final`，`handsPlayed` 是已經打完的局數，沒打完的那局不算。一局都沒打完就沒有紀錄。
 
+### 6.1 解散投票
+
+規則和欄位都同撿紅點。投票狀態可以直接給 `components/gameLobby/LeaveVote.tsx` 的 `LeaveVoteState` 用：
+
+```ts
+{ requesterSeat, requesterName, approvedIds, deniedIds, needed, approvedCount, deniedCount,
+  idleSeats: [{ seat, name, idleSec }], idleAfterSec: 180, requesterIdle }
+```
+
+**POST /api/game/leave-request** `{ roomId, playerId }`：發起，發起人算同意。出牌中、局間都可以。
+→ `{ ok, result: "vote" | "granted", sv?, final?, ...投票狀態 }`（另外三家都卡住時會當場 `granted`）
+
+**POST /api/game/leave-vote**
+→ `{ ok, result: "vote" | "denied" | "granted", counted?, sv?, final?, ...投票狀態 }`
+
+- 投票：`{ roomId, playerId, approve: true | false }`。可以改票，只留最後一票。`counted: false`＝他現在卡住，這一票先不算。
+- 發起人定時重新確認：`{ roomId, playerId, check: true }`。間隔同撿紅點；有人剛好超過 3 分鐘時，靠這一支成立。
+
+規則：
+
+- 有投票權的人全部同意 → 解散。有一位有投票權的人不同意 → 這次投票結束，牌局繼續，馬上可以再發起（沒有冷卻，同時只能有一個投票）。
+- 輪到他超過 3 分鐘沒動作就不計票，他一動作就恢復。出牌中是輪到的那一家；局間是還沒按下一局的每一家。發起、投票不算動作。時間到了不會自己解散。
+- 投票中照樣出牌、過、按下一局；換局後投票還在。
+- 解散後：打到一半的那局不算，已扣的房卡不退，沒發的局不扣，歷史紀錄是 `"dissolved"`。
+
+| 狀態 | error | 什麼時候 |
+|---|---|---|
+| 400 | `缺少必要欄位` | 少欄位，或 `approve` 不是 true／false |
+| 401／403 | 同第 1 節 | 沒登入／不是這個座位的人、不在房裡 |
+| 403 | `cannot_vote_self` | 發起者投票 |
+| 403 | `not_requester` | 不是發起者卻送 `check` |
+| 409 | `not_playing` | 還沒開局，請用離開房間 |
+| 409 | `already_requested` | 已經有人發起 |
+| 409 | `no_request` | 目前沒有投票（剛被取消也是這個） |
+| 409 | `old_room` | 舊房（`totalHands` 是 null）沒有解散功能，按鈕不要顯示 |
+| 409 | `busy` | 沒存成，什麼都沒變，重按就好 |
+| 410 | — | 已經解散或整場打完，附 `record.final` |
+
+廣播（投票這兩個事件也帶 `sv`，是連號的一部分，漏掉會讓下一手看起來跳號）：
+
+| 事件 | 內容 |
+|---|---|
+| `leave_request` | 投票狀態＋`result: "vote"` |
+| `leave_vote` | 投票狀態＋`result: "vote" \| "denied"`、`voterSeat`、`approve`（重新確認時 null）、`counted` |
+| `room_closed` | 投票成立只送這一個（和撿紅點不同，沒有另外送 granted）：`endReason: "dissolved"`、`recorded`、`final` |
+
+- 收到 `room_closed` 就直接進總結算，之後才到的事件不要理（解散和發下一局剛好同時，`game_start` 可能晚到）。
+- 一局都沒打完就解散：沒有 `final`、`recorded: false`，請回大廳；之後讀狀態是 404。
+- 總結算副標「8 局・打了 5 局・底分 5」用 `final.totalHands`、`handsPlayed`、`baseScore`；兩個局數一樣就是打完。
+
 ## 7. 上線順序
 
-1. 資料庫：`20261214_big2_rounds.sql` → `20261214_big2_room_cards.sql`。對正在跑的舊程式沒有影響，可以先套。
+1. 資料庫：`20261214_big2_rounds.sql` → `20261214_big2_room_cards.sql` → `20261214_big2_vote.sql`。對正在跑的舊程式沒有影響，可以先套。
 2. 推程式（前端和後端一起）。
 3. 退回：先退程式。資料庫可以不退，舊程式照跑。
-   真的要退：`20261214_big2_room_cards_rollback.sql` → `20261214_big2_rounds_rollback.sql`。已經有大老二扣卡帳、還有新版開的房、或還有登入入座的座位（舊房裡也可能有）時會拒絕。
+   真的要退：`20261214_big2_vote_rollback.sql`（只會清掉進行中的投票，不擋）→ `20261214_big2_room_cards_rollback.sql` → `20261214_big2_rounds_rollback.sql`。已經有大老二扣卡帳、還有新版開的房、或還有登入入座的座位（舊房裡也可能有）時會拒絕。
    退程式時，登入入座的座位（新房全部，舊房裡也可能有）舊程式認不得，會打不下去，要請大家重開。
