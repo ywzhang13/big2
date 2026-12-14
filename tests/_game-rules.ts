@@ -206,7 +206,7 @@ ok(/data-grp-duns="true">(<div class="d" data-grp-row="[頭中尾]墩"><b>[頭�
 ok((th.match(/class="grp-two"/g) ?? []).length === 2 && (th.match(/class="grp-rows one"/g) ?? []).length === 2, "U 左右並排兩處：牌＋發牌｜三墩、大牌加墩｜其他加墩");
 const css = readFileSync(new URL("../components/gameRules/gameRules.css", import.meta.url), "utf8");
 const panelCss = css.slice(0, css.indexOf("/* 大廳左上角的入口 */"));
-ok(!/#20321f|#101c14|#1d2e1c|#142219|#0f2a1a/i.test(panelCss) && panelCss.includes("linear-gradient(160deg, #2A180E, #150B06)") && /\.grp-card::after \{[^}]*inset: 4px; border: 1px solid rgba\(217,178,95,\.28\)/.test(panelCss), "U 面板是暗木漸層＋內框細金線，沒有綠底");
+ok(!/#20321f|#101c14|#1d2e1c|#142219|#0f2a1a/i.test(panelCss) && panelCss.includes("background: var(--wood-bg); border: var(--wood-line);") && /\.grp-card::after \{[^}]*inset: 4px; border: 1px solid rgba\(201,169,110,\.28\)/.test(panelCss), "U 面板是暗木漸層＋內框細金線，沒有綠底");
 ok(/@media \(max-height: 500px\) \{[\s\S]*\.grp-rows, \.grp-rank \{ grid-template-columns: 1fr 1fr; \}/.test(panelCss), "U 橫式（高 ≤ 500）規則兩欄");
 const panelSrc = readFileSync(new URL("../components/gameRules/GameRulesPanel.tsx", import.meta.url), "utf8");
 ok([mj, th, lobby].every((h) => h.includes('class="grp-card bg"')) && /border-image: url\("\/lobby\/rules-bg\.v1\.webp"\) 310 464 400 430 fill/.test(panelCss) && /\.grp-card\.bg::after \{ display: none; \}/.test(panelCss)

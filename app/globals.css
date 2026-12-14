@@ -30,6 +30,17 @@
   --btn-line-border: 1px solid rgba(201,169,110,.55);
   --btn-r: 12px;
   --btn-off: .45;         /* 不能按時的透明度 */
+  /* 視窗和面板的木色（小宜〈視窗和面板統一木色〉第 1、2 節，決策 160）：只在這裡定義，各視窗引用 */
+  --wood-bg: linear-gradient(160deg, #2A180E, #150B06);
+  --wood-line: 1px solid rgba(201,169,110,.6);
+  --wood-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1);
+  --wood-r: 18px;
+  --wood-mask: rgba(8,5,3,.72);
+  --wood-ink: #FFF6E0;               /* 主要文字 */
+  --wood-dim: rgba(255,244,220,.62); /* 次要文字 */
+  --wood-rule: rgba(201,169,110,.16); /* 分隔線 */
+  --wood-cell: rgba(0,0,0,.28);      /* 視窗裡的列、格子 */
+  --err: #FF8A7A;                    /* 錯誤字 */
   --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 /* 輪到誰的膠囊（麻將手機牌桌、大老二共用；小宜〈四款遊戲樣式統一方案〉第 5 節）：自己＝金色、等別人＝暗色。位置各款自己給 */
@@ -39,6 +50,17 @@
 /* 沒有自己樣式檔的地方（解散視窗、關房畫面、電腦版打牌鈕）直接用這兩個 class */
 .btn-gold { background: var(--btn-gold); color: var(--gold-ink); border-radius: var(--btn-r); font-weight: 800; box-shadow: var(--btn-gold-shadow); }
 .btn-line { background: var(--btn-line-bg); color: var(--gold-l); border: var(--btn-line-border); border-radius: var(--btn-r); font-weight: 700; }
+/* 頁籤（膠囊槽、選中金底）：視窗裡高 30 字 14；整頁頁首加 .lg＝高 38 字 15。可按範圍上下補到 44。
+   .tabs 寫兩次是為了蓋過各視窗自己的 button 重設（.gpp-card button 那些）；各畫面只管位置和寬度 */
+.tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0,0,0,.35); border: 1px solid rgba(201,169,110,.45); }
+.tabs.tabs button { position: relative; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 700; color: rgba(255,244,220,.75); background: none; white-space: nowrap; cursor: pointer; }
+.tabs.tabs button::before { content: ""; position: absolute; inset: -7px 0; }
+.tabs.tabs button:not(.on):hover { color: var(--gold-l); }
+.tabs.tabs button.on { background: var(--btn-gold); color: var(--gold-ink); }
+.tabs.lg button { min-width: 64px; height: 38px; padding: 0 14px; font-size: 15px; }
+.tabs.lg button::before { inset: -3px 0; }
+/* 錯誤字：各畫面只管排法 */
+.gl-err, .stc-err, .gr-err, .rc-red { font-size: 14px; font-weight: 700; color: var(--err); }
 
 /* ---------------------------------------------------------------------------
    麻將手機版（小宜規格 2026-10-14）。桌機不套用：
@@ -682,7 +704,7 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 @keyframes mjl-spin { to { transform: rotate(360deg); } }
 .mjl-err {
   display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; font-size: 13px;
-  background: rgba(220,38,38,.15); border: 1px solid rgba(248,113,113,.4); color: #fca5a5;
+  background: rgba(220,38,38,.15); border: 1px solid rgba(248,113,113,.4); color: var(--err);
 }
 .mjl-err button { color: var(--gold-l); font-weight: 700; text-decoration: underline; cursor: pointer; }
 
@@ -791,28 +813,28 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 .mjl-row.tap:active { transform: scale(.995); }
 .mjl-row.tap:focus-visible { outline: 2px solid var(--gold-l); outline-offset: 2px; }
 .mjl-row .meta .go { color: rgba(255,255,255,.35); font-size: 16px; line-height: 1; }
-.mjl-dmask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(3,12,7,.72); backdrop-filter: blur(4px); animation: mjl-detail-fade .18s ease; }
-.mjl-detail { width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; border: 1px solid rgba(240,214,138,.48); border-radius: 20px; color: #fff;
-  background: linear-gradient(145deg, #153a25, #0b2115); box-shadow: 0 24px 80px rgba(0,0,0,.55); animation: mjl-detail-pop .2s ease; overflow: hidden; }
-.mjl-detail .hd { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px 18px; border-bottom: 1px solid rgba(255,255,255,.07); }
-.mjl-detail .hd b { font-size: 17px; color: var(--gold-l); white-space: nowrap; }
-.mjl-detail .hd .sub { font-size: 13px; color: rgba(255,255,255,.55); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mjl-detail .x { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.13); background: rgba(255,255,255,.06); color: rgba(255,255,255,.8); font-size: 21px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.mjl-dmask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: var(--wood-mask); backdrop-filter: blur(4px); animation: mjl-detail-fade .18s ease; }
+.mjl-detail { width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; border: var(--wood-line); border-radius: var(--wood-r); color: var(--wood-ink);
+  background: var(--wood-bg); box-shadow: var(--wood-shadow); animation: mjl-detail-pop .2s ease; overflow: hidden; }
+.mjl-detail .hd { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px 18px; border-bottom: 1px solid var(--wood-rule); }
+.mjl-detail .hd b { font-size: 19px; font-weight: 800; color: var(--gold-l); white-space: nowrap; }
+.mjl-detail .hd .sub { font-size: 13px; color: var(--wood-dim); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mjl-detail .x { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,244,220,.14); background: rgba(255,244,220,.07); color: var(--wood-ink); font-size: 21px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
 .mjl-detail .x::after { content: ""; position: absolute; inset: -5px; }
 .mjl-detail .bd { overflow-y: auto; padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 10px; }
 .mjl-detail .stats { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .mjl-detail .stats th, .mjl-detail .stats td { padding: 7px 10px; text-align: center; white-space: nowrap; }
-.mjl-detail .stats thead th { padding: 0 10px 2px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.5); }
+.mjl-detail .stats thead th { padding: 0 10px 2px; font-size: 12px; font-weight: 700; color: var(--wood-dim); }
 .mjl-detail .stats thead th:first-child, .mjl-detail .stats tbody th { text-align: left; }
-.mjl-detail .stats tbody tr > * { background: rgba(255,255,255,.035); }
-.mjl-detail .stats tbody tr > :first-child { border-radius: 10px 0 0 10px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: rgba(255,255,255,.8); }
+.mjl-detail .stats tbody tr > * { background: var(--wood-cell); }
+.mjl-detail .stats tbody tr > :first-child { border-radius: 10px 0 0 10px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: rgba(255,244,220,.88); }
 .mjl-detail .stats tbody tr > :last-child { border-radius: 0 10px 10px 0; }
-.mjl-detail .stats tbody tr.me > * { background: rgba(201,169,110,.14); }
+.mjl-detail .stats tbody tr.me > * { background: rgba(201,169,110,.16); }
 .mjl-detail .stats tbody tr.me th { color: var(--gold-l); }
 .mjl-detail .stats td[data-k] { font-weight: 800; }
 @media (max-height: 500px) { .mjl-detail .stats th, .mjl-detail .stats td { padding: 5px 8px; } }
-.mjl-detail .note { font-size: 12px; color: rgba(255,255,255,.4); text-align: center; }
-@media (max-height: 500px) { .mjl-detail { border-radius: 16px; } .mjl-detail .hd { padding: 10px 10px 8px 14px; } .mjl-detail .bd { padding: 10px 14px 12px; gap: 8px; } }
+.mjl-detail .note { font-size: 12px; color: var(--wood-dim); text-align: center; }
+@media (max-height: 500px) { .mjl-detail .hd { padding: 10px 10px 8px 14px; } .mjl-detail .hd b { font-size: 17px; } .mjl-detail .bd { padding: 10px 14px 12px; gap: 8px; } }
 .mjl .pos { color: var(--pos); }
 .mjl .neg { color: var(--neg); }
 .mjl .zero { color: rgba(255,255,255,.4); }
@@ -1235,12 +1257,6 @@ body {
 @keyframes mjp-fade { from { opacity: 0; } }
 @keyframes mjp-pop { from { opacity: 0; transform: scale(.96); } }
 .mjp-head { grid-area: head; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 16px; color: #f0d68a; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.06); }
-/* 分頁「外觀／聲音」：標題列中間的金色膠囊（觸控高度補到 44） */
-.mjp-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0,0,0,.25); border: 1px solid rgba(201,169,110,.4); }
-.mjp-tabs button { position: relative; min-width: 76px; height: 30px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.7); cursor: pointer; }
-.mjp-tabs button::before { content: ""; position: absolute; inset: -7px 0; }
-.mjp-tabs button.on { background: linear-gradient(135deg, #C9A96E, #e8c97a); color: #0f2a1a; }
-.mjp-tabs button:not(.on):hover { color: #f0d68a; }
 /* 特效開通狀態（小宜〈斗內改版〉D2、D3）：一次全開 */
 .mjp-grant { margin-left: auto; margin-right: 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; color: #86efac; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.45); }
 .mjp-grant.off { color: rgba(255,255,255,.6); background: transparent; border: 1px dashed rgba(255,255,255,.3); }
@@ -1283,7 +1299,7 @@ body {
 .mjp-fx .ready { font-size: 12px; font-weight: 700; color: #f0d68a; }
 .mjp-fx .lock { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.5); }
 .mjp-fx.locked .mjp-fx-thumb { filter: grayscale(.55) brightness(.72); }
-.mjp-fx-thumb { width: 72px; height: 50px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(113,190,255,.42), rgba(12,30,27,.15) 58%), #0b1d14; border: 1px solid rgba(255,255,255,.1); }
+.mjp-fx-thumb { width: 72px; height: 50px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(113,190,255,.42), rgba(12,30,27,.15) 58%), #120A05; border: 1px solid rgba(255,255,255,.1); }
 .mjp-fx-thumb.gold { background: radial-gradient(ellipse at 50% 40%, #fff3b4 0 8%, #e8be4e 26%, rgba(201,169,110,.35) 48%, transparent 70%), #1d2519; }
 .mjp-fx-thumb.gold::after { content: "自摸"; color: #fff0ad; font-size: 15px; letter-spacing: .12em; text-shadow: 0 0 7px #c58c18; }
 .mjp-fx-thumb img { width: 100%; height: 100%; object-fit: contain; }

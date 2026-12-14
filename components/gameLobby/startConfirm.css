@@ -1,9 +1,9 @@
 /* 開局確認視窗（三款共用；樣式比照十三支下一局的確認小牌子 .gr-chip、等人畫面按鈕 .gl-btn）。2026-12-02 換成深木色金框（小宜〈賭坊風格四畫面〉8-7），尺寸、排法不動 */
-.stc-mask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
-.stc-card { width: min(520px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px 18px 16px; border-radius: 20px;
-  background: linear-gradient(160deg, #2A180E, #150B06); border: 1px solid rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1); color: #FFF6E0; }
+.stc-mask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: var(--wood-mask); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.stc-card { width: min(520px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px 18px 16px; border-radius: var(--wood-r);
+  background: var(--wood-bg); border: var(--wood-line); box-shadow: var(--wood-shadow); color: var(--wood-ink); }
 .stc-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.stc-hd b { font-size: 20px; font-weight: 800; color: #F3D68A; letter-spacing: .06em; }
+.stc-hd b { font-size: 19px; font-weight: 800; color: var(--gold-l); letter-spacing: .06em; }
 .stc-sec { min-width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums;
   color: var(--gold-ink); background: var(--btn-gold); }
 .stc-bar { height: 4px; border-radius: 4px; background: rgba(255,244,220,.1); overflow: hidden; }
@@ -15,9 +15,9 @@
 .stc-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .stc-chip i { font-style: normal; flex: none; }
 /* 桌機空間夠：視窗放寬，6 個字的名字也能完整顯示（手機維持 520，更窄的直拿手機放不下就截斷） */
 @media (min-width: 1000px) { .stc-card { width: min(560px, 100%); } .stc-chip { max-width: 124px; } }
-.stc-chip.ok { background: var(--btn-gold); color: var(--gold-ink); border: 1px solid #F3D68A; }
+.stc-chip.ok { background: var(--btn-gold); color: var(--gold-ink); border: 1px solid var(--gold-l); }
 .stc-chip.wait { color: rgba(255,244,220,.6); border: 1px dashed rgba(255,244,220,.35); }
-.stc-err { margin: 0; font-size: 14px; color: #FF8A7A; }
+.stc-err { margin: 0; }
 .stc-act { display: flex; gap: 8px; }
 .stc-btn { flex: 1; height: 48px; border-radius: var(--btn-r); border: 0; background: var(--btn-gold); color: var(--gold-ink); box-shadow: var(--btn-gold-shadow); font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .stc-btn:active:not(:disabled):not(.mute) { transform: scale(.95); }

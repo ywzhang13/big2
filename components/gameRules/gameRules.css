@@ -1,15 +1,15 @@
 /* 玩法說明面板（components/gameRules/GameRulesPanel.tsx）。外觀照小宜〈賭坊暗木金色改版規格〉（.tmp/game-rules-ui-2026-12-08/README.md），
    色值都取自現有樣式：外框＝開局確認框 .stc-card、內框線＝大廳遊戲卡 .lb-card-in、規則列＝等人畫面 .gl-seat、金底＝.gl-opt.on、注意印章＝.gl-tag.host */
 .grp-mask { position: fixed; inset: 0; z-index: 950; display: flex; align-items: center; justify-content: center;
-  background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  background: var(--wood-mask); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   padding: 16px max(12px, env(safe-area-inset-right)) 16px max(12px, env(safe-area-inset-left)); animation: grp-fade .12s ease-out; }
-.grp-card { position: relative; width: min(560px, 100%); height: min(760px, 100%); border-radius: 20px; overflow: hidden; color: #FFF6E0;
+.grp-card { position: relative; width: min(560px, 100%); height: min(760px, 100%); border-radius: var(--wood-r); overflow: hidden; color: var(--wood-ink);
   display: grid; grid-template-rows: auto minmax(0, 1fr); animation: grp-pop .14s ease-out;
-  background: linear-gradient(160deg, #2A180E, #150B06); border: 1px solid rgba(217,178,95,.6);
-  box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1);
+  background: var(--wood-bg); border: var(--wood-line);
+  box-shadow: var(--wood-shadow);
   font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
 /* 內框細金線（雙層金框） */
-.grp-card::after { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(217,178,95,.28); border-radius: 16px; pointer-events: none; z-index: 3; }
+.grp-card::after { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(201,169,110,.28); border-radius: 14px; pointer-events: none; z-index: 3; }
 @keyframes grp-fade { from { opacity: 0; } }
 @keyframes grp-pop { from { opacity: 0; transform: scale(.96); } }
 .grp-card button { font: inherit; border: 0; background: none; color: inherit; padding: 0; cursor: pointer; }
@@ -17,33 +17,30 @@
 
 /* 標題列：直式兩列（標題＋✕／分頁），橫式一列 */
 .grp-head { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "ttl x" "tabs tabs"; align-items: center; row-gap: 10px;
-  padding: 14px 14px 12px 18px; border-bottom: 1px solid rgba(217,178,95,.4); background: linear-gradient(180deg, rgba(26,15,9,.92), rgba(20,11,6,.82)); }
-.grp-head b { grid-area: ttl; font-size: 20px; font-weight: 800; color: #F3D68A; letter-spacing: .06em; white-space: nowrap; }
+  padding: 14px 14px 12px 18px; border-bottom: 1px solid rgba(201,169,110,.4); background: linear-gradient(180deg, rgba(26,15,9,.92), rgba(20,11,6,.82)); }
+.grp-head b { grid-area: ttl; font-size: 19px; font-weight: 800; color: var(--gold-l); letter-spacing: .06em; white-space: nowrap; }
 .grp-card .grp-x { grid-area: x; position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
-  background: rgba(0,0,0,.3); border: 1px solid rgba(217,178,95,.5); color: #F3D68A; }
+  background: rgba(0,0,0,.3); border: 1px solid rgba(201,169,110,.5); color: var(--gold-l); }
 .grp-card .grp-x::before { content: ""; position: absolute; inset: -4px; }
 .grp-card .grp-x svg { width: 16px; height: 16px; }
 .grp-card .grp-x:active { transform: scale(.92); }
-.grp-tabs { grid-area: tabs; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0,0,0,.35); border: 1px solid rgba(217,178,95,.45); }
-.grp-card .grp-tabs button { position: relative; flex: 1; height: 36px; border-radius: 999px; font-size: 15px; font-weight: 700; color: rgba(255,244,220,.75); white-space: nowrap; }
-.grp-card .grp-tabs button::before { content: ""; position: absolute; inset: -4px 0; }
-.grp-card .grp-tabs button:active:not(.on) { background: rgba(255,244,220,.06); }
-.grp-card .grp-tabs button.on { background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; box-shadow: inset 0 1px 0 rgba(255,240,200,.6), 0 4px 10px rgba(0,0,0,.3); }
+.grp-tabs { grid-area: tabs; }
+.grp-card .grp-tabs button { flex: 1; }
 
 /* 內容區：上方不留 padding，吸頂的小節標題才會貼齊頂端 */
 .grp-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 14px 18px; font-size: 14px; line-height: 1.55;
-  scrollbar-width: thin; scrollbar-color: rgba(217,178,95,.6) transparent; }
+  scrollbar-width: thin; scrollbar-color: rgba(201,169,110,.6) transparent; }
 .grp-p { margin: 10px 4px; color: rgba(255,244,220,.85); }
-.grp-p b { color: #F3D68A; }
+.grp-p b { color: var(--gold-l); }
 .grp-body > .grp-p:first-child { margin: 0; padding: 12px 4px; font-size: 15px; line-height: 1.6; color: #FFF6E0; } /* 開頭介紹 */
 .grp-body h3 { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 0 -14px; padding: 10px 18px 8px;
-  font-size: 15px; font-weight: 800; color: #F3D68A; letter-spacing: .04em;
-  background: #1E110A; border-top: 1px solid rgba(217,178,95,.16); border-bottom: 1px solid rgba(217,178,95,.16); }
+  font-size: 15px; font-weight: 800; color: var(--gold-l); letter-spacing: .04em;
+  background: #1E110A; border-top: 1px solid rgba(201,169,110,.16); border-bottom: 1px solid rgba(201,169,110,.16); }
 .grp-body h3::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: linear-gradient(180deg, #E3C27A, #C9A14A); }
 
 /* 規則列：一條一張小牌子 */
 .grp-rows { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 10px 0; }
-.grp-row { margin: 0; padding: 9px 12px 10px; border-radius: 12px; background: rgba(0,0,0,.32); border: 1px solid rgba(217,178,95,.2); }
+.grp-row { margin: 0; padding: 9px 12px 10px; border-radius: 12px; background: rgba(0,0,0,.32); border: 1px solid rgba(201,169,110,.2); }
 .grp-row dt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
 .grp-row dt b { font-size: 16px; font-weight: 700; color: #FFF6E0; }
 .grp-row dd { margin: 3px 0 0; font-size: 14px; color: rgba(255,244,220,.78); }
@@ -51,38 +48,38 @@
 /* 數值牌：線框＝一般；.hi 金底深字＝大牌（麻將 8 台以上）；.txt 長文字不加框 */
 .grp-body .v { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 26px; min-width: 52px; padding: 0 9px; border-radius: 8px;
   font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
-  color: #F3D68A; background: rgba(0,0,0,.2); border: 1px solid rgba(217,178,95,.55); }
-.grp-body .v.hi { color: #2A1408; background: linear-gradient(180deg, #E3C27A, #C9A14A); border-color: #F3D68A; }
-.grp-body .v.txt { border: 0; background: none; padding: 0; min-width: 0; font-size: 15px; color: #F3D68A; }
+  color: var(--gold-l); background: rgba(0,0,0,.2); border: 1px solid rgba(201,169,110,.55); }
+.grp-body .v.hi { color: #2A1408; background: linear-gradient(180deg, #E3C27A, #C9A14A); border-color: var(--gold-l); }
+.grp-body .v.txt { border: 0; background: none; padding: 0; min-width: 0; font-size: 15px; color: var(--gold-l); }
 
 /* 注意：紅色小印章 */
 .grp-warn { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; padding: 9px 12px; border-radius: 12px;
-  background: rgba(42,24,14,.95); border: 1px solid rgba(217,178,95,.6); color: #FFE9B8; font-size: 14px; font-weight: 600; }
+  background: rgba(42,24,14,.95); border: 1px solid rgba(201,169,110,.6); color: #FFE9B8; font-size: 14px; font-weight: 600; }
 .grp-warn i { flex: none; font-style: normal; height: 22px; padding: 0 8px; border-radius: 999px; display: inline-flex; align-items: center;
   background: #C6281F; border: 1.5px solid #FFD9B0; color: #fff; font-size: 13px; font-weight: 800; }
 
 /* 十三支：牌型大小（名次圓就是大小順序） */
 .grp-rank { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 6px; }
 .grp-rank li { display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; align-items: center; padding: 7px 12px; border-radius: 12px;
-  background: rgba(0,0,0,.32); border: 1px solid rgba(217,178,95,.2); }
+  background: rgba(0,0,0,.32); border: 1px solid rgba(201,169,110,.2); }
 .grp-rank .n { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800;
-  font-variant-numeric: tabular-nums; color: #F3D68A; border: 1px solid rgba(217,178,95,.55); background: rgba(0,0,0,.2); }
-.grp-rank li.top .n { color: #2A1408; background: linear-gradient(180deg, #E3C27A, #C9A14A); border-color: #F3D68A; }
+  font-variant-numeric: tabular-nums; color: var(--gold-l); border: 1px solid rgba(201,169,110,.55); background: rgba(0,0,0,.2); }
+.grp-rank li.top .n { color: #2A1408; background: linear-gradient(180deg, #E3C27A, #C9A14A); border-color: var(--gold-l); }
 .grp-rank b { font-size: 16px; font-weight: 700; color: #FFF6E0; }
 .grp-rank b + span { font-size: 14px; color: rgba(255,244,220,.78); }
 
 /* 十三支：大牌加墩表 */
 .grp-bonus { width: 100%; border-collapse: separate; border-spacing: 0; margin: 10px 0; border-radius: 12px; overflow: hidden;
-  background: rgba(0,0,0,.32); border: 1px solid rgba(217,178,95,.2); }
-.grp-bonus th, .grp-bonus td { padding: 8px 6px; border-top: 1px solid rgba(217,178,95,.16); text-align: left; font-size: 15px; }
+  background: rgba(0,0,0,.32); border: 1px solid rgba(201,169,110,.2); }
+.grp-bonus th, .grp-bonus td { padding: 8px 6px; border-top: 1px solid rgba(201,169,110,.16); text-align: left; font-size: 15px; }
 .grp-bonus thead th, .grp-bonus thead td { border-top: 0; font-size: 13px; font-weight: 700; color: rgba(255,244,220,.7); background: rgba(0,0,0,.25); }
 .grp-bonus th { padding-left: 12px; font-weight: 700; color: #FFF6E0; }
-.grp-bonus td { width: 17%; text-align: center; font-weight: 800; color: #F3D68A; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grp-bonus td { width: 17%; text-align: center; font-weight: 800; color: var(--gold-l); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .grp-bonus td.no { color: rgba(255,244,220,.6); font-weight: 400; }
 
 /* 十三支：三墩小牌 */
 .grp-duns { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; margin: 10px 0; padding: 10px 12px; border-radius: 12px;
-  background: rgba(0,0,0,.32); border: 1px solid rgba(217,178,95,.2); }
+  background: rgba(0,0,0,.32); border: 1px solid rgba(201,169,110,.2); }
 .grp-duns .d { display: contents; }
 .grp-duns b { font-size: 16px; color: #FFF6E0; }
 .grp-duns .c { display: flex; gap: 4px; }
@@ -91,14 +88,12 @@
 /* 手機橫式（視窗高 ≤ 500）：標題、分頁、✕ 排成一列；規則兩欄 */
 @media (max-height: 500px) {
   .grp-mask { padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); }
-  .grp-card { width: min(820px, 100%); height: 100%; border-radius: 16px; }
-  .grp-card::after { border-radius: 12px; }
+  .grp-card { width: min(820px, 100%); height: 100%; }
   .grp-head { grid-template-columns: 1fr auto 1fr; grid-template-areas: "ttl tabs x"; padding: 7px 10px 7px 18px; }
   .grp-head b { font-size: 17px; }
   .grp-card .grp-x { justify-self: end; width: 34px; height: 34px; }
   .grp-card .grp-x::before { inset: -5px; }
-  .grp-card .grp-tabs button { flex: none; min-width: 88px; padding: 0 12px; height: 30px; font-size: 14px; }
-  .grp-card .grp-tabs button::before { inset: -7px 0; }
+  .grp-card .grp-tabs button { flex: none; min-width: 88px; }
   .grp-body > .grp-p:first-child { padding: 8px 4px; }
   .grp-body h3 { padding: 7px 18px 6px; }
   .grp-rows, .grp-rank { grid-template-columns: 1fr 1fr; }
@@ -114,7 +109,7 @@
   border-style: solid; border-color: transparent; border-width: 105px 158px 136px 146px; /* 上 右 下 左：四個角畫出來的大小（原圖 ×0.34） */
   border-image: url("/lobby/rules-bg.v1.webp") 310 464 400 430 fill / 105px 158px 136px 146px stretch; }
 .grp-card.bg .grp-head, .grp-card.bg .grp-body { position: relative; z-index: 1; }
-.grp-card.bg .grp-head { margin: 6px 6px 0; padding: 10px 10px 10px 14px; background: rgba(21,8,2,.3); border-bottom-color: rgba(217,178,95,.3); }
+.grp-card.bg .grp-head { margin: 6px 6px 0; padding: 10px 10px 10px 14px; background: rgba(21,8,2,.3); border-bottom-color: rgba(201,169,110,.3); }
 .grp-card.bg .grp-body { margin: 0 6px 6px; padding: 0 10px 44px; }
 .grp-card.bg .grp-sec h3 { margin: 0 -10px; padding-left: 14px; padding-right: 14px; background: #170803; }
 .grp-card.bg .grp-row, .grp-card.bg .grp-bonus, .grp-card.bg .grp-rank li, .grp-card.bg .grp-duns { background: rgba(12,6,3,.6); }

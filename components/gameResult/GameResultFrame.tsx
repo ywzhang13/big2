@@ -77,7 +77,7 @@ export default function GameResultFrame({ tabs, title, titleTone, sub, subs, too
       <div className="gr-in">
         <div className="gr-l">
           {tabs && tabs.length > 0 && (
-            <div className="gr-tabs" role="tablist">
+            <div className="tabs gr-tabs" role="tablist">
               {tabs.map((t) => (
                 <button key={t.key} type="button" role="tab" aria-selected={t.on} className={t.on ? "on" : undefined} onClick={t.onClick} {...t.attrs}>{t.label}</button>
               ))}

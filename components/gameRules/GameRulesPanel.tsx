@@ -44,7 +44,7 @@ export function GameRulesCard({ onClose, game }: { onClose: () => void; game?: R
       <div className="grp-card bg" role="dialog" aria-modal="true" aria-label="玩法說明" onClick={(e) => e.stopPropagation()} data-grp-tab={tab}>
         <div className="grp-head">
           <b>玩法說明</b>
-          <div className="grp-tabs" role="tablist" aria-label="選擇遊戲">
+          <div className="tabs grp-tabs" role="tablist" aria-label="選擇遊戲">
             {RULES_SHOWN.map((g) => (
               <button key={g.id} type="button" role="tab" aria-selected={tab === g.id} className={tab === g.id ? "on" : ""} data-grp-tab-btn={g.id} onClick={() => setTab(g.id)}>{g.name}</button>
             ))}

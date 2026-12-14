@@ -14,10 +14,7 @@
   border: 1px solid rgba(201,169,110,.45); white-space: nowrap; }
 .gr-tool::after { content: ""; position: absolute; inset: -8px -4px; } /* 可按範圍上下各多 8 */
 /* 左欄最上面的分頁（麻將整場打完：最後一局／總積分榜）：膠囊兩段，選中金底 */
-.gr-tabs { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 4px; border-radius: 999px; background: rgba(0,0,0,.3); border: 1px solid rgba(201,169,110,.45); }
-.gr .gr-tabs button { position: relative; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.75); background: none; border: 0; white-space: nowrap; cursor: pointer; }
-.gr .gr-tabs button::after { content: ""; position: absolute; inset: -8px -1px; } /* 可按範圍上下各多 8 */
-.gr .gr-tabs button.on { background: var(--btn-gold); color: var(--gold-ink); }
+.gr-tabs { margin-bottom: 4px; }
 .gr .gr-tool:hover { background: rgba(255,255,255,.12); } .gr .gr-tool:active { transform: scale(.96); }
 .gr-items { box-sizing: border-box; width: 100%; padding: 7px 10px; border-radius: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(201,169,110,.3); font-size: 12px; line-height: 1.5; }
 .gr-item { display: flex; justify-content: space-between; gap: 10px; }
@@ -46,7 +43,7 @@
 .gr-delta b { display: block; font: 800 19px/1.1 "Chakra Petch", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .gr-delta small { font-size: 10px; color: rgba(243,234,210,.6); }
 .gr-next { height: 15px; font-size: 11px; font-weight: 700; line-height: 15px; color: var(--gold-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gr-err { font-size: 11px; font-weight: 700; line-height: 14px; color: #ff9b92; text-align: right; }
+.gr-err { line-height: 18px; text-align: right; }
 .gr-foot { display: flex; align-items: center; gap: 10px; min-height: 38px; }
 /* iPhone UI 規格 P6、A7：右邊讓出聊天圓鈕（右緣＝圓鈕左緣−12；852×393 時 729），也避開瀏海 */
 .gr-foot { padding-right: max(0px, calc(402px - (50vw - max(8px, var(--sa-r)) - 64px) / var(--gr-z, 1))); }
@@ -66,7 +63,7 @@
    這顆鈕跟著 --gr-z 縮放，所以畫面上的距離要除回 --gr-z */
 .gr .gr-back { right: calc((max(8px, var(--sa-r)) + 64px) / var(--gr-z, 1)); bottom: calc((max(8px, var(--sa-b)) + 8px) / var(--gr-z, 1)); }
 /* 總結算的列：名次圓點（和麻將同色）、名字、統計（各寬 74）、總分 */
-.gr-rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #1a1408; background: #6b7280; }
+.gr-rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: var(--gold-ink); background: #6b7280; }
 .gr-rank.r0 { background: #FFD700; } .gr-rank.r1 { background: #C0C0C0; } .gr-rank.r2 { background: #CD7F32; } .gr-rank.r3 { color: #fff; }
 .gr-fname { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-row.me .gr-fname { color: var(--gold-l); }

@@ -6,6 +6,7 @@
 //   ・自己發起：等其他人；每 10 秒送一次「重新確認」（有人卡住超過 3 分鐘就不計他的票，伺服器重新判斷）
 //   ・卡住的人列在下面「輪到他超過 3 分鐘未動作，不計票」
 import { useEffect, useRef, useState } from "react";
+import "./gameLobby.css"; // .gl-dmask、.gl-dlg：和踢人確認框同一個外框
 
 /** 伺服器給的投票狀態 */
 export interface LeaveVoteState {
@@ -23,11 +24,11 @@ export function LeaveConfirm({ title = "解散房間？", note = "其他玩家�
   title?: string; note?: string; go?: string; onCancel: () => void; onConfirm: () => void;
 }) {
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-lv="ask">
-      <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl">
-        <h3 className="text-[#f0d68a] font-bold text-lg text-center mb-2">{title}</h3>
-        <p className="text-white/60 text-sm text-center mb-4">{note}</p>
-        <div className="flex gap-3">
+    <div className="gl-dmask" data-lv="ask">
+      <div className="gl-dlg">
+        <b>{title}</b>
+        <p>{note}</p>
+        <div className="flex gap-3 mt-1">
           <button onClick={onCancel} className="flex-1 py-[11px] btn-line">取消</button>
           <button onClick={onConfirm} data-lv-go className="flex-1 px-px py-3 btn-gold">{go}</button>
         </div>
@@ -68,32 +69,32 @@ export default function LeaveVote({ vote, myId, mySeat, ask = "想解散房間",
     if (!r.ok) setErr(r.message ?? "送出失敗，請再按一次");
   };
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[80] px-4" data-lv={mine ? "wait" : "vote"}>
-      <div className="bg-[#1a1408] border border-[#C9A96E]/30 rounded-2xl p-5 max-w-sm w-full shadow-2xl text-center">
-        <h3 className="text-[#f0d68a] font-bold text-lg mb-2">{mine ? "等待其他玩家同意…" : `${vote.requesterName} ${ask}`}</h3>
-        {!mine && <p className="text-white/60 text-sm mb-1">{note}</p>}
-        <p className="text-white/40 text-xs mb-1" data-lv-count>已同意：{vote.approvedCount} / {vote.needed}</p>
+    <div className="gl-dmask" data-lv={mine ? "wait" : "vote"}>
+      <div className="gl-dlg">
+        <b>{mine ? "等待其他玩家同意…" : `${vote.requesterName} ${ask}`}</b>
+        {!mine && <p>{note}</p>}
+        <p className="gl-dim" data-lv-count>已同意：{vote.approvedCount} / {vote.needed}</p>
         {vote.idleSeats.length > 0 && (
-          <ul className="mt-1 mb-2 space-y-1" aria-label="不計票的玩家">
+          <ul className="space-y-1" aria-label="不計票的玩家">
             {vote.idleSeats.map((p) => (
-              <li key={p.seat} data-lv-idle={p.seat} className="inline-flex items-center gap-1.5 mx-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/15 text-[11px] text-white/55">
-                <span className="text-white/75 max-w-[7em] truncate">{p.name}</span>
+              <li key={p.seat} data-lv-idle={p.seat} className="inline-flex items-center gap-1.5 mx-1 px-2 py-0.5 rounded-full bg-(--wood-cell) border border-[rgba(255,244,220,.15)] text-[11px] text-(--wood-dim)">
+                <span className="text-(--wood-ink) max-w-[7em] truncate">{p.name}</span>
                 <span>{idleLead}超過 {mins} 分鐘未動作，不計票</span>
               </li>
             ))}
           </ul>
         )}
-        {mine && vote.deniedCount > 0 && <p className="text-red-400 text-sm">已有玩家不同意</p>}
+        {mine && vote.deniedCount > 0 && <p className="gl-err">已有玩家不同意</p>}
         {!mine && (
-          <div className="flex gap-3 mt-3">
+          <div className="flex gap-3 mt-1">
             <button disabled={busy} onClick={() => void cast(false)} data-lv-vote="no"
               className={`flex-1 ${voted === "no" ? "px-px py-3 rounded-xl font-bold bg-white/25 text-white" : "py-[11px] btn-line"}`}>{voted === "no" ? "已不同意" : "不同意"}</button>
             <button disabled={busy} onClick={() => void cast(true)} data-lv-vote="yes"
               className={`flex-1 px-px py-3 ${voted === "yes" ? "rounded-xl font-bold bg-[#8a7346] text-(--gold-ink)" : "btn-gold"}`}>{voted === "yes" ? "已同意" : "同意"}</button>
           </div>
         )}
-        {mine && onClose && <button onClick={onClose} data-lv-close className="w-full mt-3 py-[11px] btn-line">關閉</button>}
-        {err && <p className="text-red-400 text-sm mt-2" role="alert">{err}</p>}
+        {mine && onClose && <button onClick={onClose} data-lv-close className="w-full mt-1 py-[11px] btn-line">關閉</button>}
+        {err && <p className="gl-err" role="alert">{err}</p>}
       </div>
     </div>
   );

@@ -57,7 +57,7 @@ export function HistoryView({ auth, initialTab, fetchPage = getHistory }: {
       <div className="mjl-rec-head">
         <button type="button" className="back" onClick={back} aria-label="返回" data-rc-history-back>‹</button>
         <h2>歷史紀錄</h2>
-        <div className="rc-tabs" role="tablist">
+        <div className="tabs lg rc-tabs" role="tablist">
           {TABS.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => pick(k)} data-rc-hist-tab={k}>{n}</button>)}
         </div>
         <span className="sp" />

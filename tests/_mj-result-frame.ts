@@ -108,7 +108,7 @@ const seatRow = (h: string, seat: number) => h.slice(h.indexOf(`data-mj-result-s
 // 分頁切到「總積分榜」；按鈕只有「回大廳」（觀戰者「離開觀戰」）；流局、一炮多響、自摸當最後一局都照每局結算畫
 {
   const over = { gameOver: true, roomLine: "4 圈・底 100 台 20", handStats: { wins: [1, 0, 0, 0], dealIns: [0, 1, 0, 0], selfDraws: [0, 0, 0, 0] } };
-  const tabs = (h: string) => /class="gr-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" class="on" data-mj-final-tab="last">最後一局<\/button><button type="button" role="tab" aria-selected="false" data-mj-final-tab="rank">總積分榜<\/button><\/div>/.test(h);
+  const tabs = (h: string) => /class="tabs gr-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" class="on" data-mj-final-tab="last">最後一局<\/button><button type="button" role="tab" aria-selected="false" data-mj-final-tab="rank">總積分榜<\/button><\/div>/.test(h);
   const onlyLeave = (h: string, label: string) => count(h, /class="gr-btn/g) === 1 && new RegExp(`data-mj-result-leave="">${label}<`).test(h) && !/下一局|還在等|同意 \d\/4/.test(h);
   const h = R({ ...over, winner: win(0, [["門清", 1], ["莊家", 1]]), isZimo: false, fromName: "阿德", settlement: { deltas: [2, -2, 0, 0], reason: "win", fanTotal: 2, paymentPerPlayer: 2 } });
   ok(tabs(h) && /data-mj-result="hand" data-mj-final="last"/.test(h) && /class="gr-title">胡</.test(h) && /mj-gr-from">阿德 放槍</.test(h)

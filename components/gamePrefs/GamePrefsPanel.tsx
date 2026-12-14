@@ -70,7 +70,7 @@ export function GamePrefsCard({ onClose, tabs, game }: { onClose: () => void; ta
       <div className={`gpp-card${cur?.preview ? "" : " sound"}`} role="dialog" aria-modal="true" aria-label="設定" onClick={(e) => e.stopPropagation()} data-gpp-tab={tab}>
         <div className="gpp-head">
           <b>設定</b>
-          <div className="gpp-tabs" role="tablist" aria-label="設定分頁">
+          <div className="tabs gpp-tabs" role="tablist" aria-label="設定分頁">
             {order.map((id) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} data-gpp-tab-btn={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{name(id)}</button>
             ))}

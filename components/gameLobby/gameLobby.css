@@ -24,7 +24,7 @@
 /* 面板 */
 .gl-pn {
   box-sizing: border-box; display: flex; flex-direction: column; gap: var(--gap); width: 420px; max-width: 100%; padding: 20px; border-radius: 16px;
-  background: rgba(20,11,6,.86); border: 1px solid rgba(217,178,95,.45);
+  background: rgba(20,11,6,.86); border: 1px solid rgba(201,169,110,.45);
   box-shadow: 0 14px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,228,170,.08);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: lb-up .3s ease-out both;
 }
@@ -32,18 +32,18 @@
 .gl.wait .gl-pn { width: 440px; }
 .gl-col { display: flex; flex-direction: column; gap: var(--gap); width: 100%; min-width: 0; }
 .gl-vr { display: none; }
-.gl-ttl { font-size: 22px; font-weight: 800; color: #F3D68A; text-align: center; letter-spacing: .04em; margin: 0; }
+.gl-ttl { font-size: 22px; font-weight: 800; color: var(--gold-l); text-align: center; letter-spacing: .04em; margin: 0; }
 .gl-ttl b { font-variant-numeric: tabular-nums; letter-spacing: .14em; margin-left: 6px; }
 
 /* 輸入欄 */
 .gl-field { position: relative; }
 .gl-in {
-  box-sizing: border-box; width: 100%; height: var(--h); border-radius: 12px; background: rgba(0,0,0,.38); border: 1px solid rgba(217,178,95,.38);
+  box-sizing: border-box; width: 100%; height: var(--h); border-radius: 12px; background: rgba(0,0,0,.38); border: 1px solid rgba(201,169,110,.38);
   color: #FFF6E0; font-weight: 600; text-align: center; font-size: var(--fs); outline: none; transition: box-shadow .15s, border-color .15s;
 }
 .gl-in::placeholder { color: rgba(255,244,220,.38); font-weight: 400; }
 .gl-in:focus { border-color: #E3C27A; box-shadow: 0 0 0 3px rgba(227,194,122,.25); }
-.gl-in.code { font-size: 26px; font-weight: 800; color: #F3D68A; letter-spacing: .5em; text-indent: .5em; font-variant-numeric: tabular-nums; }
+.gl-in.code { font-size: 26px; font-weight: 800; color: var(--gold-l); letter-spacing: .5em; text-indent: .5em; font-variant-numeric: tabular-nums; }
 .gl-in.code::placeholder { font-size: 16px; letter-spacing: 0; text-indent: 0; }
 .gl-in.bad { box-shadow: 0 0 0 2px rgba(255,122,107,.75); }
 .gl-line { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; font-size: 14px; color: rgba(255,244,220,.6); background: rgba(0,0,0,.4); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
@@ -63,29 +63,29 @@
 /* 「建立房間」正上方的提示（CreateRoomShell notice）：置中一行，裡面的 .lb-new 小標改成跟著排版、不浮在角落 */
 .gl-notice { display: flex; justify-content: center; margin-bottom: -4px; }
 .gl-notice .lb-new { position: static; }
-.gl-btn.mute { background: rgba(255,244,220,.08); border: 1px solid rgba(217,178,95,.18); color: rgba(255,244,220,.6); font-weight: 600; cursor: default; box-shadow: none; }
+.gl-btn.mute { background: rgba(255,244,220,.08); border: 1px solid rgba(201,169,110,.18); color: rgba(255,244,220,.6); font-weight: 600; cursor: default; box-shadow: none; }
 .gl-btn.line { height: 44px; background: var(--btn-line-bg); border: var(--btn-line-border); color: var(--gold-l); font-size: 15px; font-weight: 700; box-shadow: none; }
 .gl-btn.line:hover:not(:disabled) { background: rgba(255,244,220,.06); filter: none; }
 /* 退出房間：最不常按、按錯代價最高，再淡一級 */
-.gl-btn.line.quiet { border-color: rgba(217,178,95,.3); color: rgba(255,244,220,.75); font-weight: 600; }
+.gl-btn.line.quiet { border-color: rgba(201,169,110,.3); color: rgba(255,244,220,.75); font-weight: 600; }
 .gl-btn.line.ok { border-color: rgba(91,227,143,.55); color: #8DF0B4; }
 .gl-btn.danger { background: linear-gradient(180deg, #D8392E, #B3231A); color: #fff; box-shadow: inset 0 1px 0 rgba(255,200,190,.35), 0 4px 10px rgba(0,0,0,.35); }
 .gl-back { position: relative; align-self: center; min-height: 44px; padding: 0 16px; font-size: 14px; color: rgba(255,244,220,.6); background: none; border: 0; cursor: pointer; }
-.gl-back:hover { color: #F3D68A; }
-.gl-err { font-size: 14px; color: #FF8A7A; text-align: center; margin: 0; }
-.gl-err.full { font-size: 16px; font-weight: 700; }
+.gl-back:hover { color: var(--gold-l); }
+.gl-err { text-align: center; margin: 0; }
+.gl-err.full { font-size: 16px; }
 .gl button:focus-visible, .gl input:focus-visible, .gl-dlg button:focus-visible { outline: 2px solid #FFE18A; outline-offset: 2px; }
 
 /* 開房設定：一列一項，標題在左、選項在右，列跟列之間一條分隔線（各遊戲交資料，外框畫） */
 .gl-set { display: flex; flex-direction: column; width: 100%; min-width: 0; }
-.gl-card { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 8px; padding: 8px 0; background: none; border: 0; border-radius: 0; border-top: 1px solid rgba(217,178,95,.16); }
+.gl-card { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); column-gap: 8px; padding: 8px 0; background: none; border: 0; border-radius: 0; border-top: 1px solid rgba(201,169,110,.16); }
 .gl-card:first-child { border-top: 0; padding-top: 0; }
 .gl-card:last-child { padding-bottom: 0; }
-.gl-card h4 { margin: 0; font-size: 15px; font-weight: 700; color: #F3D68A; line-height: var(--oh); white-space: nowrap; }
+.gl-card h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--gold-l); line-height: var(--oh); white-space: nowrap; }
 .gl-opts { display: grid; gap: 8px; }
 .gl-opt {
   box-sizing: border-box; height: var(--oh); border-radius: 10px; font-size: 17px; font-weight: 700; background: rgba(255,244,220,.06); color: rgba(255,244,220,.78);
-  border: 1px solid rgba(217,178,95,.22); transition: background .15s, transform .15s; font-variant-numeric: tabular-nums; min-width: 0; width: 100%; text-align: center; cursor: pointer; outline: none;
+  border: 1px solid rgba(201,169,110,.22); transition: background .15s, transform .15s; font-variant-numeric: tabular-nums; min-width: 0; width: 100%; text-align: center; cursor: pointer; outline: none;
 }
 .gl-opt:hover:not(.on):not(:disabled) { background: rgba(255,244,220,.12); }
 .gl-opt:active:not(:disabled) { transform: scale(.95); }
@@ -94,11 +94,11 @@
 .gl-opt.bad { box-shadow: 0 0 0 2px rgba(255,122,107,.75); }
 input.gl-opt { cursor: text; }
 .gl-step { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
-.gl-step > button.gl-opt { font-size: 22px; color: #F3D68A; }
+.gl-step > button.gl-opt { font-size: 22px; color: var(--gold-l); }
 /* 理牌時間的值：輸入框樣式（金色實心在這頁代表「選中的選項」） */
-.gl-step label.gl-val { display: flex; align-items: center; justify-content: center; gap: 4px; cursor: text; background: rgba(0,0,0,.38); border-color: rgba(217,178,95,.38); }
+.gl-step label.gl-val { display: flex; align-items: center; justify-content: center; gap: 4px; cursor: text; background: rgba(0,0,0,.38); border-color: rgba(201,169,110,.38); }
 .gl-step label.gl-val:focus-within { border-color: #E3C27A; box-shadow: 0 0 0 3px rgba(227,194,122,.25); }
-.gl-step label input { width: 3em; text-align: center; font-weight: 800; background: none; border: 0; outline: none; color: #F3D68A; font-size: inherit; font-variant-numeric: tabular-nums; }
+.gl-step label input { width: 3em; text-align: center; font-weight: 800; background: none; border: 0; outline: none; color: var(--gold-l); font-size: inherit; font-variant-numeric: tabular-nums; }
 .gl-step label span { font-size: 14px; font-weight: 600; color: rgba(255,244,220,.7); }
 
 /* 等人 */
@@ -110,20 +110,20 @@ input.gl-opt { cursor: text; }
   filter: drop-shadow(0 2px 2px rgba(0,0,0,.6));
 }
 .gl-chips { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.gl-chips span { height: 28px; padding: 0 10px; border-radius: 999px; background: rgba(255,244,220,.07); border: 1px solid rgba(217,178,95,.2); font-size: 14px; color: rgba(255,244,220,.75); display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.gl-chips span { height: 28px; padding: 0 10px; border-radius: 999px; background: rgba(255,244,220,.07); border: 1px solid rgba(201,169,110,.2); font-size: 14px; color: rgba(255,244,220,.75); display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
 .gl-seats { display: flex; flex-direction: column; gap: 8px; }
 /* 座位＝共用名牌的座位版：頭像（照片蓋在名字第一個字上，載不到就藏起來）＋名字＋「房主」或「踢出」 */
 .gl-seat {
-  --av: 40px; box-sizing: border-box; height: 56px; border-radius: 12px; background: rgba(0,0,0,.32); border: 1px solid rgba(217,178,95,.2);
+  --av: 40px; box-sizing: border-box; height: 56px; border-radius: 12px; background: rgba(0,0,0,.32); border: 1px solid rgba(201,169,110,.2);
   display: flex; align-items: center; gap: 10px; padding: 0 8px; animation: gl-in .25s ease-out both;
 }
-.gl-seat.empty { background: transparent; border: 1px dashed rgba(217,178,95,.28); animation: none; }
-.gl-seat .av { position: relative; flex: none; width: var(--av); height: var(--av); border-radius: 50%; background: rgba(255,244,220,.08); border: 1.5px solid rgba(217,178,95,.35); display: grid; place-items: center; font-size: calc(var(--av) * .45); font-weight: 700; color: rgba(255,244,220,.7); overflow: hidden; }
+.gl-seat.empty { background: transparent; border: 1px dashed rgba(201,169,110,.28); animation: none; }
+.gl-seat .av { position: relative; flex: none; width: var(--av); height: var(--av); border-radius: 50%; background: rgba(255,244,220,.08); border: 1.5px solid rgba(201,169,110,.35); display: grid; place-items: center; font-size: calc(var(--av) * .45); font-weight: 700; color: rgba(255,244,220,.7); overflow: hidden; }
 .gl-seat .av img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .gl-seat .nm { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; color: rgba(255,244,220,.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gl-seat.me { border-color: rgba(217,178,95,.75); background: rgba(217,178,95,.12); }
+.gl-seat.me { border-color: rgba(201,169,110,.75); background: rgba(201,169,110,.12); }
 .gl-seat.me .av { border-color: #E3C27A; }
-.gl-seat.me .nm { color: #F3D68A; }
+.gl-seat.me .nm { color: var(--gold-l); }
 .gl-tag { flex: none; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap; box-sizing: border-box; }
 .gl-tag.host { background: #C6281F; border: 1.5px solid #FFD9B0; color: #fff; }
 /* 踢出（只有房主、等人中）：紅色線框，不搶「開始遊戲」；外觀 32 高，可點範圍補到 44 */
@@ -138,14 +138,17 @@ input.gl-opt { cursor: text; }
 
 /* 對話框（踢人確認；樣式同開局確認框） */
 /* 對話框也會蓋在遊戲大廳上（被踢的人的「你已被請出房間」，不在 .gl 裡）：按鈕用到的變數在這裡也定義 */
-.gl-dmask { --h: 48px; --r: var(--btn-r); --fs: 16px; --gl-gold: var(--btn-gold); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(8,5,3,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.gl-dmask { --h: 48px; --r: var(--btn-r); --fs: 16px; --gl-gold: var(--btn-gold); position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: var(--wood-mask); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .gl-dlg {
-  box-sizing: border-box; width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 20px 20px 18px; border-radius: 18px; text-align: center; color: #FFF6E0;
-  background: linear-gradient(160deg, #2A180E, #150B06); border: 1px solid rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1);
+  box-sizing: border-box; width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 20px 20px 18px; border-radius: var(--wood-r); text-align: center; color: var(--wood-ink);
+  background: var(--wood-bg); border: var(--wood-line); box-shadow: var(--wood-shadow);
 }
-.gl-dlg > b { font-size: 19px; font-weight: 800; color: #F3D68A; }
+.gl-dlg > b { font-size: 19px; font-weight: 800; color: var(--gold-l); }
 .gl-dlg > p { margin: 0; font-size: 16px; }
-.gl-dlg > p em { font-style: normal; font-weight: 700; color: #F3D68A; }
+.gl-dlg > .gl-dim { font-size: 14px; color: var(--wood-dim); }
+.gl-dlg > .gl-err { font-size: 14px; }
+@media (max-height: 500px) { .gl-dlg > b { font-size: 17px; } }
+.gl-dlg > p em { font-style: normal; font-weight: 700; color: var(--gold-l); }
 .gl-dlg-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .gl-dlg-act .gl-btn { height: 48px; font-size: 16px; }
 .gl-dlg-act.one { grid-template-columns: 1fr; }
@@ -181,7 +184,7 @@ input.gl-opt { cursor: text; }
   .gl-opt { font-size: 16px; }
   /* 開房：一塊面板，左設定｜直線｜右欄 236 */
   .gl.has-set .gl-pn { display: grid; grid-template-columns: minmax(0, 1fr) 1px 236px; column-gap: 14px; align-items: center; width: min(716px, 100%); padding: 12px 14px; }
-  .gl-vr { display: block; align-self: stretch; background: linear-gradient(180deg, transparent, rgba(217,178,95,.4) 15%, rgba(217,178,95,.4) 85%, transparent); }
+  .gl-vr { display: block; align-self: stretch; background: linear-gradient(180deg, transparent, rgba(201,169,110,.4) 15%, rgba(201,169,110,.4) 85%, transparent); }
   /* 等人：一塊面板，左 244｜直線｜右欄 */
   .gl.wait .gl-pn { display: grid; grid-template-columns: 244px 1px minmax(0, 1fr); column-gap: 14px; align-items: center; width: min(672px, 100%); padding: 12px 14px; }
   .gl-code b { font-size: 38px; }

@@ -46,18 +46,18 @@
 .lb-title { display: block; height: calc(113 * var(--m)); width: auto; opacity: 0; animation: lb-in .3s ease-out .2s forwards; }
 .lb-cards { display: flex; gap: calc(30 * var(--m)); margin-top: calc(34 * var(--m)); }
 .lb-card {
-  position: relative; width: calc(380 * var(--m)); padding: 3px; border: 1px solid #D9B25F; border-radius: 10px;
+  position: relative; width: calc(380 * var(--m)); padding: 3px; border: 1px solid var(--gold); border-radius: 10px;
   background: #1A0F09; box-shadow: 0 16px 30px rgba(0,0,0,.6); cursor: pointer; color: inherit; font: inherit;
   opacity: 0; animation: lb-up .3s ease-out forwards; transition: transform .15s, filter .15s;
 }
 .lb-card:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .lb-card:active { transform: translateY(1px); filter: brightness(.96); }
 .lb-card:focus-visible { outline: 3px solid #FFE18A; outline-offset: 4px; }
-.lb-card-in { display: block; overflow: hidden; border: 1px solid rgba(217,178,95,.55); border-radius: 7px; }
+.lb-card-in { display: block; overflow: hidden; border: 1px solid rgba(201,169,110,.55); border-radius: 7px; }
 .lb-art { display: block; width: 100%; height: auto; aspect-ratio: 10 / 7; object-fit: cover; }
 .lb-name {
   display: flex; align-items: center; justify-content: center; height: calc(74 * var(--m));
-  background: linear-gradient(180deg, #2A180E, #150B06); border-top: 1px solid rgba(217,178,95,.7);
+  background: linear-gradient(180deg, #2A180E, #150B06); border-top: 1px solid rgba(201,169,110,.7);
 }
 /* 卡名：每個字寬 46px（手機 30），四個字的 ×0.97；金色圖含邊，寬度換算成含邊的寬 */
 .lb-name img { display: block; height: auto; }
@@ -74,7 +74,7 @@
   color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .06em; box-shadow: 0 2px 6px rgba(0,0,0,.45);
 }
 /* 名牌、設定：底換成深木色、金框（只在新大廳，牌桌和其他頁不動） */
-.lb-home .rc-home-bar .mjl-who, .lb-home .rc-home-bar .mjl-gear { background: rgba(18,10,6,.78); border-color: rgba(217,178,95,.5); }
+.lb-home .rc-home-bar .mjl-who, .lb-home .rc-home-bar .mjl-gear { background: rgba(18,10,6,.78); border-color: rgba(201,169,110,.5); }
 
 /* 手機橫拿（跟現有斷點一樣）：照 852×393 */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -123,14 +123,14 @@
 .lb-game > .mjl-col > .mjl-col {
   max-width: none; gap: calc(12 * var(--m)); padding: calc(14 * var(--m)); border-radius: 16px;
   background: rgba(20,11,6,.74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  border: 1px solid rgba(217,178,95,.45); box-shadow: 0 14px 30px rgba(0,0,0,.55);
+  border: 1px solid rgba(201,169,110,.45); box-shadow: 0 14px 30px rgba(0,0,0,.55);
   animation: lb-up .3s ease-out .3s both;
 }
 .lb-game .mjl-btn { --btn-h: calc(56 * var(--m)); height: var(--btn-h); min-height: 36px; }
-.lb-game .mjl-btn.second { border: 2px solid rgba(217,178,95,.75); color: #F3D68A; background: rgba(0,0,0,.2); }
-.lb-game .mjl-btn.ghost { height: calc(44 * var(--m)); min-height: 32px; border: 1px solid rgba(217,178,95,.35); color: rgba(240,214,138,.9); background: rgba(255,255,255,.05); }
+.lb-game .mjl-btn.second { border: 2px solid rgba(201,169,110,.75); color: var(--gold-l); background: rgba(0,0,0,.2); }
+.lb-game .mjl-btn.ghost { height: calc(44 * var(--m)); min-height: 32px; border: 1px solid rgba(201,169,110,.35); color: rgba(240,214,138,.9); background: rgba(255,255,255,.05); }
 .lb-game .mjl-foot { font-size: 13px; color: rgba(255,255,255,.55); padding: 4px 0 0; }
-.lb-game .mjl-authbar .mjl-who, .lb-game .mjl-authbar .mjl-gear, .lb-game .rc-home-bar .mjl-who, .lb-game .rc-home-bar .mjl-gear { background: rgba(18,10,6,.78); border-color: rgba(217,178,95,.5); }
+.lb-game .mjl-authbar .mjl-who, .lb-game .mjl-authbar .mjl-gear, .lb-game .rc-home-bar .mjl-who, .lb-game .rc-home-bar .mjl-gear { background: rgba(18,10,6,.78); border-color: rgba(201,169,110,.5); }
 /* 手機橫拿：照 852×393；建立／加入並排、歷史紀錄／排行榜並排 */
 @media (orientation: landscape) and (max-height: 500px) {
   .mjl-lobby.lb-game { --m: min(100vw / 852, 100dvh / 393); }
@@ -153,30 +153,25 @@
 .lb-shade.list { background: linear-gradient(180deg, rgba(8,6,5,.62), rgba(8,6,5,.74)); }
 .mjl-rec.lb-rec { background: transparent; isolation: isolate; color: #FFF6E0; }
 .lb-rec .mjl-rec-head {
-  height: 64px; padding: 0 40px; gap: 12px; border-bottom: 1px solid rgba(217,178,95,.4);
+  height: 64px; padding: 0 40px; gap: 12px; border-bottom: 1px solid rgba(201,169,110,.4);
   background: linear-gradient(180deg, rgba(26,15,9,.92), rgba(20,11,6,.82)); box-shadow: 0 6px 16px rgba(0,0,0,.35);
 }
-.lb-rec .mjl-rec-head .back { width: 38px; height: 38px; background: rgba(0,0,0,.3); border: 1px solid rgba(217,178,95,.5); color: #F3D68A; font-size: 20px; }
+.lb-rec .mjl-rec-head .back { width: 38px; height: 38px; background: rgba(0,0,0,.3); border: 1px solid rgba(201,169,110,.5); color: var(--gold-l); font-size: 20px; }
 .lb-rec .mjl-rec-head .back::after { inset: -3px; }
-.lb-rec .mjl-rec-head h2 { font-size: 20px; font-weight: 800; color: #F3D68A; letter-spacing: .06em; }
-.lb-rec .rc-tabs { padding: 3px; background: rgba(0,0,0,.35); border: 1px solid rgba(217,178,95,.45); }
-.lb-rec .rc-tabs button { position: relative; min-width: 64px; height: 38px; padding: 0 14px; font-size: 15px; font-weight: 700; color: rgba(255,244,220,.75); }
-.lb-rec .rc-tabs button::after { content: ""; position: absolute; inset: -3px 0; }
-.lb-rec .rc-tabs button.on { background: linear-gradient(180deg, #E3C27A, #C9A14A); color: #2A1408; }
-.lb-rec .rc-tabs button:not(.on):hover { color: #F3D68A; }
-.lb-rec .mjl-who { background: rgba(18,10,6,.78); border-color: rgba(217,178,95,.5); }
+.lb-rec .mjl-rec-head h2 { font-size: 20px; font-weight: 800; color: var(--gold-l); letter-spacing: .06em; }
+.lb-rec .mjl-who { background: rgba(18,10,6,.78); border-color: rgba(201,169,110,.5); }
 .lb-rec .mjl-rec-sum {
-  padding: 14px 20px; border-radius: 14px; background: linear-gradient(180deg, rgba(58,36,18,.9), rgba(32,19,10,.9)); border: 1px solid rgba(217,178,95,.5);
+  padding: 14px 20px; border-radius: 14px; background: linear-gradient(180deg, rgba(58,36,18,.9), rgba(32,19,10,.9)); border: 1px solid rgba(201,169,110,.5);
 }
 .lb-rec .mjl-rec-sum .k { font-size: 14px; color: rgba(255,244,220,.6); }
-.lb-rec .mjl-rec-sum .v { font-size: 24px; color: #F3D68A; }
+.lb-rec .mjl-rec-sum .v { font-size: 24px; color: var(--gold-l); }
 .lb-rec .mjl-rec-list { gap: 10px; }
-.lb-rec .mjl-row { padding: 14px 16px; gap: 10px; border-radius: 14px; background: rgba(24,14,8,.88); border: 1px solid rgba(217,178,95,.22); }
-.lb-rec .mjl-row.tap:hover { border-color: rgba(217,178,95,.5); }
+.lb-rec .mjl-row { padding: 14px 16px; gap: 10px; border-radius: 14px; background: rgba(24,14,8,.88); border: 1px solid rgba(201,169,110,.22); }
+.lb-rec .mjl-row.tap:hover { border-color: rgba(201,169,110,.5); }
 .lb-rec .mjl-row.tap:focus-visible { outline: 2px solid #FFE18A; }
 .lb-rec .mjl-row .meta { font-size: 14px; color: rgba(255,244,220,.62); }
 .lb-rec .mjl-row .meta .t { color: rgba(255,244,220,.88); }
-.lb-rec .mjl-row .meta .code { color: #F3D68A; }
+.lb-rec .mjl-row .meta .code { color: var(--gold-l); }
 .lb-rec .mjl-row .meta .dot { color: rgba(255,244,220,.4); }
 .lb-rec .mjl-row .meta .mine { font-size: 18px; }
 .lb-rec .mjl-row .meta .go { color: rgba(255,244,220,.45); }
@@ -189,25 +184,19 @@
 .lb-rec .mjl-seat { height: 38px; box-sizing: border-box; border-radius: 9px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,244,220,.08); }
 .lb-rec .mjl-seat .n { font-size: 15px; color: rgba(255,244,220,.78); }
 .lb-rec .mjl-seat .s { font-size: 15px; }
-.lb-rec .mjl-seat.me { background: rgba(217,178,95,.16); border-color: rgba(217,178,95,.6); }
-.lb-rec .mjl-seat.me .n { color: #F3D68A; }
+.lb-rec .mjl-seat.me { background: rgba(201,169,110,.16); border-color: rgba(201,169,110,.6); }
+.lb-rec .mjl-seat.me .n { color: var(--gold-l); }
 /* 輸贏：贏綠、輸紅（色值調亮配深木色）；0 分灰 */
 .lb-rec .pos { color: #5BE38F; } .lb-rec .neg { color: #FF7A6B; } .lb-rec .zero { color: rgba(255,244,220,.55); }
 .lb-rec .mjl-rec-sum .v.zero { color: rgba(255,244,220,.55); }
 .lb-rec .rc-hist-empty, .lb-rec .mjl-hollow .t1 { font-size: 15px; color: rgba(255,244,220,.6); }
 .lb-rec .mjl-more {
-  width: 220px; height: 44px; align-self: center; border-radius: 12px; background: rgba(0,0,0,.2); border: 1px solid rgba(217,178,95,.55); color: #F3D68A; font-size: 15px; font-weight: 700;
+  width: 220px; height: 44px; align-self: center; border-radius: 12px; background: rgba(0,0,0,.2); border: 1px solid rgba(201,169,110,.55); color: var(--gold-l); font-size: 15px; font-weight: 700;
 }
 .lb-rec .mjl-end { font-size: 14px; color: rgba(255,244,220,.45); }
-/* 單場明細：遮罩和框同踢人確認框；寬度、排法不動 */
-.lb-rec .mjl-dmask { background: rgba(8,5,3,.72); }
-.lb-rec .mjl-detail { background: linear-gradient(160deg, #2A180E, #150B06); border-color: rgba(217,178,95,.6); box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,228,170,.1); }
-.lb-rec .mjl-detail .hd { border-bottom-color: rgba(217,178,95,.16); }
-.lb-rec .mjl-detail .hd b { color: #F3D68A; }
 @media (orientation: landscape) and (max-height: 500px) {
   .lb-rec .mjl-rec-head { height: 56px; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
   .lb-rec .mjl-rec-head h2 { font-size: 18px; }
-  .lb-rec .rc-tabs button { min-width: 64px; height: 38px; padding: 0 14px; font-size: 15px; }
   .lb-rec .mjl-rec-sum { padding: 9px 16px; }
   .lb-rec .mjl-rec-list { gap: 8px; }
   /* 舊版把每一列寫死成清單高的 1/4（25cqh，剛好 4 列）；字級升到 14px 後放不下，改成照內容高、清單捲動（設計稿一次看到 3 列多） */
