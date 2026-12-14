@@ -16,7 +16,7 @@ import { bindSocialChat, receiveSocialChat, socialChatSession, subscribeSocialCh
 import { receiveSocialFx } from "@/lib/social/fx/transport";
 import type { ChatMessage, EffectEvent } from "@/lib/social/events";
 import { isDesk, rectOf, type Box } from "@/lib/social/anchors";
-import type { MenuPlacement } from "@/lib/social/fx/place";
+import type { MenuPlacement, SocialMenuPlace } from "@/lib/social/fx/place";
 import SocialChatDock, { type SocialDockLayout, type StackPlace } from "@/components/social/SocialChatDock";
 import SocialFxMenu from "@/components/social/SocialFxMenu";
 import { bindChatLog, setChatLogOpen } from "@/components/social/chatLog";
@@ -149,7 +149,15 @@ export const LAST_READONLY = "本場已結束，僅能觀看";
 /** 最後一局關房後伺服器還收聊天的時間：settleAt 之後這麼久（同 lib/thirteen/server.ts LAST_HAND_FX_GRACE_MS，那支只在伺服器） */
 export const LAST_CHAT_GRACE_MS = 3000;
 
-export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true, chatUrl = CHAT_URL, effectUrl = EFFECT_URL, historyUrlOf = historyUrl, fxKey, preloadFx = preloadToss }: {
+/** 大老二牌桌自己的版面（同 SocialDockLayout，座位換成相對位置） */
+export type SocialTableLayout = {
+  dock: (btn: Box, width: number) => { left: number; top: number; bottom: number };
+  stack: (key: string) => StackPlace | null;
+  stackCeil: (key: string) => number | null;
+  stackFloor: (key: string) => number | null;
+};
+
+export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true, chatUrl = CHAT_URL, effectUrl = EFFECT_URL, historyUrlOf = historyUrl, fxKey, tableLayout, placementOf = menuPlacement, adjustMenu, preloadFx = preloadToss }: {
   phase: ThSocialPhase;
   join: ThJoin;
   /** 登入帳號 id */
@@ -179,6 +187,10 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   historyUrlOf?: (roomId: string) => string;
   /** 撿紅點（盤點 F2）：座位 → 名牌 data-fx-seat（撿紅點名牌用絕對座位號）；不給＝十三支的相對位置 b／r／t／l。泡泡往哪邊疊照舊看相對位置 */
   fxKey?: (seat: number) => string;
+  /** 大老二（決策 167）：牌桌的聊天室、泡泡位置，選單放哪一邊、再挪到哪；key 是相對位置 b／r／t／l。不給＝十三支的。要傳固定的物件和函式 */
+  tableLayout?: SocialTableLayout;
+  placementOf?: (key: string) => MenuPlacement;
+  adjustMenu?: (key: string, at: SocialMenuPlace, h: number) => SocialMenuPlace;
   /** 撿紅點：丟道具素材怎麼預先載（撿紅點不用十三支的亮牌圖和音效，不給就會先下載那 2.8MB 才載丟道具）；不給＝十三支的 */
   preloadFx?: () => Promise<boolean>;
 }) {
@@ -199,7 +211,10 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   const sendClosed = last && (refused === join.roomId || (sendUntil !== null && expired === sendUntil));
   useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: last ? null : historyUrlOf(join.roomId), keepOnClose: last });
 
-  const layout: SocialDockLayout = {
+  const own = phase === "table" ? tableLayout : undefined, rel = (seat: number) => plateKey(seat, mySeat);
+  const layout: SocialDockLayout = own ? {
+    dock: own.dock, stack: (seat) => own.stack(rel(seat)), stackCeil: (seat) => own.stackCeil(rel(seat)), stackFloor: (seat) => own.stackFloor(rel(seat)),
+  } : {
     dock: (btn, width) => phaseDock(phase, measure(), btn, width),
     stack: (seat, btn) => {
       if (phase === "result") return null;
@@ -215,7 +230,8 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   const avatars = Object.fromEntries(players.map((p) => [p.seat, p.avatarUrl ?? null])); // 理牌泡泡頭像用名牌同一張 LINE 大頭照（老闆 12-06）
 
   const keyOf = useCallback((seat: number) => (fxKey ? fxKey(seat) : plateKey(seat, mySeat)), [mySeat, fxKey]);
-  const placement = useCallback((seat: number) => menuPlacement(plateKey(seat, mySeat)), [mySeat]);
+  const placement = useCallback((seat: number) => placementOf(plateKey(seat, mySeat)), [mySeat, placementOf]);
+  const adjust = useCallback((seat: number, at: SocialMenuPlace, h: number) => (adjustMenu ? adjustMenu(plateKey(seat, mySeat), at, h) : at), [mySeat, adjustMenu]);
   const arranging = useCallback((seat: number) => (!revealed && players.find((p) => p.seat === seat)?.submitted === false ? "理牌中" : null), [revealed, players]);
   const thinkBelow = useCallback((seat: number) => {
     const plate = rectOf(`[data-fx-seat="${keyOf(seat)}"]`), think = rectOf(`[data-gp-thinking="${seat}"]`);
@@ -229,7 +245,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
       {/* 結算也掛著、只是不能丟（enabled＝false）：亮牌中正在播的、排隊的特效照常播完（阿妍〈十三支丟道具沒反應〉2026-11-27） */}
       {(phase === "table" || phase === "result") && (
         <SocialFxMenu players={players} mySeat={mySeat} enabled={!guest && !watching && canToss && phase === "table"} desk={desk} hand={String(hand)} roomId={join.roomId} effectUrl={effectUrl}
-          keyOf={keyOf} placement={placement} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadFx} />
+          keyOf={keyOf} placement={placement} adjustMenu={adjust} blockedReason={arranging} noteBelow={thinkBelow} hold={hold} preload={preloadFx} />
       )}
     </>
   );

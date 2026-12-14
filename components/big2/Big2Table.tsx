@@ -1,7 +1,7 @@
 "use client";
 // 大老二牌桌（小宜乙版橫拿，決策 127、131～133）：四家共用名牌、三家牌背（朝各自的方向）和張數、中間出牌區、底分、自己一排手牌、右邊出牌／Pass。
 // 只管畫面和選牌；資料和送出由外面給（正式房間 app/big2/page.tsx、預覽頁 Big2TablePreview 共用）
-import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { Card } from "@/lib/constants";
 import type { GameState } from "@/lib/gameState";
 import { detectCombo } from "@/lib/combo";
@@ -15,7 +15,7 @@ import GameToast from "@/components/gameLobby/GameToast";
 import HandsTag from "@/components/gameLobby/HandsTag";
 import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import Big2FeltMenu from "./Big2FeltMenu";
-import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, platePos } from "./layout";
+import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fabAnchor, platePos } from "./layout";
 import { useFitStage } from "./useFitStage";
 import "./big2.css";
 
@@ -35,6 +35,15 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
 }) {
   const stage = useFitStage(), { fill } = stage;
   useEffect(() => { applyFelt(loadFelt(), false); }, []);
+  // 共用聊天鈕改放「出牌」正上方（右下角是 Pass）：只在牌桌掛著時蓋掉共用位置，進結算就拿掉（big2.css html[data-b2-fab]）
+  const { x: fabX, y: fabY } = fabAnchor(stage);
+  useLayoutEffect(() => {
+    const el = document.documentElement;
+    el.style.setProperty("--b2-fab-x", `${fabX}px`);
+    el.style.setProperty("--b2-fab-y", `${fabY}px`);
+    el.setAttribute("data-b2-fab", "");
+    return () => { el.removeAttribute("data-b2-fab"); el.style.removeProperty("--b2-fab-x"); el.style.removeProperty("--b2-fab-y"); };
+  }, [fabX, fabY]);
   const [picked, setPicked] = useState<Card[]>([]);
   const [playError, setPlayError] = useState("");
 

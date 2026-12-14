@@ -53,7 +53,17 @@
 .b2-btn:active { transform: scale(.95); }
 .b2-btn.is-off { opacity: var(--btn-off); }
 .b2-btn:disabled { opacity: var(--btn-off); cursor: not-allowed; transform: none; }
-@media (prefers-reduced-motion: reduce) { .b2-hc .b2-card, .b2-btn { transition: none; } }
+/* 共用聊天鈕（chatFab.css）在牌桌上改放「出牌」正上方；--b2-fab-x／y 是它右下角（Big2Table 掛上、卸載就拿掉） */
+html[data-b2-fab] .chat-fab { right: auto; bottom: auto; left: calc(var(--b2-fab-x) - 44px); top: calc(var(--b2-fab-y) - 44px); }
+html[data-b2-fab] .chat-fab.d { left: calc(var(--b2-fab-x) - 48px); top: calc(var(--b2-fab-y) - 48px); }
+/* 輪到自己太久沒出牌「滴滴」時手牌輕抖：幅度和節奏同麻將、撿紅點；選起來的牌用 transform 往上浮，所以抖動用獨立的 translate */
+.b2-hc .b2-remind-shake { animation: b2-remind-buzz .45s linear both; }
+@keyframes b2-remind-buzz {
+  0%, 100% { translate: none; }
+  9%, 27%, 45%, 63%, 81% { translate: -2px 0; }
+  18%, 36%, 54%, 72%, 90% { translate: 2px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .b2-hc .b2-card, .b2-btn { transition: none; } .b2-hc .b2-remind-shake { animation: none !important; } }
 
 /* 結算（Big2Result，小宜〈結算共用外框規格〉第 3 節）：只有大老二自己放牌的那幾塊，其他都是共用外框 */
 .b2-res-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

@@ -33,6 +33,12 @@ export function fillOf(w: number, st: { s: number; x: number }, sa: Insets, edge
     : { el: Math.max(0, edge.l - (Math.max(GAP, sa.l) - st.x) / st.s), er: 0 };
 }
 
+/** 聊天鈕（共用圓鈕，螢幕 px 不跟舞台縮放）右下角的螢幕座標：右緣對齊「出牌」右緣、下緣在「出牌」上緣往上 8（決策 167） */
+export const fabAnchor = ({ s, x, y, fill }: { s: number; x: number; y: number; fill: Fill }) =>
+  ({ x: Math.round(x + (EDGE.r + fill.er) * s), y: Math.round(y + PLAY_BTN_TOP * s - 8) });
+/** 「出牌」上緣（big2.css .b2-btn.is-play） */
+const PLAY_BTN_TOP = 274;
+
 /** 手牌：64×90，13 張每張露出 46（64～680，沒有瀏海那側再往外）；張數變少時露出多一點（最多 56），盡量在牌桌正中間，不碰右邊的按鈕 */
 export const HAND = { w: 64, h: 90, y: 276, left: 64, right: 680, maxStep: 56, lift: 14 };
 export function handXs(n: number, fill: Fill = NO_FILL): number[] {

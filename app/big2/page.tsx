@@ -23,6 +23,8 @@ import { warmImages } from "@/lib/perf/tableFirst";
 import { useGamePrefsAccount } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
+import Big2Social from "@/components/big2/Big2Social";
+import { useBig2Sfx, useBig2TurnRemind } from "@/components/big2/sfx";
 import GameToast from "@/components/gameLobby/GameToast";
 import { InviteNamePrompt, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import EnteringRoom from "@/components/gameLobby/EnteringRoom";
@@ -60,7 +62,7 @@ function Home() {
   if (closed) return <Big2Ended closed={closed} rounds={false} mySeat={closed.mySeat} onLobby={backToLobby} onHome={goHome} />;
   // 房間：照房號重新加入時（座位換人、換帳號）key 變了就整個重掛
   if (join) {
-    return <RoomView key={`${join.roomId}:${join.playerId}`} join={join} onGoHome={goHome} onLeft={backToLobby} onKicked={onKicked} onForbidden={entry.onForbidden} />;
+    return <RoomView key={`${join.roomId}:${join.playerId}`} join={join} account={loggedIn ? auth.user!.id : ""} guest={!!auth.user?.isGuest} onGoHome={goHome} onLeft={backToLobby} onKicked={onKicked} onForbidden={entry.onForbidden} />;
   }
   if (entry.entering) {
     return <EnteringRoom data-big2-loading="" />;
@@ -96,8 +98,11 @@ function Home() {
 }
 
 // ─── Room Component ───
-function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
-  join: Big2Join; onGoHome: () => void;
+function RoomView({ join, account, guest, onGoHome, onLeft, onKicked, onForbidden }: {
+  join: Big2Join;
+  /** 登入帳號 id（沒登入回舊座位＝""）、是不是訪客：聊天和互動用 */
+  account: string; guest: boolean;
+  onGoHome: () => void;
   /** 等人時退出房間成功、每局結算按「回大廳」：清掉網址的 #room=，回大老二大廳（重新整理也不會再進去）。沒打完的房大廳有「回到房間」 */
   onLeft: () => void;
   onKicked: (code: string) => void;
@@ -105,7 +110,7 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
   onForbidden: () => void;
 }) {
   const { code, roomId, name: playerName } = join;
-  const { kickEvent, kickPlayer, state, stateLoaded, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting, leaveVote, requestLeave, voteLeave, loadFinal } = useGame(code, playerName, join.playerId);
+  const { kickEvent, kickPlayer, state, stateLoaded, seatChannel, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting, leaveVote, requestLeave, voteLeave, loadFinal } = useGame(code, playerName, join.playerId);
   const [blocked, setBlocked] = useState<Blocked | null>(null);
   const [finalSeen, setFinalSeen] = useState(false); // 最後一局按過「看整場結算」
   const [askLeave, setAskLeave] = useState(false);
@@ -136,6 +141,17 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
     }
     prevIsMyTurn.current = isMyTurn;
   }, [isMyTurn, state.status]);
+
+  // 牌桌音效、太久沒出牌的提醒（決策 167）：掛在這裡，從牌桌換到每局結算也接得起來
+  useBig2Sfx(stateLoaded ? state : null);
+  useBig2TurnRemind(isMyTurn && state.status === "playing" && state.myHand.length > 0);
+  // 第一次看到關房的本機時間：最後一局聊天寬限 3 秒從這裡算（同撿紅點）
+  const [closedSeen, setClosedSeen] = useState<number | null>(null);
+  useEffect(() => {
+    if (!closed) return;
+    const t = setTimeout(() => setClosedSeen((at) => at ?? Date.now()));
+    return () => clearTimeout(t);
+  }, [closed]);
 
   // 被房主請出房間（推播 player_left kicked: true，是我）：回大老二大廳
   useEffect(() => { if (kickEvent?.self) onKicked(code); }, [kickEvent, code, onKicked]);
@@ -222,6 +238,11 @@ function RoomView({ join, onGoHome, onLeft, onKicked, onForbidden }: {
         <Big2Table state={state} baseScore={state.baseScore} hands={handNo !== null && totalHands !== null ? { handNo, totalHands } : null}
           menuItems={rounds && !closed ? [{ label: "解散房間", onClick: () => setAskLeave(true), attr: "leave" }] : undefined}
           myName={state.players.find((p) => p.id === state.myId)?.name ?? playerName} onPlay={playCards} onPass={pass} />
+      )}
+      {/* 聊天、互動（決策 167）：舊座位沒有座位頻道，不顯示。掛在舞台外面，換到每局結算時不重掛，正在播的特效照常播完 */}
+      {seatChannel && account && (
+        <Big2Social phase={state.status === "finished" ? "result" : "table"} join={{ roomId, code, playerId: state.myId, seat: state.mySeat, channel: seatChannel }} account={account} guest={guest}
+          players={state.players} hand={handNo ?? 0} last={!!closed} closedAt={closedSeen} />
       )}
       {/* 解散房間（決策 136，同撿紅點）：投票中不管在牌桌還是每局結算都蓋在上面 */}
       {leaveMsg && <GameToast tone="error" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</GameToast>}
