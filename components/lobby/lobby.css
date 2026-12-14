@@ -185,6 +185,7 @@
 .lb-rec .rc-g.mahjong { background: rgba(98,214,165,.18); color: #8DF0B4; }
 .lb-rec .rc-g.thirteen { background: rgba(125,170,255,.22); color: #B4CCFF; }
 .lb-rec .rc-g.big2 { background: rgba(255,140,140,.18); color: #FFB0A8; }
+.lb-rec .rc-g.pickred { background: rgba(190,150,255,.22); color: #D9C4FF; }
 .lb-rec .mjl-badge { font-size: 14px; font-weight: 700; background: rgba(255,122,107,.16); border-color: rgba(255,122,107,.5); color: #FFB0A8; }
 .lb-rec .mjl-seat { height: 38px; box-sizing: border-box; border-radius: 9px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,244,220,.08); }
 .lb-rec .mjl-seat .n { font-size: 15px; color: rgba(255,244,220,.78); }
