@@ -7,8 +7,8 @@ import { safeHand } from "./handOrder";
 import type { Meld } from "@/lib/mahjong/gameState";
 import { mjFetch } from "./clientAuth";
 
-/** 哪一款遊戲的觀戰 API（十三支 2026-12-03 起共用這支；格式一樣，只有網址不同）。不給＝麻將 */
-export type SpectateGame = "mahjong" | "thirteen";
+/** 哪一款遊戲的觀戰 API（十三支 2026-12-03、撿紅點 2026-12-15 起共用這支；格式一樣，只有網址不同）。不給＝麻將 */
+export type SpectateGame = "mahjong" | "thirteen" | "pickred";
 
 export type SpectateStatus = "available" | "pending" | "approved" | "rejected" | "revoked" | "expired";
 
