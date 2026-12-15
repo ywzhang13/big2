@@ -13,8 +13,8 @@ import { nextWait } from "@/components/pickred/nextWait";
 import { big2CardSrc, COMBO_NAMES } from "./layout";
 import { lossSteps, multiplierMarks, roundResults } from "./room";
 import "./big2.css";
+import { signed } from "@/components/gameResult/signed";
 
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 /** 牌面最多等多久（ms）：還沒載好的換成替代牌面（cardFallback.ts） */
 export const RES_WAIT_MAX = 2500;
 const shown = (e: SyntheticEvent<HTMLImageElement>) => e.currentTarget.removeAttribute("data-b2-wait");

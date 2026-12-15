@@ -10,9 +10,9 @@ import type { Card as ThCard } from "@/lib/thirteen";
 import { SEAT_NAMES } from "./previewGame";
 import { captureGroups } from "./disp";
 import type { NextWait } from "./nextWait";
+import { signed } from "@/components/gameResult/signed";
 
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 const KIND = { tongsha: "通殺", zero: "拚零分", doubleZero: "雙零分" } as const;
 
 function Groups({ cards }: { cards: readonly Card[] }) {

@@ -12,6 +12,7 @@ import { STAGE_H, STAGE_W } from "@/components/big2/layout";
 import { capPose, spotOf } from "./layout";
 import type { PrStage } from "./desk";
 import { FINALE_WORD_AT } from "./sfx";
+import { signed } from "@/components/gameResult/signed";
 
 export type FxKind = "a-red" | "a-spade" | "a-club" | "red5" | "tongsha" | "zero";
 /** 通殺、拚零分：5 秒；系統開「減少動態效果」時 2 秒簡化版（README §5-2） */
@@ -62,7 +63,6 @@ export function finaleCast(r: { kind: string; final: readonly number[]; items: r
   return { winners: ws.map((s) => ({ seat: s, name: names[s] })), win: r.final[ws[0]], losers: order.map((s) => ({ seat: s, name: names[s], amount: r.final[s] })) };
 }
 const cut10 = (n: string) => (Array.from(n).length > 10 ? `${Array.from(n).slice(0, 10).join("")}…` : n);
-const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** stage＝現在的舞台（演出中改變時跟著動）；me＝畫面下方是哪個座位 */
 export default function PrFx({ kind, cast, stage, me, onSkip }: { kind: FxKind; cast?: FinaleCast; stage: PrStage; me: Seat; onSkip?: () => void }) {

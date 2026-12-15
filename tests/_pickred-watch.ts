@@ -40,8 +40,9 @@ eq([/data-pr-next=""[^>]*>看整場結算</.test(fin), /離開觀戰/.test(fin)]
 const total = html(createElement(PrFinalResult, { m: { totals: [3, 1, -1, -3], totalHands: 4, settings: { rounds: 1, baseScore: 1, double130: false } }, results: [], me: 1, onLobby: () => {}, watching: true }));
 eq([/data-th-watch-leave=""[^>]*>離開觀戰</.test(total), /data-pr-lobby/.test(total)], [true, false], "W14 觀戰者的總結算：主鈕「離開觀戰」（回大廳）");
 
-const page = readFileSync("app/pickred/page.tsx", "utf8");
-eq([/r\.body\.error === "started"[\s\S]{0,240}router\.push\(`\/pickred\/watch\?code=\$\{code\}`\)/.test(page), /第一版沒有觀戰/.test(page)], [true, false],
+// 共用合併 C5：進房流程搬到共用的 useRoomEntry（網址用設定的 game），撿紅點頁帶 game: "pickred"
+const page = readFileSync("app/pickred/page.tsx", "utf8"), entry = readFileSync("components/gameLobby/useRoomEntry.tsx", "utf8");
+eq([/r\.body\.error === "started"[\s\S]{0,240}router\.push\(`\/\$\{cfg\.game\}\/watch\?code=\$\{code\}`\)/.test(entry), /game: "pickred"/.test(page), /第一版沒有觀戰/.test(page + entry)], [true, true, false],
   "W15 撿紅點大廳加入已經開局的房：轉到觀戰頁，不再說「第一版沒有觀戰」");
 const demo = readFileSync("components/pickred/PrWatchDemo.tsx", "utf8").replace(/\/\/.*$/gm, "");
 eq([/spectatorView\(st, target\)/.test(demo), /r\.events\.filter\(\(e\) => e\.to === "all"\)/.test(demo), /viewFor|mjFetch|\/api\//.test(demo)], [true, true, false],

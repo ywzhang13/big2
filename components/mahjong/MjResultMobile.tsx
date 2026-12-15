@@ -14,6 +14,7 @@ import GameResultFrame, { type GrItem, type GrRow } from "@/components/gameResul
 import { RevealTiles, WaitsList } from "./MjReveal";
 import { Die } from "./MjBoardMobile";
 import MjTile from "./MjTile";
+import { signed } from "@/components/gameResult/signed";
 
 const FLOWER_WIN_NAMES = ["八仙過海", "七搶一"];
 const TILE = { w: 14, ht: 19, ww: 12, wh: 16 }; // 844×390 基準；桌機靠整塊放大，不另外換尺寸
@@ -56,7 +57,6 @@ interface MjResultMobileProps {
   initialFinalTab?: "last" | "rank";
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 export default function MjResultMobile({
   winner,

@@ -54,9 +54,10 @@ function mem(init: Record<string, string> = {}) {
   saveGameName(store, "阿明"); // 第一次在取名頁送出成功
   const second = inviteNeedsName(loadGameName(store, { mj: store, big2: mem() }));
   ok(first && !second, "I1 第一次點邀請連結（這台沒存過名字）會問名字；送出成功存起來後，第二次點直接入座");
-  const page = readFileSync("app/thirteen/page.tsx", "utf8");
-  ok(/if \(inviteNeedsName\(storedName\(\)\)\) setInvite\(code\);[\s\S]{0,80}else void doJoin\(code, autoName\(\)\)/.test(page)
-    && /if \(save\) saveGameName\(mjStorage\(\), name\)/.test(page) && /onJoin=\{\(name\) => void doJoin\(invite, name, true\)\}/.test(page)
+  // 共用合併 C6：登入入座、存名字搬到共用 useRoomEntry（撿紅點、十三支同一份），十三支頁只剩畫面接線
+  const page = readFileSync("app/thirteen/page.tsx", "utf8"), entry = readFileSync("components/gameLobby/useRoomEntry.tsx", "utf8");
+  ok(/if \(inviteNeedsName\(storedName\(\)\)\) setInvite\(code\);[\s\S]{0,80}else void doJoin\(code, autoName\(\)\)/.test(entry)
+    && /if \(save\) saveGameName\(mjStorage\(\), name\)/.test(entry) && /useRoomEntry\(TH_ENTRY, auth\)/.test(page) && /onJoin=\{\(name\) => void doJoin\(invite, name, true\)\}/.test(page)
     && /onResume=\{\(code\) => void doJoin\(code, autoName\(\)\)\}/.test(page),
     "I2 十三支頁面：網址帶房號、沒存過名字 → 取名頁；存過 → 直接用存的名字入座；只有暱稱欄送出的名字成功入座後才存（回到房間不存）");
   const p = html(createElement(InviteNamePrompt, { brand: null, code: "4821", initialName: { name: "", fromLine: false }, busy: false, error: "", onJoin: () => {} }));
@@ -95,8 +96,9 @@ function mem(init: Record<string, string> = {}) {
   const s4 = mem({ [GAME_NAME_KEY]: "原本的名字", mj_name: "舊", mj_name_source: "manual" });
   ok(loadGameName(s4, { mj: s4, big2: s4 }) === "原本的名字", "Q4 能正常儲存時照舊：已有的 game_name 不會被舊名字或別頁記的名字蓋掉");
   // Q5 頁面：入座 API 回 200 之後，存名字不能再讓流程掉進「網路不穩」
-  const page = readFileSync("app/thirteen/page.tsx", "utf8");
-  const after200 = page.slice(page.indexOf("const j = { roomId: r.body.roomId"), page.indexOf("} catch {", page.indexOf("const j = { roomId: r.body.roomId")));
+  // 共用合併 C6：入座搬到共用 useRoomEntry
+  const page = readFileSync("components/gameLobby/useRoomEntry.tsx", "utf8"), at = page.indexOf("const j: EntryJoin = { roomId: r.body.roomId");
+  const after200 = at < 0 ? "" : page.slice(at, page.indexOf("} catch {", at));
   ok(/setJoin\(j\)/.test(after200) && /saveGameName\(mjStorage\(\), name\)/.test(after200),
     "Q5 十三支頁面：入座成功後存名字（saveGameName 本身不會丟錯，見 Q2），接著照常進房");
 }
