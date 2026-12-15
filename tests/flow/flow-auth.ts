@@ -246,10 +246,11 @@ let roomId = "", code = "";
     && !f.startsWith("app/api/pickred/") && !f.startsWith("lib/pickred/") // 撿紅點也要登入（老柯 2026-12-09）
     && !f.startsWith("app/api/cards/") && !f.startsWith("app/api/admin/cards/") && !f.startsWith("lib/roomCard/") // 房卡（老柯 2026-11-20）：玩家查自己的張數、老闆後台都要登入
     && !f.startsWith("app/api/game/") && !f.startsWith("lib/big2/") // 大老二也要登入（老柯 2026-12-14，決策 135）
+    && f !== "lib/spectate/routes.ts" // 十三支、撿紅點共用的觀戰處理（老柯 2026-12-15，決策 167）：觀戰者要登入；各款的接法檔不接登入
     && f !== "lib/social/roomRoutes.ts" && f !== "lib/social/seats.ts" // 十三支、撿紅點、大老二共用的聊天和互動後端（老柯 2026-12-15，決策 167）：只列這兩個檔，lib/social 其他檔前端也在用，不能接登入
     && f !== "app/api/records/route.ts" // 總大廳歷史紀錄（老柯 2026-11-20 第二批）：查自己的對局要登入
     && f !== "app/api/realtime/ticket/route.ts"); // Realtime 通行票（老柯 2026-12-07 方案 B）：票要驗登入
-  eq(outside, [], "E1 會檢查登入的程式只在麻將路由／登入路由（app/api/auth）／麻將函式庫／十三支路由與函式庫／撿紅點路由與函式庫／房卡路由與函式庫／大老二路由與函式庫／共用聊天互動後端兩個檔（lib/social/roomRoutes.ts、seats.ts）；頁面、其他共用函式庫都沒有接登入");
+  eq(outside, [], "E1 會檢查登入的程式只在麻將路由／登入路由（app/api/auth）／麻將函式庫／十三支路由與函式庫／撿紅點路由與函式庫／房卡路由與函式庫／大老二路由與函式庫／共用聊天互動後端兩個檔（lib/social/roomRoutes.ts、seats.ts）／共用觀戰處理（lib/spectate/routes.ts）；頁面、其他共用函式庫都沒有接登入");
   const b2 = buildBig2Record({ id: "B", code: "3001", status: "finished", created_at: "2026-10-20T08:00:00.000Z", records_enabled: true, scores: {} },
     [0, 1, 2, 3].map((seat) => ({ player_id: `b${seat}`, name: `大${seat}`, seat, hand: seat === 0 ? [] : ["3C" as never] })), "dissolved");
   eq(b2?.players.map((p) => p.userId ?? null), [null, null, null, null], "E2 上線登入前的大老二舊座位：紀錄不帶 user_id");

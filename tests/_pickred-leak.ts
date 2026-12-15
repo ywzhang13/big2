@@ -5,9 +5,12 @@
 //   L3 別人的手牌找不到
 //   L4 重洗：沒資格的人看不到別人的重洗原因；強制重洗的公告只有海底四張，沒有被作廢那副的手牌和切到的牌
 //   L5 莊家：切完到翻開之前，畫面資料一直帶著切到的牌（重連也拿得回來）
+//   L6 觀戰（spectatorView，2026-12-15）：看任何一家，都只拿得到那一家的手牌；整副牌、牌堆、切到的牌（就算看的是莊家）、重洗原因都拿不到
 import { cut, viewFor, type Card, type HandState, type PrEvent, type Seat } from "../lib/pickred";
 import { newHand } from "../lib/pickred";
 import { randomStep, seeded } from "./support/pickred-sim";
+import { spectatorView } from "../lib/pickred/spectateView";
+import type { PickredGameState } from "../lib/pickred/db";
 
 const results: string[] = [];
 const check = (ok: boolean, msg: string) => results.push(`${ok ? "✅" : "❌"} ${msg}`);
@@ -26,7 +29,7 @@ function cardIds(x: unknown, out = new Set<string>()): Set<string> {
 }
 const forSeat = (events: PrEvent[], p: Seat) => events.filter((e) => e.to === "all" || e.to === p);
 
-let l1 = 0, l2 = 0, l3 = 0, l4 = 0, l5 = 0, steps = 0, forcedSeen = 0, offers = 0;
+let l1 = 0, l2 = 0, l3 = 0, l4 = 0, l5 = 0, l6 = 0, l6Own = 0, steps = 0, forcedSeen = 0, offers = 0;
 /** 檢查某一步之後，每位玩家拿到的東西。voidCut：這一步如果是被強制重洗作廢的切牌，那張切到的牌 */
 function inspect(s: HandState, events: PrEvent[], voidCut: Card | null) {
   steps++;
@@ -42,6 +45,16 @@ function inspect(s: HandState, events: PrEvent[], voidCut: Card | null) {
     const text = JSON.stringify([view, forSeat(events, p)]);
     if (!eligible && REASONS.some((r) => text.includes(`"${r}"`))) l4++;
     if (p === s.dealer && secretCut && s.phase !== "cut" && view.cutCard?.id !== secretCut) l5++;
+  }
+  // 觀戰者不收引擎事件（座位頻道收不到），只看 spectatorView
+  const g = { stateVersion: 0, settings: { rounds: 1, baseScore: 1, double130: false }, hostUserId: null, startedAt: null, players: [], match: null, hand: s } as PickredGameState;
+  for (const t of SEATS) {
+    const v = spectatorView(g, t);
+    const got = cardIds(v), text = JSON.stringify(v);
+    for (const q of SEATS) if (q !== t) for (const c of s.hands[q]) if (got.has(c.id)) l6++;
+    for (const c of [...s.pile, ...s.deck, ...(s.cutCard ? [s.cutCard] : []), ...(voidCut ? [voidCut] : [])]) if (got.has(c.id) && !s.captured.flat().some((x) => x.id === c.id) && !s.sea.some((x) => x.id === c.id)) l6++;
+    if (REASONS.some((x) => text.includes(`"${x}"`)) || v.hand?.cutCard !== null || "deck" in (v.hand ?? {}) || "pile" in (v.hand ?? {})) l6++;
+    if (s.hands[t].some((c) => !got.has(c.id))) l6Own++;
   }
   for (const e of events) {
     if (e.type === "redeal" && e.kind === "forced") {
@@ -92,6 +105,7 @@ check(l1 === 0, `L1 非莊家拿不到切到的牌（52 個切牌位置 × 3，�
 check(l2 === 0, `L2 公共牌堆還沒翻的牌，任何人都拿不到（外洩 ${l2}）`);
 check(l3 === 0, `L3 別人的手牌拿不到（外洩 ${l3}）`);
 check(l4 === 0 && forcedSeen > 0 && offers > 0, `L4 重洗原因只給本人、強制重洗公告只有海底四張（外洩 ${l4}；強制重洗 ${forcedSeen} 次、自願重洗選項 ${offers} 次）`);
+check(l6 === 0 && l6Own === 0, `L6 觀戰者看任何一家：只有那一家的手牌（每一步四家都看；外洩 ${l6}、缺牌 ${l6Own}），整副牌、牌堆、切到的牌、重洗原因都沒有`);
 check(l5 === 0, `L5 莊家切完到翻開前，畫面資料一直有切到的牌（缺 ${l5}）`);
 console.log(results.join("\n"));
 if (results.some((r) => r.startsWith("❌"))) process.exit(1);
