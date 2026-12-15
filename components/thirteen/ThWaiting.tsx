@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import GameToast from "@/components/gameLobby/GameToast";
 import { KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import type { KickEvent, KickResult } from "@/components/gameLobby/kick";
-import StartConfirm, { type StartConfirmSeat } from "@/components/gameLobby/StartConfirm";
+import StartConfirm, { secondsLeftOf, type StartConfirmSeat } from "@/components/gameLobby/StartConfirm";
+import { startConfirmNote, startConfirmSeats, type ConfirmPlayer } from "@/components/gameLobby/startConfirmView";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { holdRevealEarly } from "./ThRevealFx";
 import type { ThWaitingView } from "./useThirteenRoom";
@@ -21,27 +22,13 @@ export function waitingSummary(view: ThWaitingView): string[] {
     MODE_LABEL[view.mode === "ghost" ? 1 : 0]];
 }
 
-/** 開局確認的四家小牌子：照座位順序，誰按了同意（readyIds） */
-export function confirmSeats(view: ThWaitingView, myPlayerId: string): StartConfirmSeat[] {
-  const ready = new Set(view.startConfirm?.readyIds ?? []);
-  return [...view.seats].sort((a, b) => a.seat - b.seat).map((s) => ({ key: s.seat, name: s.name, ok: ready.has(s.playerId), me: s.playerId === myPlayerId }));
-}
-
-/** 剩幾秒（進位；不會小於 0）：截止時間是伺服器時間，換算時加上伺服器和本機的時差 */
-export const secondsLeftOf = (deadline: number, localNow: number, clockSkew: number): number => Math.max(0, Math.ceil((deadline - (localNow + clockSkew)) / 1000));
-
-/** 上一次開局沒開成的提示（lastStartConfirm）；沒有就是 null */
-export function lastConfirmNote(view: ThWaitingView, myPlayerId: string): string | null {
-  const last = view.lastStartConfirm;
-  if (!last || view.startConfirm) return null;
-  if (last.reason === "host") return "房主取消了開局";
-  if (last.reason === "seats_changed") return "有人離開了，這次開局取消";
-  if (last.reason === "cancelled") return `${last.by === myPlayerId ? "你" : (view.seats.find((s) => s.playerId === last.by)?.name ?? "有人")} 取消了對戰`; // v3c：誰按了取消對戰（倒數中、倒數後一樣）
-  if (last.reason === "suspended") return "有人帳號已暫停，不能開局";
-  const names = last.missingIds.map((id) => (id === myPlayerId ? "你" : view.seats.find((s) => s.playerId === id)?.name)).filter((n): n is string => !!n);
-  const who = names.length ? names.join("、") : "有人";
-  return view.hostId === myPlayerId ? `${who} 沒按同意，可以再按一次開始遊戲` : `${who} 沒按同意，等房主重新開始`;
-}
+/** 開局確認的四家小牌子、上一次沒開成的提示：四款共用（components/gameLobby/startConfirmView.ts），這裡把十三支的等人資料（撿紅點也用）換成共用的參數 */
+const confirmPlayers = (view: ThWaitingView): ConfirmPlayer[] => view.seats.map((s) => ({ id: s.playerId, name: s.name, seat: s.seat }));
+export const confirmSeats = (view: ThWaitingView, myPlayerId: string): StartConfirmSeat[] => startConfirmSeats(confirmPlayers(view), view.startConfirm?.readyIds ?? [], myPlayerId);
+export const lastConfirmNote = (view: ThWaitingView, myPlayerId: string): string | null =>
+  startConfirmNote(view.lastStartConfirm, !!view.startConfirm, confirmPlayers(view), myPlayerId, view.hostId === myPlayerId);
+/** 剩幾秒：和 StartConfirm 同一份 */
+export { secondsLeftOf };
 
 const NOOP = async () => ({ ok: true });
 export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, onLeave, onAgree = NOOP, onCancel = NOOP, onTimeUp, onKick, kickEvent = null }: {

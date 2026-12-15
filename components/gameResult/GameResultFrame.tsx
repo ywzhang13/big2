@@ -8,9 +8,9 @@
 import type { ReactNode } from "react";
 import { FIT_BOX, useResultScale } from "./resultScale";
 import "./gameResult.css";
+import { signed } from "./signed";
 
 type Attrs = Record<`data-${string}`, string | number | undefined>;
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 const tone = (n: number) => (n > 0 ? "up" : n < 0 ? "down" : "zero");
 
 /** 明細一行：預設 signed（+N／−N、綠紅）；plain＝不帶正負號、金色、後面接單位（麻將「5 台」） */

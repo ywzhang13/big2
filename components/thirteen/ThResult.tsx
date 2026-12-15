@@ -9,8 +9,8 @@ import { cardSrc, isGold } from "./cardArt";
 import { useTableNotch } from "@/components/mahjong/useNotchSide";
 import { useStageScale } from "./stageScale";
 import { badgeOf, breakdown, handScore, ROWS, rowDisplayOrder, type ThReveal } from "./revealTimeline";
+import { signed } from "@/components/gameResult/signed";
 
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 const HOLE = "/tiles/thirteen/fx/th-fx-hole1.v1.m.webp";
 /** 彩金牌型（彩金三條／葫蘆／鐵支）：牌型小標用金底（v15 §4-2） */
 const LUCKY_CATS = new Set<number>([CAT.LUCKY_THREE, CAT.LUCKY_FULL_HOUSE, CAT.LUCKY_FOUR]);

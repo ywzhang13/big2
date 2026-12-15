@@ -4,17 +4,17 @@
 //   第一次讀而且是空的：搬舊名字——mj_name_source 是 manual 搬 mj_name，否則有 big2_name 搬 big2_name（超過 8 個字取前 8 個，舊 key 不刪）
 //   欄位預設值：game_name → 有登入用 LINE 名稱前 8 個字 → 空白
 
-export const NAME_MAX = 8;
+//   幾個字、合不合法和伺服器入座檢查同一份（lib/thirteen/playerName.ts，三款後端都用它）
+import { NAME_MAX, normalizeName } from "@/lib/thirteen/playerName";
+
+export { NAME_MAX };
 export const GAME_NAME_KEY = "game_name";
 
 export const nameLength = (s: string) => Array.from(s).length;
 /** 只留前 8 個字（輸入時就擋住第 9 個字） */
 export const cutName = (s: string) => Array.from(s).slice(0, NAME_MAX).join("");
 /** 送出用的名字：去掉前後空白後 1～8 個字才合法，不合法回 null */
-export function validName(s: string): string | null {
-  const t = s.trim();
-  return t && nameLength(t) <= NAME_MAX ? t : null;
-}
+export const validName = (s: string): string | null => normalizeName(s);
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
