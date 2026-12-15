@@ -36,7 +36,7 @@ function eq(a: unknown, e: unknown, msg: string) {
 }
 const MIG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations");
 const db = await setupThirteenDb();
-for (const f of ["20261120_big2_start_confirm", "20261127_big2_rls_enforce", "20261202_big2_room_kick", "20261213_big2_base_score", "20261213_big2_deal", "20261214_big2_rounds", "20261214_big2_vote", "20261215_big2_chat"])
+for (const f of ["20261030_mahjong_spectate", "20261120_big2_start_confirm", "20261127_big2_rls_enforce", "20261202_big2_room_kick", "20261213_big2_base_score", "20261213_big2_deal", "20261214_big2_rounds", "20261214_big2_vote", "20261215_big2_chat"])
   await db.exec(readFileSync(path.join(MIG, `${f}.sql`), "utf8"));
 const route = async (n: string) => (await import(`../../app/api/${n}/route`)) as Record<"POST" | "GET", (r: Request) => Promise<Response>>;
 const [create, join, readyCheck, ready, play, cont, request, voteRoute] = await Promise.all(["create", "join", "ready-check", "ready", "play", "continue", "leave-request", "leave-vote"].map(async (n) => (await route(`game/${n}`)).POST));

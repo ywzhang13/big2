@@ -13,7 +13,7 @@ export interface Big2RoomRow { status: string; current_turn: number | null; last
   total_hands?: number | null; hand_no?: number | null; ready_players?: unknown; base_score?: number | null }
 
 /**
- * 四家剩牌：房間是 finished、而且「同一次讀到的座位」裡有人打完（贏家記號）才給，同 /api/game/state 的 finishedHands。
+ * 四家剩牌：房間是 finished、而且「同一次讀到的座位」裡有人打完（贏家記號）才給。讀狀態 /api/game/state 和觀戰畫面共用這一支。
  * 正在發下一局時房間還寫著 finished、手牌已經是新的，這時贏家記號已經清掉 → 不給
  */
 export function finishedHandsOf(status: string, rows: Big2SeatRow[]): Record<string, Card[]> | undefined {

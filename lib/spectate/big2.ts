@@ -3,13 +3,15 @@
 //   ・只有綁帳號的座位能被觀戰：LINE 登入前入座的舊座位不能同意（查房看不到他、申請 400 bad_target），整桌照常打
 //   ・同桌：big2_players 任一個座位是這個帳號
 //   ・事件：申請 big2_spectate_request（只送被申請者的座位頻道）、人數 big2_spectators（公開頻道 big2-<房號>）
-//   通行票、讀狀態的人數、聊天特效轉送、關房清資料在下一張（B4）
+//   B4：通行票（app/api/realtime/ticket）、讀狀態的人數（spectatorCounts）、聊天特效轉送（lib/big2/social.ts）、關房清資料（lib/records/close.ts clearBig2Social）
 import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
 import { isBig2MatchOver } from "@/lib/big2/match";
 import { findRoomByCode, loadRoomPlayers, loadRoomState } from "@/lib/big2/roomStore";
 import { big2SeatChannel } from "@/lib/big2/social";
 import { big2SpectatorView, type Big2SeatRow } from "@/lib/big2/spectateView";
+import { viewerCounts } from "@/lib/mahjong/spectate/rules";
 import { fail } from "@/lib/mahjong/spectate/server";
+import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
 import { endedResponse } from "@/lib/records/close";
 import { spectateRoutes, type SpectateSeat, type SpectateTable } from "./routes";
 
@@ -46,3 +48,13 @@ const table: SpectateTable<Room, Table> = {
   view: (room, s, target) => big2SpectatorView(room, s.rows, target),
 };
 export const big2Spectate = spectateRoutes(table);
+
+/** 每位玩家的被觀戰人數（讀狀態給名牌眼睛；同十三支、撿紅點）。查不到不擋讀狀態，前端等 big2_spectators 廣播再補 */
+export async function spectatorCounts(roomId: string, playerIds: string[]): Promise<Record<string, number> | undefined> {
+  try {
+    return viewerCounts(await loadRoomSpectate(roomId), playerIds);
+  } catch (err) {
+    console.error("[big2-spectate] state counts", err instanceof Error ? err.message : err);
+    return undefined;
+  }
+}

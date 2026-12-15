@@ -10,6 +10,13 @@
 //      四家剩牌只在這局有贏家時才給，和 /api/game/state 同一個判斷、同一刻結果一樣
 //   V7 沒綁帳號的舊座位：查房看不到、申請 400 bad_target、不能同意（403 not_your_seat）、看他 403；整桌都是舊座位也不報錯
 //   V8 整場打完 410 room_ended；關房後 404
+// B4（決策 167）：
+//   V3 另外逐張比對觀戰者收得到的廣播（公開頻道 big2-<房號>＋觀戰頻道）：沒有任何一家還握在手上的牌（結束時 game_over 亮牌是原本的規則）、
+//      沒有帳號編號、入座憑證；解散投票照決策 173 可以出現
+//   V9 通行票：被同意的觀戰者拿到「公開頻道＋自己的觀戰頻道」（3 分鐘）；沒登入、沒同意、申請中、被拒、遊客、同桌換不到；收回後下一次換票就被擋
+//   V10 讀狀態多一個每家觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道，收回後下一則就不送；
+//       觀戰者送聊天、互動、出牌、Pass、下一局、發起解散、投票全部被拒，也沒有送出任何廣播
+//   關房清觀戰資料在 flow-big2-spectate-close.ts（要真的對局紀錄 store）
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
@@ -30,6 +37,7 @@ const { compareCards } = await import("../../lib/card");
 const { detectCombo } = await import("../../lib/combo");
 const { beats } = await import("../../lib/compare");
 const { big2SeatChannel } = await import("../../lib/big2/social");
+const { spectatorChannelName } = await import("../../lib/mahjong/access");
 type Card = import("../../lib/constants").Card;
 
 const results: string[] = [];
@@ -56,10 +64,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   return r;
 }) as typeof fetch;
 
+process.env.SUPABASE_JWT_SECRET = "flow-test-jwt-secret-big2-spectate-0123456";
 const route = async (n: string) => (await import(`../../app/api/${n}/route`)) as Record<"POST" | "GET", (r: Request) => Promise<Response>>;
 const [create, join, readyCheck, ready, play, pass, cont, leaveReq, leaveVote] = await Promise.all(
   ["create", "join", "ready-check", "ready", "play", "pass", "continue", "leave-request", "leave-vote"].map(async (n) => (await route(`game/${n}`)).POST));
 const stateGet = (await route("game/state")).GET;
+const [chat, effect, ticket] = await Promise.all(["game/chat", "game/effect", "realtime/ticket"].map(async (n) => (await route(n)).POST));
 const sp = { room: (await route("game/spectate/room")).GET, request: (await route("game/spectate/request")).POST, manage: (await route("game/spectate/manage")).GET,
   respond: (await route("game/spectate/respond")).POST, revoke: (await route("game/spectate/revoke")).POST, view: (await route("game/spectate/view")).GET };
 
@@ -187,8 +197,18 @@ let h1: Record<string, Card[]> = {};
   const ALL = new Set(Object.values(await dbHands(t.roomId)).flat());
   const UIDS = [...t.ps, ...WATCHERS, "guest"].map(uidOf);
   const bad: string[] = [];
+  const specCh = [spectatorChannelName(t.code, t.roomId, uidOf("watch")), spectatorChannelName(t.code, t.roomId, uidOf("w2"))];
+  sent.length = 0;
+  let seenN = 0;
   const check = async (when: string) => {
     const hands = await dbHands(t.roomId);
+    // 觀戰者收得到的廣播：大老二公開頻道（stub 記成沒有 channel）、big2-<房號>、自己的觀戰頻道
+    const fresh = sent.slice(seenN).filter((e) => e.channel === undefined || e.channel === `big2-${t.code}` || specCh.includes(e.channel));
+    seenN = sent.length;
+    const held = new Set(Object.values(hands).flat());
+    const fText = JSON.stringify(fresh);
+    const fLeak = [...cardsIn(fresh.filter((e) => e.event !== "game_over"), ALL)].filter((c) => held.has(c));
+    if (fLeak.length || UIDS.some((u) => fText.includes(u)) || /seatKey|seat_key/i.test(fText)) bad.push(`${when} 廣播外洩 ${fLeak.join()} ${fText.slice(0, 160)}`);
     const status = (await roomRow(t.roomId)).status;
     for (const [p, as] of [[B, "watch"], [C, "watch"], [D, "w2"]] as const) {
       const r = await see(t, p, W(as));
@@ -213,7 +233,7 @@ let h1: Record<string, Card[]> = {};
   const fin = await see(t, B, W("watch")), st = await state(t, A);
   eq([bad.slice(0, 5), bad.length, (await roomRow(t.roomId)).status, steps > 13, fin.body.finishedHands, st.body.finishedHands, fin.body.targetHand],
     [[], 0, "finished", true, h1, h1, h1[B]],
-    `V3 照規則打完一局（${steps} 步，每一步讀三個觀戰畫面）：出牌中逐張比對沒有另外三家手上的牌，沒有帳號、解散投票、開局確認、入座憑證；結算時四家剩牌和 /api/game/state 一樣`);
+    `V3 照規則打完一局（${steps} 步，每一步讀三個觀戰畫面）：出牌中逐張比對沒有另外三家手上的牌，沒有帳號、解散投票、開局確認、入座憑證；結算時四家剩牌和 /api/game/state 一樣；觀戰者收得到的廣播沒有任何一家手上的牌、帳號、入座憑證（解散投票照決策 173 可以有）`);
 }
 
 // ═══ V6 發下一局那一刻 ═══
@@ -269,6 +289,61 @@ let h1: Record<string, Card[]> = {};
   eq([look.body.players.map((p: { playerId: string }) => p.playerId), code(rq), own, code(v), ok.status, vb.status, allOld],
     [[u.ps[0], ub, uc], "400 bad_target", ["403 not_your_seat", "403 not_your_seat", "403 not_your_seat"], "403 not_approved", 200, 200, [200, 0, "400 bad_target", "403 not_approved"]],
     "V7 沒綁帳號的舊座位：查房看不到、申請 400 bad_target、不能管理／同意／收回（403）、看他 403；同桌其他人照常；整桌都是舊座位也只是沒人能看，不報錯");
+}
+
+// ═══ V9 通行票（B4） ═══
+{
+  const tk = async (target: string, as: string | null) => post(ticket, { game: "big2", roomId: t.roomId, as: "spectator", target }, as);
+  const okT = async (target: string, as: string) => { const r = await tk(target, as); return r.status === 200 ? [r.body.topics, Math.abs((r.body.expiresAt - Date.now()) / 1000 - 180) <= 2 ? 180 : r.body.expiresAt] : code(r); }; // 票用真時鐘：效期容許 2 秒誤差
+  const mine = [`big2-${t.code}`, spectatorChannelName(t.code, t.roomId, uidOf("watch"))];
+  later(); await post(sp.request, { roomId: t.roomId, targetPlayerId: A }, W("w3"));
+  const got = [await okT(B, W("watch")), await okT(C, W("watch"))];
+  const no = [["沒登入", code(await tk(B, null))], ["沒同意（watch 看 a）", code(await tk(A, W("watch")))], ["申請中", code(await tk(A, W("w3")))],
+    ["被拒絕", code(await tk(B, W("w2")))], ["遊客（表裡有同意）", code(await tk(B, "tok:guest"))], ["同桌", code(await tk(B, C))], ["房號格式不對", code(await post(ticket, { game: "big2", roomId: "R-1", as: "spectator", target: B }, W("watch")))]];
+  await (await spDb()).query(`insert into mj_spectate values ($1, $2, $3, gen_random_uuid(), 'approved', '遊客', null, now(), now()) on conflict do nothing`, [t.roomId, uidOf("guest"), B]);
+  const guest = code(await tk(B, "tok:guest"));
+  await post(sp.revoke, { roomId: t.roomId, playerId: B }, B);
+  const afterRevoke = [code(await tk(B, W("watch"))), (await tk(C, W("watch"))).status];
+  const player = await post(ticket, { game: "big2", roomId: t.roomId, playerId: A }, A);
+  eq([got, no, guest, afterRevoke, player.status, player.body.topics?.length],
+    [[[mine, 180], [mine, 180]], [["沒登入", "401 not_logged_in"], ["沒同意（watch 看 a）", "403 forbidden"], ["申請中", "403 forbidden"], ["被拒絕", "403 forbidden"], ["遊客（表裡有同意）", "403 forbidden"], ["同桌", "403 forbidden"], ["房號格式不對", "400 bad_request"]],
+      "403 forbidden", ["403 forbidden", 200], 200, 2],
+    "V9 通行票：被同意的觀戰者只拿到公開頻道 big2-<房號>＋自己的觀戰頻道（3 分鐘）；沒登入、沒同意、申請中、被拒、遊客（就算表裡有同意）、同桌都換不到；b 收回後下一次換票就被擋，c 的照樣換得到；玩家的票照舊");
+  await grant(t, B, "watch");
+}
+
+// ═══ V10 讀狀態人數、聊天互動轉送、觀戰者送出一律拒絕（B4） ═══
+{
+  const st = await state(t, A);
+  const chW = spectatorChannelName(t.code, t.roomId, uidOf("watch")), chW2 = spectatorChannelName(t.code, t.roomId, uidOf("w2"));
+  sent.length = 0;
+  const c1 = await post(chat, { roomId: t.roomId, playerId: A, text: "你好" }, A);
+  const f1 = await post(effect, { roomId: t.roomId, playerId: A, effect: "heart", to: B }, A);
+  const ev1 = sent.splice(0);
+  const toSpec = (evs: typeof sent, ch: string) => evs.filter((e) => e.channel === ch).map((e) => e.event);
+  const specText = JSON.stringify(ev1.filter((e) => e.channel === chW || e.channel === chW2));
+  await post(sp.revoke, { roomId: t.roomId, playerId: D }, D); // w2 只看 d：收回後下一則就收不到
+  await db.exec(`delete from mj_chat_rate`);
+  await post(chat, { roomId: t.roomId, playerId: B, text: "再一則" }, B);
+  const ev2 = sent.splice(0);
+  const rm = await roomRow(t.roomId);
+  const hc = (await dbHands(t.roomId))[C][0];
+  const tries = [
+    ["聊天", code(await post(chat, { roomId: t.roomId, text: "我是觀戰者" }, W("watch")))],
+    ["聊天冒用座位", code(await post(chat, { roomId: t.roomId, playerId: C, text: "冒用" }, W("watch")))],
+    ["互動", code(await post(effect, { roomId: t.roomId, effect: "egg", to: A }, W("watch")))],
+    ["出牌", (await post(play, { roomId: t.roomId, playerId: t.ps[rm.current_turn], cards: [hc] }, W("watch"))).status],
+    ["Pass", (await post(pass, { roomId: t.roomId, playerId: t.ps[rm.current_turn] }, W("watch"))).status],
+    ["下一局", (await post(cont, { roomId: t.roomId, playerId: C }, W("watch"))).status],
+    ["發起解散", (await post(leaveReq, { roomId: t.roomId, playerId: C }, W("watch"))).status],
+    ["投票", (await post(leaveVote, { roomId: t.roomId, playerId: C, approve: true }, W("watch"))).status],
+  ];
+  const UIDS = [...t.ps, ...WATCHERS, "guest"].map(uidOf);
+  eq([st.status, st.body.spectatorCounts, c1.status, f1.status, toSpec(ev1, chW), toSpec(ev1, chW2), cardsIn(JSON.parse(specText), new Set(Object.values(await dbHands(t.roomId)).flat())).size, UIDS.some((u) => specText.includes(u)),
+    toSpec(ev2, chW), toSpec(ev2, chW2), tries, sent.length, (await roomRow(t.roomId)).current_turn === rm.current_turn],
+    [200, { [A]: 0, [B]: 1, [C]: 1, [D]: 1 }, 200, 200, ["mj_chat", "mj_effect"], ["mj_chat", "mj_effect"], 0, false, ["mj_chat"], [],
+      [["聊天", "403 not_in_room"], ["聊天冒用座位", "403 not_in_room"], ["互動", "403 not_in_room"], ["出牌", 403], ["Pass", 403], ["下一局", 403], ["發起解散", 403], ["投票", 403]], 0, true],
+    "V10 讀狀態帶每家觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道（沒有牌、沒有帳號）；d 收回後 w2 下一則就收不到；觀戰者送聊天、互動、出牌、Pass、下一局、發起解散、投票全部被拒、什麼都沒廣播、牌局沒動");
 }
 
 // ═══ V8 整場打完、關房 ═══
