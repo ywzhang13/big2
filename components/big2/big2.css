@@ -93,3 +93,8 @@ html[data-b2-fab] .chat-fab.d { left: calc(var(--b2-fab-x) - 48px); top: calc(va
 .b2-stage .gp[data-seat="b"] .gp-view { left: calc(100% + 3px); top: auto; bottom: -1px; }
 .b2-stage .gp .gp-view .spx-badge { height: calc(20px * var(--k)); margin: 0; padding: 0 calc(6px * var(--k)); gap: calc(3px * var(--k)); border-radius: 999px; font-size: calc(14px * var(--k)); }
 .b2-stage .gp .gp-view .spx-badge svg { width: calc(14px * var(--k)); height: calc(14px * var(--k)); }
+/* 觀戰者（規格 2-2）：手牌不能點；「觀戰中」在選單鈕正下方（左 53、上 54），「離開觀戰」在原本 Pass 的位置（右緣對齊出牌鈕 797、上 328），跟著沒瀏海那側往外移；樣式同十三支、撿紅點 */
+.b2-root.is-watch .b2-hc { pointer-events: none; cursor: default; }
+.th-watch-tag.b2-watch-tag { --u: max(1, var(--b2-s, 1)); left: calc(var(--b2-x) + (53px - var(--b2-el)) * var(--b2-s)); top: calc(var(--b2-y) + 54px * var(--b2-s)); }
+.th-watch-leave.b2-watch-leave { --u: max(1, var(--b2-s, 1)); right: calc(100% - var(--b2-x) - (797px + var(--b2-er)) * var(--b2-s)); top: calc(var(--b2-y) + 328px * var(--b2-s)); }
+.b2-watch-loading { display: grid; place-items: center; font-weight: 700; color: #F3D68A; }

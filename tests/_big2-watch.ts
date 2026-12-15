@@ -1,0 +1,68 @@
+// 大老二觀戰者（阿妍規劃 B10，老馬 2026-12-15；小宜〈撿紅點大老二-觀戰位置-規格-2026-12-15〉2-2）：
+//   W 觀戰畫面 API 失敗時怎麼辦（big2WatchOutcome，同撿紅點 prWatchOutcome）、view 轉成牌桌格式
+//   R 唯讀牌桌：沒有出牌、Pass，中間一律「等待 ○○」，手牌不能點，別家名牌可以點（換人看）；玩家牌桌照舊
+//   P 只讀的管道：只打 /api/game/spectate/view、只訂閱公開頻道、觀戰者通行票；不讀玩家狀態、不訂閱座位頻道（原始碼檢查）
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+process.env.NEXT_PUBLIC_SUPABASE_URL = "https://stub.supabase.co";
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-stub";
+register("data:text/javascript," + encodeURIComponent(`
+export async function resolve(s, c, n) { return n(s === "next/navigation" ? "next/navigation.js" : s, c); }
+export async function load(u, c, n) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : n(u, c); }`));
+const { createElement } = await import("react");
+const { renderToStaticMarkup } = await import("react-dom/server");
+const { big2WatchOutcome, watchTableState } = await import("../components/big2/useBig2Watch");
+const { default: Big2Table } = await import("../components/big2/Big2Table");
+const { detectCombo } = await import("../lib/combo");
+const { compareCardsDisplay } = await import("../lib/card");
+
+const results: string[] = [];
+const eq = (a: unknown, e: unknown, m: string) => { const ok = JSON.stringify(a) === JSON.stringify(e); results.push(`${ok ? "✅" : "❌"} ${m}${ok ? "" : `\n   預期=${JSON.stringify(e)}\n   實際=${JSON.stringify(a)}`}`); };
+
+// ---------- W ----------
+const rec = { roomCode: "1234", endReason: "dissolved", players: [] };
+eq(big2WatchOutcome(403, {}), { kind: "revoked" }, "W1 403＝同意被收回");
+eq(big2WatchOutcome(404, {}), { kind: "gone" }, "W2 404＝房間不在、沒有紀錄");
+const ended = big2WatchOutcome(410, { record: rec });
+eq([ended.kind, ended.kind === "ended" && ended.closed.endReason], ["ended", "dissolved"], "W3 410 附紀錄＝整場結束（解散）");
+eq(big2WatchOutcome(410, { error: "room_ended" }), { kind: "wait", ms: 1000 }, "W4 410 還沒有紀錄（房間正在關）＝等 1 秒再抓");
+eq([big2WatchOutcome(429, { retryAfterMs: 50 }), big2WatchOutcome(429, { retryAfterMs: 99999 })], [{ kind: "wait", ms: 300 }, { kind: "wait", ms: 5000 }], "W5 429 太頻繁：等 300ms～5 秒");
+eq([big2WatchOutcome(500, {}), big2WatchOutcome(0, {}), big2WatchOutcome(409, {})], [{ kind: "ignore" }, { kind: "ignore" }, { kind: "ignore" }], "W6 伺服器錯誤、網路錯誤、409：等保險輪詢");
+
+const lastPlay = { seat: 3, cards: ["9C", "9D"], combo: detectCombo(["9C", "9D"])!, playerName: "小華" };
+const view = {
+  roomId: "r", code: "1234", status: "playing" as const, sv: 7, target: { playerId: "p2", name: "阿明", seat: 2 }, spectatorCounts: { p2: 1 },
+  channels: { public: "big2-1234", spectator: "x" }, currentTurn: 2, lastPlay, passCount: 0, roundStarter: 0, scores: { p0: 5 }, baseScore: 10, totalHands: 8, handNo: 3, readyPlayers: [],
+  players: [["老闆", 13], ["小美", 9], ["阿明", 4], ["小華", 11]].map(([name, cardCount], seat) => ({ id: `p${seat}`, name: name as string, avatarUrl: null, seat, cardCount: cardCount as number, isFinished: false })),
+  targetHand: ["KS", "3C", "2S", "5D"],
+};
+const ts = watchTableState(view);
+eq([ts.mySeat, ts.myId, ts.myHand, ts.currentTurn, ts.lastPlay?.playerName, ts.players.length], [2, "p2", [...view.targetHand].sort(compareCardsDisplay), 2, "小華", 4], "W7 被看的那一家當「自己」：座位、手牌（照玩家畫面的排法）、輪到誰、上一手");
+
+// ---------- R ----------
+const picks: number[] = [];
+const draw = (watch: boolean) => renderToStaticMarkup(createElement(Big2Table, { state: ts, baseScore: 10, myName: "阿明", onPlay: () => ({ success: true }), onPass: () => {},
+  watch: watch ? { onPick: (s: number) => picks.push(s) } : undefined }));
+const w = draw(true), p = draw(false);
+eq([/data-b2-play="true"/.test(w), /data-b2-pass/.test(w), /data-b2-play="true"/.test(p), /data-b2-pass/.test(p)], [false, false, true, true], "R1 觀戰：沒有出牌、Pass；玩家照舊有");
+const pill = (h: string) => h.match(/data-b2-turn="[^"]*">([^<]*)</)?.[1];
+const litB = (h: string) => /class="gp is-me on"[^>]*data-seat="b"/.test(h);
+eq([pill(w), pill(p), litB(w), litB(p)], ["等待 阿明", "輪到你出牌", true, true], "R2 輪到被看的那家：觀戰者看到「等待 阿明」，玩家照舊「輪到你出牌」；下方名牌照樣亮框（輪到這一家）");
+eq([(w.match(/data-th-pick="(\d)"/g) ?? []).map((m) => m.slice(-2, -1)).sort(), /data-th-pick/.test(p)], [["0", "1", "3"], false], "R3 別家三個名牌可以點（換人看），下方被看的那家不能；玩家沒有");
+eq([(w.match(/data-b2-hand=/g) ?? []).length, /class="b2-root is-watch"/.test(w), /class="b2-root"/.test(p)], [4, true, true], "R4 被看那家的手牌朝上畫出來；觀戰牌桌標 is-watch（big2.css 手牌不能點）");
+eq([(w.match(/data-b2-back=/g) ?? []).length, /aria-label="看小美的視角"/.test(w)], [13 + 9 + 11, true], "R5 其他三家只有牌背（張數＝剩幾張）");
+const css = readFileSync("components/big2/big2.css", "utf8");
+eq([/\.b2-root\.is-watch \.b2-hc \{ pointer-events: none/.test(css), /\.b2-watch-tag \{[^}]*53px[^}]*54px/.test(css), /\.b2-watch-leave \{[^}]*797px[^}]*328px/.test(css)], [true, true, true],
+  "R6 樣式：手牌不能點；「觀戰中」選單鈕正下方（53, 54）；「離開觀戰」原本 Pass 的位置（右緣 797、上 328）");
+
+// ---------- P ----------
+const src = readFileSync("components/big2/useBig2Watch.ts", "utf8").replace(/\/\/.*$/gm, "");
+eq([/\/api\/game\/spectate\/view/.test(src), /\/api\/game\/state/.test(src), /seatChannel|seatKey|-p-/.test(src), /as: "spectator"/.test(src), /channel\(`big2-\$\{target\.code\}`\)/.test(src)], [true, false, false, true, true],
+  "P1 只讀管道：觀戰畫面 API、觀戰者通行票、公開頻道；不讀玩家狀態、不訂閱座位頻道");
+const page = readFileSync("app/big2/watch/page.tsx", "utf8").replace(/\/\/.*$/gm, "");
+eq([/useSpectateFlow\(\{ game: "big2"/.test(page), /useGame\b/.test(page), /watch=\{\{ onPick \}\}/.test(page)], [true, false, true], "P2 觀戰頁走共用流程（game: big2），不用玩家的 useGame；牌桌開唯讀");
+
+console.log(results.join("\n"));
+const fail = results.filter((r) => r.startsWith("❌")).length;
+console.log(`\n合計：通過 ${results.length - fail}、失敗 ${fail}`);
+process.exit(fail ? 1 : 0);

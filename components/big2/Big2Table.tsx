@@ -25,7 +25,7 @@ import "./big2.css";
 
 export type Big2TableState = Pick<GameState, "players" | "mySeat" | "myId" | "myHand" | "currentTurn" | "lastPlay" | "scores">;
 
-export default function Big2Table({ state, baseScore, hands = null, menuItems, spectate, viewers, myName, onPlay, onPass, children }: {
+export default function Big2Table({ state, baseScore, hands = null, menuItems, spectate, viewers, watch, myName, onPlay, onPass, children }: {
   state: Big2TableState;
   baseScore: number;
   /** 第幾局／共幾局；null＝LINE 登入上線前開的舊房，沒有局數 */
@@ -36,6 +36,8 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, s
   spectate?: { count: number; onOpen: () => void };
   /** 每位玩家被幾人觀戰（playerId → 人數）：名牌旁的眼睛，0 人不顯示 */
   viewers?: Record<string, number>;
+  /** 觀戰者（app/big2/watch，規格 2-2）：「自己」＝被看的那一家；沒有出牌、Pass，手牌不能點，中間一律「等待 ○○」；點別家名牌＝換人看（座位） */
+  watch?: { onPick: (seat: number) => void };
   myName: string;
   onPlay: (cards: Card[]) => { success: boolean; error?: string };
   onPass: () => void;
@@ -59,7 +61,7 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, s
 
   const { players, myHand, lastPlay, scores } = state;
   const selectedCards = picked.filter((c) => myHand.includes(c)); // 手上已經沒有的牌不算選著
-  const isMyTurn = state.currentTurn === state.mySeat;
+  const isMyTurn = !watch && state.currentTurn === state.mySeat;
   const combo = selectedCards.length > 0 ? detectCombo(selectedCards) : null;
   // 打不打得過（不管輪到誰，先選好牌時也看得到）；整局第一手有梅花 3 的人一定要出梅花 3
   const isFirstTurn = players.every((p) => p.cardCount === 13);
@@ -67,6 +69,7 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, s
   const canBeat = !!combo && (lastPlay ? beats(lastPlay.combo, combo) : !needs3C);
 
   const toggle = (card: Card) => {
+    if (watch) return; // 觀戰者：手牌不能點、不會浮起
     setPicked(selectedCards.includes(card) ? selectedCards.filter((c) => c !== card) : [...selectedCards, card]);
     setPlayError("");
   };
@@ -88,13 +91,16 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, s
   const at = (offset: number) => players.find((p) => p.seat === (state.mySeat + offset) % 4);
   const eye = (id: string) => (viewers?.[id] ? <SpectateBadge count={viewers[id]} /> : undefined);
   return (
-    <div className="b2-root" data-b2-table>
+    <div className={`b2-root${watch ? " is-watch" : ""}`} data-b2-table>
       <div className="b2-stage" style={{ transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})`, "--el": `${fill.el}px`, "--er": `${fill.er}px`, "--b2-s": stage.s } as CSSProperties}>
         {([["t", 2], ["l", 3], ["r", 1]] as const).map(([side, offset]) => {
           const p = at(offset);
-          return p && (
+          if (!p) return null;
+          const plate = <GamePlate seat={side} name={p.name} avatarUrl={p.avatarUrl} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={platePos(side, fill)} viewers={eye(p.id)} />;
+          return (
             <Fragment key={side}>
-              <GamePlate seat={side} name={p.name} avatarUrl={p.avatarUrl} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={platePos(side, fill)} viewers={eye(p.id)} />
+              {/* 觀戰者換人看：外面包一層 display:contents 的按鈕（版面不變，同撿紅點、十三支 .th-pick） */}
+              {watch ? <button type="button" className="th-pick" data-th-pick={p.seat} aria-label={`看${p.name}的視角`} onClick={() => watch.onPick(p.seat)}>{plate}</button> : plate}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {backCenters(side, p.cardCount, fill).map(({ x, y }, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left: x - BACK.w / 2, top: y - BACK.h / 2, transform: `rotate(${BACK_ROT[side]}deg)` }} data-b2-back={side} />)}
               {p.cardCount > 0 && (
@@ -103,7 +109,7 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, s
             </Fragment>
           );
         })}
-        <GamePlate seat="b" me name={myName} avatarUrl={at(0)?.avatarUrl} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={platePos("b", fill)} viewers={eye(state.myId)} />
+        <GamePlate seat="b" me name={myName} avatarUrl={at(0)?.avatarUrl} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={state.currentTurn === state.mySeat} style={platePos("b", fill)} viewers={eye(state.myId)} />
         {hands && <HandsTag {...hands} className="b2-hands" />}
         <span className="b2-chip" data-b2-base={baseScore}>底分 {baseScore}</span>
         <PlayArea lastPlay={lastPlay ? { cards: lastPlay.cards, comboType: COMBO_NAMES[lastPlay.combo.type], playerName: lastPlay.playerName } : null} />
@@ -113,8 +119,10 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, s
 
         {combo && <span className={`b2-pick${canBeat ? "" : " bad"}`} data-b2-pick>{COMBO_NAMES[combo.type]}{canBeat ? "" : lastPlay ? "（打不過）" : "（要先出梅花 3）"}</span>}
         <Hand cards={myHand} selectedCards={selectedCards} onToggleCard={toggle} fill={fill} />
-        <button type="button" className={`b2-btn is-play${illegal ? " is-off" : ""}`} disabled={!isMyTurn || selectedCards.length === 0} aria-disabled={!!illegal} onClick={play} data-b2-play>出牌</button>
-        <button type="button" className="b2-btn is-pass" disabled={!isMyTurn || lastPlay === null} onClick={pass} data-b2-pass>Pass</button>
+        {!watch && <>
+          <button type="button" className={`b2-btn is-play${illegal ? " is-off" : ""}`} disabled={!isMyTurn || selectedCards.length === 0} aria-disabled={!!illegal} onClick={play} data-b2-play>出牌</button>
+          <button type="button" className="b2-btn is-pass" disabled={!isMyTurn || lastPlay === null} onClick={pass} data-b2-pass>Pass</button>
+        </>}
         <Big2FeltMenu items={menuItems} spectate={spectate} />
         {children}
       </div>
