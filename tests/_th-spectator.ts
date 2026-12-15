@@ -3,6 +3,7 @@
 //   P 點名牌換人看：理牌層、牌桌的名牌都能點；點已同意→換過去；點還沒同意（沒申請、等待中）→只提示、不送申請；查房途中連點只查一次；正在看的那位不能點
 //   L 整場結束：最後一局聊天框留著（觀戰只能看）、名牌不能點；按離開直接回十三支大廳，不再查房
 //   R 重新整理、重新進頁：同一場接回（最後一局已關房也接回比牌、總結算）；房號被別場重用、太久以前的、被收回的都不接、存的清掉
+//   F 選玩家、申請、被拒、被同意進入、被收回（B5 抽共用流程前後行為要一樣）
 //   U watchResume 判斷表
 import * as nodeModule from "node:module";
 import { act, createElement as h } from "react";
@@ -104,6 +105,7 @@ const calls: string[] = [];
 let roomRes: () => Res = () => ({ status: 404, body: { error: "room_not_found" } });
 let roomDelay = 0;
 let viewRes: (roomId: string, target: string) => Res = () => ({ status: 404, body: {} });
+let reqRes: () => Res = () => ({ status: 200, body: { status: "pending", expiresAt: now + 30_000, serverNow: now } });
 /** 音訊節點、參數：讀什麼都有、呼叫什麼都沒事 */
 const audioNode = (): object => new Proxy({}, { get: (_, k) => (k === "connect" ? (x: unknown) => x : k === "value" ? 1 : /^(gain|playbackRate|threshold|knee|ratio|attack|release|detune)$/.test(String(k)) ? audioNode() : typeof k === "symbol" || k === "then" ? undefined : () => {}), set: () => true });
 const asset = { ok: true, status: 200, blob: async () => new Blob(["x"]), text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }), arrayBuffer: async () => new ArrayBuffer(8) };
@@ -119,6 +121,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, 
     calls.push(url.pathname.replace("/api/thirteen/", "") + url.search);
     if (url.pathname === "/api/thirteen/spectate/room" && roomDelay) await new Promise<void>((r) => setTimeout(r, roomDelay));
     const r: Res = url.pathname === "/api/thirteen/spectate/room" ? roomRes() : url.pathname === "/api/thirteen/spectate/view" ? viewRes(url.searchParams.get("roomId")!, url.searchParams.get("target")!)
+      : url.pathname === "/api/thirteen/spectate/request" ? reqRes()
       : url.pathname === "/api/thirteen/chat/history" ? { status: 200, body: { messages: [] } } : { status: 404, body: {} };
     return new Response(JSON.stringify(r.body), { status: r.status });
   } });
@@ -140,12 +143,13 @@ const ch = (n: string) => chans.find((c) => c.topic === `realtime:${n}`);
 const { buildCase } = await import("../app/thirteen/preview/reveal/cases");
 const { buildTimeline } = await import("../components/thirteen/revealTimeline");
 const { buildDeck } = await import("../lib/thirteen");
-const W = await import("../components/thirteen/watchResume");
+const W = await import("../components/spectate/watchResume");
+const KEY = "th_watch_target"; // 十三支存的 key（app/thirteen/watch/page.tsx），改了舊分頁就接不回
 const Page = (await import("../app/thirteen/watch/page")).default;
 const pushed = () => (globalThis as unknown as { __pushed: string[] }).__pushed;
 
 const NAMES = ["阿瑋", "小明", "小華", "小美"];
-type St = "available" | "pending" | "approved" | "rejected";
+type St = "available" | "pending" | "approved" | "rejected" | "revoked";
 const roomOf = (roomId: string, sts: St[]): Res => ({ status: 200, body: { roomId, code: "1234", serverNow: now,
   players: NAMES.map((name, seat) => ({ playerId: `p${seat}`, name, seat, status: sts[seat], expiresAt: null, cooldownUntil: null, canRequest: sts[seat] === "available", viewerCount: 0 })) } });
 const HAND = buildDeck().slice(0, 13);
@@ -167,8 +171,8 @@ const toast = () => doc.querySelector("[data-spectate-toast]")?.textContent ?? "
 const click = (n: N) => act(async () => { const k = Object.keys(n).find((x) => x.startsWith("__reactProps$"))!; (n as unknown as Record<string, { onClick: () => void }>)[k].onClick(); await flush(); });
 const views = () => calls.filter((c) => c.startsWith("spectate/view"));
 const rooms = () => calls.filter((c) => c.startsWith("spectate/room")).length;
-const saved = () => W.loadWatch(tab);
-const save = (t: { roomId: string; playerId: string; seat: number }, at = now) => W.saveWatch(tab, { code: "1234", name: NAMES[t.seat], ...t }, at);
+const saved = () => W.loadWatch(tab, KEY);
+const save = (t: { roomId: string; playerId: string; seat: number }, at = now) => W.saveWatch(tab, KEY, { code: "1234", name: NAMES[t.seat], ...t }, at);
 
 async function open() {
   calls.length = 0; pushed().length = 0;
@@ -286,6 +290,42 @@ async function open() {
   await done();
 }
 
+// ---------- F 選玩家、申請、被拒、被同意進入、被收回 ----------
+{
+  W.clearWatch(tab, KEY);
+  let sts: St[] = ["available", "available", "available", "available"];
+  roomRes = () => roomOf("A", sts);
+  viewRes = (_, t) => ({ status: 200, body: viewFor(t) });
+  const done = await open();
+  ok(has("data-spectate-list") && doc.querySelectorAll("[data-spectate-apply]").length === 4 && rooms() === 1 && !has("data-th-watching"), `F1 帶 ?code= 進來：查房一次、四位都能申請（${rooms()}）`);
+  sts = ["available", "pending", "available", "available"];
+  await click(doc.querySelector('[data-spectate-apply="1"]')!); await step(100);
+  ok(calls.some((c) => c.startsWith("spectate/request")) && toast() === "已送出觀戰申請" && doc.querySelector('[data-spectate-target="1"]')?.attrs["data-status"] === "pending",
+    `F2 申請小明：送出申請、提示「${toast()}」、馬上重查變成等待中`);
+  reqRes = () => ({ status: 429, body: { error: "cooldown" } });
+  await click(doc.querySelector('[data-spectate-apply="2"]')!); await step(100);
+  ok(toast() === "同一位玩家 30 秒內只能申請一次", `F2b 冷卻中：提示（${toast()}）`);
+  reqRes = () => ({ status: 200, body: { status: "pending", expiresAt: now + 30_000, serverNow: now } });
+  sts = ["available", "rejected", "available", "available"];
+  const r0 = rooms(); await step(2000);
+  ok(rooms() - r0 === 1 && doc.querySelector('[data-spectate-target="1"]')?.attrs["data-status"] === "rejected" && !has("data-spectate-watch"), "F3 被拒：每 2 秒重查，小明變已拒絕、沒有進入鈕");
+  sts = ["available", "approved", "available", "available"];
+  await step(2000);
+  ok(has('data-spectate-watch="1"'), "F4 被同意：出現進入觀戰鈕");
+  await click(doc.querySelector('[data-spectate-watch="1"]')!); await step(500);
+  ok(attr("data-th-watching") === "1" && views().at(-1)?.includes("roomId=A&target=p1") === true && saved()?.playerId === "p1" && !has("data-spectate-page"), `F4 按進入觀戰：看小明那一桌、存起來（${views().at(-1)}）`);
+  const r1 = rooms(); await step(4000);
+  ok(rooms() === r1, "F4 觀戰中不再每 2 秒查房");
+  sts = ["available", "revoked", "available", "available"];
+  viewRes = () => ({ status: 403, body: { error: "not_approved" } });
+  await ch("th-1234")!.emit("th_submit", {}); await step(1000);
+  ok(!has("data-th-watching") && attr("data-spectate-revoked") === "1" && saved() === null && rooms() > r1, `F5 被收回：回清單、跳出「已經離開這一桌」、存的清掉（${attr("data-spectate-revoked")}）`);
+  const cta = doc.querySelector("[data-spectate-revoked]")?.childNodes.find((n) => n.nodeName === "BUTTON");
+  if (cta) await click(cta);
+  ok(!!cta && !has("data-spectate-revoked") && has("data-spectate-list"), "F5 按「回到玩家清單」：提示收起、留在清單");
+  await done();
+}
+
 // ---------- U 判斷表 ----------
 {
   const s = { roomId: "A", code: "1234", playerId: "p1", seat: 1, name: "小明", at: now };
@@ -303,8 +343,8 @@ async function open() {
     [k(W.resumeDecision(s, "1234", { ok: false, error: "is_player" }, now)), "drop"],
   ];
   ok(rows.every(([a, b]) => a === b), `U1 沒存／別的房號照常；同一場接回；房號重用、太舊、自己是玩家就作廢；網路錯誤留著（${rows.map(([a]) => a).join()}）`);
-  tab.setItem(W.RESUME_KEY, "{壞掉");
-  ok(W.loadWatch(tab) === null, "U2 存的內容壞掉當沒有");
+  tab.setItem(KEY, "{壞掉");
+  ok(W.loadWatch(tab, KEY) === null, "U2 存的內容壞掉當沒有");
 }
 
 console.log(results.join("\n"));

@@ -16,6 +16,7 @@ import { POLL_TICK_MS, SAFETY_POLL_MS, SyncPolicy } from "@/lib/mahjong/syncPoli
 import { NEXT_HAND_MAX_MS, SETTLE_WAIT_MS } from "@/lib/thirteen/flow";
 import { saveSkew } from "./roomScreen";
 import type { ThFinalRecord, ThGameView } from "./useThirteenRoom";
+import type { WatchTarget } from "@/components/spectate/watchResume";
 
 export type ThWatchView = ThGameView & {
   roomId: string;
@@ -56,7 +57,7 @@ async function fetchThView(roomId: string, playerId: string, sync: boolean): Pro
     return { ok: false, status: 0, body: {} };
   }
 }
-export interface ThWatchTarget { roomId: string; code: string; playerId: string; seat: number; name: string }
+export type ThWatchTarget = WatchTarget;
 
 /** view 失敗時怎麼辦：revoked＝同意被收回（403）；ended＝有紀錄的關房（410）；gone＝沒有紀錄的關房（404）；
  *  wait＝太頻繁（429）或最後一局剛亮牌、房間正在關（410 還沒有紀錄），等一下再抓；ignore＝網路、5xx，等保險輪詢 */

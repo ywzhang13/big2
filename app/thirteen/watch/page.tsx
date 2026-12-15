@@ -1,15 +1,11 @@
 "use client";
 // 十三支觀戰（老闆 2026-12-03：跟麻將一樣；小宜〈觀戰-麻將換風格與十三支觀戰〉B 部分）。
 //   大廳「加入房間」輸入已開局的房號 → 這一頁（?code=）：選玩家、申請 → 那位玩家同意 → 觀戰：理牌 → 亮牌 → 本局結算 → 下一局…… → 總結算 → 離開
-//   選玩家、申請、拒絕、被收回的畫面和麻將共用（SpectatePicker）；牌桌、亮牌、結算用打牌同一組元件，只傳「在看誰那一桌」，沒有任何操作
+//   選玩家、申請、拒絕、被收回的畫面和麻將共用（SpectatePicker），流程和撿紅點、大老二共用（useSpectateFlow）；牌桌、亮牌、結算用打牌同一組元件，只傳「在看誰那一桌」，沒有任何操作
 //   理牌時只看得到同意的那位玩家的牌和他即時的排列（ThWatchHand；伺服器只給這一位，其他三家亮牌前一張都不給，見 useThirteenWatch）；他一送出就回到牌桌
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { buildDeck, handRuleOf } from "@/lib/thirteen";
-import { useMjAuth } from "@/hooks/useMjAuth";
-import { bindPrefsAccount } from "@/lib/mahjong/prefs";
-import { clockSkew as skewOf, lookupRoom, requestSpectate, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/mahjong/spectateClient";
-import { SpxToast, useTick } from "@/components/mahjong/spectate/SpectateHost";
+import { SpxToast } from "@/components/mahjong/spectate/SpectateHost";
 import SpectatePicker from "@/components/mahjong/spectate/SpectatePicker";
 import { EyeIcon } from "@/components/mahjong/MjIcons";
 import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
@@ -20,14 +16,13 @@ import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { revealClock, revealScreen, syncShow, type RevealShow } from "@/components/thirteen/roomScreen";
-import { arrangingHand, useThirteenWatch, type ThWatchTarget } from "@/components/thirteen/useThirteenWatch";
+import { arrangingHand, useThirteenWatch } from "@/components/thirteen/useThirteenWatch";
 import type { ThGameView } from "@/components/thirteen/useThirteenRoom";
-import { clearWatch, loadWatch, resumeDecision, saveWatch } from "@/components/thirteen/watchResume";
+import { useSpectateFlow } from "@/components/spectate/useSpectateFlow";
 import { cardSrc, deckSrcs, ghostSrcs } from "@/components/thirteen/cardArt";
 import { warmImages } from "@/lib/perf/tableFirst";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
 import { thirteenIsLastHand, useBgm } from "@/lib/bgm";
-import { isDesk } from "@/lib/social/anchors";
 import "@/components/thirteen/thRoom.css";
 import "@/components/thirteen/thWatch.css";
 
@@ -35,138 +30,18 @@ import "@/components/thirteen/thWatch.css";
 const SPECTATOR_ID = "*spectators";
 
 export default function ThirteenWatchPage() {
-  const router = useRouter();
-  const auth = useMjAuth();
-  const lineIn = auth.status === "in" && !!auth.user && !auth.user.isGuest;
-  const account = lineIn ? auth.user!.id : "";
-  const [code, setCode] = useState("");
-  const [room, setRoom] = useState<SpectateRoom | null>(null);
-  const [error, setError] = useState<SpectateLookupError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<{ text: string } | null>(null);
-  const [target, setTarget] = useState<ThWatchTarget | null>(null);
-  const [revokedBy, setRevokedBy] = useState<{ seat: number; name: string } | null>(null);
-  const [desk, setDesk] = useState(false);
-  useEffect(() => {
-    const f = () => setDesk(isDesk(window.innerWidth, window.innerHeight));
-    f();
-    window.addEventListener("resize", f);
-    return () => window.removeEventListener("resize", f);
-  }, []);
-  useEffect(() => { applyFelt(loadFelt(), false); }, []);
-  useEffect(() => { if (auth.status !== "checking") bindPrefsAccount(account ? { id: account, isGuest: false } : null); }, [auth.status, account]);
-
-  // ---- 選玩家、申請（流程同 app/mahjong/watch/page.tsx） ----
-  // 時差只在拿到新的查房資料時算一次；每次重畫都重算的話會抵消經過的時間，查房失敗時倒數就停住、過期也不失效（審伯 THW-R1）
-  const skew = useMemo(() => skewOf(room?.serverNow), [room]);
-  useTick(!!room && !target);
-  const flash = useCallback((text: string) => {
-    setToast({ text });
-    setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 2500);
-  }, []);
-  const lookup = useCallback(async (c: string) => {
-    setBusy(true);
-    const r = await lookupRoom(c, "thirteen");
-    setBusy(false);
-    if (r.ok) { setRoom(r.data); setError(null); } else { setRoom(null); setError(r.error); }
-  }, []);
-  // 大廳帶 ?code= 進來：確認登入後直接查房（只做一次）。
-  // 這個分頁剛才在看同一個房號（重新整理、重新進頁）：同一場就直接回到那一桌，最後一局已經關房也能接回總結算（watchResume）
-  const autoDone = useRef(false);
-  const autoOpen = useCallback(async (line: boolean) => {
-    const saved = loadWatch(window.sessionStorage);
-    const c = new URLSearchParams(window.location.search).get("code") ?? saved?.code ?? null;
-    if (!c || !/^\d{4}$/.test(c)) return;
-    setCode(c);
-    if (!line) { setError("not_line"); return; }
-    if (!saved || saved.code !== c) { void lookup(c); return; }
-    setBusy(true);
-    const r = await lookupRoom(c, "thirteen");
-    setBusy(false);
-    const d = resumeDecision(saved, c, r, Date.now());
-    if (d.kind === "resume") { if (r.ok) setRoom(r.data); setTarget(d.target); return; }
-    if (d.drop) clearWatch(window.sessionStorage);
-    if (r.ok) { setRoom(r.data); setError(null); } else { setRoom(null); setError(r.error); }
-  }, [lookup]);
-  useEffect(() => {
-    if (autoDone.current || (auth.status !== "in" && auth.status !== "out")) return;
-    const t = setTimeout(() => { autoDone.current = true; void autoOpen(lineIn); }, 0);
-    return () => clearTimeout(t);
-  }, [auth.status, lineIn, autoOpen]);
-  // 四位的狀態每 2 秒向伺服器更新；分頁在背景不拿，回前景馬上拿
-  const listCode = target ? null : room?.code ?? null;
-  useEffect(() => {
-    if (!listCode) return;
-    let alive = true;
-    const refresh = async () => {
-      const r = await lookupRoom(listCode, "thirteen");
-      if (!alive) return;
-      if (r.ok) setRoom(r.data);
-      else if (r.error !== "network") { setRoom(null); setError(r.error); } // 申請途中房間結束了：回到入口說明，不留在按不動的名單
-    };
-    const t = setInterval(() => { if (!document.hidden) void refresh(); }, 2000);
-    const onVis = () => { if (!document.hidden) void refresh(); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
-  }, [listCode]);
-  const apply = async (t: SpectateTarget) => {
-    if (!room) return;
-    const r = await requestSpectate(room.roomId, t.playerId, "thirteen");
-    if (r.ok) flash("已送出觀戰申請");
-    else if (r.error === "cooldown") flash("同一位玩家 30 秒內只能申請一次");
-    else if (r.error === "already_pending") flash("已經在等對方回應");
-    else if (r.error === "already_approved") flash("對方已經同意了");
-    else flash("申請失敗，請再試一次");
-    const rr = await lookupRoom(room.code, "thirteen");
-    if (rr.ok) setRoom(rr.data);
-  };
-
-  // ---- 觀戰中 ----
+  // 選玩家、申請、等同意、重新整理接回、離開、換人看：共用流程（components/spectate/useSpectateFlow）
   const [showState, setShow] = useState<RevealShow<Reveal> | null>(null);
   const [finalKey, setFinalKey] = useState<string | null>(null); // 末局按了「看總結算」（只換自己的畫面）
+  const resetShow = useCallback(() => { setShow(null); setFinalKey(null); }, []);
+  const flow = useSpectateFlow({ game: "thirteen", resumeKey: "th_watch_target", lobby: "/thirteen", onReset: resetShow }, useThirteenWatch);
+  const { target, account, toast, home, leave, onPick } = flow;
+  useEffect(() => { applyFelt(loadFelt(), false); }, []);
+
+  // ---- 觀戰中 ----
   const [revealSocial, setRevealSocial] = useState<{ key: string; phase: "table" | "result"; hold: boolean } | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const stopWatching = () => { clearWatch(window.sessionStorage); setTarget(null); setShow(null); setFinalKey(null); };
-  const watch = useThirteenWatch(target, (why) => {
-    const t = target;
-    stopWatching(); // 先把牌桌拿掉，再顯示提示（同麻將）；存的目標一起清掉
-    if (why === "revoked" && t) { setRevokedBy({ seat: t.seat, name: t.name }); void lookup(t.code); }
-    else { setRoom(null); setError("ended"); }
-  });
-  const { view, closed, clockSkew, draft } = watch;
-  const start = (seat: number, r = room) => {
-    const p = r?.players.find((x) => x.seat === seat);
-    if (!r || !p) return;
-    setRevokedBy(null); setShow(null); setFinalKey(null);
-    setTarget({ roomId: r.roomId, code: r.code, playerId: p.playerId, seat: p.seat, name: p.name });
-  };
-  // 正在看的目標存在這個分頁（重新整理接回用）；每次拿到新畫面就更新時間，太久沒在看的不接回
-  useEffect(() => { if (target) saveWatch(window.sessionStorage, target, Date.now()); }, [target, view]);
-  /** 回十三支大廳（總結算的「離開觀戰」、整場結束後的離開、直向提示的返回） */
-  const home = () => { clearWatch(window.sessionStorage); router.push("/thirteen"); };
-  /** 離開觀戰：牌局還在打 → 回玩家清單（同麻將，不撤銷對方的同意）；整場結束（房間已經關了，查房只會 404）→ 回十三支大廳 */
-  const leave = () => { const c = target?.code; if (closed) { home(); return; } stopWatching(); if (c) void lookup(c); };
-  // 點名牌換人看（老闆 12-07：點到沒同意的只提示，不自動申請）：先查最新的同意狀態；查的途中再點不算，查完目標已經換了（離開、被收回）就作廢
-  const targetRef = useRef(target);
-  useEffect(() => { targetRef.current = target; }, [target]);
-  const switching = useRef(false);
-  const pick = async (seat: number) => {
-    const t = target;
-    if (!t || closed || switching.current || seat === t.seat) return;
-    switching.current = true;
-    const r = await lookupRoom(t.code, "thirteen");
-    switching.current = false;
-    if (targetRef.current !== t) return;
-    if (!r.ok) { if (r.error === "network") flash("切換失敗，請再試一次"); return; } // 房間結束了：觀戰畫面自己會接到總結算
-    if (r.data.roomId !== t.roomId) return; // 房號已經是別場
-    setRoom(r.data);
-    if (r.data.players.find((x) => x.seat === seat)?.status !== "approved") { flash("這位玩家還沒同意觀戰"); return; }
-    start(seat, r.data);
-  };
-  // 給牌桌、理牌層的是同一個函式（ThTable 有 memo，每次換新函式會白重畫）
-  const pickRef = useRef(pick);
-  useEffect(() => { pickRef.current = pick; });
-  const onPick = useCallback((seat: number) => void pickRef.current(seat), []);
+  const { view, closed, clockSkew, draft } = flow.watch;
 
   useEffect(() => { if (target) warmImages(deckSrcs(buildDeck())); }, [target]);
   const ghostRoom = view?.mode === "ghost";
@@ -262,12 +137,7 @@ export default function ThirteenWatchPage() {
 
   return (
     <>
-      <SpectatePicker
-        game="thirteen" code={code} setCode={setCode} room={room} skew={skew} error={error} setError={setError} busy={busy} lineIn={lineIn} desk={desk}
-        lede="" watchLabel="進入觀戰"
-        onLookup={lookup} onLogin={() => auth.signIn(null)} onHome={home} onBack={() => { setRoom(null); setRevokedBy(null); }} onApply={apply} onWatch={start} toast={toast}
-        revoked={revokedBy ? { ...revokedBy, note: "已經離開這一桌", cta: "回到玩家清單", onCta: () => setRevokedBy(null) } : null}
-      />
+      <SpectatePicker {...flow.pickerProps} lede="" watchLabel="進入觀戰" />
       {portrait}
     </>
   );
