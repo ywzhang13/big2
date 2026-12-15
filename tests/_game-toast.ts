@@ -17,7 +17,7 @@ ok(has(base, "width: max-content", "pointer-events: none") && has(css, ".game-to
 ok(renderToStaticMarkup(createElement(GameToast, { tone: "error", role: "alert", onClick: () => {} }, "現在不能解散")) === '<div class="game-toast is-err is-tap" role="alert">現在不能解散</div>', "A4 錯誤語氣、可以點掉");
 ok(/aria-live="polite"[^>]*><div class="game-toast" data-spectate-toast="true">小美的申請已失效</.test(renderToStaticMarkup(createElement(SpxToast, { text: "小美的申請已失效" }))), "A5 觀戰通知用同一個元件，讀屏播報照舊");
 
-const files = ["app/mahjong/page.tsx", "app/thirteen/page.tsx", "app/big2/page.tsx", "components/pickred/PrRoom.tsx", "components/pickred/PrWaiting.tsx", "components/thirteen/ThWaiting.tsx", "components/gameLobby/GameLobby.tsx", "components/mahjong/spectate/SpectateHost.tsx", "components/big2/Big2Table.tsx"];
+const files = ["app/mahjong/page.tsx", "app/thirteen/page.tsx", "app/big2/page.tsx", "components/pickred/PrRoom.tsx", "components/gameLobby/GameWaiting.tsx" /* C7：撿紅點 PrWaiting、十三支 ThWaiting 的等人頁合成這一份 */, "components/gameLobby/GameLobby.tsx", "components/mahjong/spectate/SpectateHost.tsx", "components/big2/Big2Table.tsx"];
 ok(files.every((f) => /<GameToast /.test(src(f))), "B1 四款的等人、牌桌、觀戰都用共用元件");
 const old = /stc-note|spx-toast|th-toast|pr-toast/;
 ok([...files, "components/gameLobby/startConfirm.css", "components/mahjong/spectate/spectate.css", "components/thirteen/thRoom.css", "components/pickred/pickred.css"].every((f) => !old.test(src(f))), "B2 四份舊的短提示樣式都拿掉了");

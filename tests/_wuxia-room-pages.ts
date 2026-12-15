@@ -61,7 +61,7 @@ ok(!!kSelf?.self && kSelf.name === "龔彥名" && !!kOther && !kOther.self && kO
 const notice = html(createElement(KickedNotice, { code: "8263", onClose: noop }));
 ok(/你已被請出房間/.test(notice) && /房主把你請出了房間 <em>8263<\/em>/.test(notice) && /data-gl-kicked-ok[^>]*>知道了</.test(notice), "KA4 被踢的人：「你已被請出房間」、房號金色、按「知道了」才關");
 ok(/Jeff 已被房主請出房間/.test(html(createElement(KickNote, { ev: { seq: 1, self: false, name: "Jeff" } }))) && html(createElement(KickNote, { ev: { seq: 1, self: true, name: "我" } })) === "", "KA5 其他人：上方一條「○○ 已被房主請出房間」；被踢的人自己不出現這條");
-const mjp = readFileSync("app/mahjong/page.tsx", "utf8"), thw = readFileSync("components/thirteen/ThWaiting.tsx", "utf8"), thp = readFileSync("app/thirteen/page.tsx", "utf8");
+const mjp = readFileSync("app/mahjong/page.tsx", "utf8"), thw = readFileSync("components/gameLobby/GameWaiting.tsx", "utf8") /* C7：十三支、撿紅點的等人頁合成共用 GameWaiting，踢人條件搬到那裡 */, thp = readFileSync("app/thirteen/page.tsx", "utf8");
 ok(/onKick=\{isHost && !state\.readyCheck && !confirm\.startConfirm \? kickPlayer : undefined\}/.test(readFileSync("app/big2/page.tsx", "utf8")) && /onKick=\{isHost && !startConfirm\.startConfirm \? kickPlayer : undefined\}/.test(mjp) && /onKick=\{isHost && !sc \? onKick : undefined\}/.test(thw),
   "KA6 三款：送出時直接用確認框那個人的 playerId（不再依座位查）；只有房主、還沒進開局確認才給踢出（開局後不是等人畫面，本來就沒有）");
 ok(/if \(kickEvent\?\.self\) onKicked\(code\)/.test(readFileSync("app/big2/page.tsx", "utf8")) && /if \(kickEvent\?\.self\) onKicked\(code\)/.test(mjp) && /setKickedFrom\(joinCode\);\s*backToLobby\(\)/.test(thp),
