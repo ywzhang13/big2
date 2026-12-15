@@ -3,7 +3,7 @@
 // 這裡對照 app/mahjong/watch/page.tsx 的 shouldExitOnRoomGone()（跟實際程式是同一個函式）。
 // 另外對照 applyGameOverEvent()：伺服器會「先廣播 mj_game_over、才刪房」，所以廣播一定送得到；
 // 這個函式直接用廣播內容蓋出結算畫面，不用等注定會撲空的下一次輪詢。
-import { applyGameOverEvent, shouldExitOnRoomGone, type GameOverPayload } from "../app/mahjong/watch/page";
+import { applyGameOverEvent, ENDED_RETRY_MAX, roomGoneOutcome, shouldExitOnRoomGone, type GameOverPayload } from "../app/mahjong/watch/page";
 import type { SpectateView } from "../lib/mahjong/spectateClient";
 
 let failed = 0;
@@ -121,6 +121,22 @@ const midGameView = { status: "playing", currentTurn: 1, lastDiscard: null, play
   check(applied !== null, "資料缺 gameOver 欄位：還是有 view 可以套用，畫面不會空白");
   check(wouldMarkFinal(midGameView, incompletePayload) === false, "資料缺 gameOver 欄位：不設最終旗標（gameOver !== true）");
   check(shouldExitOnRoomGone(404, wouldMarkFinal(midGameView, incompletePayload)) === true, "資料缺欄位之後收到 404：照舊自動退出，不會誤留在畫面上");
+}
+
+// 情境 10（M2／M4，阿妍規劃第四節第 8、9 點）：房間關掉後 roomGoneOutcome 的判斷（和實際程式同一個函式）
+{
+  const record = { game: "mahjong", players: [{ seat: 0, playerName: "老闆", totalScore: 100 }], handStats: { wins: [1, 0, 0, 0], dealIns: [0, 1, 0, 0], selfDraws: [0, 0, 0, 0] } };
+  const o = roomGoneOutcome(410, { ended: true, record }, false, 0);
+  check(o.kind === "final" && JSON.stringify(o.record) === JSON.stringify(record), "410＋紀錄（還沒看過最後一把）：停止讀取、改看只有總積分榜的紀錄版");
+  check(roomGoneOutcome(410, { ended: true, record }, true, 0).kind === "keep", "⑨ 在線看過最後一把結算，之後收到 410＋紀錄：畫面留著（不換成沒有「最後一局」分頁的紀錄版）");
+  check(roomGoneOutcome(404, {}, true, 0).kind === "keep", "⑨ 看過最後一把結算之後 404：畫面留著（行為不變）");
+  const r0 = roomGoneOutcome(410, { error: "room_ended" }, false, 0);
+  check(r0.kind === "retry" && r0.ms === 1000, "⑧ 410 還沒附紀錄（房間正在關）：1 秒後再抓");
+  check(roomGoneOutcome(410, { error: "room_ended" }, false, ENDED_RETRY_MAX - 1).kind === "retry", `⑧ 第 ${ENDED_RETRY_MAX} 次還能再抓`);
+  check(roomGoneOutcome(410, { error: "room_ended" }, false, ENDED_RETRY_MAX).kind === "exit", `⑧ 重抓 ${ENDED_RETRY_MAX} 次還沒紀錄：當已結束退出（不會無限重抓）`);
+  check(roomGoneOutcome(410, { record: { players: "壞資料" } }, false, 0).kind === "retry", "紀錄格式不對（players 不是陣列）：當沒附紀錄，不拿來畫");
+  check(roomGoneOutcome(404, {}, false, 0).kind === "exit", "404（沒有紀錄的關房）：照舊立刻退出、不重抓");
+  check(roomGoneOutcome(403, {}, false, 0).kind === "exit", "403：照舊立刻退出");
 }
 
 if (failed) process.exit(1);

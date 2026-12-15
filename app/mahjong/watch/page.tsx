@@ -37,7 +37,7 @@ import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import MjFx from "@/components/mahjong/MjFx";
 import { useNotchSide } from "@/components/mahjong/useNotchSide";
-import { clearWatch, loadWatch, RESUME_MS, resumeDecision, saveWatch, type WatchTarget } from "@/components/spectate/watchResume";
+import { clearWatch, loadWatch, RESUME_MS, resumeDecision, saveWatch, type SavedWatch, type WatchTarget } from "@/components/spectate/watchResume";
 import MjWatchFinal, { type MjWatchRecord } from "@/components/mahjong/spectate/MjWatchFinal";
 import "@/components/mahjong/spectate/spectate.css";
 
@@ -70,6 +70,19 @@ export const WATCH_FLIP_MS = 800;
  * 403（主動收回觀戰權限）不受影響，照舊立刻退出；還沒看過最後一把結算時，404／410 照舊視為房間關閉 */
 export function shouldExitOnRoomGone(status: 403 | 404 | 410, sawFinalSettlement: boolean): boolean {
   return status === 403 || !sawFinalSettlement;
+}
+
+/** 重新整理、重新進頁時要不要接回存的那一家（M1／M2；拆成純函式給 tests/_mj-watch-resume.ts 測，行為同 91d3dfb／9907dc6）：
+ *  watch＝直接看那一家（房間還在＝查房的座位；房間不在了、10 分鐘內＝讀紀錄看總積分榜）；picker＝照一般流程（drop＝存的作廢）。
+ *  房間還在時共用規則不看時間，麻將這裡另外擋：超過 10 分鐘沒在看就不接回（房間不在了的由共用規則擋）；那位不在這桌了也作廢 */
+export function mjResumePlan(saved: SavedWatch | null, code: string, r: Parameters<typeof resumeDecision>[2], now: number):
+  { kind: "watch"; target: WatchTarget } | { kind: "picker"; drop: boolean } {
+  if (!saved || saved.code !== code) return { kind: "picker", drop: false };
+  const d = now - saved.at < RESUME_MS ? resumeDecision(saved, code, r, now) : { kind: "picker" as const, drop: true };
+  if (d.kind === "picker") return d;
+  if (!r.ok) return { kind: "watch", target: d.target };
+  const p = r.data.players.find((x) => x.playerId === d.target.playerId);
+  return p ? { kind: "watch", target: { ...d.target, seat: p.seat } } : { kind: "picker", drop: true };
 }
 
 /** 410 沒附紀錄（整場打完、房間正在關）最多再抓幾次、間隔多久；用完就當「已結束」退出（阿妍規劃第四節第 8 點） */
@@ -286,13 +299,9 @@ function MahjongWatchPageInner() {
       setBusy(true);
       const r = await lookupRoom(c);
       setBusy(false);
-      // 房間還在時共用規則不看時間，麻將這裡另外擋：超過 10 分鐘沒在看就不接回（房間不在了的由共用規則擋）
-      const d = Date.now() - saved.at < RESUME_MS ? resumeDecision(saved, c, r, Date.now()) : { kind: "picker" as const, drop: true };
-      const p = d.kind === "resume" && r.ok ? r.data.players.find((x) => x.playerId === d.target.playerId) : undefined;
-      if (p && r.ok && d.kind === "resume") { setRoom(r.data); setError(null); setWt({ ...d.target, seat: p.seat }); setViewSeat(p.seat); return; }
-      // 房間不在了、10 分鐘內還在看（M2）：照存的目標讀畫面，有紀錄就看總積分榜
-      if (d.kind === "resume" && !r.ok) { setError(null); setWt(d.target); setViewSeat(d.target.seat); return; }
-      const drop = d.kind === "picker" ? d.drop : r.ok; // 房號被別場重用、太舊、那位不在這桌了
+      const plan = mjResumePlan(saved, c, r, Date.now());
+      if (plan.kind === "watch") { if (r.ok) setRoom(r.data); setError(null); setWt(plan.target); setViewSeat(plan.target.seat); return; }
+      const drop = plan.drop;
       if (drop) clearWatch(store(), MJ_WATCH_KEY);
       if (drop && !autoFromUrl.current) { setCode(""); return; } // 房號是存的、不是使用者給的：作廢就停在空白入口
       if (r.ok) { setRoom(r.data); setError(null); } else setError(r.error);
