@@ -112,6 +112,7 @@ const cid = async (roomId: string) => (await th.query<{ id: string | null }>(`se
   const other = await post(joinRoute, { code: r.code, playerId: "x-e", name: "玩家e" }, "e");
   eq([again.status, again.body.error, newPid.status, newPid.body.error, other.status, (await seatIds(r.roomId)).length], [403, "kicked", 403, "kicked", 200, 4],
     "K4 被踢的 d 再加入 403 kicked（換玩家 id 也一樣），e 照常補位");
+  eq(again.body.message, "你已被房主請出這間房，不能再加入（可以等開局後申請觀戰）", "K4 十三支被踢的訊息有「可以等開局後申請觀戰」（共用合併 C2 後補測）");
   // 房主離開交接後，名單仍有效
   await post(leaveRoute, { roomId: r.roomId }, "a");
   const afterHandover = await post(joinRoute, { code: r.code, playerId: "x-d-3", name: "玩家d" }, "d");

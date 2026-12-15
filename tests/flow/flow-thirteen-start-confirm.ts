@@ -165,6 +165,9 @@ for (let round = 0; round < 5; round++) {
   const s = await status(r.roomId);
   eq([all.map((x) => x.status), all.filter((x) => x.body.started).length >= 1, s.status, s.hand, events("th_hand_start").length, await charges(r.roomId)], [[200, 200, 200], true, "playing", 1, 1, 4],
     "S4 三家同時按同意：都記到、只開一次局（第 1 局、只廣播一次開局）、每人只扣 1 張");
+  const late = await post(confirmRoute, { roomId: r.roomId, playerId: r.pids[1], confirmId: id4 }, r.keys[1]);
+  eq([late.status, late.body, await charges(r.roomId)], [200, { ok: true, started: true, handNo: 1 }, 4],
+    "S4 開局後再按同意：200 { ok, started: true, handNo: 1 }，不再扣卡（共用合併 C2 後補測）");
 }
 // S5
 {
