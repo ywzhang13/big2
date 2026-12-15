@@ -11,6 +11,7 @@
 //   S7 讀狀態帶每位玩家的觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道（不帶帳號、不帶牌），收回後下一則就不送；
 //      觀戰者送聊天、互動、出牌、切牌、下一局、發起解散、投票全部被拒
 //   S8 解散關房：這房的觀戰資料清掉，別的房（十三支、大老二進行中）的觀戰資料不動
+//   S9 聊天紀錄（老馬 B8 要用）：已同意的觀戰者讀得到（照十三支），玩家讀的結果不變；沒同意、被收回、遊客、別房的人讀不到
 //   解散投票事件（pr_leave_request／pr_leave_vote）照十三支走公開頻道，觀戰者收得到（決策 173）；觀戰畫面 API 的回應仍然沒有投票內容（S3）
 import { setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
@@ -33,6 +34,7 @@ import { POST as leaveVoteRoute } from "../../app/api/pickred/leave-vote/route";
 import { GET as stateRoute } from "../../app/api/pickred/state/route";
 import { POST as chatRoute } from "../../app/api/pickred/chat/route";
 import { POST as effectRoute } from "../../app/api/pickred/effect/route";
+import { GET as historyRoute } from "../../app/api/pickred/chat/history/route";
 import { POST as ticketRoute } from "../../app/api/realtime/ticket/route";
 import { GET as roomRoute } from "../../app/api/pickred/spectate/room/route";
 import { POST as requestRoute } from "../../app/api/pickred/spectate/request/route";
@@ -286,6 +288,27 @@ const R = m.roomId;
     code(await see(z.roomId, "b", "watch")), code(await post(ticketRoute, { game: "pickred", roomId: z.roomId, as: "spectator", target: "pb" }, "watch"))],
     [true, true, true, 0, true, [1, 1], "404 room_not_found", "404 room_not_found"],
     "S8 解散關房：這房的觀戰申請和同意清掉、看畫面和換票都 404；同時進行中的撿紅點房、十三支和大老二房的觀戰資料不動");
+}
+
+// ---------- S9 聊天紀錄：已同意的觀戰者讀得到（照十三支） ----------
+{
+  // 這時：watch 看 b、c；w2 被拒 b、收回 d，別房（S8 的 OTHERS）有同意；w3 申請 a 中；遊客表裡有同意 b
+  const hist = (as: string | null) => get(historyRoute, { roomId: R }, as);
+  const texts = (r: Res) => (r.body.messages ?? []).map((x: { text: string }) => x.text);
+  const pa = await hist("a");
+  const w = await hist("watch");
+  const no = [["沒登入", code(await hist(null))], ["被拒、被收回、別房有同意（w2）", code(await hist("w2"))], ["申請中（w3）", code(await hist("w3"))],
+    ["遊客（表裡有同意）", code(await hist("guest"))]];
+  await post(revokeRoute, { roomId: R, playerId: "pb" }, "b");
+  const oneLeft = code(await hist("watch"));
+  await post(revokeRoute, { roomId: R, playerId: "pc" }, "c");
+  const allRevoked = code(await hist("watch"));
+  eq([pa.status, Object.keys(pa.body), pa.body.role, texts(pa).slice(-2), w.status, Object.keys(w.body), w.body.role, texts(w), w.body.spectatorChannel === spectatorChannelName(m.code, R, U.watch),
+    no, oneLeft, allRevoked],
+    [200, ["roomId", "limit", "role", "messages"], "player", ["你好", "再一則"], 200, ["roomId", "limit", "role", "messages", "spectatorChannel"], "spectator", texts(pa), true,
+      [["沒登入", "401 not_logged_in"], ["被拒、被收回、別房有同意（w2）", "403 not_allowed"], ["申請中（w3）", "403 not_allowed"], ["遊客（表裡有同意）", "403 not_allowed"]], 200, "403 not_allowed"],
+    "S9 聊天紀錄：玩家照舊（同樣欄位、role player）；已同意的觀戰者讀得到同一份紀錄和自己的觀戰頻道；沒登入、被拒、被收回、別房、申請中、遊客都讀不到；收回一家還看另一家照樣讀得到，全收回後下一次就被擋");
+  await grant(R, "b", "watch");
 }
 
 // ---------- S5 打完、關房 ----------
