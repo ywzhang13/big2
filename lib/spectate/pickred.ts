@@ -2,8 +2,10 @@
 //   ・可以觀戰：已開局（有四個座位）、整場還沒打完；局間也可以
 //   ・同桌：牌局座位或 pr_players 任一個是這個帳號
 //   ・事件：申請 pr_spectate_request（只送被申請者的座位頻道）、人數 pr_spectators（公開頻道）
-//   通行票、讀狀態的人數、聊天特效轉送、關房清資料在下一張（B2）
+//   B2：通行票（app/api/realtime/ticket）、讀狀態的人數（spectatorCounts）、聊天特效轉送和關房清資料（lib/pickred/server.ts）
 import { loadPlayers, loadRoom, loadRoomByCode, type PickredGameState, type PrRoom } from "@/lib/pickred/db";
+import { viewerCounts } from "@/lib/mahjong/spectate/rules";
+import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
 import { fail, goneResponse, send } from "@/lib/pickred/server";
 import { spectatorView } from "@/lib/pickred/spectateView";
 import { spectateRoutes, type SpectateTable } from "./routes";
@@ -23,3 +25,13 @@ const table: SpectateTable<PrRoom, PickredGameState> = {
   view: (_room, s, target) => spectatorView(s, s.players.find((p) => p.id === target)!.seat),
 };
 export const pickredSpectate = spectateRoutes(table);
+
+/** 每位玩家的被觀戰人數（讀狀態給名牌眼睛；同十三支）。查不到不擋讀狀態，前端等 pr_spectators 廣播再補 */
+export async function spectatorCounts(roomId: string, s: PickredGameState): Promise<Record<string, number> | undefined> {
+  try {
+    return viewerCounts(await loadRoomSpectate(roomId), s.players.map((p) => p.id));
+  } catch (err) {
+    console.error("[pr-spectate] state counts", err instanceof Error ? err.message : err);
+    return undefined;
+  }
+}

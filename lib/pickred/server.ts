@@ -6,6 +6,8 @@
 import { getAuthUser } from "@/lib/auth";
 import { withRoomLock } from "@/lib/mahjong/cache";
 import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { approvedSpectators } from "@/lib/mahjong/chat/send";
+import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
 import { chargePickredHand } from "@/lib/roomCard/charge";
 import type { Member } from "@/lib/mahjong/effects/members";
 import { deleteRoomSocial } from "@/lib/social/roomChat";
@@ -159,12 +161,17 @@ export async function finishMatch(room: Pick<PrRoom, "id" | "code">, s: PickredG
 }
 
 /**
- * 房間剛關掉之後：清這房的聊天紀錄和冷卻（同十三支丙案：寬限內只保證送得出、廣播得到，不保證讀得到紀錄），再廣播 before 和 pr_room_closed（四家總分）。
- * 整場打完、還在寬限內時特效冷卻先留著（關房前後連著算）；解散、閒置清除連特效冷卻一起刪
+ * 房間剛關掉之後：清這房的聊天紀錄和冷卻（同十三支丙案：寬限內只保證送得出、廣播得到，不保證讀得到紀錄）、觀戰申請和同意，再廣播 before 和 pr_room_closed（四家總分）。
+ * 整場打完、還在寬限內時特效冷卻和觀戰列先留著（關房前後連著算；寬限內的聊天、互動還要送給已同意的觀戰者，同十三支），
+ * 留下的觀戰列超過 7 天後由之後任何一次關房的 deleteOldSpectate 清掉；解散、閒置清除全部馬上刪。觀戰資料刪失敗只記 log
  */
 async function afterClosed(room: Pick<PrRoom, "id" | "code">, endReason: "completed" | "dissolved", rec: PickredRecord | null, before: Ev[] = []): Promise<void> {
   const at = rec?.settings.closedAt;
-  await deleteRoomSocial("pr", room.id, endReason === "completed" && lastHandOpen(at, clock.now()));
+  const grace = endReason === "completed" && lastHandOpen(at, clock.now());
+  await deleteRoomSocial("pr", room.id, grace);
+  for (const [what, fn] of [...(grace ? [] : [["觀戰", deleteRoomSpectate] as const]), ["舊觀戰", deleteOldSpectate] as const]) {
+    try { await fn(room.id); } catch (err) { console.error(`[pr-close] 房 ${room.id} 刪除${what}資料失敗：`, err instanceof Error ? err.message : err); }
+  }
   await send(room, [...before, { event: "pr_room_closed", payload: { endReason, recorded: !!rec,
     players: (rec?.players ?? []).map((p) => ({ seat: p.seat, playerName: p.player_name, totalScore: p.total_score })) } }]);
 }
@@ -233,5 +240,8 @@ export async function chatMembers(roomId: unknown): Promise<(Pick<PrRoom, "id" |
   return { id: room.id, code: room.code, members };
 }
 
-/** 聊天、互動路由用（lib/social/roomRoutes.ts）。撿紅點第一版沒有觀戰，也沒有「理牌中不能丟」這種限制 */
-export const socialTable: SocialTable = { prefix: "pr", members: chatMembers, lastHand: lastHandMembers };
+/**
+ * 聊天、互動路由用（lib/social/roomRoutes.ts）。撿紅點沒有「理牌中不能丟」這種限制。
+ * 觀戰（決策 167 B2）：已同意的觀戰者各自的觀戰頻道也收一份（每次送都重查，收回後下一則就不送）；觀戰者不在同桌名單，送出一律 403 not_in_room
+ */
+export const socialTable: SocialTable = { prefix: "pr", members: chatMembers, lastHand: lastHandMembers, spectators: approvedSpectators };

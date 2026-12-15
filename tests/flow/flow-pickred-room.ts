@@ -191,7 +191,7 @@ async function playHand(label: string): Promise<Res> {
   const spec = await post(ticketRoute, { game: "pickred", roomId: R, as: "spectator", target: "x-b" }, "w");
   eq([t.status, t.body.topics, joins[1].body.channel, other.status, spec.status],
     [200, [publicChannel(c.code), privateChannel(R, c.code, "x-b", b.userId)], privateChannel(R, c.code, "x-b", b.userId), 403, 403],
-    "P5 通行票：撿紅點玩家拿到 pr-<房號>＋自己的座位頻道（跟 join 回的一樣）；拿別人座位 403；觀戰 403");
+    "P5 通行票：撿紅點玩家拿到 pr-<房號>＋自己的座位頻道（跟 join 回的一樣）；拿別人座位 403；沒被同意的觀戰者 403");
 }
 
 // ---------- P4 打完整場 ----------

@@ -6,6 +6,12 @@
 //      找不到另外三家的牌、牌堆、切到的牌，也沒有帳號編號、重洗原因、解散投票
 //   S4 申請流程和事件：只通知被申請者（座位頻道 pr_spectate_request）、人數走公開頻道 pr_spectators；錯誤碼同十三支
 //   S5 還沒開局 409、整場打完 410／關房後 404
+// B2（決策 167）：
+//   S6 通行票：被同意的觀戰者拿到「公開頻道＋自己的觀戰頻道」（3 分鐘）；沒同意、申請中、被拒、遊客、同桌、沒登入換不到；收回後下一次換票就被擋
+//   S7 讀狀態帶每位玩家的觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道（不帶帳號、不帶牌），收回後下一則就不送；
+//      觀戰者送聊天、互動、出牌、切牌、下一局、發起解散、投票全部被拒
+//   S8 解散關房：這房的觀戰資料清掉，別的房（十三支、大老二進行中）的觀戰資料不動
+//   解散投票事件（pr_leave_request／pr_leave_vote）照十三支走公開頻道，觀戰者收得到（決策 173）；觀戰畫面 API 的回應仍然沒有投票內容（S3）
 import { setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
@@ -24,6 +30,10 @@ import { POST as chooseRoute } from "../../app/api/pickred/choose/route";
 import { POST as nextRoute } from "../../app/api/pickred/next-game/route";
 import { POST as leaveReqRoute } from "../../app/api/pickred/leave-request/route";
 import { POST as leaveVoteRoute } from "../../app/api/pickred/leave-vote/route";
+import { GET as stateRoute } from "../../app/api/pickred/state/route";
+import { POST as chatRoute } from "../../app/api/pickred/chat/route";
+import { POST as effectRoute } from "../../app/api/pickred/effect/route";
+import { POST as ticketRoute } from "../../app/api/realtime/ticket/route";
 import { GET as roomRoute } from "../../app/api/pickred/spectate/room/route";
 import { POST as requestRoute } from "../../app/api/pickred/spectate/request/route";
 import { GET as manageRoute } from "../../app/api/pickred/spectate/manage/route";
@@ -42,11 +52,12 @@ function eq(a: unknown, e: unknown, msg: string) {
   const ok = JSON.stringify(a) === JSON.stringify(e);
   results.push(`${ok ? "✅" : "❌"} ${msg}${ok ? "" : `\n   預期=${JSON.stringify(e)}\n   實際=${JSON.stringify(a)}`}`);
 }
+process.env.SUPABASE_JWT_SECRET = "flow-test-jwt-secret-pickred-spectate-0123";
 const db = await setupThirteenDb();
 pickredPromo.free = true;
 let NOW = Date.parse("2026-12-15T04:00:00Z");
 clock.now = () => NOW;
-const KEYS = ["a", "b", "c", "d", "watch", "w2", "guest"];
+const KEYS = ["a", "b", "c", "d", "watch", "w2", "guest", "w3"];
 const U = Object.fromEntries(KEYS.map((k, i) => [k, `00000000-0000-4000-8000-0000000001${(0xa0 + i).toString(16)}`]));
 for (const k of KEYS) { tokens[`tk-${k}`] = { id: U[k], displayName: `名${k}`, pictureUrl: null, isGuest: k === "guest" }; await addUser(U[k], k); }
 type Res = { status: number; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -189,6 +200,7 @@ const R = m.roomId;
     const all = visible(), seen = ids(all.map((e) => e.payload)), text = JSON.stringify(all);
     for (const k of ["a", "b", "c", "d"]) { const hidden = await secrets(R, k); const t = await seatOf(R, `p${k}`); for (const c of (await gs(R))!.hand!.hands[t]) if (hidden.has(c.id) && seen.has(c.id)) bad.push(`${when} 廣播有 ${k} 的手牌 ${c.id}`); }
     if (Object.values(U).some((u) => text.includes(u))) bad.push(`${when} 廣播有帳號編號`);
+
   };
   let steps = 0; const phases = new Set<string>();
   sent.length = 0;
@@ -201,8 +213,79 @@ const R = m.roomId;
   }
   const fin = await see(R, "b", "watch");
   eq([bad.slice(0, 5), bad.length, (await gs(R))!.hand!.phase, phases.has("cut") && phases.has("play"), fin.body.hand?.result !== null, steps > 20],
-    [[], 0, "settled", true, true, true], `S3 一路打完一局（${steps} 步、經過 ${[...phases].join("／")}，每一步都讀三個觀戰畫面）：觀戰畫面和看得到的廣播原文都沒有別家的牌、牌堆、切到的牌、帳號編號、重洗原因、解散投票；結算看得到`);
+    [[], 0, "settled", true, true, true], `S3 一路打完一局（${steps} 步、經過 ${[...phases].join("／")}，每一步都讀三個觀戰畫面）：觀戰畫面沒有別家的牌、牌堆、切到的牌、帳號編號、重洗原因、解散投票；看得到的廣播原文沒有別家的牌、牌堆、切到的牌、帳號編號（解散投票照十三支走公開頻道，決策 173）；結算看得到`);
   eq(ids((await see(R, "b", "watch")).body).size > 0, true, "S3 局間還能看（結算後）");
+}
+
+// ---------- S6 通行票（B2） ----------
+{
+  const ticket = async (target: string, as: string | null) => post(ticketRoute, { game: "pickred", roomId: R, as: "spectator", target }, as);
+  const okT = async (target: string, as: string) => { const r = await ticket(target, as); return r.status === 200 ? [r.body.topics, (Math.abs((r.body.expiresAt - Date.now()) / 1000 - 180) <= 2 ? 180 : r.body.expiresAt)] : code(r); }; // 票用真時鐘：效期容許 2 秒誤差
+  const mine = [publicChannel(m.code), spectatorChannelName(m.code, R, U.watch)];
+  // 這時：watch 看 b、c，w2 看 d，w2 看 b 被拒；w3 申請 a 中
+  later(); await post(requestRoute, { roomId: R, targetPlayerId: "pa" }, "w3");
+  const got = [await okT("pb", "watch"), await okT("pc", "watch")];
+  const no = [["沒登入", code(await ticket("pb", null))], ["沒同意（watch 看 a）", code(await ticket("pa", "watch"))], ["申請中", code(await ticket("pa", "w3"))],
+    ["被拒絕", code(await ticket("pb", "w2"))], ["遊客（表裡有同意）", code(await ticket("pb", "guest"))], ["同桌", code(await ticket("pb", "c"))]];
+  await post(revokeRoute, { roomId: R, playerId: "pb" }, "b");
+  const afterRevoke = [code(await ticket("pb", "watch")), (await ticket("pc", "watch")).status];
+  eq([got, no, afterRevoke],
+    [[[mine, 180], [mine, 180]], [["沒登入", "401 not_logged_in"], ["沒同意（watch 看 a）", "403 forbidden"], ["申請中", "403 forbidden"], ["被拒絕", "403 forbidden"], ["遊客（表裡有同意）", "403 forbidden"], ["同桌", "403 forbidden"]],
+      ["403 forbidden", 200]],
+    "S6 通行票：被同意的觀戰者只拿到公開頻道＋自己的觀戰頻道（3 分鐘）；沒登入、沒同意、申請中、被拒、遊客、同桌都換不到；b 收回後下一次換票就被擋，c 的照樣換得到");
+  await grant(R, "b", "watch");
+}
+
+// ---------- S7 讀狀態人數、聊天互動轉送、觀戰者送出一律拒絕（B2） ----------
+{
+  const st = await get(stateRoute, { roomId: R, playerId: "pa" }, "a");
+  const chW = spectatorChannelName(m.code, R, U.watch), chW2 = spectatorChannelName(m.code, R, U.w2);
+  sent.length = 0;
+  NOW += 5000;
+  const c1 = await post(chatRoute, { roomId: R, playerId: "pa", text: "你好" }, "a");
+  const f1 = await post(effectRoute, { roomId: R, playerId: "pa", effect: "heart", to: "pb" }, "a");
+  const ev1 = sent.splice(0);
+  const toSpec = (evs: typeof sent, ch: string) => evs.filter((e) => e.channel === ch).map((e) => e.event);
+  const text = JSON.stringify(ev1.filter((e) => e.channel === chW || e.channel === chW2));
+  await post(revokeRoute, { roomId: R, playerId: "pd" }, "d"); // w2 只看 d：收回後下一則就收不到
+  NOW += 5000;
+  await post(chatRoute, { roomId: R, playerId: "pb", text: "再一則" }, "b");
+  const ev2 = sent.splice(0);
+  const h = (await gs(R))!.hand!;
+  const pc = h.hands[await seatOf(R, "pc")][0]?.id ?? "x";
+  const tries = [
+    ["聊天", code(await post(chatRoute, { roomId: R, text: "我是觀戰者" }, "watch"))],
+    ["聊天冒用座位", code(await post(chatRoute, { roomId: R, playerId: "pc", text: "冒用" }, "watch"))],
+    ["互動", code(await post(effectRoute, { roomId: R, effect: "egg", to: "pa" }, "watch"))],
+    ["出牌", code(await post(playRoute, { roomId: R, playerId: "pc", cardId: pc }, "watch"))],
+    ["切牌", code(await post(cutRoute, { roomId: R, playerId: "pc", batchId: h.batchId, index: 0 }, "watch"))],
+    ["下一局", code(await post(nextRoute, { roomId: R, playerId: "pc" }, "watch"))],
+    ["發起解散", code(await post(leaveReqRoute, { roomId: R, playerId: "pc" }, "watch"))],
+    ["投票", code(await post(leaveVoteRoute, { roomId: R, playerId: "pc", approve: true }, "watch"))],
+  ];
+  eq([st.status, st.body.spectatorCounts, c1.status, f1.status, toSpec(ev1, chW), toSpec(ev1, chW2), ids(JSON.parse(text)).size, Object.values(U).some((u) => text.includes(u)),
+    toSpec(ev2, chW), toSpec(ev2, chW2), tries, sent.length],
+    [200, { pa: 0, pb: 1, pc: 1, pd: 1 }, 200, 200, ["mj_chat", "mj_effect"], ["mj_chat", "mj_effect"], 0, false, ["mj_chat"], [],
+      [["聊天", "403 not_in_room"], ["聊天冒用座位", "403 not_in_room"], ["互動", "403 not_in_room"], ["出牌", "403 not_your_seat"], ["切牌", "403 not_your_seat"],
+        ["下一局", "403 not_your_seat"], ["發起解散", "403 not_your_seat"], ["投票", "403 not_your_seat"]], 0],
+    "S7 讀狀態帶每位玩家的觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道（沒有牌、沒有帳號）；d 收回後 w2 下一則就收不到；觀戰者送聊天、互動、出牌、切牌、下一局、發起解散、投票全部被拒、什麼都沒廣播");
+}
+
+// ---------- S8 解散關房清觀戰資料（B2） ----------
+{
+  const z = await openRoom();
+  await grant(z.roomId, "b", "watch");
+  const OTHERS = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]; // 當成十三支、大老二進行中的房
+  for (const o of OTHERS) await (await spDb()).query(`insert into mj_spectate values ($1, $2, 'p1', gen_random_uuid(), 'approved', '別房', null, $3, $3)`, [o, U.w2, new Date(spClock.now).toISOString()]);
+  const rows = async (id: string) => Number((await (await spDb()).query<{ n: number }>(`select count(*)::int n from mj_spectate where room_id = $1`, [id])).rows[0].n);
+  const before = [await rows(z.roomId), await rows(R)];
+  NOW += 1000;
+  await post(leaveReqRoute, { roomId: z.roomId, playerId: "pa" }, "a");
+  for (const k of ["b", "c", "d"]) await post(leaveVoteRoute, { roomId: z.roomId, playerId: `p${k}`, approve: true }, k);
+  eq([before[0] > 0, before[1] > 0, (await gs(z.roomId)) === undefined, await rows(z.roomId), await rows(R) === before[1], await Promise.all(OTHERS.map(rows)),
+    code(await see(z.roomId, "b", "watch")), code(await post(ticketRoute, { game: "pickred", roomId: z.roomId, as: "spectator", target: "pb" }, "watch"))],
+    [true, true, true, 0, true, [1, 1], "404 room_not_found", "404 room_not_found"],
+    "S8 解散關房：這房的觀戰申請和同意清掉、看畫面和換票都 404；同時進行中的撿紅點房、十三支和大老二房的觀戰資料不動");
 }
 
 // ---------- S5 打完、關房 ----------

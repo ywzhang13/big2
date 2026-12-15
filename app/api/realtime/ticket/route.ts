@@ -3,11 +3,11 @@
 //     ・驗座位本人（lib/big2/seatAuth.ts）：有帳號的座位要座位主人登入（沒登入 401、不是本人 403，不用帶 seatKey）；
 //       沒帳號的舊座位照舊認入座憑證，不通過一律 403（seatKey 錯、沒帶、別房的 roomId 都是）
 //     ・票上是這間房的公開頻道 big2-<房號>（永遠是第一個）；有帳號的座位再加自己的座位頻道（第二個，收聊天和互動；舊座位沒有）。效期 10 分鐘
-//   K2b 麻將、十三支、撿紅點（要登入，沒登入 401；撿紅點 2026-12-09 加入，第一版沒有觀戰，as: "spectator" 一律 403）：
+//   K2b 麻將、十三支、撿紅點（要登入，沒登入 401；撿紅點 2026-12-09 加入，觀戰 2026-12-15 決策 167 B2 開放）：
 //     ・玩家 { game, roomId, playerId }：登入帳號要是這個座位的主人（開局後看牌局狀態的座位，等人時看座位表）→
 //       公開頻道＋自己的座位頻道，效期 10 分鐘。頻道名跟 join／state 回的一樣（同一支名稱函式）。遊客也是玩家，照樣拿得到
 //     ・觀戰者 { game, roomId, as: "spectator", target }：這房有「他觀戰 target」的 approved 紀錄 → 公開頻道＋自己的觀戰頻道，效期 3 分鐘；
-//       沒被同意、被收回、遊客（不能申請觀戰）一律 403
+//       每次換票都重查同意：沒被同意、申請中、被拒、被收回、遊客（不能申請觀戰）一律 403，收回後下一次換票就換不到
 //     ・roomId 不是 uuid：400；別人的座位、不在這房：403；房間不在：404
 //   回應不回 seatKey、帳號 id，也不含其他人的資料。
 import { getAuthUser } from "@/lib/auth";
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     if (!room) return res({ error: "room_not_found" }, 404);
 
     if (asSpectator) {
-      if (user.isGuest || game === "pickred") return forbidden(); // 撿紅點第一版沒有觀戰 // 遊客不能申請觀戰（spectatorUser），也不會有 approved
+      if (user.isGuest) return forbidden(); // 遊客不能申請觀戰（spectatorUser），也不會有 approved
       const target = body.target as string;
       const ok = (await loadRoomSpectate(room.id)).some((r) => r.spectatorId === user.id && r.targetPlayerId === target && r.status === "approved");
       if (!ok) return forbidden();
