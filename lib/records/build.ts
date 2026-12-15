@@ -1,5 +1,5 @@
 // 純函式：從房間現況組出一筆對局紀錄；不該記的情況回 null
-import type { MahjongGameState } from "../mahjong/gameState";
+import type { HandStats, MahjongGameState } from "../mahjong/gameState";
 import type { Card } from "../constants";
 import { big2RoomBaseScore, big2RoundScores } from "../scoring";
 import { big2Totals, type Big2HandResult } from "../big2/match";
@@ -26,7 +26,7 @@ export function buildMahjongRecord(
     totalRounds: s.roomSettings?.totalRounds ?? null,
     basePoints: s.roomSettings?.basePoints ?? null,
     fanPoints: s.roomSettings?.fanPoints ?? null,
-    settings: {},
+    settings: s.handStats ? { handStats: s.handStats } : {}, // 整場胡、放槍、自摸次數（觀戰者關房後的總積分榜用）；舊房沒有就不存
     handsPlayed: s.handsCompleted,
     players: s.players.map((p) => ({
       seat: p.seat,
@@ -36,6 +36,15 @@ export function buildMahjongRecord(
       totalScore: scores[p.seat] ?? 0,
     })),
   };
+}
+
+/** 讀紀錄時：麻將 settings 裡的整場統計。三個都要是長度 4 的非負整數陣列，不對就當沒有（不帶出去） */
+export function handStatsOfRecord(settings: unknown): HandStats | undefined {
+  const h = (settings as { handStats?: unknown } | null | undefined)?.handStats as Record<string, unknown> | undefined;
+  if (!h || typeof h !== "object") return undefined;
+  const ok = (a: unknown): a is number[] => Array.isArray(a) && a.length === 4 && a.every((n) => Number.isInteger(n) && n >= 0);
+  if (!ok(h.wins) || !ok(h.dealIns) || !ok(h.selfDraws)) return undefined;
+  return { wins: [...h.wins], dealIns: [...h.dealIns], selfDraws: [...h.selfDraws] };
 }
 
 export interface Big2RoomRow {

@@ -3,6 +3,7 @@
 //   C1 四款各有一間還在的房（2026-12-15 加撿紅點、大老二），帶 8 天前的觀戰同意：十三支別房關閉、麻將別房關閉後都還在；房間不在的 8 天前刪掉、6 天前留著
 //   C2 查房間、查紀錄、刪除失敗：什麼都不刪、房間照樣關
 //   C4 撿紅點、大老二的房不在了就照樣清掉
+//   C5 麻將紀錄走真的 store：整場統計 handStats 存進 settings、讀摘要帶出來（格式不對、舊房沒有就不帶）；摘要沒有帳號 id、玩家 id（阿妍規劃 K2）
 //   C3 開了超過 7 天的房剛打完最後一局（同意是 8 天前的）：兩款的別房關閉後，比牌中的觀戰者照樣收到互動；紀錄超過 7 天後才清掉
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -26,7 +27,7 @@ const { GET: stateRoute } = await import("../../app/api/thirteen/state/route");
 const { POST: submitRoute } = await import("../../app/api/thirteen/submit/route");
 const { POST: leaveRoute } = await import("../../app/api/thirteen/leave/route");
 const { POST: effectRoute } = await import("../../app/api/thirteen/effect/route");
-const { closeMahjongRow } = await import("../../lib/records/close");
+const { closeMahjongRow, endedResponse } = await import("../../lib/records/close");
 const { spectatorChannelName } = await import("../../lib/mahjong/access");
 const { autoArrange } = await import("../../lib/thirteen/arrange");
 const { ruleOf } = await import("../support/thirteen-rule");
@@ -147,6 +148,27 @@ for (const [game, close] of CLOSERS) {
 {
   await db.query(`delete from pr_rooms where id = $1`, [openPr]); await db.query(`delete from big2_rooms where id = $1`, [openB2]);
   eq([await closeMahjong(), await left(openPr, openB2)], [true, [false, false]], "C4 撿紅點、大老二的房不在了：別房關閉時把 8 天前的清掉");
+}
+
+// C5
+{
+  const STATS = { wins: [2, 1, 0, 1], dealIns: [1, 0, 1, 0], selfDraws: [1, 0, 0, 0] };
+  const st = (extra: object) => ({ status: "finished", gameOver: true, handsCompleted: 2, playerScores: [80, -40, -20, -20], roomSettings: { totalRounds: 1, basePoints: 100, fanPoints: 20 },
+    players: [0, 1, 2, 3].map((seat) => ({ id: `mp${seat}`, name: `麻${seat}`, seat, userId: `00000000-0000-4000-8000-0000000005a${seat}` })), ...extra });
+  const rec = async (extra: object) => {
+    const r = await mjRoom();
+    const ok = await closeMahjongRow({ ...r, game_state: st(extra) as never });
+    const res = await endedResponse("mahjong", { roomId: r.id });
+    return [ok, res?.status, res ? await res.json() : null] as const;
+  };
+  const [okA, sA, a] = await rec({ handStats: STATS });
+  const [, , bad] = await rec({ handStats: { wins: [1, 1, 1, 1], dealIns: [0, 0, 0, 0], selfDraws: [0, 0, "1", 0] } });
+  const [, , old] = await rec({});
+  const text = JSON.stringify(a);
+  eq([okA, sA, a.record.endReason, a.record.handStats, a.record.players.map((p: { playerName: string; totalScore: number }) => `${p.playerName}:${p.totalScore}`), "handStats" in bad.record, "handStats" in old.record,
+    /"(playerId|userId)"|0000000005a|"mp[0-3]"/.test(text)],
+    [true, 410, "completed", STATS, ["麻0:80", "麻1:-40", "麻2:-20", "麻3:-20"], false, false, false],
+    "C5 真的 store：麻將關房時 handStats 存進紀錄，讀摘要帶出來；格式不對、舊房沒有 handStats 都不帶；摘要沒有帳號 id、玩家 id");
 }
 
 console.log(results.join("\n"));

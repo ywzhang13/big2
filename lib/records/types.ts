@@ -1,5 +1,6 @@
 // 對局總結算紀錄（只記整場總分，不記每局明細與手牌）
 import type { Big2Final } from "../big2/match";
+import type { HandStats } from "../mahjong/gameState";
 
 export type GameKind = "mahjong" | "big2" | "thirteen";
 export type EndReason = "completed" | "dissolved"; // 正常打完／中途解散
@@ -34,6 +35,7 @@ export interface MatchRecordSummary {
   endedAt: string;
   players: { seat: number; playerName: string; totalScore: number }[];
   final?: Big2Final; // 有局數的大老二房才有：總結算
+  handStats?: HandStats; // 麻將才有：整場每家胡、放槍、自摸次數（座位 0～3）；舊紀錄、格式不對就沒有
 }
 
 /** 歷史紀錄列表的一場（只回「我」打過的；不含玩家 id／user id，用 isMe 標出自己） */
