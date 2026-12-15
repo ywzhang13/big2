@@ -22,6 +22,7 @@ import { nextWait } from "./nextWait";
 import { play, preloadSfx } from "./sfx";
 import { ABORT, preloadFaces, stageStyle, stageVars, UI0, usePrDesk } from "./desk";
 import { finalData, type PrRoomMeta } from "./PrRoom";
+import { autoFinal, totalsBefore } from "./watchPlan";
 import type { PrBatch, PrRecord } from "./usePickredRoom";
 import type { PrWatchView } from "./usePickredWatch";
 import "./pickred.css";
@@ -83,9 +84,15 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dealWait = useRef<{ sv: number; since: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const capturedRef = useRef<Card[][]>([[], [], [], []]);
-  const [res, setRes] = useState<{ r: HandResult; captured: Card[][]; totals: number[]; handNo: number } | null>(null);
+  type Res = { r: HandResult; captured: Card[][]; totals: number[]; handNo: number };
+  const [res, setResState] = useState<Res | null>(null);
   const resRef = useRef(res);
-  useEffect(() => { resRef.current = res; }, [res]);
+  /** 結算畫面：ref 當下就換（播完馬上檢查要不要自動進總結算，不能等重畫） */
+  const setRes = useCallback((x: Res | null) => { resRef.current = x; setResState(x); }, []);
+  /** 正在播（或剛照 view 畫）的是第幾局：結算綁這個局號，不看最新的 view（審伯 R2） */
+  const handNoRef = useRef(view?.hand?.handNo ?? view?.match?.handNo ?? 1);
+  /** 第一次看到整場打完（410）的時間：自動進總結算從這裡算 3 秒 */
+  const closedAt = useRef<number | null>(null);
   const [finalOn, setFinalOn] = useState(false);
   const metaRef = useRef<PrRoomMeta>(loadMeta(target.roomId) ?? { settings: view?.settings ?? { rounds: 1, baseScore: 1, double130: false }, totalHands: view?.match?.totalHands ?? 4, names: [], results: {} });
 
@@ -112,26 +119,23 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
       setUi({ note: null, cutPick: false, redeal: null });
       noteResult(h.handNo, h.result);
       const cur = resRef.current;
-      if (!cur || cur.handNo !== h.handNo) {
-        const t = v.match?.totals ?? [0, 0, 0, 0];
-        const recorded = v.match?.history.some((x) => x.handNo === h.handNo);
-        setRes({ r: h.result, captured: h.captured, totals: recorded ? t.map((n, s) => n - h.result!.final[s]) : t, handNo: h.handNo });
-      }
+      if (!cur || cur.handNo !== h.handNo) setRes({ r: h.result, captured: h.captured, totals: totalsBefore(h.handNo, metaRef.current.results, v.match?.history ?? []), handNo: h.handNo });
     } else if (h.phase === "anomaly") setUi({ note: "這局異常，不結算" });
     else setUi({ cutPick: false, redeal: null, note: null });
-  }, [setUi, noteResult]);
+  }, [setUi, noteResult, setRes]);
 
   /** 直接照 view 畫（不播動畫） */
   const snapTo = useCallback((v: PrWatchView) => {
     const h = v.hand;
     playedSv.current = v.sv;
     if (!h) return;
+    handNoRef.current = h.handNo;
     dealerRef.current = h.dealer as Seat;
     capturedRef.current = h.captured.map((c) => [...c]);
     if (h.phase !== "settled" && resRef.current) setRes(null);
     put(dispFromView(h, dispRef.current.me === me ? dispRef.current : null, false));
     prompts(v);
-  }, [me, put, dispRef, prompts]);
+  }, [me, put, dispRef, prompts, setRes]);
 
   const playBatch = useCallback(async (b: PrBatch) => {
     let tok = tokRef.current;
@@ -153,6 +157,7 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
         tsShownRef.current = false; setTs(null); setPops({});
         setUi({ ...UI0 });
         dealerRef.current = payload.dealer as Seat;
+        if (typeof payload.handNo === "number") handNoRef.current = payload.handNo;
         capturedRef.current = [[], [], [], []];
         put(emptyDisp(me, dealerRef.current));
         setPileFx({ kind: "shuffle", key: keyRef.current++ });
@@ -181,19 +186,26 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
       preloadFx(FX_LATE);
       await sleep(ms(500), tok);
       if (r.kind !== "normal") await finale(r.kind === "tongsha" ? "tongsha" : "zero", finaleCast(r, metaRef.current.names), tok);
-      const v = viewRef.current;
-      const handNo = v?.hand?.handNo ?? v?.match?.handNo ?? 1;
+      // 局號綁這一批所屬的局（hand_start／照 view 畫時記下的），累計＝這局之前各局加總：view 落後、同版、已到下一局都一樣
+      const handNo = handNoRef.current;
       noteResult(handNo, r);
-      const t = v?.match?.totals ?? [0, 0, 0, 0];
-      const recorded = v?.hand?.phase === "settled" && v.hand.handNo === handNo;
       setUi({ note: null });
-      setRes({ r, captured: capturedRef.current.map((c) => [...c]), totals: recorded ? t.map((n, s) => n - r.final[s]) : t, handNo });
+      setRes({ r, captured: capturedRef.current.map((c) => [...c]), totals: totalsBefore(handNo, metaRef.current.results, viewRef.current?.match?.history ?? []), handNo });
     }
-  }, [me, nextTok, put, setUi, setPileFx, setPops, setTs, sleep, ms, runEvents, finale, keyRef, tsShownRef, tokRef, noteResult, snapTo]);
+  }, [me, nextTok, put, setUi, setPileFx, setPops, setTs, sleep, ms, runEvents, finale, keyRef, tsShownRef, tokRef, noteResult, snapTo, setRes]);
+
+  /** 整場打完後：閒下來、離關房 3 秒、沒有最後一局的結算 → 自動進總結算（審伯 R1：播完再檢查一次，殘留前面某局的結算不算） */
+  const checkEnd = useCallback(() => {
+    const c = closedRef.current;
+    if (!c || c.endReason === "dissolved") return;
+    const idle = !running.current && queue.current.length === 0;
+    if (autoFinal({ closedAt: closedAt.current, now: Date.now(), idle, resHand: resRef.current?.handNo ?? null, totalHands: metaRef.current.totalHands })) setFinalOn(true);
+  }, []);
 
   const pump = useCallback(async () => {
     if (running.current) return;
     running.current = true;
+    let parked = false; // 在等補發牌的 view：只由 1.5 秒計時器或新的 view 叫醒，不另外排
     try {
       for (;;) {
         if (closedRef.current?.endReason === "dissolved") { queue.current = []; break; } // 解散：不再播
@@ -215,9 +227,10 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
           if (!w || w.sv !== b.sv) {
             if (w) clearTimeout(w.timer);
             dealWait.current = { sv: b.sv, since: Date.now(), timer: setTimeout(() => void pumpRef.current(), DEAL_WAIT_MS) };
+            parked = true;
             break;
           }
-          if (Date.now() - w.since < DEAL_WAIT_MS) break;
+          if (Date.now() - w.since < DEAL_WAIT_MS) { parked = true; break; }
         }
         queue.current.shift();
         try { await playBatch(b); } catch (e) { if (e !== ABORT) throw e; playedSv.current = null; }
@@ -230,8 +243,9 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
         else if (v.sv > playedSv.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current) { snapTo(viewRef.current); } }, SNAP_MS);
       }
     } finally { running.current = false; }
-    if (queue.current.some((b) => playedSv.current !== null && b.sv === playedSv.current + 1)) setTimeout(() => void pumpRef.current(), 0);
-  }, [playBatch, snapTo]);
+    if (!parked && queue.current.some((b) => playedSv.current !== null && b.sv === playedSv.current + 1)) setTimeout(() => void pumpRef.current(), 0);
+    checkEnd();
+  }, [playBatch, snapTo, checkEnd]);
   const pumpRef = useRef(pump);
   useEffect(() => { pumpRef.current = pump; }, [pump]);
 
@@ -245,11 +259,12 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
     if (!closed) return;
     // 解散、或重新整理時已經關房：直接總結算
     if (closed.endReason === "dissolved" || !viewRef.current) { nextTok(); finaleStop.current?.(); setFinalOn(true); return; }
-    // 整場打完：最後一局照事件播完、按「看整場結算」。漏了最後一局的事件就等 3 秒後直接總結算
+    // 整場打完：最後一局照事件播完、按「看整場結算」。漏了最後一局的結算：3 秒時閒著就直接總結算，還在播就等播完（pump 結尾再檢查）
+    closedAt.current ??= Date.now();
     void pumpRef.current();
-    const t = setTimeout(() => { if (!resRef.current && !running.current && queue.current.length === 0) setFinalOn(true); }, 3000);
+    const t = setTimeout(checkEnd, 3000);
     return () => clearTimeout(t);
-  }, [closed, nextTok, finaleStop]);
+  }, [closed, nextTok, finaleStop, checkEnd]);
 
   useEffect(() => {
     applyFelt(loadFelt(), false);

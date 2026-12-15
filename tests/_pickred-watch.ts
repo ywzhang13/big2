@@ -46,6 +46,28 @@ eq([/r\.body\.error === "started"[\s\S]{0,240}router\.push\(`\/pickred\/watch\?c
 const demo = readFileSync("components/pickred/PrWatchDemo.tsx", "utf8").replace(/\/\/.*$/gm, "");
 eq([/spectatorView\(st, target\)/.test(demo), /r\.events\.filter\(\(e\) => e\.to === "all"\)/.test(demo), /viewFor|mjFetch|\/api\//.test(demo)], [true, true, false],
   "W16 試玩頁：view 用伺服器同一支 spectatorView、事件只送公開的；不接 API");
+
+// ── 審伯 B8 R2：結算的局號、累計綁這一批所屬的局，不看最新的 view ──
+const { totalsBefore, autoFinal } = await import("../components/pickred/watchPlan");
+const h1 = { handNo: 1, final: [3, -1, -1, -1] }, h2 = { handNo: 2, final: [-2, 4, -1, -1] }, h3 = { handNo: 3, final: [1, 1, -4, 2] };
+const mine = { 1: { final: h1.final }, 2: { final: h2.final } }; // 觀戰者自己記下的（播到第 3 局結算時，第 3 局也剛記進去）
+eq(totalsBefore(3, { ...mine, 3: { final: h3.final } }, [h1]), [1, 3, -2, -2], "W17 第 3 局結算、view 落後（伺服器紀錄只到第 1 局）：累計＝第 1、2 局加總");
+eq(totalsBefore(3, { ...mine, 3: { final: h3.final } }, [h1, h2, h3]), [1, 3, -2, -2], "W18 view 同版（第 3 局已記帳）：累計一樣，不重複扣這局");
+eq(totalsBefore(3, { 3: { final: h3.final } }, [h1, h2, h3, { handNo: 4, final: [9, -3, -3, -3] }]), [1, 3, -2, -2], "W19 view 已到下一局（第 4 局都記了）：累計一樣，不會把第 4 局算進來");
+eq(totalsBefore(1, {}, []), [0, 0, 0, 0], "W20 第 1 局：累計全 0（沒有 -0）");
+const pr = readFileSync("components/pickred/PrWatchRoom.tsx", "utf8").replace(/\/\/.*$/gm, "");
+eq([/const handNo = handNoRef\.current;/.test(pr), /handNoRef\.current = payload\.handNo/.test(pr), /handNoRef\.current = h\.handNo/.test(pr), /viewRef\.current\?\.hand\?\.handNo/.test(pr)], [true, true, true, false],
+  "W21 事件結算的局號：hand_start／照 view 畫時記下，不從最新的 view 取");
+// ── 審伯 B8 R1：關房後自動進總結算 ──
+const base = { closedAt: 1000, totalHands: 4 };
+eq(autoFinal({ ...base, now: 4000, idle: true, resHand: null }), true, "W22 漏掉末局 settle：3 秒時閒著 → 自動進總結算");
+eq([autoFinal({ ...base, now: 4000, idle: false, resHand: null }), autoFinal({ ...base, now: 9000, idle: true, resHand: null })], [false, true], "W23 3 秒時還在播：先不進；播完（閒下來）也沒有 settle → 進總結算");
+eq(autoFinal({ ...base, now: 4000, idle: true, resHand: 3 }), true, "W24 殘留上一局（第 3 局）的結算：不算末局，閒下來照樣進總結算");
+eq([autoFinal({ ...base, now: 9000, idle: true, resHand: 4 }), autoFinal({ ...base, now: 2000, idle: true, resHand: null }), autoFinal({ ...base, closedAt: null, now: 9000, idle: true, resHand: null })], [false, false, false],
+  "W25 正常收到末局 settle：留著「看整場結算」；關房不到 3 秒、還沒關房都不進");
+eq([/checkEnd\(\);\n  \}, \[playBatch/.test(pr), /setTimeout\(checkEnd, 3000\)/.test(pr), /resRef\.current = x; setResState\(x\)/.test(pr)], [true, true, true],
+  "W26 播完（pump 結尾）和關房 3 秒都會檢查；結算一出現 ref 當下就換（播完馬上檢查不會看到舊的）");
+eq(/!parked && queue\.current\.some/.test(pr), true, "W27 等補發牌的 view 時不另外排零延遲重跑（只由 1.5 秒計時器或新的 view 叫醒）");
 console.log(results.join("\n"));
 const fail = results.filter((r) => r.startsWith("❌")).length;
 console.log(`\n合計：通過 ${results.length - fail}、失敗 ${fail}`);
