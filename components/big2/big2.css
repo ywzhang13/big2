@@ -80,3 +80,16 @@ html[data-b2-fab] .chat-fab.d { left: calc(var(--b2-fab-x) - 48px); top: calc(va
 .b2-res-last .cs { display: flex; }
 .b2-res-last .cs img { display: block; width: 24px; height: 34px; max-width: none; border-radius: 2px; box-shadow: -1px 1px 2px rgba(0,0,0,.45); }
 .b2-res-last .cs img + img { margin-left: -9px; }
+
+/* ── 觀戰（小宜〈撿紅點大老二-觀戰位置-規格-2026-12-15〉第 2-1 節）：元件和大小同十三支；舞台縮小時不再縮（--u／--k 至少 1），放大時一起放大 ── */
+.b2-spx { display: contents; }
+/* 申請卡：桌布正中上方，基準左 262、下緣 114、寬 244（最少 228）、高 50；在聊天室上面（小螢幕聊天室會伸到卡片下面） */
+.th-req.b2-req { --u: max(1, var(--b2-s, 1)); z-index: 61;
+  left: calc(var(--b2-x) + 262px * var(--b2-s)); top: calc(var(--b2-y) + 114px * var(--b2-s) - 50px * var(--u));
+  width: max(228px, calc(244px * var(--b2-s))); height: calc(50px * var(--u)); }
+@container (max-width: 250px) { .th-req.b2-req .spx-av { display: none; } } /* 228 寬放不下頭像：名字和秒數優先（同十三支、撿紅點） */
+/* 名牌旁的眼睛：三家在名牌左下；自己在名牌右邊、底部對齊（名牌正下方是手牌第一張） */
+.b2-stage .gp .gp-view { --k: max(1, 1 / var(--b2-s, 1)); left: -2px; right: auto; top: 44px; bottom: auto; }
+.b2-stage .gp[data-seat="b"] .gp-view { left: calc(100% + 3px); top: auto; bottom: -1px; }
+.b2-stage .gp .gp-view .spx-badge { height: calc(20px * var(--k)); margin: 0; padding: 0 calc(6px * var(--k)); gap: calc(3px * var(--k)); border-radius: 999px; font-size: calc(14px * var(--k)); }
+.b2-stage .gp .gp-view .spx-badge svg { width: calc(14px * var(--k)); height: calc(14px * var(--k)); }

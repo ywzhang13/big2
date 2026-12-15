@@ -15,6 +15,7 @@ import GameToast from "@/components/gameLobby/GameToast";
 import HandsTag from "@/components/gameLobby/HandsTag";
 import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import Big2FeltMenu from "./Big2FeltMenu";
+import SpectateBadge from "@/components/mahjong/spectate/SpectateBadge";
 import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fabAnchor, platePos } from "./layout";
 import { useFitStage } from "./useFitStage";
 import { deckSrcs } from "@/components/thirteen/cardArt";
@@ -24,13 +25,17 @@ import "./big2.css";
 
 export type Big2TableState = Pick<GameState, "players" | "mySeat" | "myId" | "myHand" | "currentTurn" | "lastPlay" | "scores">;
 
-export default function Big2Table({ state, baseScore, hands = null, menuItems, myName, onPlay, onPass, children }: {
+export default function Big2Table({ state, baseScore, hands = null, menuItems, spectate, viewers, myName, onPlay, onPass, children }: {
   state: Big2TableState;
   baseScore: number;
   /** 第幾局／共幾局；null＝LINE 登入上線前開的舊房，沒有局數 */
   hands?: { handNo: number; totalHands: number } | null;
   /** 左上角選單多放的項目（解散房間） */
   menuItems?: FeltMenuItem[];
+  /** 選單的「觀戰管理・n 人」（正式房間，牌局進行中） */
+  spectate?: { count: number; onOpen: () => void };
+  /** 每位玩家被幾人觀戰（playerId → 人數）：名牌旁的眼睛，0 人不顯示 */
+  viewers?: Record<string, number>;
   myName: string;
   onPlay: (cards: Card[]) => { success: boolean; error?: string };
   onPass: () => void;
@@ -81,14 +86,15 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
   }, [playError]);
 
   const at = (offset: number) => players.find((p) => p.seat === (state.mySeat + offset) % 4);
+  const eye = (id: string) => (viewers?.[id] ? <SpectateBadge count={viewers[id]} /> : undefined);
   return (
     <div className="b2-root" data-b2-table>
-      <div className="b2-stage" style={{ transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})`, "--el": `${fill.el}px`, "--er": `${fill.er}px` } as CSSProperties}>
+      <div className="b2-stage" style={{ transform: `translate(${stage.x}px, ${stage.y}px) scale(${stage.s})`, "--el": `${fill.el}px`, "--er": `${fill.er}px`, "--b2-s": stage.s } as CSSProperties}>
         {([["t", 2], ["l", 3], ["r", 1]] as const).map(([side, offset]) => {
           const p = at(offset);
           return p && (
             <Fragment key={side}>
-              <GamePlate seat={side} name={p.name} avatarUrl={p.avatarUrl} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={platePos(side, fill)} />
+              <GamePlate seat={side} name={p.name} avatarUrl={p.avatarUrl} score={scores[p.id] ?? 0} plateId={p.seat} on={state.currentTurn === p.seat} style={platePos(side, fill)} viewers={eye(p.id)} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {backCenters(side, p.cardCount, fill).map(({ x, y }, i) => <img key={i} className="b2-bk" src={CARD_BACK_SRC} alt="" draggable={false} style={{ left: x - BACK.w / 2, top: y - BACK.h / 2, transform: `rotate(${BACK_ROT[side]}deg)` }} data-b2-back={side} />)}
               {p.cardCount > 0 && (
@@ -97,7 +103,7 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
             </Fragment>
           );
         })}
-        <GamePlate seat="b" me name={myName} avatarUrl={at(0)?.avatarUrl} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={platePos("b", fill)} />
+        <GamePlate seat="b" me name={myName} avatarUrl={at(0)?.avatarUrl} score={scores[state.myId] ?? 0} plateId={state.mySeat} on={isMyTurn} style={platePos("b", fill)} viewers={eye(state.myId)} />
         {hands && <HandsTag {...hands} className="b2-hands" />}
         <span className="b2-chip" data-b2-base={baseScore}>底分 {baseScore}</span>
         <PlayArea lastPlay={lastPlay ? { cards: lastPlay.cards, comboType: COMBO_NAMES[lastPlay.combo.type], playerName: lastPlay.playerName } : null} />
@@ -109,7 +115,7 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
         <Hand cards={myHand} selectedCards={selectedCards} onToggleCard={toggle} fill={fill} />
         <button type="button" className={`b2-btn is-play${illegal ? " is-off" : ""}`} disabled={!isMyTurn || selectedCards.length === 0} aria-disabled={!!illegal} onClick={play} data-b2-play>出牌</button>
         <button type="button" className="b2-btn is-pass" disabled={!isMyTurn || lastPlay === null} onClick={pass} data-b2-pass>Pass</button>
-        <Big2FeltMenu items={menuItems} />
+        <Big2FeltMenu items={menuItems} spectate={spectate} />
         {children}
       </div>
       {/* 放在舞台外面：舞台有 transform，裡面的 fixed 會跟著縮放 */}

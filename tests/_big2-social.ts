@@ -132,7 +132,7 @@ for (const [name, vw, vh, sa, size, fab, ml, mr, mt] of [
     return root;
   };
   const root = await open();
-  eq([live(), box.v!.seatChannel, chans.find((c) => c.topic.includes("-p-"))?.events], [["big2-1234", "big2-1234-p-abc"], "big2-1234-p-abc", []], "H1 票給兩個頻道：都開；牌局事件只掛公開頻道");
+  eq([live(), box.v!.seatChannel, chans.find((c) => c.topic.includes("-p-"))?.events], [["big2-1234", "big2-1234-p-abc"], "big2-1234-p-abc", ["big2_spectate_request"]], "H1 票給兩個頻道：都開；牌局事件只掛公開頻道（座位頻道只掛觀戰申請，聊天互動由 ThSocial 掛）");
   await React.act(async () => { opts.onResubscribe?.(); });
   eq([live(), chans.length], [["big2-1234", "big2-1234-p-abc"], 4], "H2 換票：兩個頻道都關掉重開");
   await React.act(async () => { root.unmount(); });

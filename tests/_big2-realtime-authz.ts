@@ -134,8 +134,8 @@ const reset = () => { rt.joins = []; rt.opts = null; rt.chans = []; rt.left = 0;
   await flush();
   eq(rt.joins, [{ game: "big2", roomId: "R", playerId: "me", seatKey: "k-me" }], "T1 joinRoom 帶 game、roomId、playerId、seatKey 一次");
   eq(live().map((c) => c.topic), ["big2-1234"], "T1 照票上的頻道名開一個頻道");
-  const EVENTS = ["player_joined", "player_left", "ready_check", "player_ready", "ready_check_cancelled", "next_game_ready", "game_start", "play_cards", "pass", "game_over", "room_closed", "leave_request", "leave_vote"];
-  eq(Object.keys(live()[0].handlers).sort(), [...EVENTS].sort(), `T1 頻道掛上 ${EVENTS.length} 個事件（含解散投票 2 個）`);
+  const EVENTS = ["player_joined", "player_left", "ready_check", "player_ready", "ready_check_cancelled", "next_game_ready", "game_start", "play_cards", "pass", "game_over", "room_closed", "leave_request", "leave_vote", "big2_spectators"];
+  eq(Object.keys(live()[0].handlers).sort(), [...EVENTS].sort(), `T1 頻道掛上 ${EVENTS.length} 個事件（含解散投票 2 個、觀戰人數 1 個）`);
   await emitOn(live()[0], "play_cards", play(1, 2));
   eq(api.state.currentTurn, 2, "T1 收得到出牌事件（輪到 2 號）");
 

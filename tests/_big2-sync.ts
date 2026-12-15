@@ -7,10 +7,11 @@
 //   S5 沒帶 sv 的事件（入座、離開、被踢、開局確認）照舊重抓
 //   S6 輪到自己但手上沒牌：照樣每 4 秒補讀（不等 25 秒）
 //   S7 分頁在背景：不抓；回前景馬上抓
+//   S12 觀戰（阿妍規劃 B9）：讀狀態的 spectatorCounts 套用；公開頻道 big2_spectators 換人數、座位頻道 big2_spectate_request 讓觀戰清單重抓（tick +1）；兩種都不多抓 state
 //   S8 最後一手：同一 sv 的 play_cards（gameOver）和 game_over 正序、倒序、重送，四家剩牌都和伺服器 hands 一樣；下一局不殘留（審伯 M2a R1）
 import { register } from "node:module";
 // "@/lib/realtime/client"（方案 B 卡 M4 起 useGame 走這裡）換成假的：拿票直接回頻道名，頻道物件放在 globalThis.__sb，測試能改訂閱狀態（SUBSCRIBED／CLOSED）
-const FAKE_RT = "data:text/javascript," + encodeURIComponent(`export const getRealtimeClient = () => ({ joinRoom: async () => ["big2-1234"], channel: (t) => globalThis.__sb.channel(t), removeChannel: (ch) => globalThis.__sb.removeChannel(ch), leaveRoom: () => {} });`);
+const FAKE_RT = "data:text/javascript," + encodeURIComponent(`export const getRealtimeClient = () => ({ joinRoom: async () => ["big2-1234", "big2-1234-p-me"], channel: (t) => globalThis.__sb.channel(t), removeChannel: (ch) => globalThis.__sb.removeChannel(ch), leaveRoom: () => {} });`);
 register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/realtime/client" ? { url: ${JSON.stringify(FAKE_RT)}, shortCircuit: true } : n(s, c); }`));
 register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok-me' } } }) } });"), shortCircuit: true } : n(s, c); }`)); // 登入 token（mjFetch 每一支都帶）
 
@@ -51,7 +52,7 @@ g.__sb = {
   channel: () => {
     const ch = {
       on: (_t: string, f: { event: string }, fn: (m: { payload: unknown }) => void) => { handlers[f.event] = fn; return ch; },
-      subscribe: (cb: (s: string) => void) => { subCb = cb; cb("SUBSCRIBED"); return ch; },
+      subscribe: (cb?: (s: string) => void) => { if (cb) { subCb = cb; cb("SUBSCRIBED"); } return ch; }, // 座位頻道訂閱時不帶 cb
     };
     return ch;
   },
@@ -61,7 +62,7 @@ g.__sb = {
 // ── 假伺服器 ──
 const ids = ["me", "p1", "p2", "p3"];
 const H = ["3C", "4D", "5H", "6S", "7C", "8D", "9H", "10S", "JC", "QD", "KH", "AS", "2C"];
-const srv = { status: "playing", currentTurn: 1, hand: [...H], sv: 10 as number | undefined, lastPlay: null as null | Record<string, unknown>, finishedHands: undefined as undefined | Record<string, string[]>, continueStatus: 200 };
+const srv = { counts: undefined as undefined | Record<string, number>, status: "playing", currentTurn: 1, hand: [...H], sv: 10 as number | undefined, lastPlay: null as null | Record<string, unknown>, finishedHands: undefined as undefined | Record<string, string[]>, continueStatus: 200 };
 const stateModes: ("ok" | "500")[] = [];
 let stateCalls = 0;
 const json = (status: number, b: unknown) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
@@ -73,7 +74,7 @@ g.fetch = (async (url: string) => {
     return json(200, {
       status: srv.status, currentTurn: srv.currentTurn, lastPlay: srv.lastPlay, passCount: 0, roundStarter: 0, scores: {}, hostId: "me",
       players: ids.map((id, seat) => ({ id, name: id, seat, cardCount: 13, isFinished: false })),
-      myHand: [...srv.hand], mySeat: 0, startConfirm: null, lastStartConfirm: null, sv: srv.sv, finishedHands: srv.finishedHands,
+      myHand: [...srv.hand], mySeat: 0, startConfirm: null, lastStartConfirm: null, sv: srv.sv, finishedHands: srv.finishedHands, spectatorCounts: srv.counts,
     });
   }
   if (path === "/api/game/continue") return json(srv.continueStatus, srv.continueStatus === 200 ? { success: true, ready: 1 } : { error: "x" });
@@ -240,6 +241,21 @@ eq([api.state.status, api.state.myHand.length, api.state.currentTurn], ["playing
   srv.status = "playing"; srv.sv = 10;
   await newGame();
   eq([api.state.status, api.state.finishedHands === undefined, api.state.winner === undefined && api.state.winnerLastPlay === undefined], ["playing", true, true], "S8 下一局開始：不殘留上一局的剩牌、贏家和最後一手");
+}
+
+// S12 觀戰事件
+{
+  srv.counts = { me: 2, p1: 0, p2: 1, p3: 0 };
+  await refresh();
+  eq(api.spectatorCounts, srv.counts, "S12 讀狀態帶的觀戰人數套用");
+  const t0 = api.spectateTick;
+  eq(await emit("big2_spectators", { counts: { me: 3, p1: 1, p2: 1, p3: 0 }, serverNow: 1 }), 0, "S12 公開頻道 big2_spectators：不多抓 state");
+  eq([api.spectatorCounts, api.spectateTick - t0], [{ me: 3, p1: 1, p2: 1, p3: 0 }, 1], "S12 big2_spectators：人數直接換、tick +1");
+  eq(await emit("big2_spectate_request", { playerId: "me", requestId: "r1", name: "觀戰者", expiresAt: 2, serverNow: 1 }), 0, "S12 座位頻道 big2_spectate_request：不多抓 state");
+  eq([api.spectatorCounts.me, api.spectateTick - t0], [3, 2], "S12 big2_spectate_request：tick +1、人數不動");
+  srv.counts = undefined;
+  await refresh();
+  eq(api.spectatorCounts.me, 3, "S12 讀狀態沒帶人數（開局前、查不到）：不清掉畫面上的");
 }
 
 await React.act(async () => { root.unmount(); });

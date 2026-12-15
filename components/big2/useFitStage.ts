@@ -9,6 +9,12 @@ export interface Stage { s: number; x: number; y: number; fill: Fill }
 /** edge＝這款牌桌最外緣的基準 x（要傳固定的物件）。安全區讀 globals.css 的 --sa-l／--sa-r，瀏海換邊時會跟著變 */
 export function useFitStage(edge = EDGE): Stage {
   useTableNotch(); // 要在下面量之前先標好
+  return useStageOnly(edge);
+}
+
+/** 只量舞台、不標瀏海（<html data-mj-notch>）：給牌桌外面跟著舞台定位的東西用（大老二觀戰申請卡）。
+ *  標瀏海的 hook 卸載時會拿掉標記，所以只能由牌桌、結算畫面這種整頁的元件標；這裡瀏海標記換了一樣會重算 */
+export function useStageOnly(edge = EDGE): Stage {
   const [st, set] = useState<Stage>({ s: 1, x: 0, y: 0, fill: NO_FILL });
   useLayoutEffect(() => {
     const probe = document.createElement("div");

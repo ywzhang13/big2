@@ -109,6 +109,9 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
   const kickSeqRef = useRef(0);
   // 讀狀態回 403：這個座位已經不是我的（斷線時被請出、在別的裝置退出）→ 頁面照房號重新加入一次，由伺服器說原因（同撿紅點）
   const [forbidden, setForbidden] = useState(false);
+  // 觀戰（決策 167，同撿紅點）：收到申請或人數廣播就 +1（被觀戰者的觀戰清單照這個重抓）；spectatorCounts＝每位玩家被幾人觀戰（名牌眼睛）
+  const [spectateTick, setSpectateTick] = useState(0);
+  const [spectatorCounts, setSpectatorCounts] = useState<Record<string, number>>({});
   const closedRef = useRef(false);
   const markClosed = useCallback((info: Big2Closed) => {
     closedRef.current = true;
@@ -153,6 +156,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
         handNo?: number | null;
         leaveVote?: LeaveVoteState | null;
         final?: Big2Final;
+        spectatorCounts?: Record<string, number>;
       }>("GET", `/api/game/state?roomId=${rid}&playerId=${myId}`, undefined, seatKeyHeader(rid)); // 手牌只給座位本人：登入帳號，舊座位認入座憑證
       const recvAt = Date.now();
       const verdict = stateGateRef.current.settle(reqId, NO_HOLD.gen, NO_HOLD);
@@ -207,6 +211,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
         readyPlayers: new Set(data.readyPlayers || []),
       }));
       setLeaveVote(data.leaveVote ?? null);
+      if (data.spectatorCounts) setSpectatorCounts(data.spectatorCounts);
       const sc = data.startConfirm ?? null;
       setConfirm((prev) => ({
         startConfirm: sc, lastStartConfirm: data.lastStartConfirm ?? null,
@@ -464,10 +469,17 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
       markClosed(big2ClosedOfEvent(payload));
     });
 
+    // 觀戰（lib/spectate/big2.ts）：申請只送被申請者的座位頻道、人數送公開頻道；沒有 sv，不進上面的版本檢查
+    const onSpectate = (msg: { payload?: unknown }) => {
+      setSpectateTick((n) => n + 1);
+      const counts = (msg.payload as { counts?: Record<string, number> } | undefined)?.counts;
+      if (counts) setSpectatorCounts(counts);
+    };
     const build = (topic: string, seatTopic?: string) => {
-      if (seatTopic) { seatCh = rt.channel(seatTopic); seatCh.subscribe(); }
+      if (seatTopic) { seatCh = rt.channel(seatTopic); seatCh.on("broadcast", { event: "big2_spectate_request" }, onSpectate); seatCh.subscribe(); }
       const ch = rt.channel(topic);
       for (const [event, fn] of binds) ch.on("broadcast", { event }, fn);
+      ch.on("broadcast", { event: "big2_spectators" }, onSpectate);
       channel = ch;
       channelRef.current = ch;
       ch.subscribe((status) => {
@@ -778,6 +790,8 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     kickEvent,
     kickPlayer,
     state,
+    spectateTick,
+    spectatorCounts,
     stateLoaded,
     seatChannel,
     forbidden,

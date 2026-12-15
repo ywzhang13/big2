@@ -24,6 +24,8 @@ import { useGamePrefsAccount } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { useBgm } from "@/lib/bgm";
 import Big2Social from "@/components/big2/Big2Social";
+import Big2SpectateHost from "@/components/big2/Big2SpectateHost";
+import { useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
 import { useBig2Sfx, useBig2TurnRemind } from "@/components/big2/sfx";
 import GameToast from "@/components/gameLobby/GameToast";
 import { InviteNamePrompt, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
@@ -110,7 +112,7 @@ function RoomView({ join, account, guest, onGoHome, onLeft, onKicked, onForbidde
   onForbidden: () => void;
 }) {
   const { code, roomId, name: playerName } = join;
-  const { kickEvent, kickPlayer, state, stateLoaded, seatChannel, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting, leaveVote, requestLeave, voteLeave, loadFinal } = useGame(code, playerName, join.playerId);
+  const { kickEvent, kickPlayer, state, stateLoaded, seatChannel, spectateTick, spectatorCounts, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting, leaveVote, requestLeave, voteLeave, loadFinal } = useGame(code, playerName, join.playerId);
   const [blocked, setBlocked] = useState<Blocked | null>(null);
   const [finalSeen, setFinalSeen] = useState(false); // 最後一局按過「看整場結算」
   const [askLeave, setAskLeave] = useState(false);
@@ -178,6 +180,14 @@ function RoomView({ join, account, guest, onGoHome, onLeft, onKicked, onForbidde
   // 背景音樂（lib/bgm.ts，同撿紅點、十三支）：等人播大廳 A；牌局和每局結算 B，最後一局 C，整場結束（含解散）D 一次。舊房照舊：每局結算 D、房間已關 A
   useBgm(ended ? (rounds ? "end" : "lobby") : state.status === "waiting" ? "lobby" : !rounds && state.status === "finished" ? "end" : last ? "final" : "game");
 
+  // 觀戰（決策 167，同十三支、撿紅點）：開局後被申請的人收到申請卡；選單「觀戰管理・n 人」可以收回；名牌旁的眼睛＝被幾人觀戰。
+  // 舊座位（沒有座位頻道、沒有帳號）不能被觀戰（lib/spectate/big2.ts）
+  const spectateActive = !!seatChannel && !!account && (state.status === "playing" || state.status === "finished") && !closed;
+  const spx = useSpectateManage(roomId, state.myId, spectateTick, spectateActive, "big2");
+  const [showSpectate, setShowSpectate] = useState(false);
+  // 自己的人數用觀戰清單（剛同意、剛收回馬上變），別人的用讀狀態／人數廣播
+  const viewers = spx.info ? { ...spectatorCounts, [state.myId]: spx.info.approved.length } : spectatorCounts;
+
   if (ended) return <Big2Ended closed={closed!} rounds={rounds} mySeat={stateLoaded ? state.mySeat : join.seat} onLobby={onLeft} onHome={onGoHome} />;
 
   // Lobby：三款共用的等人畫面（房號、複製邀請連結、四列座位、開始、退出房間）
@@ -237,12 +247,16 @@ function RoomView({ join, account, guest, onGoHome, onLeft, onKicked, onForbidde
       ) : (
         <Big2Table state={state} baseScore={state.baseScore} hands={handNo !== null && totalHands !== null ? { handNo, totalHands } : null}
           menuItems={rounds && !closed ? [{ label: "解散房間", onClick: () => setAskLeave(true), attr: "leave" }] : undefined}
+          spectate={spectateActive ? { count: spx.info?.approved.length ?? 0, onOpen: () => setShowSpectate(true) } : undefined} viewers={viewers}
           myName={state.players.find((p) => p.id === state.myId)?.name ?? playerName} onPlay={playCards} onPass={pass} />
       )}
       {/* 聊天、互動（決策 167）：舊座位沒有座位頻道，不顯示。掛在舞台外面，換到每局結算時不重掛，正在播的特效照常播完 */}
       {seatChannel && account && (
         <Big2Social phase={state.status === "finished" ? "result" : "table"} join={{ roomId, code, playerId: state.myId, seat: state.mySeat, channel: seatChannel }} account={account} guest={guest}
           players={state.players} hand={handNo ?? 0} last={!!closed} closedAt={closedSeen} />
+      )}
+      {spectateActive && (
+        <Big2SpectateHost info={spx.info} roomId={roomId} playerId={state.myId} card={state.status === "playing"} onChanged={() => void spx.reload()} manage={showSpectate} onCloseManage={() => setShowSpectate(false)} />
       )}
       {/* 解散房間（決策 136，同撿紅點）：投票中不管在牌桌還是每局結算都蓋在上面 */}
       {leaveMsg && <GameToast tone="error" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</GameToast>}

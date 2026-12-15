@@ -7,6 +7,7 @@
 //   P 三種牌 4：3：2、出牌區在桌布空白處、字都在牌下面（決策 133）
 //   T 牌桌畫面：底分、共用名牌、輪到誰、手牌一排、按鈕能不能按
 //   W 接線：頁面、等待室、結算、預覽頁開關
+//   V 玩家這側的觀戰（阿妍規劃 B9；小宜〈撿紅點大老二-觀戰位置-規格-2026-12-15〉2-1）：名牌眼睛、申請卡位置、選單、只在開局後有帳號的座位
 import { existsSync, readFileSync } from "node:fs";
 import { register } from "node:module";
 // 元件會 import .css：測試裡當成空模組
@@ -205,6 +206,30 @@ ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.te
   };
   const off = await open(), on = await open("1");
   ok(/404/.test(off) && on === "開", `W5 預覽頁：正式站 404、THIRTEEN_PREVIEW=1 才開（${off}／${on}）`);
+}
+
+// ---------- V 觀戰（B9） ----------
+{
+  const drawV = (viewers?: Record<string, number>) => renderToStaticMarkup(createElement(Big2Table, { state: st(), baseScore: 10, myName: "老闆", viewers, onPlay: () => ({ success: true }), onPass: () => {} }));
+  const eyeOf = (h: string, side: string) => /data-spectate-count="(\d+)"/.exec(plate(h, side))?.[1] ?? null;
+  const v = drawV({ p0: 2, p1: 0, p2: 1, p3: 3 });
+  eq((["b", "r", "t", "l"] as const).map((k) => eyeOf(v, k)), ["2", null, "1", "3"], "V1 名牌眼睛：照 playerId 對到座位（自己 2、右家 0 不顯示、對家 1、左家 3）");
+  ok(!/data-spectate-count/.test(drawV()) && !/data-spectate-count/.test(drawV({})), "V1 沒有人數（舊座位、還沒讀到）：不顯示眼睛");
+  const css = src("components/big2/big2.css");
+  ok(/\.b2-stage \.gp \.gp-view \{[^}]*left: -2px;[^}]*top: 44px;/.test(css) && /\.b2-stage \.gp\[data-seat="b"\] \.gp-view \{ left: calc\(100% \+ 3px\); top: auto; bottom: -1px; \}/.test(css),
+    "V2 眼睛位置：三家名牌左下（左 −2、上 44），自己名牌右邊 3、底部對齊");
+  ok(/\.th-req\.b2-req \{[^}]*z-index: 61;[^}]*262px \* var\(--b2-s\)[^}]*114px \* var\(--b2-s\) - 50px \* var\(--u\)[^}]*max\(228px, calc\(244px \* var\(--b2-s\)\)\)/.test(css),
+    "V3 申請卡：舞台 (262, 下緣 114)、寬 244 最少 228、高 50、在聊天室（59）上面 61");
+  const page = src("app/big2/page.tsx"), host = src("components/big2/Big2SpectateHost.tsx"), fit = src("components/big2/useFitStage.ts");
+  ok(/const spectateActive = !!seatChannel && !!account && \(state\.status === "playing" \|\| state\.status === "finished"\) && !closed;/.test(page)
+    && /useSpectateManage\(roomId, state\.myId, spectateTick, spectateActive, "big2"\)/.test(page) && /\{spectateActive && \(\s*<Big2SpectateHost[^>]*card=\{state\.status === "playing"\}/.test(page) && /\{card && <SpectateRequestCard/.test(host),
+    "V4 頁面：開局後（出牌中、局間）、有座位頻道和帳號、房間沒關才收申請；觀戰清單走大老二的 API；申請卡只在牌桌上出現（每局結算不蓋結算列）");
+  ok(/game="big2" compact="th-req b2-req"/.test(host) && /<SpectateManage game="big2"/.test(host) && /useStageOnly\(\)/.test(host)
+    && /export function useStageOnly[\s\S]*$/.exec(fit)?.[0].includes("useTableNotch") === false,
+    "V5 申請卡沿用十三支小卡、觀戰管理共用視窗；申請卡只量舞台、不標瀏海（卸載時不會拿掉牌桌的瀏海標記）");
+  const cli = src("lib/mahjong/spectateClient.ts");
+  ok(/const apiDir = \(game: SpectateGame\) => \(game === "big2" \? "game" : game\);/.test(cli) && (cli.match(/`\/api\/\$\{apiDir\(game\)\}\/spectate\//g) ?? []).length === 6 && !/`\/api\/\$\{game\}\//.test(cli),
+    "V6 觀戰 API 網址：大老二六支都走 /api/game/spectate，其他款照舊 /api/<款>/spectate");
 }
 
 console.log(results.join("\n"));
