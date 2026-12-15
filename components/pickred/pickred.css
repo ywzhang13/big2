@@ -277,3 +277,7 @@
 .pr-stage .gp[data-seat="b"] .gp-view { left: -2px; right: auto; top: auto; bottom: 100%; }
 .pr-stage .gp .gp-view .spx-badge { height: calc(20px * var(--k)); margin: 0; padding: 0 calc(6px * var(--k)); gap: calc(3px * var(--k)); border-radius: 999px; font-size: calc(14px * var(--k)); }
 .pr-stage .gp .gp-view .spx-badge svg { width: calc(14px * var(--k)); height: calc(14px * var(--k)); }
+/* 觀戰者（規格 3-2）：「觀戰中」在選單鈕正下方（左對齊選單鈕 53、上緣 54）、「離開觀戰」在右上角（右緣 794、上緣 8），跟著沒瀏海那側往外移；樣式同十三支 */
+.th-watch-tag.pr-watch-tag { --u: max(1, var(--pr-s, 1)); left: calc(var(--pr-x) + (53px - var(--pr-el)) * var(--pr-s)); top: calc(var(--pr-y) + 54px * var(--pr-s)); }
+.th-watch-leave.pr-watch-leave { --u: max(1, var(--pr-s, 1)); right: calc(100% - var(--pr-x) - (794px + var(--pr-er)) * var(--pr-s)); top: calc(var(--pr-y) + 8px * var(--pr-s)); }
+.pr-watch-loading { display: grid; place-items: center; font-weight: 700; color: #F3D68A; }

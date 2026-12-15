@@ -58,6 +58,8 @@ export interface TableProps {
   spectate?: { count: number; onOpen: () => void };
   /** 四家被幾人觀戰（照座位）：名牌旁的眼睛，0 人不顯示 */
   viewers?: readonly number[];
+  /** 觀戰者點別家名牌換人看（座位）；不給＝名牌不能點 */
+  onPick?: (seat: number) => void;
   children?: ReactNode;
 }
 
@@ -240,12 +242,15 @@ export default function PrTable(p: TableProps) {
       <div className="pr-abs pr-info" style={{ left: g.info[0], top: g.info[1] }}>{p.info}</div>
       {spots.map(([sp, seat]) => {
         const [x, y] = g.plate[sp], sc = p.totals[seat], pop = p.pops[seat];
-        return (
+        const plate = (
           // 三款共用名牌（盤點 A2）：輪到誰整塊金（on）、莊家膠囊放 badge（和麻將 DealerBadge 同一段標記，不 import 整個麻將牌桌）、特效錨點用絕對座位號（fxSeat）、吃到分時分數彈一下（scoreKey）
           <GamePlate key={`gp${seat}`} seat={sp} fxSeat={seat} plateId={seat} name={(p.names ?? SEAT_NAMES)[seat]} avatarUrl={p.avatars?.[seat] ?? null} score={sc} me={sp === "b"} on={d.current === seat}
             badge={d.dealer === seat ? <span className="mj-gp-dl" data-plate-dealer={0}>莊</span> : undefined} scoreKey={pop?.key} style={{ left: x, top: y }}
             viewers={p.viewers?.[seat] ? <SpectateBadge count={p.viewers[seat]} /> : undefined} />
         );
+        // 觀戰者換人看：外面包一層 display:contents 的按鈕（版面不變，同十三支 PickPlate、.th-pick）；自己正在看的那家（下方）不能點
+        const pick = p.onPick && sp !== "b" ? p.onPick : undefined;
+        return pick ? <button key={`gp${seat}`} type="button" className="th-pick" data-th-pick={seat} aria-label={`看${(p.names ?? SEAT_NAMES)[seat]}的視角`} onClick={() => pick(seat)}>{plate}</button> : plate;
       })}
       {spots.filter(([sp]) => sp !== "b").map(([sp, seat]) => {
         return Array.from({ length: d.handCounts[seat] }, (_, i) => {
