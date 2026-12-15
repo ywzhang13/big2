@@ -41,10 +41,12 @@ export function useStage(): PrStage {
   const { fill: orient, s, x, y } = useFitStage(EDGE);
   return { orient, s, x, y };
 }
-/** 舞台的大小、縮放；--pr-el／--pr-er／--pr-m＝左邊、右邊、中間那組移多少（給寫在 pickred.css 的位置用） */
+/** 舞台的大小、縮放；--pr-el／--pr-er／--pr-m＝左邊、右邊、中間那組移多少，--pr-s＝倍率（給寫在 pickred.css 的位置用） */
 export const stageStyle = ({ orient: o, s, x, y }: PrStage) => ({
-  width: STAGE_W, height: STAGE_H, transform: `translate(${x}px, ${y}px) scale(${s})`, "--pr-el": `${o.el}px`, "--pr-er": `${o.er}px`, "--pr-m": `${midShift(o)}px`,
+  width: STAGE_W, height: STAGE_H, transform: `translate(${x}px, ${y}px) scale(${s})`, "--pr-el": `${o.el}px`, "--pr-er": `${o.er}px`, "--pr-m": `${midShift(o)}px`, "--pr-s": s,
 }) as CSSProperties;
+/** 舞台外（fixed 在畫面上）的東西照舞台座標定位用：--pr-x／--pr-y＝舞台左上角在畫面上的位置（觀戰申請卡） */
+export const stageVars = ({ orient: o, s, x, y }: PrStage) => ({ "--pr-s": s, "--pr-x": `${x}px`, "--pr-y": `${y}px`, "--pr-er": `${o.er}px` }) as CSSProperties;
 
 export interface Ui {
   note: string | null;

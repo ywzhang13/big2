@@ -20,6 +20,8 @@ import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
 import { ABORT, DeskOverlays, preloadFaces, UI0, stageStyle, usePrDesk } from "./desk";
 import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import { RoomGone } from "@/components/RoomClosed";
+import { useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
+import PrSpectateHost from "./PrSpectateHost";
 import type { PrBatch, PrClosed, PrGameView, PrJoin, usePickredRoom } from "./usePickredRoom";
 import "./pickred.css";
 
@@ -325,6 +327,17 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   };
   const menuItems = closed ? undefined : [{ label: "解散房間", onClick: () => setAskLeave(true), attr: "leave" }];
 
+  // 觀戰（同十三支）：牌局進行中，被申請的人收到申請卡；選單「觀戰管理・n 人」可以收回；名牌旁的眼睛＝被幾人觀戰
+  const spectateActive = !!live && !closed;
+  const spx = useSpectateManage(join.roomId, join.playerId, room.spectateTick, spectateActive, "pickred");
+  const [showSpectate, setShowSpectate] = useState(false);
+  const spectateMenu = spectateActive ? { count: spx.info?.approved.length ?? 0, onOpen: () => setShowSpectate(true) } : undefined;
+  // 自己的人數用觀戰清單（剛同意、剛收回馬上變），別人的用讀狀態／人數廣播
+  const viewers = [0, 1, 2, 3].map((s) => {
+    const id = view?.players.find((p) => p.seat === s)?.playerId;
+    return !id ? 0 : id === join.playerId && spx.info ? spx.info.approved.length : room.spectatorCounts[id] ?? 0;
+  });
+
   const names = [0, 1, 2, 3].map((s) => view?.players.find((p) => p.seat === s)?.name ?? metaRef.current.names[s] ?? "");
   const avatars = [0, 1, 2, 3].map((s) => view?.players.find((p) => p.seat === s)?.avatarUrl ?? null);
   const baseScore = view?.settings.baseScore ?? metaRef.current.settings.baseScore;
@@ -357,7 +370,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
     <div className="pr-root" data-pr-phase={view?.hand?.phase} data-pr-viewer={me} data-pr-dealer={view?.hand?.dealer} data-pr-sv={playedSv.current ?? ""} data-pr-live>
       <div className="pr-stage is-land" style={stageStyle(stage)}>
         <PrTable disp={d} orient={orient} motion={frame.motion} totals={view?.match?.totals ?? [0, 0, 0, 0]} info={info} note={ui.note} pops={pops} tongsha={ts} pileFx={pileFx}
-          names={names} avatars={avatars} menuItems={menuItems} onHand={onHand} onSea={onSea} onDrop={onDrop}>
+          names={names} avatars={avatars} menuItems={menuItems} spectate={spectateMenu} viewers={viewers} onHand={onHand} onSea={onSea} onDrop={onDrop}>
           <DeskOverlays desk={desk} onCut={onCut} onRedeal={onRedeal} />
         </PrTable>
       </div>
@@ -369,6 +382,10 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
     {/* 視窗、提示、聊天互動放在 .pr-root 外面：.pr-root button 的重設會蓋掉 Tailwind 的按鈕樣式（都是 fixed，位置不受影響） */}
       {nextErr && <GameToast tone="error" role="alert">{nextErr}</GameToast>}
       {leaveMsg && <GameToast tone="error" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</GameToast>}
+      {spectateActive && (
+        <PrSpectateHost stage={stage} info={spx.info} roomId={join.roomId} playerId={join.playerId} onChanged={() => void spx.reload()}
+          manage={showSpectate} onCloseManage={() => setShowSpectate(false)} />
+      )}
       {askLeave && <LeaveConfirm onCancel={() => setAskLeave(false)} onConfirm={() => void requestLeave()} />}
       {leaveVote && !closed && <LeaveVote vote={leaveVote} myId={join.playerId} mySeat={me} onVote={(approve) => room.leaveVote({ approve })} onCheck={() => room.leaveVote({ check: true })} />}
       {players.length === 4 && (

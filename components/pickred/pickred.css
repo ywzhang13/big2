@@ -261,3 +261,19 @@
   .pr-card, .pr-card::after, .pr-be b, .gp-sc { animation-duration: .12s !important; }
   .pr-plus { animation-name: pr-plus-rm; } /* 減少動態：不彈不飄，照樣停 1 秒才淡出 */
 }
+
+/* ── 觀戰（小宜〈撿紅點大老二-觀戰位置-規格-2026-12-15〉第 3 節）：元件和大小同十三支；舞台縮小時不再縮（--u／--k 至少 1），放大時一起放大 ── */
+.pr-spx { display: contents; }
+/* 申請卡：牌桌右上角，舞台右緣 797（跟著沒瀏海那側往外移 --pr-er）、下緣 52，寬 228、高 50；在聊天室上面（聊天室打開會蓋到右上角） */
+.th-req.pr-req { --u: max(1, var(--pr-s, 1)); z-index: 61;
+  left: calc(var(--pr-x) + (797px + var(--pr-er)) * var(--pr-s) - 228px * var(--u)); top: calc(var(--pr-y) + 52px * var(--pr-s) - 50px * var(--u));
+  width: calc(228px * var(--u)); height: calc(50px * var(--u)); }
+@container (max-width: 250px) { .th-req.pr-req .spx-av { display: none; } } /* 228 寬放不下頭像：名字和秒數優先（同十三支牌桌的申請卡） */
+/* 名牌旁的眼睛：左家名牌左下、右家名牌右下、對家名牌左邊（下面是吃到的牌）、自己名牌左上（下面已經出畫面） */
+.pr-stage .gp .gp-view { --k: max(1, 1 / var(--pr-s, 1)); }
+.pr-stage .gp[data-seat="l"] .gp-view { left: -2px; right: auto; top: 44px; bottom: auto; }
+.pr-stage .gp[data-seat="r"] .gp-view { left: auto; right: -2px; top: 44px; bottom: auto; }
+.pr-stage .gp[data-seat="t"] .gp-view { left: auto; right: calc(100% + 3px); top: auto; bottom: -1px; }
+.pr-stage .gp[data-seat="b"] .gp-view { left: -2px; right: auto; top: auto; bottom: 100%; }
+.pr-stage .gp .gp-view .spx-badge { height: calc(20px * var(--k)); margin: 0; padding: 0 calc(6px * var(--k)); gap: calc(3px * var(--k)); border-radius: 999px; font-size: calc(14px * var(--k)); }
+.pr-stage .gp .gp-view .spx-badge svg { width: calc(14px * var(--k)); height: calc(14px * var(--k)); }

@@ -42,6 +42,8 @@ export interface PrGameView {
   nextReady: string[];
   hand: PrView | null;
   leaveVote: PrLeaveVote | null;
+  /** 每位玩家被幾人觀戰（playerId → 人數，名牌眼睛用）；伺服器查不到時沒有這欄 */
+  spectatorCounts?: Record<string, number>;
 }
 export type PrRoomView = PrWaitingView | PrGameView;
 export interface PrJoin { roomId: string; code: string; playerId: string; seat: number; channel: string }
@@ -54,6 +56,8 @@ export interface PrBatch { sv: number; events: { type: string; payload: Record<s
 const LOBBY_EVENTS = ["pr_player_joined", "pr_player_left", "pr_start_confirm", "pr_start_ready", "pr_start_cancelled", "pr_match_start"];
 const GAME_EVENTS = ["pr_hand_start", "pr_next_ready", "pr_leave_request", "pr_leave_vote", "pr_room_closed",
   "pr_cut_done", "pr_cut_card", "pr_deal", "pr_redeal", "pr_redeal_offer", "pr_redeal_wait", "pr_start", "pr_play", "pr_flip", "pr_choose", "pr_turn", "pr_settle", "pr_anomaly"];
+/** 觀戰：申請（只送被申請者的座位頻道）、人數（公開頻道）；沒有 sv，不進牌局那一批 */
+const SPECTATE_EVENTS = ["pr_spectate_request", "pr_spectators"];
 /** 同一批事件之間最多隔多久（伺服器一個一個送，公開頻道和座位頻道分開到） */
 const BATCH_GAP_MS = 180;
 
@@ -72,6 +76,9 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
   const [kickEvent, setKickEvent] = useState<KickEvent | null>(null);
   const kickSeqRef = useRef(0);
   const [clockSkew, setClockSkew] = useState(0);
+  /** 收到觀戰事件就 +1（被觀戰者的觀戰清單照這個重抓，同十三支） */
+  const [spectateTick, setSpectateTick] = useState(0);
+  const [spectatorCounts, setSpectatorCounts] = useState<Record<string, number>>({});
   const syncRef = useRef(new SyncPolicy());
   const seqRef = useRef(0);
   const appliedSeqRef = useRef(0);
@@ -116,6 +123,7 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
         setView(r.body);
         return;
       }
+      if (r.body.spectatorCounts) setSpectatorCounts(r.body.spectatorCounts);
       applyGame(r.body as PrGameView);
     } catch {
       // 網路錯誤：保險輪詢會再試
@@ -149,6 +157,7 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
     appliedSeqRef.current = 0;
     viewRef.current = null;
     setView(null);
+    setSpectatorCounts({});
     const onEvent = (ev: string, payload: Record<string, unknown>) => {
       if (ev === "pr_player_left") {
         const seats = (viewRef.current as { seats?: PrSeatInfo[] } | null)?.seats ?? [];
@@ -158,6 +167,12 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
       if (ev === "pr_room_closed") {
         const j = joinRef.current;
         if (j) setClosedRoom((c) => c ?? { roomId: j.roomId, message: payload.endReason === "dissolved" ? "房間已經解散" : "這場已經結束", record: null, endReason: typeof payload.endReason === "string" ? payload.endReason : null });
+      }
+      if (SPECTATE_EVENTS.includes(ev)) {
+        setSpectateTick((n) => n + 1);
+        const counts = (payload as { counts?: Record<string, number> }).counts;
+        if (counts) setSpectatorCounts(counts);
+        return;
       }
       const sv = payload.sv;
       if (typeof sv === "number" && GAME_EVENTS.includes(ev)) {
@@ -173,7 +188,7 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
     };
     const subscribe = (name: string, key: "room" | "private") => {
       const ch = rt.channel(name);
-      for (const ev of [...LOBBY_EVENTS, ...GAME_EVENTS]) ch.on("broadcast", { event: ev }, (msg) => onEvent(ev, (msg.payload ?? {}) as Record<string, unknown>));
+      for (const ev of [...LOBBY_EVENTS, ...GAME_EVENTS, ...SPECTATE_EVENTS]) ch.on("broadcast", { event: ev }, (msg) => onEvent(ev, (msg.payload ?? {}) as Record<string, unknown>));
       if (key === "room") pub = ch; else priv = ch;
       ch.subscribe((status) => {
         if (ch !== pub && ch !== priv) return;
@@ -328,5 +343,5 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
   }, [kick]);
 
   const closed = closedRoom && join && closedRoom.roomId === join.roomId ? closedRoom : null;
-  return { view, closed, forbidden: !!join && forbiddenJoin === join, kickEvent, clockSkew, refetch: kick, start, confirmStart, cancelStart, leave, kickPlayer, act, next, leaveRequest, leaveVote };
+  return { view, closed, forbidden: !!join && forbiddenJoin === join, kickEvent, clockSkew, spectateTick, spectatorCounts, refetch: kick, start, confirmStart, cancelStart, leave, kickPlayer, act, next, leaveRequest, leaveVote };
 }

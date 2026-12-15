@@ -4,6 +4,8 @@
 //    現在的畫面、關房狀態都不變，也不會提早交出現在這房收集中的那批事件、不會多抓一次 state；正常出牌只更新畫面一次
 // R2 解散投票的重新確認：呼叫端每 5 秒重畫（每次給新的 onCheck）時，發起者在前景照樣約每 10 秒送一次；
 //    超過 3 分鐘一路都在送（卡住的人不計票要靠這個）；分頁在背景不送；同時只有一個計時器；投票結束（卸載）就清掉；不是發起者不建
+// S（阿妍規劃 B6，2026-12-15）觀戰事件：pr_spectators 的人數直接套用、pr_spectate_request 讓觀戰清單重抓（tick +1）；
+//    兩種都不進牌局那一批、不多抓 state；讀狀態帶的 spectatorCounts 也套用；換房就清掉上一房的人數
 // R3 共用的確認框、投票視窗、局數標籤（決策 136）：文字、改票、送出失敗、不計票的人；元件檔不引用任何一款遊戲的程式
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
@@ -79,10 +81,11 @@ const json = (status: number, b: unknown) => new Response(JSON.stringify(b), { s
 const gameView = (code: string, sv: number) => ({ status: "playing", code, sv, settings: { baseScore: 1, totalHands: 4, double130: false }, me: 0,
   players: [0, 1, 2, 3].map((seat) => ({ seat, name: `玩家${seat}`, playerId: `p${seat}` })), match: null, nextReady: [], hand: null, leaveVote: null });
 let stateCalls = 0;
+let stateCounts: Record<string, number> | null = null; // 讀狀態要不要帶觀戰人數（S）
 let actReply: { resolve: (r: Response) => void; reject: (e: unknown) => void } | null = null;
 g.fetch = (async (u: unknown) => {
   const url = String(u), path = url.split("?")[0];
-  if (path === "/api/pickred/state") { stateCalls++; const room = new URL(url, "http://t").searchParams.get("roomId"); return json(200, gameView(room === ROOM_B ? "2222" : "1111", 10)); }
+  if (path === "/api/pickred/state") { stateCalls++; const room = new URL(url, "http://t").searchParams.get("roomId"); return json(200, { ...gameView(room === ROOM_B ? "2222" : "1111", 10), ...(stateCounts && room === ROOM_A ? { spectatorCounts: stateCounts } : {}) }); }
   if (path === "/api/pickred/play") return new Promise<Response>((resolve, reject) => { actReply = { resolve, reject }; });
   return json(200, { ok: true });
 }) as typeof fetch;
@@ -164,6 +167,28 @@ for (const [label, next] of SWITCHES) {
   await wait(30);
   ok(res!.ok && res!.sv === 11, `R1 正常出牌：回 ok、sv 11（${JSON.stringify(res)}）`);
   ok(H.views.length === 1 && (H.views[0] as { sv: number }).sv === 11, `R1 正常出牌：畫面只更新一次（${H.views.map((v) => (v as { sv: number }).sv).join(",")}）`);
+  await act(async () => { root.unmount(); });
+}
+
+// ── S 觀戰事件 ──
+{
+  const root = mkRoot();
+  H.batches = 0;
+  stateCounts = { p0: 2, p1: 0, p2: 0, p3: 1 };
+  await act(async () => { root.render(h(Probe, { join: joinA() })); });
+  await wait(300); // 訂閱好之後的補抓（120ms）也等完
+  ok(JSON.stringify(H.room!.spectatorCounts) === JSON.stringify(stateCounts), `S 讀狀態的觀戰人數套用（${JSON.stringify(H.room!.spectatorCounts)}）`);
+  const tick0 = H.room!.spectateTick, calls = stateCalls;
+  await act(async () => { liveCh("pr-1111")!.hs.pr_spectators?.({ event: "pr_spectators", payload: { counts: { p0: 3, p1: 1, p2: 0, p3: 1 }, serverNow: 1 } }); });
+  ok(JSON.stringify(H.room!.spectatorCounts) === JSON.stringify({ p0: 3, p1: 1, p2: 0, p3: 1 }) && H.room!.spectateTick === tick0 + 1, `S 公開頻道 pr_spectators：人數直接換、tick +1（${JSON.stringify(H.room!.spectatorCounts)}，tick ${tick0}→${H.room!.spectateTick}）`);
+  await act(async () => { liveCh("pr-1111-p-me")!.hs.pr_spectate_request?.({ event: "pr_spectate_request", payload: { playerId: "me", requestId: "r1", name: "觀戰者", expiresAt: 2, serverNow: 1 } }); });
+  ok(H.room!.spectateTick === tick0 + 2 && H.room!.spectatorCounts.p0 === 3, `S 座位頻道 pr_spectate_request：tick +1、人數不動（tick ${H.room!.spectateTick}）`);
+  await wait(700);
+  ok(H.batches === 0 && stateCalls === calls, `S 觀戰事件不進牌局那一批、不多抓 state（${H.batches} 批、多抓 ${stateCalls - calls} 次）`);
+  stateCounts = null;
+  await act(async () => { root.render(h(Probe, { join: joinB() })); });
+  await wait(60);
+  ok(JSON.stringify(H.room!.spectatorCounts) === "{}", `S 換房：上一房的人數清掉（${JSON.stringify(H.room!.spectatorCounts)}）`);
   await act(async () => { root.unmount(); });
 }
 

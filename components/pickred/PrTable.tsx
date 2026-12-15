@@ -15,6 +15,7 @@ import PrFeltMenu from "./PrFeltMenu";
 import GamePlate from "@/components/GamePlate";
 import { dropTarget } from "./layout";
 import { MY_TURN_ATTR, usePrTurnRemind } from "./turnRemind";
+import SpectateBadge from "@/components/mahjong/spectate/SpectateBadge";
 
 export const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 export const EASE_IO = "ease-in-out";
@@ -53,6 +54,10 @@ export interface TableProps {
   avatars?: readonly (string | null)[];
   /** ≡ 選單多的列（正式房間：解散房間） */
   menuItems?: { label: string; onClick: () => void; attr?: string }[];
+  /** ≡ 選單的「觀戰管理・n 人」（正式房間，牌局進行中） */
+  spectate?: { count: number; onOpen: () => void };
+  /** 四家被幾人觀戰（照座位）：名牌旁的眼睛，0 人不顯示 */
+  viewers?: readonly number[];
   children?: ReactNode;
 }
 
@@ -230,7 +235,7 @@ export default function PrTable(p: TableProps) {
 
   return (
     <>
-      <PrFeltMenu items={p.menuItems} />
+      <PrFeltMenu items={p.menuItems} spectate={p.spectate} />
       {p.onDev && <button className="pr-abs pr-devbtn" aria-label="試玩選單" onClick={p.onDev} data-pr="devbtn">試玩</button>}
       <div className="pr-abs pr-info" style={{ left: g.info[0], top: g.info[1] }}>{p.info}</div>
       {spots.map(([sp, seat]) => {
@@ -238,7 +243,8 @@ export default function PrTable(p: TableProps) {
         return (
           // 三款共用名牌（盤點 A2）：輪到誰整塊金（on）、莊家膠囊放 badge（和麻將 DealerBadge 同一段標記，不 import 整個麻將牌桌）、特效錨點用絕對座位號（fxSeat）、吃到分時分數彈一下（scoreKey）
           <GamePlate key={`gp${seat}`} seat={sp} fxSeat={seat} plateId={seat} name={(p.names ?? SEAT_NAMES)[seat]} avatarUrl={p.avatars?.[seat] ?? null} score={sc} me={sp === "b"} on={d.current === seat}
-            badge={d.dealer === seat ? <span className="mj-gp-dl" data-plate-dealer={0}>莊</span> : undefined} scoreKey={pop?.key} style={{ left: x, top: y }} />
+            badge={d.dealer === seat ? <span className="mj-gp-dl" data-plate-dealer={0}>莊</span> : undefined} scoreKey={pop?.key} style={{ left: x, top: y }}
+            viewers={p.viewers?.[seat] ? <SpectateBadge count={p.viewers[seat]} /> : undefined} />
         );
       })}
       {spots.filter(([sp]) => sp !== "b").map(([sp, seat]) => {
