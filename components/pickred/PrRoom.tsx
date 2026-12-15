@@ -50,7 +50,7 @@ export function loadMeta(roomId: string): PrRoomMeta | null {
 function saveMeta(roomId: string, m: PrRoomMeta) { try { sessionStorage.setItem(metaKey(roomId), JSON.stringify(m)); } catch { /* 存不了就算了 */ } }
 
 /** 整場結算要的資料：關房紀錄（有的話）＞最後的 view＋最後一局 */
-export function finalData(meta: PrRoomMeta, closed: PrClosed | null, view: PrGameView | null) {
+export function finalData(meta: PrRoomMeta, closed: PrClosed | null, view: Pick<PrGameView, "match"> | null) {
   const totals = [0, 1, 2, 3].map((s) => closed?.record?.players.find((p) => p.seat === s)?.totalScore
     ?? view?.match?.totals[s] ?? 0);
   const names = [0, 1, 2, 3].map((s) => closed?.record?.players.find((p) => p.seat === s)?.playerName ?? meta.names[s] ?? "");

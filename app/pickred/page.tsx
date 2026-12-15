@@ -89,9 +89,16 @@ function PickredScreens() {
       const r = await prApi<{ roomId: string; seat: number; playerId: string; channel: string }>("/api/pickred/join",
         { method: "POST", body: JSON.stringify({ code, playerId: playerId(), name }) });
       if (r.status !== 200) {
+        // 已經開局、自己不在這桌：改去申請觀戰（同十三支）；觀戰只限 LINE 帳號。頁內換頁，背景音樂不從頭
+        if (r.body.error === "started") {
+          if (hashRoom() === code) history.replaceState(null, "", window.location.pathname);
+          if (prefsGuest) setError("需要 LINE 登入才能觀戰");
+          else router.push(`/pickred/watch?code=${code}`);
+          return;
+        }
         const block = blockedFrom(r.body);
         if (block) { setBlocked(block); refreshMyCards(); }
-        else setError(r.body.error === "started" ? "這房已經開打了（撿紅點第一版沒有觀戰）" : r.body.error === "full" ? "這房已經坐滿了"
+        else setError(r.body.error === "full" ? "這房已經坐滿了"
           : r.body.message ?? (r.status === 404 ? "找不到這個房號" : "加入失敗"));
         if (hashRoom() === code) history.replaceState(null, "", window.location.pathname);
         return;
@@ -105,7 +112,7 @@ function PickredScreens() {
     } catch {
       setError("網路不穩，請再試一次");
     } finally { setBusy(false); }
-  }, []);
+  }, [prefsGuest, router]);
 
   async function doCreate(c: PrCreate, name: string) {
     setBusy(true); setError("");

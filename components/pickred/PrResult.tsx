@@ -31,7 +31,7 @@ function Groups({ cards }: { cards: readonly Card[] }) {
   );
 }
 
-export function PrRoundResult({ r, captured, me, handNo, totals, last, onNext, names = SEAT_NAMES, wait }: {
+export function PrRoundResult({ r, captured, me, handNo, totals, last, onNext, names = SEAT_NAMES, wait, onWatchLeave }: {
   r: HandResult; captured: Card[][]; me: Seat; handNo: number;
   /** 這局記進去之前的累計 */
   totals: number[];
@@ -40,6 +40,8 @@ export function PrRoundResult({ r, captured, me, handNo, totals, last, onNext, n
   names?: readonly string[];
   /** 等四家按「下一局」的狀態（正式房間）；不給＝試玩頁、最後一局：沒有小牌子 */
   wait?: NextWait;
+  /** 觀戰者（B8，同十三支 ThRoundResult）：沒有「下一局」，主鈕換成「離開觀戰」（外框鈕）；最後一局照舊「看整場結算」（只換自己的畫面） */
+  onWatchLeave?: () => void;
 }) {
   const winners = new Set<number>();
   const bigs: string[] = [];
@@ -77,16 +79,19 @@ export function PrRoundResult({ r, captured, me, handNo, totals, last, onNext, n
         };
       })}
       next={wait?.next} ready={wait?.ready}
-      primary={{ label: wait?.label ?? (last ? "看整場結算" : "下一局"), disabled: wait?.disabled, onClick: onNext, attrs: { "data-pr-next": "" } }}
+      primary={onWatchLeave && !last ? { label: "離開觀戰", onClick: onWatchLeave, attrs: { "data-th-watch-leave": "ghost" } }
+        : { label: wait?.label ?? (last ? "看整場結算" : "下一局"), disabled: wait?.disabled, onClick: onNext, attrs: { "data-pr-next": "" } }}
     />
   );
 }
 
 /** 整場結算。正式房間：totals／settings 來自伺服器（關房紀錄或最後的 state），results 只需要每局的輸贏和特殊項目；
  *  played＝中途解散時實際打完幾局（不給＝照 totalHands） */
-export function PrFinalResult({ m, results, me, onLobby, names = SEAT_NAMES, played, lobbyLabel = "回大廳" }: {
+export function PrFinalResult({ m, results, me, onLobby, names = SEAT_NAMES, played, lobbyLabel = "回大廳", watching = false }: {
   m: Pick<MatchState, "totals" | "totalHands" | "settings">; results: readonly Pick<HandResult, "final" | "items" | "redFive">[]; me: Seat; onLobby: () => void;
   names?: readonly string[]; played?: number; lobbyLabel?: string;
+  /** 觀戰者（B8，同十三支 ThFinalResult）：不標「自己」那一列，主鈕是「離開觀戰」（回撿紅點大廳） */
+  watching?: boolean;
 }) {
   const rows = ([0, 1, 2, 3] as Seat[]).map((s) => ({
     s, total: m.totals[s],
@@ -101,10 +106,10 @@ export function PrFinalResult({ m, results, me, onLobby, names = SEAT_NAMES, pla
       sub={<span>{played !== undefined && played < m.totalHands ? `${m.totalHands} 局・打了 ${played} 局` : `${m.totalHands} 局`}・底分 {m.settings.baseScore}</span>}
       subs={[<span key="d">130 分加倍 {m.settings.double130 ? "開啟" : "關閉"}</span>]}
       rows={rows.map((f, i) => ({
-        key: f.s, me: f.s === me, name: names[f.s], rank: i, delta: f.total, attrs: { "data-pr-fin-seat": f.s },
+        key: f.s, me: f.s === me && !watching, name: names[f.s], rank: i, delta: f.total, attrs: { "data-pr-fin-seat": f.s },
         stats: [{ label: "贏", value: f.win }, { label: "通殺", value: f.ts }, { label: "拚零", value: f.zero }, { label: "雙紅五", value: f.r5 }],
       }))}
-      primary={{ label: lobbyLabel, onClick: onLobby, attrs: { "data-pr-lobby": "" } }}
+      primary={watching ? { label: "離開觀戰", onClick: onLobby, attrs: { "data-th-watch-leave": "" } } : { label: lobbyLabel, onClick: onLobby, attrs: { "data-pr-lobby": "" } }}
     />
   );
 }

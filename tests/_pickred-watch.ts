@@ -1,5 +1,8 @@
-// 撿紅點觀戰者（阿妍規劃 B7，老馬 2026-12-15）：觀戰畫面 API 失敗時怎麼辦（prWatchOutcome，同十三支 watchOutcome），
-// 以及只讀的管道：觀戰頁只打 /api/pickred/spectate/view、只訂閱公開頻道，不用玩家身分讀狀態、不訂閱座位頻道（原始碼檢查）
+// 撿紅點觀戰者（阿妍規劃 B7、B8，老馬 2026-12-15）：觀戰畫面 API 失敗時怎麼辦（prWatchOutcome，同十三支 watchOutcome），
+// 以及只讀的管道：觀戰頁只打 /api/pickred/spectate/view、只訂閱公開頻道，不用玩家身分讀狀態、不訂閱座位頻道（原始碼檢查）；
+// B8：觀戰者的結算主鈕、總結算、聊天只看不送、大廳轉觀戰、試玩頁只拿公開資料
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://stub.supabase.co";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-stub";
@@ -17,8 +20,32 @@ eq([prWatchOutcome(500, {}), prWatchOutcome(0, {})], [{ kind: "ignore" }, { kind
 const src = readFileSync("components/pickred/usePickredWatch.ts", "utf8").replace(/\/\/.*$/gm, "");
 eq([/\/api\/pickred\/spectate\/view/.test(src), /\/api\/pickred\/state/.test(src), /privateChannel|-p-/.test(src), /as: "spectator"/.test(src)], [true, false, false, true],
   "W8 只讀管道：觀戰畫面 API、觀戰者通行票；不讀玩家狀態、不訂閱座位頻道");
-const desk = readFileSync("components/pickred/PrWatchDesk.tsx", "utf8").replace(/\/\/.*$/gm, "");
-eq([/dispFromView\([^)]*false\)/.test(desk), /DeskOverlays|CutPicker/.test(desk)], [true, false], "W9 觀戰牌桌：照 view 畫、human＝false（不能點、不能拖）；沒有切牌、重洗操作層");
+const desk = readFileSync("components/pickred/PrWatchRoom.tsx", "utf8").replace(/\/\/.*$/gm, "");
+eq([/dispFromView\([^)]*false\)/.test(desk), /DeskOverlays|CutPicker|LeaveVote|\/api\/pickred\/(play|cut|redeal|choose|next-game|leave)/.test(desk)], [true, false],
+  "W9 觀戰牌桌：照 view 畫、human＝false（不能點、不能拖）；沒有切牌、重洗、解散，也不送任何牌局動作");
+eq([/<ThSocial[^>]*\bwatching\b/.test(desk), /SPECTATOR_ID = "\*spectators"/.test(desk), /channel: view\.channels\.spectator/.test(desk)], [true, true, true],
+  "W10 聊天、互動：ThSocial watching（看得到、不能送不能丟），收自己的觀戰頻道");
+eq(/sinkRef\.current\?\.\(b\)/.test(src) && /GAME_EVENTS\.has\(ev\)/.test(src) && /rt\.channel\(spectator\)/.test(src), true,
+  "W11 公開頻道的牌局事件照 sv 收成一批交給牌桌；另外訂閱自己的觀戰頻道（聊天、互動）");
+
+const { PrRoundResult, PrFinalResult } = await import("../components/pickred/PrResult");
+const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el).replace(/<!-- -->/g, "");
+const r = { raw: [100, 80, 60, 40], kind: "normal", main: [3, 1, -1, -3], doubled: false, redFive: null, bonus: [0, 0, 0, 0], final: [3, 1, -1, -3], baseScore: 1, items: [] } as const;
+const round = (last: boolean) => html(createElement(PrRoundResult, { r: { ...r, raw: [...r.raw], main: [...r.main], bonus: [...r.bonus], final: [...r.final], items: [] }, captured: [[], [], [], []], me: 1, handNo: last ? 4 : 2, totals: [0, 0, 0, 0], last, onNext: () => {}, onWatchLeave: () => {},
+  wait: last ? undefined : { next: "還在等 小美 按下一局", ready: { label: "同意 3/4", chips: [] }, label: "下一局", disabled: false } }));
+const mid = round(false), fin = round(true);
+eq([/data-th-watch-leave="ghost"[^>]*>離開觀戰</.test(mid), />下一局</.test(mid), /還在等 小美 按下一局/.test(mid)], [true, false, true],
+  "W12 觀戰者的每局結算：主鈕「離開觀戰」（外框鈕），沒有「下一局」；誰還沒按照樣看得到");
+eq([/data-pr-next=""[^>]*>看整場結算</.test(fin), /離開觀戰/.test(fin)], [true, false], "W13 最後一局：「看整場結算」（只換自己的畫面）");
+const total = html(createElement(PrFinalResult, { m: { totals: [3, 1, -1, -3], totalHands: 4, settings: { rounds: 1, baseScore: 1, double130: false } }, results: [], me: 1, onLobby: () => {}, watching: true }));
+eq([/data-th-watch-leave=""[^>]*>離開觀戰</.test(total), /data-pr-lobby/.test(total)], [true, false], "W14 觀戰者的總結算：主鈕「離開觀戰」（回大廳）");
+
+const page = readFileSync("app/pickred/page.tsx", "utf8");
+eq([/r\.body\.error === "started"[\s\S]{0,240}router\.push\(`\/pickred\/watch\?code=\$\{code\}`\)/.test(page), /第一版沒有觀戰/.test(page)], [true, false],
+  "W15 撿紅點大廳加入已經開局的房：轉到觀戰頁，不再說「第一版沒有觀戰」");
+const demo = readFileSync("components/pickred/PrWatchDemo.tsx", "utf8").replace(/\/\/.*$/gm, "");
+eq([/spectatorView\(st, target\)/.test(demo), /r\.events\.filter\(\(e\) => e\.to === "all"\)/.test(demo), /viewFor|mjFetch|\/api\//.test(demo)], [true, true, false],
+  "W16 試玩頁：view 用伺服器同一支 spectatorView、事件只送公開的；不接 API");
 console.log(results.join("\n"));
 const fail = results.filter((r) => r.startsWith("❌")).length;
 console.log(`\n合計：通過 ${results.length - fail}、失敗 ${fail}`);

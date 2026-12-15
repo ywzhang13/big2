@@ -281,3 +281,5 @@
 .th-watch-tag.pr-watch-tag { --u: max(1, var(--pr-s, 1)); left: calc(var(--pr-x) + (53px - var(--pr-el)) * var(--pr-s)); top: calc(var(--pr-y) + 54px * var(--pr-s)); }
 .th-watch-leave.pr-watch-leave { --u: max(1, var(--pr-s, 1)); right: calc(100% - var(--pr-x) - (794px + var(--pr-er)) * var(--pr-s)); top: calc(var(--pr-y) + 8px * var(--pr-s)); }
 .pr-watch-loading { display: grid; place-items: center; font-weight: 700; color: #F3D68A; }
+/* 觀戰者在結算、總結算：「觀戰中」在左上角（同十三支 .th-watch-tag.is-result），字跟著舞台倍率放大 */
+.th-watch-tag.is-result.pr-watch-res { --u: max(1, var(--pr-s, 1)); }
