@@ -12,18 +12,22 @@ import { subscribeSocialFx } from "@/lib/social/fx/transport";
 import type { ChatMessage } from "@/lib/social/events";
 import { addChatEffect, addChatMessage, bindChatLog, loadChatHistory, markChatLogClosed, type HistoryResult } from "./chatLog";
 
-export async function fetchChatHistory(url: string): Promise<HistoryResult> {
+/** emptyOn403＝沒權限讀紀錄（觀戰者還沒被同意、全部被收回）當成沒有紀錄：照樣列之後即時收到的，不顯示「聊天暫時無法載入」 */
+export async function fetchChatHistory(url: string, emptyOn403 = false): Promise<HistoryResult> {
   const r = await mjFetch(url);
   if (r.status === 404) return { ok: false, reason: "closed" };
+  if (r.status === 403 && emptyOn403) return { ok: true, messages: [] };
   if (!r.ok) return { ok: false, reason: "failed" };
   const b = (await r.json().catch(() => null)) as { messages?: ChatMessage[] } | null;
   if (!b || !Array.isArray(b.messages)) return { ok: false, reason: "failed" };
   return { ok: true, messages: b.messages };
 }
 
-export function useSocialChatFeed({ account, roomId, me, historyUrl, keepOnClose = false }: {
+export function useSocialChatFeed({ account, roomId, me, historyUrl, keepOnClose = false, emptyOn403 = false }: {
   account: string; roomId: string; me: string; /** 例：/api/thirteen/chat/history?roomId=…；null＝不讀紀錄（沒有聊天的畫面） */ historyUrl: string | null;
   /** true＝房間關了也不清掉清單（十三支最後一局：房間本來就關了，已收到的留著看）：送出回 410、讀歷史回 404（含切進來之前就送出、晚回來的請求）都不清 */ keepOnClose?: boolean;
+  /** 見 fetchChatHistory（撿紅點觀戰頁用；不給＝照舊，403 算讀不到） */
+  emptyOn403?: boolean;
 }): () => void {
   const key = account && roomId && me ? `${account}|${roomId}|${me}` : null;
   const [tick, setTick] = useState(0);
@@ -37,7 +41,7 @@ export function useSocialChatFeed({ account, roomId, me, historyUrl, keepOnClose
   useEffect(() => {
     if (!key || !historyUrl) return;
     const load = () => void loadChatHistory(async () => {
-      const r = await fetchChatHistory(historyUrl);
+      const r = await fetchChatHistory(historyUrl, emptyOn403);
       return !r.ok && r.reason === "closed" && keep.current ? { ok: true, messages: [] } : r;
     });
     load();
@@ -45,6 +49,6 @@ export function useSocialChatFeed({ account, roomId, me, historyUrl, keepOnClose
     document.addEventListener("visibilitychange", onBack);
     window.addEventListener("online", onBack);
     return () => { document.removeEventListener("visibilitychange", onBack); window.removeEventListener("online", onBack); };
-  }, [key, historyUrl, tick]);
+  }, [key, historyUrl, tick, emptyOn403]);
   return () => setTick((t) => t + 1);
 }

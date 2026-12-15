@@ -68,6 +68,7 @@ eq([autoFinal({ ...base, now: 9000, idle: true, resHand: 4 }), autoFinal({ ...ba
 eq([/checkEnd\(\);\n  \}, \[playBatch/.test(pr), /setTimeout\(checkEnd, 3000\)/.test(pr), /resRef\.current = x; setResState\(x\)/.test(pr)], [true, true, true],
   "W26 播完（pump 結尾）和關房 3 秒都會檢查；結算一出現 ref 當下就換（播完馬上檢查不會看到舊的）");
 eq(/!parked && queue\.current\.some/.test(pr), true, "W27 等補發牌的 view 時不另外排零延遲重跑（只由 1.5 秒計時器或新的 view 叫醒）");
+eq([/READ_HISTORY/.test(pr), /revealed last=\{lastClosed \|\| demo\}/.test(pr), /historyEmptyOn403 fxKey/.test(pr)], [false, true, true], "W28 觀戰者讀開始觀戰前的聊天紀錄（bbcf1e1 後端放行）；回 403 當沒有紀錄、只列即時的；試玩頁、關房後不讀");
 console.log(results.join("\n"));
 const fail = results.filter((r) => r.startsWith("❌")).length;
 console.log(`\n合計：通過 ${results.length - fail}、失敗 ${fail}`);

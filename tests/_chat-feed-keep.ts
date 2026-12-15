@@ -4,6 +4,8 @@
 //   K2 一開始就是最後一局（keepOnClose）時讀紀錄回 404：一樣不清
 //   K3 沒傳 keepOnClose（麻將、大老二、十三支非最後一局）：舊請求回 404 → 照原本清掉、顯示已關閉、之後的聊天不收
 //   K4 沒傳 keepOnClose 時送出回 410（subscribeSocialChatClosed）照原本清掉；有傳時不清
+//   K5 emptyOn403（撿紅點觀戰頁，老馬 2026-12-15）：讀紀錄 200＝列出開始觀戰前的聊天；403（還沒同意、全部被收回）＝當沒有紀錄、照樣列即時收到的，
+//      不顯示「聊天暫時無法載入」；已有清單時再讀回 403 不清掉；沒傳的照舊（403 → error）
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://stub.supabase.co";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-stub";
 import { act, createElement as h } from "react";
@@ -41,8 +43,8 @@ const { bindSocialChat, receiveSocialChat, sendSocialText, __testSocialChat } = 
 // 送出走假 io：一律回 410 room_closed（K4 用）；計時器用真的就好（這裡不推時間）
 __testSocialChat({ now: () => Date.now(), setTimer: (f, ms) => setTimeout(f, ms), clearTimer: (t) => clearTimeout(t), postJSON: async () => ({ status: 410, body: { error: "room_closed" } }) });
 
-type Props = { url: string | null; keep?: boolean };
-function Feed({ url, keep }: Props) { useSocialChatFeed({ account: "acc", roomId: "room-1", me: "p1", historyUrl: url, ...(keep === undefined ? {} : { keepOnClose: keep }) }); return null; }
+type Props = { url: string | null; keep?: boolean; e403?: boolean };
+function Feed({ url, keep, e403 }: Props) { useSocialChatFeed({ account: "acc", roomId: "room-1", me: "p1", historyUrl: url, ...(keep === undefined ? {} : { keepOnClose: keep }), ...(e403 === undefined ? {} : { emptyOn403: e403 }) }); return null; }
 const URL = "/api/thirteen/chat/history?roomId=room-1";
 
 async function scenario(first: Props, then: Props): Promise<{ root: Root; old: Pending | undefined }> {
@@ -105,6 +107,32 @@ const ids = () => __peekChatLog().entries.map((e) => e.id).join(",");
     ok(keep ? s.status !== "closed" && ids() === "m1" : s.status === "closed" && ids() === "", `K4 送出回 410：${keep ? "keepOnClose 不清" : "沒傳照原本清掉"}（status=${s.status}、${ids()}）`);
     await act(async () => { root.unmount(); });
   }
+}
+// K5
+{
+  const open = async (e403: boolean | undefined, status: number, body: unknown) => {
+    __resetChatLog(); bindSocialChat(null);
+    bindSocialChat({ account: "acc", roomId: "room-1", roomCode: "1234", myId: "p1", mySeat: 0, chatUrl: "/api/thirteen/chat" });
+    pending.length = 0;
+    const root = createRoot(container as unknown as Element);
+    await act(async () => { root.render(h(Feed, { url: URL, e403 })); });
+    await flush();
+    const p = pending.find((x) => x.url === URL);
+    await act(async () => { p?.done(status, body); });
+    await flush();
+    return root;
+  };
+  let root = await open(true, 200, { roomId: "room-1", limit: 50, role: "spectator", messages: [msg("h1", 1), msg("h2", 2)], spectatorChannel: "x" });
+  ok(__peekChatLog().status === "ready" && ids() === "h1,h2", `K5 觀戰者讀紀錄 200：列出開始觀戰前的聊天（status=${__peekChatLog().status}、${ids()}）`);
+  await act(async () => { root.unmount(); });
+  root = await open(true, 403, { error: "not_allowed" });
+  ok(__peekChatLog().status === "ready" && ids() === "", `K5 emptyOn403：回 403 不是「讀不到」（status=${__peekChatLog().status}）`);
+  await act(async () => { receiveSocialChat(msg("m1", 3)); });
+  ok(ids() === "m1" && __peekChatLog().status === "ready", `K5 emptyOn403：之後即時收到的照列（${ids()}）`);
+  await act(async () => { root.unmount(); });
+  root = await open(undefined, 403, { error: "not_allowed" });
+  ok(__peekChatLog().status === "error", `K5 沒傳 emptyOn403（十三支、麻將、大老二）：403 照舊是讀不到（status=${__peekChatLog().status}）`);
+  await act(async () => { root.unmount(); });
 }
 
 console.log(results.join("\n"));

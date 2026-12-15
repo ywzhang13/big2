@@ -157,7 +157,7 @@ export type SocialTableLayout = {
   stackFloor: (key: string) => number | null;
 };
 
-export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true, chatUrl = CHAT_URL, effectUrl = EFFECT_URL, historyUrlOf = historyUrl, fxKey, tableLayout, placementOf = menuPlacement, adjustMenu, preloadFx = preloadToss }: {
+export default function ThSocial({ phase, join, account, guest, watching = false, players, hand, revealed = false, hold = false, last = false, sendUntil = null, canToss = true, chatUrl = CHAT_URL, effectUrl = EFFECT_URL, historyUrlOf = historyUrl, historyEmptyOn403 = false, fxKey, tableLayout, placementOf = menuPlacement, adjustMenu, preloadFx = preloadToss }: {
   phase: ThSocialPhase;
   join: ThJoin;
   /** 登入帳號 id */
@@ -185,6 +185,8 @@ export default function ThSocial({ phase, join, account, guest, watching = false
   chatUrl?: string;
   effectUrl?: string;
   historyUrlOf?: (roomId: string) => string;
+  /** 撿紅點觀戰頁：讀聊天紀錄回 403（還沒被同意、全部被收回）當成沒有紀錄，只列即時收到的；不給＝十三支照舊 */
+  historyEmptyOn403?: boolean;
   /** 撿紅點（盤點 F2）：座位 → 名牌 data-fx-seat（撿紅點名牌用絕對座位號）；不給＝十三支的相對位置 b／r／t／l。泡泡往哪邊疊照舊看相對位置 */
   fxKey?: (seat: number) => string;
   /** 大老二（決策 167）：牌桌的聊天室、泡泡位置，選單放哪一邊、再挪到哪；key 是相對位置 b／r／t／l。不給＝十三支的。要傳固定的物件和函式 */
@@ -209,7 +211,7 @@ export default function ThSocial({ phase, join, account, guest, watching = false
     return () => clearTimeout(t);
   }, [last, sendUntil]);
   const sendClosed = last && (refused === join.roomId || (sendUntil !== null && expired === sendUntil));
-  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: last ? null : historyUrlOf(join.roomId), keepOnClose: last });
+  useSocialChatFeed({ account, roomId: join.roomId, me: join.playerId, historyUrl: last ? null : historyUrlOf(join.roomId), keepOnClose: last, emptyOn403: historyEmptyOn403 });
 
   const own = phase === "table" ? tableLayout : undefined, rel = (seat: number) => plateKey(seat, mySeat);
   const layout: SocialDockLayout = own ? {

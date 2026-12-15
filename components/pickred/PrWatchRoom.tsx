@@ -35,9 +35,6 @@ const SNAP_MS = 1200;
 /** 切完牌要等同一版的 view 補播發牌：最多等這麼久，等不到就不播發牌，播完照 view 畫 */
 const DEAL_WAIT_MS = 1500;
 const SPECTATOR_ID = "*spectators";
-/** 觀戰者讀開始觀戰前的聊天紀錄：/api/pickred/chat/history 現在只讓同桌讀，觀戰者會 403，聊天室就卡在「聊天暫時無法載入」（連即時收到的也不列）。
- *  等後端放行已同意的觀戰者（同 /api/thirteen/chat/history）再改 true；false＝不讀紀錄，只列開始觀戰後收到的 */
-const READ_HISTORY = false;
 const preloadToss = () => preloadFxGently(preloadFaces());
 
 /** 這間房在這個分頁記下的東西（同 PrRoom 的 pr_meta_，觀戰另外一把鑰匙：重新整理後總結算還看得到每局的特殊項目） */
@@ -332,8 +329,10 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
     )}
     {players.length === 4 && view && account && (
       <ThSocial key="pr-social" phase={res ? "result" : "table"} join={{ roomId: target.roomId, code: target.code, playerId: SPECTATOR_ID, seat: me, channel: view.channels.spectator }}
-        account={account} guest={false} watching players={players} hand={handNo} revealed last={lastClosed || demo || !READ_HISTORY}
-        chatUrl="/api/pickred/chat" effectUrl="/api/pickred/effect" historyUrlOf={(id) => `/api/pickred/chat/history?roomId=${encodeURIComponent(id)}`} fxKey={String} preloadFx={preloadToss} />
+        account={account} guest={false} watching players={players} hand={handNo} revealed last={lastClosed || demo}
+        chatUrl="/api/pickred/chat" effectUrl="/api/pickred/effect" historyUrlOf={(id) => `/api/pickred/chat/history?roomId=${encodeURIComponent(id)}`}
+        // 開始觀戰前的聊天紀錄（已同意的觀戰者讀得到，bbcf1e1）；回 403（還沒被同意、全部被收回）就當沒有紀錄，照樣列即時收到的
+        historyEmptyOn403 fxKey={String} preloadFx={preloadToss} />
     )}
   </>);
 }
