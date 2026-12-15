@@ -5,7 +5,10 @@
 import type { MatchRecordSummary } from "@/lib/records/types";
 import GameResultFrame, { type GrRow } from "@/components/gameResult/GameResultFrame";
 
-export default function MjWatchFinal({ record, onLeave }: { record: Pick<MatchRecordSummary, "players" | "handStats">; onLeave: () => void }) {
+/** 總積分榜要用的那部分紀錄（410 回應的 record） */
+export type MjWatchRecord = Pick<MatchRecordSummary, "players" | "handStats">;
+
+export default function MjWatchFinal({ record, onLeave }: { record: MjWatchRecord; onLeave: () => void }) {
   const hs = record.handStats;
   const ranking = [...record.players].sort((a, b) => b.totalScore - a.totalScore);
   const rows: GrRow[] = ranking.map((p, i) => ({
