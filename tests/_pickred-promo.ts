@@ -27,9 +27,11 @@ ok(PICKRED_FREE_PROMO === true && on.includes("限時免費開房"), `P2 現在�
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const pr = src("components/pickred/PrLobby.tsx");
-ok(/import \{ PICKRED_FREE_PROMO \} from "@\/lib\/roomCard\/rules";/.test(pr) && /<CreateRoomShell game="pickred"[^\n]*notice=\{promoNotice\(PICKRED_FREE_PROMO\)\}/.test(pr), "P3 撿紅點開房畫面讀 PICKRED_FREE_PROMO 傳 notice");
+// 共用合併 C8：三款大廳合成 GameLobbyHome，開房畫面由它畫、notice 照各款傳進去（只有撿紅點給）
+ok(/import \{ PICKRED_FREE_PROMO \} from "@\/lib\/roomCard\/rules";/.test(pr) && /<GameLobbyHome game="pickred"[^\n]*notice=\{promoNotice\(PICKRED_FREE_PROMO\)\}/.test(pr)
+  && /<CreateRoomShell [^\n]*notice=\{notice\}/.test(src("components/gameLobby/GameLobbyHome.tsx")), "P3 撿紅點開房畫面讀 PICKRED_FREE_PROMO 傳 notice");
 const others = ["app/mahjong/page.tsx", "components/thirteen/ThLobby.tsx", "components/big2/Big2Lobby.tsx"];
-ok(others.every((p) => { const s = src(p); return s.includes("<CreateRoomShell") && !/notice=/.test(s) && !s.includes("限時免費"); }), "P3 麻將、十三支、大老二開房畫面沒傳 notice（不會出現這一行）");
+ok(others.every((p) => { const s = src(p); return (s.includes("<CreateRoomShell") || s.includes("<GameLobbyHome")) && !/notice=/.test(s) && !s.includes("限時免費"); }), "P3 麻將、十三支、大老二開房畫面沒傳 notice（不會出現這一行）");
 const th = html(createElement(CreateRoomShell, { game: "thirteen", brand: null, sections: [], initialName: { name: "阿瑋", fromLine: false }, busy: false, error: "", onCreate: noop, onBack: noop }));
 ok(!th.includes("data-gl-notice"), "P3 共用開房畫面不給 notice 時沒有提示列");
 

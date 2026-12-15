@@ -72,7 +72,9 @@ ok(/api\("POST", "\/api\/mahjong\/kick"/.test(readFileSync("hooks/useMahjong.ts"
 
 // ---------- B ----------
 const b2 = readFileSync("app/big2/page.tsx", "utf8"), b2l = readFileSync("components/big2/Big2Lobby.tsx", "utf8"), b2e = readFileSync("components/big2/useBig2Entry.ts", "utf8");
-ok(/<CreateRoomShell game="big2"[^\n]*sections=\{BIG2_SECTIONS\}/.test(b2l) && /<JoinByCode game="big2"/.test(b2l) && /<InviteNamePrompt game="big2"/.test(b2) && /<WaitingRoom game="big2"/.test(b2),
+// 共用合併 C8：三款大廳合成 GameLobbyHome，建立／加入用的共用元件在那裡（game 照各款傳）
+const glh = readFileSync("components/gameLobby/GameLobbyHome.tsx", "utf8");
+ok(/<GameLobbyHome game="big2"[^\n]*sections=\{BIG2_SECTIONS\}/.test(b2l) && /<CreateRoomShell game=\{game\}[^\n]*sections=\{sections\}/.test(glh) && /<JoinByCode game=\{game\}/.test(glh) && /<InviteNamePrompt game="big2"/.test(b2) && /<WaitingRoom game="big2"/.test(b2),
   "B1 大老二：建立（局數、底分）、加入、邀請取名、等人都用共用元件、大老二大廳背景");
 ok(!/房間碼 \(4位數\)|你的暱稱|加入遊戲|點擊複製連結|等待玩家加入|座位 \{seat \+ 1\}/.test(b2), "B2 舊的大老二開房畫面（Tailwind）拿掉");
 ok(/saveGameName\(mjStorage\(\), name\)/.test(b2e) && /\/api\/game\/create/.test(b2e) && /\/api\/game\/join/.test(b2e) && /leaveWaiting\(\)/.test(b2) && /onStart=\{\(\) => orBlocked\(startGame\(\)\)\}/.test(b2) && /<Big2StartConfirm /.test(b2),
@@ -84,7 +86,7 @@ ok(/className="mjl mjl-rec lb-rec"/.test(hp) && /<LobbyBackdrop bg=\{LOBBY_BG\.c
 ok(/className="mjl mjl-rec lb-rec"/.test(mr) && /<LobbyBackdrop bg=\{LOBBY_BG\.mahjong\} shade="list" \/>/.test(mr), "R2 麻將大廳的歷史紀錄：麻將大廳背景、同一套樣式");
 ok(/useBgm\("lobby"\)/.test(hp), "R3 總大廳歷史紀錄播大廳曲 A（換頁空檔內接著播、不從頭）");
 const th = readFileSync("components/thirteen/ThLobby.tsx", "utf8");
-ok(/onRecords\(\)/.test(th) && /onRecords=\{\(\) => router\.push\("\/records\?game=thirteen"\)\}/.test(readFileSync("app/thirteen/page.tsx", "utf8")), "R4 十三支大廳進歷史紀錄是頁內換頁（router.push），A 不從頭");
+ok(/<GameLobbyHome game="thirteen"[\s\S]{0,300}?\{\.\.\.rest\} \/>/.test(th) && /onRecords\(\)/.test(glh) /* C8：歷史紀錄鈕在共用大廳 */ && /onRecords=\{\(\) => router\.push\("\/records\?game=thirteen"\)\}/.test(readFileSync("app/thirteen/page.tsx", "utf8")), "R4 十三支大廳進歷史紀錄是頁內換頁（router.push），A 不從頭");
 
 // ---------- C ----------
 const css = readFileSync("components/gameLobby/gameLobby.css", "utf8") + readFileSync("components/lobby/lobby.css", "utf8").slice(readFileSync("components/lobby/lobby.css", "utf8").indexOf("---------- 歷史紀錄"));

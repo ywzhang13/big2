@@ -2,16 +2,12 @@
 // 撿紅點大廳（照十三支 ThLobby）：中式賭坊背景 lobby-pickred＋招牌字（LobbyStage）、回到房間／建立房間／加入房間／歷史紀錄／返回首頁。
 //   建立：暱稱＋輪數 1～4（每輪 4 局）、底分 1／5／10＋自訂 1～100、130 分加倍（預設關）—— 規格 1、老闆決策 2026-12-08
 //   加入：房號 4 碼＋暱稱。被暫停時建立／加入變灰（房卡 v1.2 2-4）
-import { useState } from "react";
-import LobbyStage from "@/components/lobby/LobbyStage";
-import { CreateRoomShell, JoinByCode, type LobbySection } from "@/components/gameLobby/GameLobby";
+import type { LobbySection } from "@/components/gameLobby/GameLobby";
+import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
 import { makeCard } from "@/lib/thirteen";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { AuthBar } from "@/components/mahjong/MjLobbyAuth";
-import { useMyCards } from "@/components/roomCard/useMyCards";
 import { cardSrc } from "@/components/thirteen/cardArt";
 import { MAX_BASE_SCORE } from "@/lib/pickred";
-import { useAutoUpdate } from "@/lib/autoUpdate";
 import { PICKRED_FREE_PROMO } from "@/lib/roomCard/rules";
 
 export interface PrCreate { rounds: number; baseScore: number; double130: boolean }
@@ -43,7 +39,7 @@ export function PrBrand() {
   );
 }
 
-export default function PrLobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onHome, onRecords }: {
+export default function PrLobby({ resume, onCreate, ...rest }: {
   user: MjAuthUser;
   onSignOut: () => void;
   busy: boolean;
@@ -56,39 +52,7 @@ export default function PrLobby({ user, onSignOut, busy, error, resume, nameInit
   onHome: () => void;
   onRecords?: () => void;
 }) {
-  const [screen, setScreen] = useState<"home" | "create" | "join">("home");
-  useAutoUpdate(screen === "home" ? null : false);
-  const top = <AuthBar user={user} onSignOut={onSignOut} />;
-  const sus = !!useMyCards(user)?.suspended;
-  if (screen === "create") {
-    return <CreateRoomShell game="pickred" className="mjl" attrs={{ "data-pr-lobby": "create" }} brand={<PrBrand />} top={top} sections={PR_SECTIONS} initialName={nameInit} busy={busy} error={error} notice={promoNotice(PICKRED_FREE_PROMO)}
-      onCreate={(v, name) => onCreate(toCreate(v), name)} onBack={() => setScreen("home")} />;
-  }
-  if (screen === "join") {
-    return <JoinByCode game="pickred" className="mjl" brand={<PrBrand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
-  }
-  return (
-    <div className="mjl mjl-lobby lb-game lb-pr flex-1 bg-[#1b1614]" data-pr-lobby="home">
-      <LobbyStage game="pickred" />
-      {top}
-      <PrBrand />
-      <div className="mjl-col">
-        <div className="mjl-col fade-in">
-          {resume && (
-            <button onClick={() => onResume(resume.code)} disabled={busy} className="mjl-btn resume" data-pr-resume>
-              {resume.status === "waiting" ? "你在房間等開局，" : "你有一局還沒打完，"}
-              <b>回到房間 {resume.code}</b>
-            </button>
-          )}
-          {sus && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
-          <button onClick={() => setScreen("create")} disabled={sus} className={`mjl-btn primary${sus ? " rc-lock" : ""}`} data-pr-go="create">建立房間</button>
-          <button onClick={() => setScreen("join")} disabled={sus} className={`mjl-btn second${sus ? " rc-lock" : ""}`} data-pr-go="join">加入房間</button>
-          <a href="/records?game=pickred" className="mjl-btn ghost text-center" data-pr-records
-            onClick={(e) => { if (onRecords && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onRecords(); } }}>歷史紀錄</a>
-          <button onClick={onHome} className="mjl-foot">返回首頁</button>
-        </div>
-        {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
-      </div>
-    </div>
-  );
+  // 三款共用大廳（components/gameLobby/GameLobbyHome.tsx，共用合併 C8）
+  return <GameLobbyHome game="pickred" brand={<PrBrand />} rootClass="lb-pr flex-1 bg-[#1b1614]" sections={PR_SECTIONS} notice={promoNotice(PICKRED_FREE_PROMO)} marks={{ resume: true, go: true }}
+    resume={resume && { code: resume.code, waiting: resume.status === "waiting" }} onCreate={(v, name) => onCreate(toCreate(v), name)} {...rest} />;
 }

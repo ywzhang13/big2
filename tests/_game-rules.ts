@@ -152,7 +152,8 @@ const sPr = stage("pickred");
 ok(entry(sPr) === "pickred" && !stage("pickred", "task").includes("grp-entry"), "R 撿紅點大廳首頁有玩法說明入口、建立／加入／等人畫面沒有");
 const prLobbySrc = readFileSync(new URL("../components/pickred/PrLobby.tsx", import.meta.url), "utf8");
 const prMenuSrc = readFileSync(new URL("../components/pickred/PrFeltMenu.tsx", import.meta.url), "utf8");
-ok(/<LobbyStage game="pickred"/.test(prLobbySrc) && /game="pickred"/.test(prMenuSrc), "R 撿紅點大廳用 LobbyStage game=pickred、牌桌選單 GameMenu game=pickred");
+// 共用合併 C8：撿紅點大廳交給共用 GameLobbyHome（game="pickred"），背景在那裡用 LobbyStage game={game}
+ok(/<GameLobbyHome game="pickred"/.test(prLobbySrc) && /<LobbyStage game=\{game\} \/>/.test(readFileSync(new URL("../components/gameLobby/GameLobbyHome.tsx", import.meta.url), "utf8")) && /game="pickred"/.test(prMenuSrc), "R 撿紅點大廳用 LobbyStage game=pickred、牌桌選單 GameMenu game=pickred");
 const cv = (suit: "C" | "S" | "H" | "D", rank: number) => points(makeCard(suit, rank));
 const want: [string, string][] = [["梅花 A", `${cv("C", 14)}`], ["黑桃 A", `${cv("S", 14)}`], ["紅心 A、方塊 A", `各 ${cv("H", 14)}`],
   ["紅色的 9、10、J、Q、K", `各 ${cv("D", 13)}`], ["黑色的 2 到 K", `${cv("C", 13)}`], ["紅色的 2 到 8", "幾點就是幾分"]];
