@@ -2,6 +2,7 @@
 // 大老二聊天、互動特效、音效預覽（/big2/preview/social，決策 167）：假資料、不接 API；牌桌、結算、聊天、特效、音效用的都是正式元件。
 //   真的可以打：自己出牌、Pass，其他三家由電腦出（只會單張和對子）；打完進每局結算，「下一局」重新發牌。?still＝電腦不出牌（量版面用）
 //   「試」：逐個試聽音效、叫別家說話、叫別家丟自己
+//   發牌、出牌、電腦玩家也給觀戰試玩頁用（Big2WatchDemo）
 import { useEffect, useRef, useState } from "react";
 import { ALL_CARDS, type Card } from "@/lib/constants";
 import { compareCards, compareCardsDisplay, getCardRank } from "@/lib/card";
@@ -16,15 +17,15 @@ import Big2Social from "./Big2Social";
 import Big2Table from "./Big2Table";
 import { big2Remind, dealCues, oneCue, passCue, playCue, playCues, useBig2Sfx, useBig2TurnRemind, winCue } from "./sfx";
 
-const NAMES = ["老闆", "小美", "阿明", "小華愛打大老二王"];
+export const NAMES = ["老闆", "小美", "阿明", "小華愛打大老二王"];
 const CODE = "0000", ROOM = "preview", BASE = 5;
 const JOIN = { roomId: ROOM, code: CODE, playerId: "p0", seat: 0, channel: "" };
 const EFFECTS = ["heart", "money", "clap", "egg", "water", "punch"] as const;
 const LINES = ["大家好", "這把牌好爛", "快一點啦", "好牌！", "等等我先想一下要怎麼出"];
 let seq = 0;
 
-type Game = Pick<GameState, "status" | "players" | "myId" | "mySeat" | "currentTurn" | "lastPlay" | "scores" | "finishedHands" | "readyPlayers" | "winnerLastPlay"> & { hands: Card[][]; passes: number; handNo: number };
-function deal(handNo: number, scores: Record<string, number>, still: boolean): Game {
+export type Game = Pick<GameState, "status" | "players" | "myId" | "mySeat" | "currentTurn" | "lastPlay" | "scores" | "finishedHands" | "readyPlayers" | "winnerLastPlay"> & { hands: Card[][]; passes: number; handNo: number };
+export function deal(handNo: number, scores: Record<string, number>, still: boolean): Game {
   const deck = [...ALL_CARDS];
   if (!still) for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const hands = [0, 1, 2, 3].map((seat) => deck.filter((_, i) => i % 4 === seat).sort(compareCardsDisplay));
@@ -42,7 +43,7 @@ function play(g: Game, seat: number, cards: Card[]): Game {
 }
 const pass = (g: Game): Game => ({ ...g, passes: g.passes === 2 ? 0 : g.passes + 1, currentTurn: (g.currentTurn + 1) % 4, lastPlay: g.passes === 2 ? null : g.lastPlay });
 /** 電腦：最小的、打得過的單張或對子；桌上是五張就 Pass */
-function botMove(g: Game): Game {
+export function botMove(g: Game): Game {
   const seat = g.currentTurn, h = [...g.hands[seat]].sort(compareCards);
   const pairs = h.flatMap((a, i) => h.slice(i + 1).filter((b) => getCardRank(a) === getCardRank(b)).map((b) => [a, b]));
   const pick = !g.lastPlay ? (h.includes("3C") ? ["3C"] : h.slice(0, 1))

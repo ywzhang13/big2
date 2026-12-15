@@ -6,6 +6,7 @@
 //   ・一次只有最新的動作算數：換房號、返回大廳、換帳號、再按一次，之前送出的 join／create 不管成功失敗、多晚回來都不能動畫面和網址（runRef）
 //   ・座位讀不到（403）只自動重新加入一次；再 403 就停在大廳寫明原因，等使用者自己按（retriedRef）
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { hasOldSeat } from "@/hooks/useGame";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
 import { mjFetch, mjStorage } from "@/lib/mahjong/clientAuth";
@@ -46,7 +47,9 @@ async function call<T>(path: string, body?: Record<string, unknown>): Promise<{ 
 }
 
 export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) {
+  const router = useRouter();
   const userId = auth.status === "in" ? auth.user?.id ?? null : null;
+  const guest = !!auth.user?.isGuest;
   const ready = !!userId || auth.status === "out"; // 登入狀態確定了
   const [join, setJoin] = useState<Big2Join | null>(null);
   const joinRef = useRef<Big2Join | null>(null);
@@ -83,6 +86,13 @@ export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) 
     if (r.body.error === "player_taken" || r.body.error === "host_reserved") { r = await post(newPlayerId()); if (stale()) return; }
     if (r.status === 410) { setInvite(null); setClosed({ ...big2ClosedOfResponse(r.body), mySeat: lastSeatOf(code) }); return; } // 這場已結束
     if (r.status === 401) { if (userId) setError(r.body.message ?? "請先用 LINE 登入"); return; } // 房號留在網址上，登入後接著進
+    // 已經開局、自己不在這桌：改去申請觀戰（B11，同撿紅點、十三支）；觀戰只限 LINE 帳號。頁內換頁，背景音樂不從頭
+    if (r.body.error === "game_in_progress") {
+      if (hashRoom() === code) clearHash();
+      if (guest) setError("需要 LINE 登入才能觀戰");
+      else router.push(`/big2/watch?code=${code}`);
+      return;
+    }
     if (r.status !== 200) {
       const block = blockedFrom(r.body);
       if (block) { setBlocked(block); refreshMyCards(); }
@@ -97,7 +107,7 @@ export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) 
     setInvite(null); setResume(null);
     setJoin(j);
     if (hashRoom() !== code) window.location.hash = `room=${code}`;
-  }, [userId]);
+  }, [userId, guest, router]);
   const autoJoin = useCallback((code: string) => start((stale) => joinJob(stale, code, autoName(), false)), [start, joinJob, autoName]);
 
   // 網址有房號就直接入座（重新整理、邀請連結）；沒有就查有沒有還沒打完的房。

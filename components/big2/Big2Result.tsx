@@ -35,7 +35,7 @@ function Cards({ cards }: { cards: readonly string[] }) {
 
 export type Big2ResultState = Pick<GameState, "players" | "finishedHands" | "scores" | "winnerLastPlay" | "myId" | "mySeat" | "readyPlayers">;
 
-export default function Big2Result({ state, baseScore, handNo = null, last = false, onNext, onLobby }: {
+export default function Big2Result({ state, baseScore, handNo = null, last = false, onNext, onLobby, onWatchLeave }: {
   state: Big2ResultState;
   baseScore: number;
   /** 第幾局；null＝舊房 */
@@ -45,6 +45,8 @@ export default function Big2Result({ state, baseScore, handNo = null, last = fal
   /** 回傳沒送成功的原因；成功＝null */
   onNext: () => Promise<string | null>;
   onLobby: () => void;
+  /** 觀戰者（B11，同撿紅點 PrRoundResult）：沒有「下一局」「回大廳」，主鈕換成「離開觀戰」（外框鈕）；最後一局照舊「看整場結算」（只換自己的畫面） */
+  onWatchLeave?: () => void;
 }) {
   useTableNotch(); // 右下角「回大廳」照麻將靠到沒有瀏海那一側
   const [sending, setSending] = useState(false);
@@ -63,7 +65,7 @@ export default function Big2Result({ state, baseScore, handNo = null, last = fal
     : lossSteps(me.hand!, baseScore);
   const lastPlay = state.winnerLastPlay;
   const bySeat = [...state.players].sort((a, b) => a.seat - b.seat);
-  const wait = nextWait(bySeat, state.readyPlayers, state.myId, sending);
+  const wait = nextWait(bySeat, state.readyPlayers, onWatchLeave ? "" : state.myId, sending); // 觀戰者：等誰都寫名字，不寫「你」
   return (
     <GameResultFrame
       title="本局結算" attrs={{ "data-big2-result": "" }}
@@ -86,14 +88,17 @@ export default function Big2Result({ state, baseScore, handNo = null, last = fal
         attrs: { "data-b2-res-seat": r.seat },
       }))}
       next={last ? null : wait.next} ready={last ? null : wait.ready} error={error}
-      secondary={{ label: "回大廳", onClick: onLobby, attrs: { "data-big2-back-lobby": "" } }}
-      primary={{ label: last ? "看整場結算" : wait.label, disabled: last ? sending : wait.disabled, onClick: () => void press(), attrs: { "data-big2-next": "" } }}
+      secondary={onWatchLeave ? undefined : { label: "回大廳", onClick: onLobby, attrs: { "data-big2-back-lobby": "" } }}
+      primary={onWatchLeave && !last ? { label: "離開觀戰", onClick: onWatchLeave, attrs: { "data-th-watch-leave": "ghost" } }
+        : { label: last ? "看整場結算" : wait.label, disabled: last ? sending : wait.disabled, onClick: () => void press(), attrs: { "data-big2-next": "" } }}
     />
   );
 }
 
 /** 整場總結算（決策 135、142；小宜規格第 6 節）：和十三支、撿紅點同一個外框；名次（同分並列）、總分、統計都照伺服器的 final（lib/big2/match.ts） */
-export function Big2FinalResult({ final, mySeat, onLobby }: { final: Big2Final; mySeat: number; onLobby: () => void }) {
+export function Big2FinalResult({ final, mySeat, onLobby, watching = false }: { final: Big2Final; mySeat: number; onLobby: () => void;
+  /** 觀戰者（B11，同撿紅點 PrFinalResult）：不標「自己」那一列，主鈕是「離開觀戰」（回大老二大廳） */
+  watching?: boolean }) {
   useTableNotch();
   useEffect(() => { applyFelt(loadFelt(), false); }, []); // 重新整理直接進來時還沒套過桌布
   const { totalHands, handsPlayed, baseScore, rows } = final;
@@ -103,10 +108,10 @@ export function Big2FinalResult({ final, mySeat, onLobby }: { final: Big2Final; 
         title="總結算" attrs={{ "data-big2-final": "" }}
         sub={`${totalHands} 局${handsPlayed < totalHands ? `・打了 ${handsPlayed} 局` : ""}・底分 ${baseScore}`}
         rows={rows.map((r) => ({
-          key: r.seat, me: r.seat === mySeat, name: r.playerName, rank: r.rank - 1, delta: r.totalScore, attrs: { "data-b2-fin-seat": r.seat },
+          key: r.seat, me: r.seat === mySeat && !watching, name: r.playerName, rank: r.rank - 1, delta: r.totalScore, attrs: { "data-b2-fin-seat": r.seat },
           stats: [{ label: "贏", value: r.wins }, { label: "被加倍", value: r.doubled }],
         }))}
-        primary={{ label: "回大廳", onClick: onLobby, attrs: { "data-big2-back-lobby": "" } }}
+        primary={watching ? { label: "離開觀戰", onClick: onLobby, attrs: { "data-th-watch-leave": "" } } : { label: "回大廳", onClick: onLobby, attrs: { "data-big2-back-lobby": "" } }}
       />
     </div>
   );

@@ -98,3 +98,4 @@ html[data-b2-fab] .chat-fab.d { left: calc(var(--b2-fab-x) - 48px); top: calc(va
 .th-watch-tag.b2-watch-tag { --u: max(1, var(--b2-s, 1)); left: calc(var(--b2-x) + (53px - var(--b2-el)) * var(--b2-s)); top: calc(var(--b2-y) + 54px * var(--b2-s)); }
 .th-watch-leave.b2-watch-leave { --u: max(1, var(--b2-s, 1)); right: calc(100% - var(--b2-x) - (797px + var(--b2-er)) * var(--b2-s)); top: calc(var(--b2-y) + 328px * var(--b2-s)); }
 .b2-watch-loading { display: grid; place-items: center; font-weight: 700; color: #F3D68A; }
+.th-watch-tag.is-result.b2-watch-res { --u: max(1, var(--b2-s, 1)); } /* 結算時「觀戰中」在左上角（同撿紅點、十三支） */

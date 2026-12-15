@@ -4,7 +4,12 @@
 //   R 過期回應：A 房還沒回來就換到 B 房／返回大廳／換帳號，A 晚到的成功、410、失敗、斷線都不動畫面和網址
 //   O 有效舊憑證沒登入照樣回座；沒有舊憑證不試
 import { register } from "node:module";
-register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, n) { return s === "@/lib/supabase" ? { url: "data:text/javascript," + encodeURIComponent("export const getSupabase = () => ({ auth: { getSession: async () => ({ data: { session: null } }) } });"), shortCircuit: true } : n(s, c); }`));
+register("data:text/javascript," + encodeURIComponent(`const mock = (code) => ({ url: "data:text/javascript," + encodeURIComponent(code), shortCircuit: true });
+export async function resolve(s, c, n) {
+  if (s === "@/lib/supabase") return mock("export const getSupabase = () => ({ auth: { getSession: async () => ({ data: { session: null } }) } });");
+  if (s === "next/navigation") return mock("const r = { push: (u) => globalThis.__pushes.push(u) }; export const useRouter = () => r;");
+  return n(s, c);
+}`));
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {
@@ -30,6 +35,9 @@ g.history = { state: null, replaceState: (_s: unknown, _t: string, url: string) 
 g.addEventListener = (t: string, f: () => void) => { if (t === "hashchange") hashFns.add(f); };
 g.removeEventListener = (t: string, f: () => void) => { if (t === "hashchange") hashFns.delete(f); };
 g.dispatchEvent = () => true;
+
+const pushes: string[] = [];
+g.__pushes = pushes;
 
 // ── 假伺服器：請求先掛著，測試用 reply 回 ──
 type Req = { path: string; body: { code?: string; playerId?: string }; done: boolean; reply: (status: number, b: unknown) => Promise<void>; fail: () => Promise<void> };
@@ -184,6 +192,18 @@ for (const [name, late] of A_LATE) {
   await wait("1111").reply(401, { error: "not_logged_in", message: "請先用 LINE 登入" });
   eq(view(), [null, "#room=1111", false, "", false], "O3 舊憑證是別間房的（401）：停在登入畫面，不重試、不另外寫字");
   await r.close();
+}
+
+// ── W 加入已經開局的房（409 game_in_progress）──
+{
+  const p = await open(user("u1"), "#room=1111");
+  await wait("1111").reply(409, { error: "game_in_progress", message: "房間已開始遊戲，無法加入" });
+  eq([pushes.splice(0), ...view()], [["/big2/watch?code=1111"], null, "", false, "", false], "W1 登入的人：轉到觀戰頁，網址的房號清掉、不寫錯誤");
+  await p.close();
+  const q = await open({ status: "in", user: { id: "g1", displayName: "訪客", pictureUrl: null, isGuest: true } } as Auth, "#room=1111");
+  await wait("1111").reply(409, { error: "game_in_progress", message: "房間已開始遊戲，無法加入" });
+  eq([pushes.splice(0), ...view()], [[], null, "", false, "需要 LINE 登入才能觀戰", false], "W2 遊客：不轉頁，寫要 LINE 登入");
+  await q.close();
 }
 
 for (const r of results) console.log(r);

@@ -61,14 +61,15 @@ Object.assign(globalThis, { fetch: async (u: string) => {
 const { getSupabase } = await import("../lib/supabase");
 Object.assign(getSupabase().auth, { getSession: async () => ({ data: { session: { access_token: "t" } } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) });
 class Ch { cb: ((s: string) => void) | null = null; subs: ((m: object) => void)[] = []; on(_: string, __: object, g: (m: object) => void) { this.subs.push(g); return this; } subscribe(f?: (s: string) => void) { this.cb = f ?? null; return this; }
-  status(s: string) { return act(async () => { this.cb?.(s); await flush(); }); } }
+  status(s: string) { return act(async () => { this.cb?.(s); await flush(); }); }
+  emit(event: string, payload: object) { return act(async () => { this.subs.forEach((g) => g({ event, payload })); await flush(); }); } }
 let chans: Ch[] = [];
 const { getRealtimeClient } = await import("../lib/realtime/client");
 Object.assign(getRealtimeClient(), { joinRoom: async () => [], leaveRoom: noop, channel: () => { const c = new Ch(); chans.push(c); return c; }, removeChannel: (c: Ch) => { chans = chans.filter((x) => x !== c); } });
 const { useBig2Watch } = await import("../components/big2/useBig2Watch");
 
 type W = ReturnType<typeof useBig2Watch>;
-let got: W = { view: null, closed: null };
+let got: W = { view: null, closed: null, over: null };
 const exits: string[] = [];
 const target = { roomId: "r", code: "1234", playerId: "p0", seat: 0, name: "老闆" };
 function Host() { const w = useBig2Watch(target, (why) => exits.push(why)); useEffect(() => { got = w; }); return null; }
@@ -135,6 +136,21 @@ async function mount(): Promise<Ch> {
   server = () => viewOf(9);
   await ch.status("CLOSED"); await ch.status("SUBSCRIBED"); await step(300);
   eq([a, views, got.view?.sv], [2, 3, 9], "S5 斷線重連：重新訂閱好就補抓一次");
+}
+// S6
+{
+  server = () => viewOf(5);
+  const ch = await mount();
+  await ch.status("SUBSCRIBED"); await step(300);
+  const hands = { p0: ["3C"], p1: [], p2: ["KS", "2S"], p3: ["4D"] };
+  await ch.emit("play_cards", { sv: 6 });
+  server = () => ({ status: 410, body: { error: "room_closed", record: { endReason: "completed", players: [], final: { totalHands: 4, handsPlayed: 4, baseScore: 10, rows: [] } } } });
+  await ch.emit("game_over", { sv: 6, hands, lastPlay: { cards: ["5C"], comboType: "single", playerName: "小美" }, final: { totalHands: 4, handsPlayed: 4, baseScore: 10, rows: [] } });
+  await step(300);
+  eq([got.over?.sv, got.over?.hands, !!got.over?.final, got.closed?.endReason, got.view?.sv], [6, hands, true, "completed", 5], "S6 公開頻道的 game_over 交給牌桌（四家剩牌、總結算）；之後 410 照樣關房，view 留著最後一份");
+  const kept = chans.includes(ch);
+  await step(3500);
+  eq([kept, chans.includes(ch)], [true, false], "S6 關房後公開頻道再聽 3 秒才退訂（最後一手、game_over 可能晚到）");
 }
 await act(async () => { root!.unmount(); });
 

@@ -3,6 +3,8 @@
 //   ・GET /api/game/spectate/view：每次都重新檢查有沒有被同意；只有同意那一家的手牌，其他三家只有張數（lib/big2/spectateView.ts）
 //   ・房間公開頻道 big2-<房號>：收到任何事件就重抓一次（大老二牌桌沒有要逐步播的動畫，直接照新的 view 畫）；不訂閱任何玩家的座位頻道、不帶 playerId 讀狀態
 //   ・觀戰者通行票（公開頻道＋自己的觀戰頻道，3 分鐘）；拿不到就靠保險輪詢
+//   ・公開頻道的 game_over（四家剩牌、最後一手，最後一局還帶總結算）交給牌桌：最後一局打完伺服器馬上關房，觀戰畫面只剩 410，結算要靠它（B11）
+//   ・自己的觀戰頻道：只負責訂閱，聊天、互動的監聽由 ThSocial 掛（同撿紅點 usePickredWatch）
 // 被收回＝403；整場打完、中途解散＝410 附紀錄；沒有紀錄的關房＝404
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -15,6 +17,15 @@ import { getRealtimeClient } from "@/lib/realtime/client";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
 import type { WatchTarget } from "@/components/spectate/watchResume";
+import type { Big2Final } from "@/lib/big2/match";
+
+/** 整場打完（410）後公開頻道再聽多久：最後一手、game_over 可能比 410 晚到（同撿紅點） */
+const TAIL_MS = 3000;
+/** 關房後觀戰頻道再聽多久：最後一局關房後還收 3 秒聊天、互動，再留 2 秒給網路（同撿紅點） */
+const SOCIAL_TAIL_MS = 5000;
+
+/** 公開頻道 game_over 的內容（app/api/game/play/route.ts）：這局打完時四家剩牌、贏家最後一手；最後一局還有總結算 */
+export interface Big2Over { sv: number; hands: Record<string, Card[]>; lastPlay: { cards: Card[]; comboType: string; playerName: string } | null; final: Big2Final | null }
 
 /** 觀戰畫面 API 的回應（lib/spectate/routes.ts view＋lib/big2/spectateView.ts）：targetHand＝被看那一家的手牌，其他三家只有張數 */
 export interface Big2WatchView {
@@ -69,15 +80,19 @@ export function big2WatchOutcome(status: number, body: Record<string, unknown>):
   return { kind: "ignore" };
 }
 
-export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked" | "gone") => void): { view: Big2WatchView | null; closed: Big2Closed | null } {
+export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked" | "gone") => void): { view: Big2WatchView | null; closed: Big2Closed | null; over: Big2Over | null } {
   const [view, setView] = useState<Big2WatchView | null>(null);
   const [closed, setClosed] = useState<Big2Closed | null>(null);
+  const [over, setOver] = useState<Big2Over | null>(null);
+  // 通行票：0＝還沒有票（或被收回），拿到票、換新票重開頻道就 +1，自己的觀戰頻道跟著重開
+  const [rtGen, setRtGen] = useState(0);
   const onExitRef = useRef(onExit);
   useEffect(() => { onExitRef.current = onExit; }, [onExit]);
 
   useEffect(() => {
     if (!target) return;
     let alive = true, inFlight = false, again = false, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0;
+    let tail: ReturnType<typeof setTimeout> | null = null;
     const sync = new SyncPolicy();
     const rt = getRealtimeClient();
     const later = (ms: number) => { if (!timer) timer = setTimeout(() => { timer = null; void pull(); }, ms); };
@@ -96,7 +111,7 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
       } else {
         const o = big2WatchOutcome(r.status, r.body);
         // 房號之後會被別場重用：不再抓、不再聽
-        if (o.kind === "ended") { stop(); setClosed(o.closed); return; }
+        if (o.kind === "ended") { stop(TAIL_MS); setClosed(o.closed); return; }
         if (o.kind === "revoked" || o.kind === "gone") { stop(); setView(null); onExitRef.current(o.kind); return; }
         if (o.kind === "wait") {
           backoffUntil = Date.now() + o.ms;
@@ -110,7 +125,13 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
     let ch: RealtimeChannel | null = null;
     const open = () => {
       const c = rt.channel(`big2-${target.code}`);
-      c.on("broadcast", { event: "*" }, () => { if (alive) later(150); }); // 連發只補抓一次
+      c.on("broadcast", { event: "*" }, (msg) => {
+        const p = (msg.payload ?? {}) as Record<string, unknown>;
+        if (msg.event === "game_over" && typeof p.sv === "number" && p.hands) {
+          setOver({ sv: p.sv, hands: p.hands as Record<string, Card[]>, lastPlay: (p.lastPlay as Big2Over["lastPlay"]) ?? null, final: (p.final as Big2Final | undefined) ?? null });
+        }
+        if (alive) later(150); // 連發只補抓一次
+      });
       ch = c;
       c.subscribe((status) => {
         if (c !== ch) return; // 已經換掉、退掉的舊頻道
@@ -127,19 +148,20 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
     };
     const rtOpts = {
       // 換票被拒（例如被收回同意）：讀一次觀戰畫面，403 就照「被收回」離開
-      onRevoked: () => { if (!alive) return; close(); void pull(); },
+      onRevoked: () => { if (!alive) return; close(); setRtGen(0); void pull(); },
       // 票過期或頻道被關掉、已換好新票：舊頻道物件不能再訂閱，重開
-      onResubscribe: () => { if (!alive) return; close(); open(); },
+      onResubscribe: () => { if (!alive) return; close(); open(); setRtGen((n) => n + 1); },
     };
     rt.joinRoom({ game: "big2", roomId: target.roomId, as: "spectator", target: target.playerId }, rtOpts)
-      .then(() => { if (alive) open(); }, (err) => console.warn("[big2] realtime ticket failed:", err));
+      .then(() => { if (alive) { open(); setRtGen((n) => n + 1); } }, (err) => console.warn("[big2] realtime ticket failed:", err));
     void pull();
     const poll = setInterval(() => { if (sync.due(Date.now(), document.hidden)) void pull(); }, POLL_TICK_MS);
     const back = () => { if (!document.hidden) void pull(); };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("pageshow", back);
     window.addEventListener("online", back);
-    function stop() {
+    /** keepMs＞0：公開頻道再留一下才關（整場打完）；觀戰頻道不在這裡關（見下面） */
+    function stop(keepMs = 0) {
       if (!alive) return;
       alive = false;
       clearInterval(poll);
@@ -147,14 +169,32 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("pageshow", back);
       window.removeEventListener("online", back);
-      close();
+      if (keepMs > 0) tail = setTimeout(() => { tail = null; close(); }, keepMs); else close();
       rt.leaveRoom();
     }
     return () => { // 離開、換人看：不留上一次的牌桌、不再收事件
       stop();
-      setView(null); setClosed(null);
+      if (tail) { clearTimeout(tail); tail = null; close(); }
+      setRtGen(0); setView(null); setClosed(null); setOver(null);
     };
   }, [target]);
 
-  return { view, closed };
+  // 自己的觀戰頻道（mj_chat、mj_effect 送這裡）：只訂閱，監聽由 ThSocial 掛。關房後再聽 5 秒（最後一局寬限內的聊天、互動）
+  const spectator = view?.channels.spectator ?? null;
+  const [overAt, setOverAt] = useState<Big2Closed | null>(null);
+  useEffect(() => {
+    if (!closed) return;
+    const t = setTimeout(() => setOverAt(closed), SOCIAL_TAIL_MS);
+    return () => clearTimeout(t);
+  }, [closed]);
+  const done = !!closed && overAt === closed;
+  useEffect(() => {
+    if (!spectator || done || rtGen === 0) return;
+    const rt = getRealtimeClient();
+    const ch = rt.channel(spectator);
+    ch.subscribe();
+    return () => { rt.removeChannel(ch); };
+  }, [spectator, done, rtGen]);
+
+  return { view, closed, over };
 }

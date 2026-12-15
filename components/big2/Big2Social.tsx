@@ -51,7 +51,7 @@ const adjustMenu = (key: string, at: SocialMenuPlace, h: number): SocialMenuPlac
 const preloadToss = () => preloadFxGently(whenScreenImagesLoaded(2500));
 const historyUrlOf = (id: string) => `/api/game/chat/history?roomId=${encodeURIComponent(id)}`;
 
-export default function Big2Social({ phase, join, account, guest, players, hand, last = false, closedAt = null }: {
+export default function Big2Social({ phase, join, account, guest, players, hand, last = false, closedAt = null, watching = false }: {
   phase: "table" | "result";
   /** channel＝自己的座位頻道（通行票 topics[1]） */
   join: ThJoin;
@@ -63,10 +63,13 @@ export default function Big2Social({ phase, join, account, guest, players, hand,
   last?: boolean;
   /** 第一次看到關房的本機時間：之後 3 秒內還能送 */
   closedAt?: number | null;
+  /** 觀戰者（B11，同撿紅點 PrWatchRoom）：只看不送、名牌點不出選單；join.channel＝自己的觀戰頻道。
+   *  開始觀戰前的聊天紀錄：伺服器還沒開放觀戰者讀（回 403）就當沒有紀錄，照樣列即時收到的 */
+  watching?: boolean;
 }) {
   const four = useMemo(() => players.map((p) => ({ ...p, submitted: true })), [players]);
   return (
-    <ThSocial phase={phase} join={join} account={account} guest={guest} players={four} hand={hand} revealed last={last} sendUntil={closedAt === null ? null : closedAt + LAST_CHAT_GRACE_MS}
+    <ThSocial phase={phase} join={join} account={account} guest={guest} watching={watching} historyEmptyOn403={watching} players={four} hand={hand} revealed last={last} sendUntil={closedAt === null ? null : closedAt + LAST_CHAT_GRACE_MS}
       chatUrl="/api/game/chat" effectUrl="/api/game/effect" historyUrlOf={historyUrlOf} preloadFx={preloadToss} tableLayout={tableLayout} placementOf={placementOf} adjustMenu={adjustMenu} />
   );
 }

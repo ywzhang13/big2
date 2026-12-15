@@ -60,7 +60,44 @@ const src = readFileSync("components/big2/useBig2Watch.ts", "utf8").replace(/\/\
 eq([/\/api\/game\/spectate\/view/.test(src), /\/api\/game\/state/.test(src), /seatChannel|seatKey|-p-/.test(src), /as: "spectator"/.test(src), /channel\(`big2-\$\{target\.code\}`\)/.test(src)], [true, false, false, true, true],
   "P1 只讀管道：觀戰畫面 API、觀戰者通行票、公開頻道；不讀玩家狀態、不訂閱座位頻道");
 const page = readFileSync("app/big2/watch/page.tsx", "utf8").replace(/\/\/.*$/gm, "");
-eq([/useSpectateFlow\(\{ game: "big2"/.test(page), /useGame\b/.test(page), /watch=\{\{ onPick \}\}/.test(page)], [true, false, true], "P2 觀戰頁走共用流程（game: big2），不用玩家的 useGame；牌桌開唯讀");
+const wroom = readFileSync("components/big2/Big2WatchRoom.tsx", "utf8").replace(/\/\/.*$/gm, "");
+eq([/useSpectateFlow\(\{ game: "big2"/.test(page), /useGame\b/.test(page + wroom), /<Big2WatchRoom/.test(page), /watch=\{\{ onPick:/.test(wroom)], [true, false, true, true], "P2 觀戰頁走共用流程（game: big2），不用玩家的 useGame；牌桌開唯讀（Big2WatchRoom）");
+
+// ---------- E 結算、總結算、聊天、大廳轉觀戰（B11） ----------
+const { resultOf } = await import("../components/big2/Big2WatchRoom");
+const { roundResults } = await import("../components/big2/room");
+const { default: Big2Result, Big2FinalResult } = await import("../components/big2/Big2Result");
+{
+  type V = Parameters<typeof resultOf>[0] & object;
+  const left = { p0: ["3D", "4D"], p1: [], p2: ["KS"], p3: ["2S", "2H", "9C"] };
+  const playing = { ...view, sv: 20, handNo: 2, scores: { p0: 10, p1: -5, p2: 0, p3: -5 } } as V;
+  const finished = { ...playing, status: "finished" as const, sv: 21, finishedHands: left, readyPlayers: ["p1"] } as V;
+  const over = { sv: 21, hands: left, lastPlay: { cards: ["5C"], comboType: "single", playerName: "小美" }, final: null };
+  const r1 = resultOf(finished, null, null);
+  eq([r1?.handNo, r1?.state.finishedHands, [...(r1?.state.readyPlayers ?? [])], r1?.state.winnerLastPlay?.playerName], [2, left, ["p1"], "小華"], "E1 view 局間、有四家剩牌：這一局的結算（同一份 view 的局號、剩牌、誰按了下一局）");
+  const r2 = resultOf(playing, over, null);
+  eq([r2?.handNo, r2?.state.finishedHands, r2?.state.players.find((p) => p.isFinished)?.id, r2?.state.winnerLastPlay?.playerName], [2, left, "p1", "小美"], "E2 view 還在出牌、收到同一版的 game_over（最後一局關房）：用這局的 view＋game_over 剩牌，贏家照剩 0 張");
+  const sum = (x: typeof r1) => roundResults(x!.state, 10).map((r) => [r.roundScore, r.score]);
+  eq(sum(r2), sum(r1), "E3 兩種來源算出的輸贏、累計一樣（累計＝這局之前的加上這局，不會重複加）");
+  const next = { ...playing, sv: 25, handNo: 3, scores: { p0: 0, p1: 30, p2: -10, p3: -20 } } as V;
+  eq([resultOf(next, over, r1), resultOf(playing, { ...over, sv: 19 }, null)], [null, null], "E4 超前：下一局開始（view 比 game_over 新）就拿掉結算；落後：舊的 game_over 不當成這局的結算");
+  const dealing = { ...finished, sv: 23, finishedHands: undefined } as V;
+  eq([resultOf(dealing, over, r1) === r1, resultOf({ ...dealing, handNo: 3 } as V, null, r1)], [true, null], "E5 正在發下一局（局間但沒有剩牌）：留著同一局的結算，不是同一局就不顯示");
+  eq(resultOf(null, null, r1) === r1, true, "E6 關房後沒有新的 view：留著畫面上的結算");
+  const rs = (last: boolean) => renderToStaticMarkup(createElement(Big2Result, { state: r1!.state, baseScore: 10, handNo: 2, last, onNext: async () => null, onLobby: () => {}, onWatchLeave: () => {} }));
+  const pl = renderToStaticMarkup(createElement(Big2Result, { state: r1!.state, baseScore: 10, handNo: 2, onNext: async () => null, onLobby: () => {} }));
+  eq([/data-th-watch-leave="ghost"[^>]*>離開觀戰/.test(rs(false)), /data-big2-next/.test(rs(false)), /回大廳/.test(rs(false)), />看整場結算</.test(rs(true)), /data-th-watch-leave/.test(rs(true))],
+    [true, false, false, true, false], "E7 觀戰者每局結算：主鈕「離開觀戰」、沒有下一局和回大廳；最後一局「看整場結算」");
+  eq([/data-big2-next/.test(pl), /回大廳/.test(pl), /還在等 .*你/.test(pl), /還在等 你/.test(rs(false))], [true, true, true, false], "E8 玩家結算照舊（下一局、回大廳、等誰寫「你」）；觀戰者等誰都寫名字");
+  const fin = { totalHands: 4, handsPlayed: 4, baseScore: 10, rows: [0, 1, 2, 3].map((seat) => ({ seat, playerName: `P${seat}`, totalScore: 10 - seat * 5, rank: seat + 1, wins: 1, doubled: 0 })) };
+  const fw = renderToStaticMarkup(createElement(Big2FinalResult, { final: fin, mySeat: 1, onLobby: () => {}, watching: true }));
+  const fp = renderToStaticMarkup(createElement(Big2FinalResult, { final: fin, mySeat: 1, onLobby: () => {} }));
+  eq([/data-th-watch-leave=""[^>]*>離開觀戰/.test(fw), /data-big2-back-lobby/.test(fw), /class="[^"]*\bme\b/.test(fw), /data-big2-back-lobby/.test(fp), /class="[^"]*\bme\b/.test(fp)], [true, false, false, true, true], "E9 觀戰者總結算：主鈕「離開觀戰」、不標自己那一列；玩家照舊");
+  const social = readFileSync("components/big2/Big2Social.tsx", "utf8"), room = readFileSync("components/big2/Big2WatchRoom.tsx", "utf8").replace(/\/\/.*$/gm, "");
+  eq([/watching=\{watching\} historyEmptyOn403=\{watching\}/.test(social), /<Big2Social[^>]*watching \/>/.test(room), /channel: view\.channels\.spectator/.test(room)], [true, true, true], "E10 聊天互動：觀戰者只看不送、走自己的觀戰頻道；聊天紀錄回 403 當沒有紀錄");
+  const entry = readFileSync("components/big2/useBig2Entry.ts", "utf8");
+  eq([/game_in_progress[\s\S]{0,200}需要 LINE 登入才能觀戰[\s\S]{0,80}router\.push\(`\/big2\/watch\?code=\$\{code\}`\)/.test(entry)], [true], "E11 加入已經開局的房：轉到觀戰頁（遊客提示要 LINE 登入）");
+}
 
 console.log(results.join("\n"));
 const fail = results.filter((r) => r.startsWith("❌")).length;
