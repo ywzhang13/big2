@@ -23,6 +23,7 @@ const { ALL_CARDS } = await import("../lib/constants");
 const { isBig2BaseScore } = await import("../lib/scoring");
 const { detectCombo } = await import("../lib/combo");
 const { default: Big2Table } = await import("../components/big2/Big2Table");
+const { cardFallbackSrc } = await import("../components/big2/cardFallback");
 
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
@@ -151,6 +152,14 @@ const css = src("components/big2/big2.css");
   ok(Math.abs(Number(hand?.[2]) - 64 * 1.4) < 0.01 && Number(bk?.[2]) === 44.8 && BACK.w === 32 && BACK.h === 44.8, "P2 高都是寬的 1.4 倍，牌背的 CSS 和 layout.ts 同一個大小");
   ok(/(<div style="left:[^>]*><img[^>]*><\/div>)<div class="b2-said"><span class="b2-combo">葫蘆<\/span><span class="b2-who">阿明 出的<\/span><\/div><\/div>$/.test(area(play(["9C", "9D", "9H", "4S", "4C"]))) && /\.b2-said \{[^}]*top: 72px;[^}]*display: flex/.test(css), "P3 牌型和「誰出的」在牌下面同一列");
 ok(/data-b2-wait=""/.test(area(play(["9C"]))) && /\.b2-play\[data-b2-wait\] \{ visibility: hidden; \}/.test(css) && /data-b2-wait=""/.test(src("components/big2/Big2Result.tsx")), "P5 中間出的牌、結算的牌：牌面載好才顯示，不會先看到空框和陰影");
+{ // 等太久、載不到、解不開：換成看得出點數花色的替代牌面，照樣顯示（審伯 5390032 R1；瀏覽器逐格實測在 .voai-preview-b2s/fb.mjs）
+  const fb = (c: string) => decodeURIComponent(cardFallbackSrc(c));
+  const pa = src("components/PlayArea.tsx"), res = src("components/big2/Big2Result.tsx");
+  ok(fb("10H").includes(">10<") && fb("10H").includes("♥") && fb("10H").includes("#c8102e") && fb("AS").includes(">A<") && fb("AS").includes("♠") && fb("2C").includes("♣") && fb("KD").includes("♦")
+    && /width="100" height="140"/.test(fb("9C")) && /setTimeout\(show, PLAY_WAIT_MAX\)/.test(pa) && /if \(!ok\[k\]\) showCardFallback/.test(pa)
+    && /onError=\{broken\}/.test(res) && /RES_WAIT_MAX/.test(res) && /showCardFallback/.test(res),
+    "P6 牌面等太久、載不到、解不開：換成替代牌面（點數＋花色）一樣顯示，不會一直藏著");
+}
   ok(/\.b2-free \{[^}]*top: 20px; line-height: 28px;/.test(css) && /\.b2-turn \{[^}]*top: 227px;/.test(css) && /\.b2-pick \{ right: calc\(188px - var\(--er, 0px\)\); top: 234px;/.test(css), "P4 自由出牌在出牌區正中、輪到誰 y 227、選牌提示讓出右家牌背");
 }
 ok(mine.includes("阿明 出的") && mine.includes(">對子<") && free.includes("自由出牌"), "T5 中間：誰出的、牌型名稱；沒有上一手＝自由出牌");
