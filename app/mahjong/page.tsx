@@ -669,7 +669,7 @@ function RoomView({
   // 胡牌演出（浮層、大牌段、隕石、結算先等）：和觀戰頁共用 hooks/useWinShow.tsx（老馬 2026-10-30 原封搬出，邏輯沒改）
   // 整場打完（completed）時伺服器結算後馬上關房：最後一局照樣播，播完才出最終結算；解散等其他原因關房不播（審伯 2026-10-23）
   const winShowRoomOk = !closed || (closed.endReason === "completed" && !!state.gameOver);
-  const ws = useWinShow({ winner: state.winner, status: state.status, roundInfo: state.roundInfo, roomId, roomOk: winShowRoomOk });
+  const ws = useWinShow({ winner: state.winner, status: state.status, roundInfo: state.roundInfo, roomId, roomOk: winShowRoomOk, lastHand: !!state.gameOver });
   const { isZimoWin, showWinner, winShowKey, winShowLive, winShowHoldResult } = ws;
   // 帳號專屬隕石：房間裡有這個帳號（伺服器給 players[].winFx 時），開局就先把圖、字型、音效載好；贏的那一刻才知道的話上面會等它載好再播
   // 背景預熱（components/mahjong/FxBgWarm.tsx）只在不是打牌中的時候做：牌局進行中、胡牌特效在播時暫停；等人、結算、等下一局、離開牌桌時繼續

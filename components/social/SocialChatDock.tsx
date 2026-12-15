@@ -32,6 +32,8 @@ export type SocialDockLayout = {
   stack: (seat: number, btn: Box | null) => StackPlace | null;
   /** 泡泡最高到哪（螢幕 y）：超過的舊泡泡先不顯示（十三支理牌：「送出」鈕下緣） */
   stackCeil?: (seat: number) => number | null;
+  /** 往下疊的那一串最低到哪（螢幕 y）：超過的舊泡泡先不顯示（大老二對家） */
+  stackFloor?: (seat: number) => number | null;
 };
 
 const ChatIcon = ({ size }: { size: number }) => (
@@ -93,6 +95,8 @@ export default function SocialChatDock({ canSend, guest = false, desk, layout, b
       setPos(el, p.pos);
       const ceil = L.stackCeil?.(seat) ?? null;
       if (ceil !== null) for (const c of items.slice(0, -1)) { if (el.getBoundingClientRect().top >= ceil) break; c.style.display = "none"; }
+      const floor = L.stackFloor?.(seat) ?? null;
+      if (floor !== null) for (const c of items.slice(0, -1)) { if (el.getBoundingClientRect().bottom <= floor) break; c.style.display = "none"; }
     }
   }, []);
   useLayoutEffect(() => { relayout(); }, [relayout, groupKey, open, desk, phase]);

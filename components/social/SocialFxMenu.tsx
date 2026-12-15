@@ -24,7 +24,9 @@ const LOST_MS = 4000;
 /** 按下道具，按鈕亮多久 */
 const PRESSED_MS = 700;
 
-export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roomId, effectUrl, keyOf, placement, blockedReason, noteBelow, hold = false, preload }: {
+const asIs = (_seat: number, at: SocialMenuPlace) => at;
+
+export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roomId, effectUrl, keyOf, placement, adjustMenu = asIs, blockedReason, noteBelow, hold = false, preload }: {
   players: { id: string; name: string; seat: number }[];
   mySeat: number;
   /** LINE 登入、已入座 */
@@ -39,6 +41,8 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
   keyOf: (seat: number) => string;
   /** 選單在名牌哪一邊、怎麼對齊 */
   placement: (seat: number) => MenuPlacement;
+  /** 選填（大老二）：照 placement 算好之後，遊戲再挪一次；要傳固定的函式 */
+  adjustMenu?: (seat: number, at: SocialMenuPlace, h: number) => SocialMenuPlace;
   /** 這家現在不能丟的原因（例：「理牌中」）；null＝可以 */
   blockedReason?: (seat: number) => string | null;
   /** 名牌下面掛著的東西（提示要放在它下面），例如思考中泡泡 */
@@ -161,8 +165,8 @@ export default function SocialFxMenu({ players, mySeat, enabled, desk, hand, roo
     const plate = rectOf(`[data-fx-seat="${keyOf(target)}"]`);
     if (!plate) return;
     const m = menuRef.current;
-    setPlace({ seat: target, ...placeBesidePlate(placement(target), plate, m.offsetWidth, m.offsetHeight, innerWidth, innerHeight) });
-  }, [target, mySeat, desk, keyOf, placement]);
+    setPlace({ seat: target, ...adjustMenu(target, placeBesidePlate(placement(target), plate, m.offsetWidth, m.offsetHeight, innerWidth, innerHeight), m.offsetHeight) });
+  }, [target, mySeat, desk, keyOf, placement, adjustMenu]);
 
   const fire = async (kind: FxKind) => {
     if (!enabled) return;

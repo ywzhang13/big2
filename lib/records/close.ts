@@ -99,12 +99,19 @@ export async function mahjongLobbyEmptied(roomId: string, roomCode: string): Pro
   await mjBroadcastBatch(roomCode, [{ event: "mj_room_closed", payload: closedPayload("dissolved", null) }]);
 }
 
-/** 大老二房關了之後清聊天紀錄和冷卻；失敗只記 log，不影響關房。keepEffects：還在最後一局寬限內，特效冷卻連著算 */
+/**
+ * 大老二房關了之後清聊天紀錄和冷卻、觀戰申請和同意；失敗只記 log，不影響關房。
+ * keepEffects：整場剛打完、還在最後一局寬限內 → 特效冷卻和觀戰列先留著（寬限內的聊天、互動還要送給已同意的觀戰者，同撿紅點、十三支），
+ * 留下的觀戰列超過 7 天後由之後任何一次關房的 deleteOldSpectate 清掉；解散、閒置清除、最後一人離開全部馬上刪
+ */
 export async function clearBig2Social(roomId: string, keepEffects = false): Promise<void> {
   try {
     await deleteRoomSocial("big2", roomId, keepEffects);
   } catch (err) {
     console.error(`[big2-chat] 刪除房 ${roomId} 的聊天失敗：`, err instanceof Error ? err.message : err);
+  }
+  for (const [what, fn] of [...(keepEffects ? [] : [["觀戰", deleteRoomSpectate] as const]), ["舊觀戰", deleteOldSpectate] as const]) {
+    try { await fn(roomId); } catch (err) { console.error(`[big2-spectate] 房 ${roomId} 刪除${what}資料失敗：`, err instanceof Error ? err.message : err); }
   }
 }
 

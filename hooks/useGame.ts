@@ -16,6 +16,7 @@ import { BIG2_CLIENT_PROTO } from "@/lib/big2/clientProto";
 import { BIG2_BASE_SCORE_DEFAULT } from "@/lib/scoring";
 import { kickEventOf, kickOutcome, parseBody, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { gameVibrate } from "@/components/gamePrefs/vibrate";
 
 /** 開局確認（老柯〈大老二開局確認 API〉2026-11-20）：房主按開始後 10 秒內四家都同意才發牌；deadline、serverNow 是伺服器毫秒 */
 /** id：這一輪確認的編號（老柯 R1 修正）；同意、取消都要帶，舊一輪晚到的請求伺服器回 409 stale_confirm */
@@ -88,6 +89,8 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
 
   const [roomId, setRoomId] = useState<string>("");
   const channelRef = useRef<RealtimeChannel | null>(null);
+  // 自己的座位頻道（聊天、互動，lib/big2/API.md 第 8.1 節）；舊座位沒有＝""，不顯示聊天和互動
+  const [seatChannel, setSeatChannel] = useState("");
   // 開局確認：一律照 GET state 的 startConfirm、lastStartConfirm（廣播只當「該重抓了」），重新整理也一樣；clockSkew＝伺服器 − 本機
   const [confirm, setConfirm] = useState<Big2ConfirmInfo>({ startConfirm: null, lastStartConfirm: null, clockSkew: 0 });
   const confirmRef = useRef(confirm);
@@ -239,6 +242,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     const rt = getRealtimeClient();
     const binds: [string, (msg: { payload?: unknown }) => void][] = [];
     let channel: RealtimeChannel | null = null;
+    let seatCh: RealtimeChannel | null = null; // 座位頻道：事件由 ThSocial 掛，這裡只管開關；不算進連線狀態和跳號檢查
     let disposed = false;
     const sync = syncRef.current;
     sync.resetVersion(); // 換房間：版本號從這間房重新算
@@ -305,7 +309,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
 
     // 開局確認的三個廣播：先照廣播改畫面（快），再讀一次狀態（截止時間、上一次為什麼沒開成都以伺服器為準）
     onEvent("ready_check", ({ payload }) => {
-      try { navigator.vibrate?.(200); } catch {}
+      gameVibrate(200);
       const readyIds = (payload as { readyIds?: string[] }).readyIds ?? [];
       setState((prev) => ({
         ...prev,
@@ -460,7 +464,8 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
       markClosed(big2ClosedOfEvent(payload));
     });
 
-    const build = (topic: string) => {
+    const build = (topic: string, seatTopic?: string) => {
+      if (seatTopic) { seatCh = rt.channel(seatTopic); seatCh.subscribe(); }
       const ch = rt.channel(topic);
       for (const [event, fn] of binds) ch.on("broadcast", { event }, fn);
       channel = ch;
@@ -484,6 +489,8 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
       channelRef.current = null;
       sync.setChannel("room", false);
       if (ch) rt.removeChannel(ch);
+      if (seatCh) rt.removeChannel(seatCh);
+      seatCh = null;
     };
     // 換票被拒後問一次伺服器這間房還在不在：確定還在（200 而且版本不比看過的舊、或 403 你不在這房）→ 照「被房主踢」回大廳；確定沒了（404／410）→「這場已結束」。
     // 回舊版本（快取落後）、網路或 5xx 失敗都不算數，下一輪保險輪詢（2.5 秒）再問，不留在收不到推播的牌桌、也不把關房誤當成被踢
@@ -512,7 +519,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     };
     if (roomId) {
       const seatKey = loadSeatKey(roomId);
-      let topic = "";
+      let topic = "", seatTopic: string | undefined;
       rt.joinRoom({ game: "big2", roomId, playerId: myId, ...(seatKey ? { seatKey } : {}) }, {
         // 換票被拒（403／410：被踢、憑證不對、房間沒了）：頻道已退訂，接著用 probeRevoked 判斷去向
         onRevoked: () => {
@@ -522,11 +529,12 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
           void probeRevoked();
         },
         // 票過期或頻道被關掉、已換好新票：舊頻道物件不能再訂閱，重開一個
-        onResubscribe: () => { if (!disposed && topic) { drop(); build(topic); } },
+        onResubscribe: () => { if (!disposed && topic) { drop(); build(topic, seatTopic); } },
       }).then((topics) => {
         if (disposed || !topics[0]) return;
-        topic = topics[0];
-        build(topic);
+        [topic, seatTopic] = topics;
+        build(topic, seatTopic);
+        setSeatChannel(seatTopic ?? "");
       }).catch((err) => console.warn("[big2] realtime ticket failed:", err));
     }
 
@@ -561,6 +569,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
       channelRef.current = null;
       sync.removeChannel("room");
       if (ch) rt.removeChannel(ch);
+      if (seatCh) rt.removeChannel(seatCh);
       rt.leaveRoom(); // 不再換票
     };
   }, [roomCode, playerName, myId, roomId, fetchState, markClosed]);
@@ -770,6 +779,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     kickPlayer,
     state,
     stateLoaded,
+    seatChannel,
     forbidden,
     isHost,
     startGame,

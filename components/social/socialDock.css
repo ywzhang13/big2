@@ -25,10 +25,10 @@
   position: relative; overflow: hidden; }
 .mjc-b.who i img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 50%; object-fit: cover; } /* LINE 大頭照蓋在字上面 */
 
-/* 輸入面板（放在聊天室下方那一格）：快捷短語一列平分、輸入框＋送出一列。內距 8/10、列間 6 */
+/* 輸入面板（放在聊天室下方那一格）：快捷短語一列照字數分寬（平分的話手機寬 250 時「等我一下」會超出框）、輸入框＋送出一列。內距 8/10、列間 6 */
 .scb .sc-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: rgba(8,27,47,.6); }
 .scb .sc-panel .ph { display: flex; gap: 6px; }
-.scb .sc-panel .ph button { position: relative; flex: 1 1 0; min-width: 0; height: 34px; padding: 0 4px; border-radius: 10px; font-size: 13px; line-height: 20px;
+.scb .sc-panel .ph button { position: relative; flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 4px; border-radius: 10px; font-size: 13px; line-height: 20px;
   color: #f0d68a; border: 1px solid rgba(201,169,110,.55); background: rgba(255,255,255,.04); white-space: nowrap; }
 .scb .sc-panel .row { display: flex; gap: 6px; margin: 0; }
 .scb .sc-panel input { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 15px; color: #fff;

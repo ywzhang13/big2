@@ -16,6 +16,7 @@ import ThArrange from "@/components/thirteen/ThArrange";
 import { useDraftSync } from "@/components/thirteen/useDraftSync";
 import ThLobby, { ThBrand } from "@/components/thirteen/ThLobby";
 import { InviteNamePrompt, KickedNotice } from "@/components/gameLobby/GameLobby";
+import EnteringRoom from "@/components/gameLobby/EnteringRoom";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import ThReveal from "@/components/thirteen/ThReveal";
 import { ThFinalResult, type MatchStat } from "@/components/thirteen/ThResult";
@@ -403,7 +404,7 @@ function ThirteenScreens() {
       initialName={initialName(storedName(), lineName)} busy={busy} error={error} onJoin={(name) => void doJoin(invite, name, true)} onBack={backToLobby} />{blockedDialog}</>;
   }
   if (!join || !view) {
-    if (join || (busy && hashRoom())) return <div className="th-room th-loading">進入房間中…</div>;
+    if (join || (busy && hashRoom())) return <EnteringRoom data-th-loading="" />;
     return <><ThLobby user={auth.user!} onSignOut={auth.signOut} busy={busy} error={error} resume={resume} nameInit={initialName(storedName(), lineName)}
       onCreate={doCreate} onJoin={(code, name) => void doJoin(code, name, true)} onResume={(code) => void doJoin(code, autoName())} onHome={goHome}
       onRecords={() => router.push("/records?game=thirteen")} />{blockedDialog}{kickedDialog}</>;

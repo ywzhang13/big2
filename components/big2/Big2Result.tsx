@@ -2,7 +2,8 @@
 // 大老二每局結算、整場總結算（在最下面）。每局結算（決策 127；小宜〈大老二與撿紅點結算-共用外框規格〉第 1～4 節）：外框用三款共用的 GameResultFrame（不改它），這裡只交內容。
 //   左欄：底分、贏家最後一手、自己的扣分明細；右欄：自己在第一列、其餘照座位，剩下的牌一排、輸贏和累計。
 //   「下一局」四家都按才開；最後一局換成「看整場結算」（自己按自己看，不用等人）。上線前開的舊房沒有局數，副標只寫底分、每局都是「下一局」
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { showCardFallback } from "./cardFallback";
 import type { GameState } from "@/lib/gameState";
 import type { Big2Final } from "@/lib/big2/match";
 import GameResultFrame from "@/components/gameResult/GameResultFrame";
@@ -14,10 +15,23 @@ import { lossSteps, multiplierMarks, roundResults } from "./room";
 import "./big2.css";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
-const Cards = ({ cards }: { cards: readonly string[] }) => (
-  // eslint-disable-next-line @next/next/no-img-element
-  <>{cards.map((c) => <img key={c} src={big2CardSrc(c)} alt="" draggable={false} data-b2-res-card={c} />)}</>
-);
+/** 牌面最多等多久（ms）：還沒載好的換成替代牌面（cardFallback.ts） */
+export const RES_WAIT_MAX = 2500;
+const shown = (e: SyntheticEvent<HTMLImageElement>) => e.currentTarget.removeAttribute("data-b2-wait");
+const broken = (e: SyntheticEvent<HTMLImageElement>) => showCardFallback(e.currentTarget, e.currentTarget.dataset.b2ResCard!); // 換上去的替代牌面載好就會觸發 onLoad
+/** 牌面載好才顯示（data-b2-wait），圖還沒下載完時不會先看到一排空的陰影框；載不到或等太久換成替代牌面 */
+function Cards({ cards }: { cards: readonly string[] }) {
+  const refs = useRef(new Set<HTMLImageElement>());
+  const key = cards.join();
+  useEffect(() => {
+    const t = setTimeout(() => refs.current.forEach((i) => { if (i.hasAttribute("data-b2-wait")) showCardFallback(i, i.dataset.b2ResCard!); }), RES_WAIT_MAX);
+    return () => clearTimeout(t);
+  }, [key]);
+  return cards.map((c) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img key={c} ref={(el) => { if (!el) return; if (el.complete && el.naturalWidth > 0) el.removeAttribute("data-b2-wait"); /* 接上之前就載好了（收不到 onLoad） */ refs.current.add(el); return () => { refs.current.delete(el); }; }} src={big2CardSrc(c)} alt="" draggable={false} data-b2-res-card={c} data-b2-wait="" onLoad={shown} onError={broken} />
+  ));
+}
 
 export type Big2ResultState = Pick<GameState, "players" | "finishedHands" | "scores" | "winnerLastPlay" | "myId" | "mySeat" | "readyPlayers">;
 

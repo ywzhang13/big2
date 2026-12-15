@@ -6,6 +6,8 @@ import { loadRoomPlayers, loadRoomState, roomHistory } from "@/lib/big2/roomStor
 import { checkSeat, seatDenied } from "@/lib/big2/seatAuth";
 import { endedResponse } from "@/lib/records/close";
 import { confirmView, settleBig2Confirm } from "@/lib/big2/startConfirm";
+import { finishedHandsOf } from "@/lib/big2/spectateView";
+import { spectatorCounts } from "@/lib/spectate/big2";
 import { big2RoomBaseScore } from "@/lib/scoring";
 import type { Card } from "@/lib/constants";
 
@@ -74,9 +76,7 @@ export async function GET(request: NextRequest) {
 
     // 這局結束：回四家剩牌（同 game_over 廣播的 hands），重新整理後結算畫面還看得到。
     // 一定要有贏家記號：正在發下一局時房間還是 finished，但手牌已經是新的，不能回（lib/big2/dealStore.ts loadSeatedPlayers）
-    const finishedHands = room.status === "finished" && allPlayers.some((p) => p.is_finished)
-      ? Object.fromEntries(allPlayers.map((p) => [p.player_id, p.hand as Card[]]))
-      : undefined;
+    const finishedHands = finishedHandsOf(room.status, allPlayers); // 和觀戰畫面同一支（lib/big2/spectateView.ts）
 
     return Response.json({
       roomId: room.id,
@@ -96,6 +96,7 @@ export async function GET(request: NextRequest) {
       startConfirm: room.status === "ready_check" ? confirmView(room.start_confirm, Date.now()) : null, // 開局確認：誰已同意、截止時間
       lastStartConfirm: room.status === "waiting" ? (room.last_start_confirm ?? null) : null,         // 上一次為什麼沒開成、誰沒按
       players,
+      spectatorCounts: room.status === "playing" || room.status === "finished" ? await spectatorCounts(roomId, allPlayers.map((p) => p.player_id)) : undefined, // 每位玩家被幾人觀戰（名牌眼睛；開局後才有）
       myHand: seatOk ? (me.hand as Card[]) : [],
       mySeat: me.seat,
       finishedHands, // 只有這局結束時才有

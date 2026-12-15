@@ -2,7 +2,9 @@
 //   ・等人、出牌中、局間都可以；整場最後一局打完關房後 3 秒內同桌照樣能送（聊天不存紀錄）
 //   ・只有有帳號的座位能送、能被丟。LINE 登入上線前入座的舊座位沒有帳號 → 403 not_in_room，打牌不受影響
 //   ・送到各自的座位頻道 big2-<房號>-p-…，名稱從通行票 /api/realtime/ticket 的 topics 第二個拿；公開頻道 big2-<房號> 收不到
+//   ・觀戰（決策 167 B4）：已同意的觀戰者各自的觀戰頻道也收一份（每次送都重查，收回後下一則就不送）；觀戰者不在同桌名單，送出一律 403 not_in_room
 import { loadRoomPlayers, loadRoomState } from "@/lib/big2/roomStore";
+import { approvedSpectators } from "@/lib/mahjong/chat/send";
 import type { SocialTable } from "@/lib/social/roomRoutes";
 import { findCompletedRoom, lastHandOpen, seatChannel } from "@/lib/social/seats";
 
@@ -24,4 +26,5 @@ export const big2SocialTable: SocialTable = {
     const t = await findCompletedRoom("big2", "大老二", roomId);
     return t && lastHandOpen(t.settings?.closedAt, Date.now()) ? { id: roomId, code: t.code, members: t.members } : null;
   },
+  spectators: approvedSpectators,
 };
