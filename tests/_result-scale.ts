@@ -59,8 +59,8 @@ ok(has(code, /--gr-z/).join() === SCALE, `A2 只有共用算法會寫 --gr-z（$
 ok(has(css, /--gr-z\s*:/).length === 0, `A2 沒有樣式檔另外設 --gr-z（${has(css, /--gr-z\s*:/).join("、") || "無"}）`);
 const own = css.filter((f) => !f.includes("gameResult/") && /\.gr(-in)?(\[[^\]]*\])?\s*\{[^}]*\b(zoom|transform|scale|width|height|inset)\s*:/.test(noComment(src(f))));
 ok(own.length === 0, `A2 沒有哪一款另外改外框的大小（${own.join("、") || "無"}）`);
-const GAMES = ["components/mahjong/MjResultMobile.tsx", "components/thirteen/ThResult.tsx", "components/pickred/PrResult.tsx", "components/big2/Big2Result.tsx"];
-ok(has(code, /from "[^"]*GameResultFrame"/).sort().join() === [...GAMES].sort().join(), "A3 用共用外框的就是這四款的結算");
+const GAMES = ["components/mahjong/MjResultMobile.tsx", "components/mahjong/spectate/MjWatchFinal.tsx", "components/thirteen/ThResult.tsx", "components/pickred/PrResult.tsx", "components/big2/Big2Result.tsx"];
+ok(has(code, /from "[^"]*GameResultFrame"/).sort().join() === [...GAMES].sort().join(), "A3 用共用外框的就是這四款的結算（加麻將觀戰總積分榜）");
 for (const f of GAMES) {
   const hit = /ResizeObserver|getBoundingClientRect|inner(Width|Height)|scaleVar|\bzoom\b|--sa-|--th-s|transform|\b2\.4\b/.exec(noComment(src(f)));
   ok(!hit, `A3 ${path.basename(f)} 沒有自己量大小、算倍數（${hit?.[0] ?? "無"}）`);

@@ -127,7 +127,7 @@ const R = (front: string[] = [], middle: string[] = [], back: string[] = []): Ro
   ok(/setView\(null\); setClosed\(null\); setDraft\(null\);/.test(w), "D11-7 離開、換人看、收回（target 變了）：排列跟牌桌一起清掉");
   ok(/draft\.playerId === target\?\.playerId && draft\.handNo === th\.handNo/.test(w), "D11-8 只用現在看的人、這一局（targetHand 的局數）的排列：換局、亮牌（沒有 targetHand）就不用");
   ok(/ch\.on\("broadcast", \{ event: "th_draft" \}/.test(w) && /status === "SUBSCRIBED"\) pullSync\.current\?\.\(\)/.test(w), "D11-9 th_draft 在自己的觀戰頻道收；訂閱好才帶 sync=1 請同意者補送");
-  ok(/const back = \(\) => \{ if \(!document\.hidden\) void pull\(true\); \};/.test(w) && /if \(subscribedOnce\) void pull\(true\)/.test(w), "D11-10 切回分頁、網路恢復、重連：帶 sync=1");
+  ok(/const back = \(\) => \{ if \(!document\.hidden\) void pull\(true\); \};/.test(w) && /void pull\(subscribedOnce\);\s*subscribedOnce = true;/.test(w), "D11-10 切回分頁、網路恢復、重連：帶 sync=1（第一次訂閱好不帶）");
   ok(!/channel\(join|th-seat|playerId=/.test(w), "D11-11 觀戰端仍不訂閱玩家座位頻道、不帶 playerId 讀狀態");
 }
 
