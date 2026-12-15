@@ -7,6 +7,7 @@
 //   最後一局：打完就關房，寬限內（各款 lastHand 決定）同桌照樣能送，擋人、冷卻、頻道都一樣，只是聊天不存紀錄（房間已經不在）
 import { randomUUID } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
+import { spectatorChannelName } from "@/lib/mahjong/access";
 import { CHAT_HISTORY_LIMIT, cleanText, isPhrase, PHRASES } from "@/lib/mahjong/chat/rules";
 import { buildMessage } from "@/lib/mahjong/chat/send";
 import type { Member } from "@/lib/mahjong/effects/members";
@@ -89,7 +90,9 @@ export const chatPost = (t: SocialTable) => guarded(`${t.prefix}-chat`, async (r
   return Response.json({ ok: true, message });
 });
 
-/** 聊天紀錄（沒有觀戰的遊戲；十三支有觀戰，自己一支）：GET ?roomId= → { roomId, limit, role: "player", messages }。同桌（含訪客）可以讀，其他人 403 not_allowed */
+/** 聊天紀錄（現在只有大老二用；十三支、撿紅點各自一支，規則相同）：GET ?roomId= → { roomId, limit, role, messages }。
+ *  同桌（含訪客）可以讀，回 role: "player"（和以前一樣）。有給 spectators 的：在這房被至少一位玩家同意觀戰的 LINE 使用者也能讀，
+ *  回 role: "spectator" 和他自己的觀戰頻道；遊客就算表裡有同意也不行（同通行票）。其他人 403 not_allowed */
 export const chatHistoryGet = (t: SocialTable) => guarded(`${t.prefix}-chat history`, async (request) => {
   const roomId = new URL(request.url).searchParams.get("roomId");
   if (!roomId) return fail(400, "bad_request");
@@ -97,8 +100,11 @@ export const chatHistoryGet = (t: SocialTable) => guarded(`${t.prefix}-chat hist
   if (!user) return fail(401, "not_logged_in");
   const room = await t.members(roomId);
   if (room instanceof Response) return room;
-  if (!room.members.some((m) => m.userId && m.userId === user.id)) return fail(403, "not_allowed");
-  return Response.json({ roomId: room.id, limit: CHAT_HISTORY_LIMIT, role: "player", messages: await loadRoomChat(room.id) });
+  const seated = room.members.some((m) => m.userId && m.userId === user.id);
+  const spectator = !seated && !user.isGuest && !!t.spectators && (await t.spectators(room.id)).includes(user.id);
+  if (!seated && !spectator) return fail(403, "not_allowed");
+  return Response.json({ roomId: room.id, limit: CHAT_HISTORY_LIMIT, role: seated ? "player" : "spectator", messages: await loadRoomChat(room.id),
+    ...(spectator ? { spectatorChannel: spectatorChannelName(room.code, room.id, user.id) } : {}) });
 });
 
 export const effectPost = (t: SocialTable) => guarded(`${t.prefix}-effect`, async (request) => {
