@@ -9,12 +9,13 @@
 //     非房主離開、房主踢人（被踢的人不能再加入）、最後一人離開 → 房間刪掉、廣播 pr_room_closed（沒有紀錄）
 //   Q2 取消開局（start-cancel，共用合併 C1 後補測）：別人的座位 403 not_your_seat；舊的 confirmId 409 stale_confirm；
 //     座位本人取消 → 回到等人、廣播 pr_start_cancelled（reason cancelled、by）、0 張；再按一次 cancelled false；沒登入 401
+//   Q3 確認期間才被暫停（共用合併 C3 後補測，同十三支 S5）：最後一家同意時再檢查一次 → 403 player_suspended、這次確認作廢（suspended）、不開場、0 張
 //   L 防外洩：每一局切牌之後、切到的牌翻開之前，非莊家的公開頻道、自己的座位頻道、動作回應、state 回應裡都找不到切到的牌；
 //     莊家自己的畫面看得到（證明搜尋有效）
 import { setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
-import { addUser, db as cardDb } from "../support/stub-roomcard-store";
+import { addUser, db as cardDb, setSuspended } from "../support/stub-roomcard-store";
 import { pickredPromo } from "../../lib/roomCard/rules";
 import { seeded, stackedHand } from "../support/pickred-sim";
 import { POST as createRoute } from "../../app/api/pickred/create/route";
@@ -261,6 +262,26 @@ async function playHand(label: string): Promise<Res> {
     sent.slice(since).filter((e) => e.event === "pr_start_cancelled").map((e) => [e.channel, e.payload.reason, e.payload.by]), await charges(Q), again.status, again.body.cancelled],
   [401, 403, "not_your_seat", 409, "stale_confirm", 200, true, "waiting", null, [[publicChannel(q.body.code), "cancelled", "c-d"]], 0, 200, false],
   "Q2 取消開局：沒登入 401、別人的座位 403、舊確認 409；座位本人取消 → 回到等人、廣播 pr_start_cancelled（cancelled、by）、0 張；再按一次 cancelled false");
+}
+
+// ---------- Q3 確認期間才被暫停 ----------
+{
+  const q = await post(createRoute, { hostId: "h-s", rounds: 1, baseScore: 5 }, "a");
+  const Q = q.body.roomId as string;
+  for (const [i, k] of KEYS.entries()) await post(joinRoute, { code: q.body.code, playerId: i === 0 ? "h-s" : `s-${k}`, name: `玩家${k}` }, k);
+  await post(startRoute, { roomId: Q, playerId: "h-s" }, "a");
+  const scid = (await gs(Q)).g.startConfirm?.id;
+  await post(confirmRoute, { roomId: Q, playerId: "s-b", confirmId: scid }, "b");
+  await post(confirmRoute, { roomId: Q, playerId: "s-c", confirmId: scid }, "c");
+  await setSuspended(U.a, U.d, true, "00000000-0000-4000-9000-000000000701");
+  const since = sent.length;
+  const last = await post(confirmRoute, { roomId: Q, playerId: "s-d", confirmId: scid }, "d");
+  const after = await gs(Q);
+  await setSuspended(U.a, U.d, false, "00000000-0000-4000-9000-000000000702");
+  eq([last.status, last.body.error, last.body.players, sent.slice(since).filter((e) => e.event.startsWith("pr_")).map((e) => [e.event, e.payload.reason]),
+    after.status, after.g.startConfirm ?? null, after.g.lastStartConfirm?.reason, after.g.match ?? null, await charges(Q)],
+  [403, "player_suspended", [{ seat: 3, name: "玩家d" }], [["pr_start_cancelled", "suspended"]], "waiting", null, "suspended", null, 0],
+  "Q3 確認期間才被暫停：最後一家同意時 403 player_suspended、廣播 pr_start_cancelled（suspended）、回到等人、不開場、0 張");
 }
 
 // ---------- L 防外洩總結 ----------
