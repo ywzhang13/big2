@@ -1,7 +1,7 @@
 // 十三支「暫停開新局」開關（老柯 2026-11-20，第三批上線總審必修：退回 957329f 之前要先擋住新開 v4 房和開打，讓現有 v4 房照 v4 打完或安全解散）。
 // 環境變數 THIRTEEN_PAUSE_NEW=1 時：
 //   K1 開房一律 503 paused（不用登入就擋，退回時用 curl 就能確認開關生效），資料庫沒有新增房間
-//   K2 已經開好、還在等人的房按「開始」也 503 paused，房間維持 waiting
+//   K2 已經開好、還在等人的房按「開始」也 503 paused，房間維持 waiting；按「同意開局」也 503 paused（共用合併 C2 後補測）
 //   K3 暫停前已經開打的 v4 房照常打：送出、亮牌、下一局都照 v4 規則（luckyCard、scoreRule；2026-11-20 起新房記 v5，彩金牌和牌型同 v4）
 //   K4 已經開打的房可以照常投票解散：寫中途解散紀錄（打完的局都在、分數照 v4），關房
 //   K5 關掉開關（不是 "1"）就恢復開房
@@ -9,7 +9,8 @@ import { setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { POST as createRoute } from "../../app/api/thirteen/create/route";
 import { POST as joinRoute } from "../../app/api/thirteen/join/route";
-import { POST as startRoute } from "../support/thirteen-start-all"; // 開始＝房主發起＋其他三家同意（2026-11-20 起；確認本身見 flow-thirteen-start-confirm）
+import { POST as startRoute } from "../support/thirteen-start-all";
+import { POST as confirmRoute } from "../../app/api/thirteen/start-confirm/route"; // 開始＝房主發起＋其他三家同意（2026-11-20 起；確認本身見 flow-thirteen-start-confirm）
 import { GET as stateRoute } from "../../app/api/thirteen/state/route";
 import { POST as submitRoute } from "../../app/api/thirteen/submit/route";
 import { POST as nextRoute } from "../../app/api/thirteen/next-game/route";
@@ -71,6 +72,9 @@ process.env.THIRTEEN_PAUSE_NEW = "1";
   const r = await post(startRoute, { roomId: waiting.roomId, playerId: "p0" }, "p0");
   const v = (await state(waiting.roomId, "p0")).body;
   eq([r.status, r.body.error, v.status], [503, "paused", "waiting"], "K2 暫停中，已坐滿的房按開始也 503 paused，房間維持等人");
+  const c = await post(confirmRoute, { roomId: waiting.roomId, playerId: "p1", confirmId: "any" }, "p1");
+  eq([c.status, c.body.error, typeof c.body.message, (await state(waiting.roomId, "p0")).body.status], [503, "paused", "string", "waiting"],
+    "K2 暫停中按同意開局也 503 paused（附中文提示），房間維持等人");
 }
 // K3
 {

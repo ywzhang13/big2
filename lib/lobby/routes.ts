@@ -1,25 +1,37 @@
-// 等人階段四支 API 的共用處理（共用合併 C1，老柯 2026-12-16）：踢人 kick、離開 leave、找回房間 my-room、取消開局 start-cancel。
+// 等人階段七支 API 的共用處理（共用合併 C1、C2，老柯 2026-12-16）：踢人 kick、離開 leave、找回房間 my-room、取消開局 start-cancel、
+// 加入 join、開始 start、同意開局 start-confirm。
 // 撿紅點、十三支的路由檔只給一個 LobbyTable；規則和回應照合併前兩款各自的路由，一字不改，只換事件開頭（pr_／th_）。
-// 判斷和寫入都在各款自己的資料庫函式（pr_lobby_kick／th_lobby_kick、pr_lobby_leave／th_lobby_leave），這裡不合、不改。
-// 開局確認要不要取消交給各款的 cancelByPlayer（lib/{pickred,thirteen}/startConfirm.ts，C3 才合）。
+// 判斷和寫入都在各款自己的資料庫函式（pr_lobby_*／th_lobby_*），這裡不合、不改。
+// 開局確認（發起、同意、取消）交給各款的 beginConfirm／agree／cancelByPlayer（lib/{pickred,thirteen}/startConfirm.ts，C3 才合）：
+// 開局後做的事和扣房卡都在那裡面，兩款時機不同（十三支開局就扣；撿紅點切牌、重洗都過、正式開打才扣），這裡不碰。
 //   kick         POST { roomId, targetPlayerId } → { ok, hostId, playerCount }，廣播 <prefix>_player_left（kicked: true）
 //   leave        POST { roomId }                 → { ok, hostId, closed }，廣播 <prefix>_player_left（開局確認中再加 <prefix>_start_cancelled）
 //   my-room      GET                             → { room: { roomId, code, status, seat, playerId } | null }（遊客 null）
 //   start-cancel POST { roomId, playerId, confirmId } → 交給 cancelByPlayer
+//   join         POST { code, playerId, name }   → { roomId, seat, playerId, channel[, rejoined] }，廣播 <prefix>_player_joined
+//   start        POST { roomId, playerId }（房主）→ 交給 beginConfirm
+//   start-confirm POST { roomId, playerId, confirmId } → 交給 agree；已經開局 → { ok, started: true, handNo }
+// 只有十三支有的「暫停開新局」：paused 有給才擋 start、start-confirm（503 paused）
 import { getAuthUser } from "@/lib/auth";
+import { startBlockedError, suspendedError } from "@/lib/roomCard/guard";
+import { NAME_MESSAGE, normalizeName } from "@/lib/thirteen/playerName";
 
 interface LobbyRoom { id: string; code: string; status: string }
-interface LobbySeat { player_id: string; user_id: string | null }
+interface LobbySeat { player_id: string; user_id: string | null; name: string; seat: number }
+interface LobbyLoaded { host_id: string | null; game_state: { hostUserId: string | null } }
 type LobbyEvent = { event: string; payload: Record<string, unknown> };
 type KickResult =
   | { ok: true; host_id: string | null; player_id: string; seat: number; player_count: number; state_version: number }
+  | { error: string };
+type JoinResult =
+  | { ok: true; rejoined: boolean; renamed?: boolean; seat: number; player_id: string; state_version?: number }
   | { error: string };
 type LeaveResult =
   | { ok: true; closed: boolean; host_id: string | null; player_id: string; seat: number; player_count?: number; state_version?: number; missing_ids?: string[] | null }
   | { error: string };
 
 /** R＝這款的房間，W＝讀得到牌局的房間（withRoom 交出來的），P＝座位表的一列 */
-export interface LobbyTable<R extends LobbyRoom, W extends R, P extends LobbySeat> {
+export interface LobbyTable<R extends LobbyRoom, W extends R & LobbyLoaded, P extends LobbySeat> {
   /** 事件名稱、錯誤紀錄的開頭 */
   prefix: "pr" | "th";
   loadRoom: (roomId: string) => Promise<R | null>;
@@ -32,6 +44,18 @@ export interface LobbyTable<R extends LobbyRoom, W extends R, P extends LobbySea
   emptyLobbyClosed: (room: R) => Promise<void>;
   withRoom: (roomId: unknown, handler: (room: W) => Promise<Response>) => Promise<Response>;
   cancelByPlayer: (room: W, seats: P[], playerId: string, confirmId: unknown) => Promise<Response>;
+  loadRoomByCode: (code: string) => Promise<R | null>;
+  lobbyJoin: (roomId: string, playerId: string, name: string, userId: string) => Promise<JoinResult>;
+  /** 這個座位專屬的頻道（手牌只送這裡） */
+  privateChannel: (roomId: string, code: string, playerId: string, userId: string | null) => string;
+  /** join 回 403 kicked 時的訊息（十三支多一句「可以等開局後申請觀戰」） */
+  kickedMessage: string;
+  beginConfirm: (room: W, seats: P[], hostId: string) => Promise<Response>;
+  agree: (room: W, seats: P[], playerId: string, confirmId: unknown) => Promise<Response>;
+  /** 已經開局時 start-confirm 回的局數（兩款牌局存法不同） */
+  startedHandNo: (room: W) => number | null | undefined;
+  /** 暫停開新局（只有十三支）：要擋就回 503 回應，不擋回 null */
+  paused?: () => Response | null;
 }
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -47,8 +71,12 @@ const KICK_ERRORS: Record<string, [number, string]> = {
   cannot_kick_self: [400, "不能請自己離開"],
 };
 
-export function lobbyRoutes<R extends LobbyRoom, W extends R, P extends LobbySeat>(t: LobbyTable<R, W, P>) {
+export function lobbyRoutes<R extends LobbyRoom, W extends R & LobbyLoaded, P extends LobbySeat>(t: LobbyTable<R, W, P>) {
   const p = t.prefix;
+  const joinMessages: Record<string, [number, string?]> = {
+    room_not_found: [404], started: [400, "牌局已經開始，不能加入"], full: [400, "房間已滿"],
+    player_taken: [409], host_reserved: [403, "這是房主的座位"], kicked: [403, t.kickedMessage],
+  };
 
   async function kick(request: Request): Promise<Response> {
     const user = await getAuthUser(request);
@@ -127,5 +155,71 @@ export function lobbyRoutes<R extends LobbyRoom, W extends R, P extends LobbySea
     });
   }
 
-  return { kick, leave, myRoom, startCancel };
+  async function join(request: Request): Promise<Response> {
+    const user = await getAuthUser(request);
+    if (!user) return fail(401, "not_logged_in");
+    const body = await request.json().catch(() => null) as { code?: unknown; playerId?: unknown; name?: unknown } | null;
+    const code = body?.code, playerId = body?.playerId;
+    if (typeof code !== "string" || !/^\d{4}$/.test(code) || typeof playerId !== "string" || !playerId || playerId.length > 64)
+      return fail(400, "bad_request");
+    const name = normalizeName(body?.name);
+    if (!name) return fail(400, "bad_name", NAME_MESSAGE);
+    try {
+      const room = await t.loadRoomByCode(code);
+      if (!room) return fail(404, "room_not_found");
+      // 房卡：被暫停的人不能加入新房（403 suspended）；已經坐在這房的人重新加入不擋，正在打的那一場照常打完
+      if (!(await t.loadPlayers(room.id)).some((s) => s.user_id === user.id)) {
+        const suspended = await suspendedError(user.id);
+        if (suspended) return suspended;
+      }
+      const r = await t.lobbyJoin(room.id, playerId, name, user.id);
+      if ("error" in r) { const [status, message] = joinMessages[r.error] ?? [500]; return fail(status, r.error, message); }
+      const channel = t.privateChannel(room.id, room.code, r.player_id, user.id);
+      if (r.rejoined) {
+        if (r.renamed) await t.send(room, [{ event: `${p}_player_joined`, payload: { seat: r.seat, name, renamed: true } }], r.state_version);
+        return json({ roomId: room.id, seat: r.seat, playerId: r.player_id, rejoined: true, channel });
+      }
+      await t.send(room, [{ event: `${p}_player_joined`, payload: { seat: r.seat, name } }], r.state_version);
+      return json({ roomId: room.id, seat: r.seat, playerId: r.player_id, channel });
+    } catch (err) {
+      return fail(500, "server_error", err instanceof Error ? err.message : "伺服器錯誤");
+    }
+  }
+
+  async function start(request: Request): Promise<Response> {
+    const paused = t.paused?.(); // 十三支：退回前排空用，已開好的房也不能開打
+    if (paused) return paused;
+    const body = await request.json().catch(() => null) as { roomId?: unknown; playerId?: unknown } | null;
+    const user = await getAuthUser(request);
+    if (!user) return fail(401, "not_logged_in");
+    return t.withRoom(body?.roomId, async (room) => {
+      const seats = await t.loadPlayers(room.id);
+      const me = seats.find((s) => s.player_id === body?.playerId);
+      if (!me || me.user_id !== user.id) return fail(403, "not_your_seat");
+      if (room.host_id !== me.player_id || room.game_state.hostUserId !== user.id) return fail(403, "not_host", "只有房主可以開始");
+      if (room.status !== "waiting") return fail(400, "started", "已經開始了");
+      if (seats.length < 4) return fail(400, "not_full", "滿 4 人才能開始");
+      // 房卡：房裡有人被暫停就不能開局（403 player_suspended，回那個人的座位和名字）
+      const blocked = await startBlockedError(seats.map((s) => ({ userId: s.user_id, name: s.name, seat: s.seat })));
+      if (blocked) return blocked;
+      return t.beginConfirm(room, seats, me.player_id);
+    });
+  }
+
+  async function startConfirm(request: Request): Promise<Response> {
+    const paused = t.paused?.();
+    if (paused) return paused;
+    const body = await request.json().catch(() => null) as { roomId?: unknown; playerId?: unknown; confirmId?: unknown } | null;
+    const user = await getAuthUser(request);
+    if (!user) return fail(401, "not_logged_in");
+    return t.withRoom(body?.roomId, async (room) => {
+      const seats = await t.loadPlayers(room.id);
+      const me = seats.find((s) => s.player_id === body?.playerId);
+      if (!me || me.user_id !== user.id) return fail(403, "not_your_seat");
+      if (room.status !== "waiting") return json({ ok: true, started: true, handNo: t.startedHandNo(room) });
+      return t.agree(room, seats, me.player_id, body?.confirmId);
+    });
+  }
+
+  return { kick, leave, myRoom, startCancel, join, start, startConfirm };
 }
