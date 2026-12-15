@@ -37,6 +37,7 @@ import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import MjFx from "@/components/mahjong/MjFx";
 import { useNotchSide } from "@/components/mahjong/useNotchSide";
+import { clearWatch, loadWatch, RESUME_MS, resumeDecision, saveWatch } from "@/components/spectate/watchResume";
 import "@/components/mahjong/spectate/spectate.css";
 
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
@@ -54,6 +55,9 @@ function useMobileLandscape(): boolean {
 
 const WIND = ["東", "南", "西", "北"];
 const noop = () => {};
+/** 重新整理接回（阿妍〈麻將觀戰補強規劃〉M1）：正在看誰存在這個分頁，key 同其他款的做法、麻將自己一個 */
+export const MJ_WATCH_KEY = "mj_watch_target";
+const store = () => window.sessionStorage;
 
 // 翻牌動畫播放時長（審伯首審必修②）：跟 hooks/useMahjong.ts 的 SLOW_DRAW_MS 同一個值，
 // 玩家自己畫面的翻牌動畫也是播這麼久，兩邊對齊
@@ -242,16 +246,35 @@ function MahjongWatchPageInner() {
   }, []);
 
   // 從大廳輸入房號、房間已開局時會帶 ?code= 進來：確認登入後直接查房，跳到選玩家（大廳沒有觀戰按鈕，直接開這頁仍可手動輸入）
+  // 這個分頁剛才在看（重新整理、重新進頁）：同一場、房間還在、10 分鐘內還在看，就直接回到那一家（M1；房間不在了的接回是 M2）
   const autoCode = useRef<string | null>(null);
+  const autoFromUrl = useRef(false);
   useEffect(() => {
-    const c = new URLSearchParams(window.location.search).get("code");
+    const u = new URLSearchParams(window.location.search).get("code");
+    autoFromUrl.current = !!u;
+    const c = u ?? loadWatch(store(), MJ_WATCH_KEY)?.code ?? null;
     if (c && /^\d{4}$/.test(c)) { autoCode.current = c; setCode(c); }
   }, []);
   useEffect(() => {
     const c = autoCode.current;
     if (!c || auth.status !== "in") return;
     autoCode.current = null;
-    if (lineIn) void lookup(c); else setError("not_line");
+    if (!lineIn) { setError("not_line"); return; }
+    const saved = loadWatch(store(), MJ_WATCH_KEY);
+    if (!saved || saved.code !== c) { void lookup(c); return; }
+    void (async () => {
+      setBusy(true);
+      const r = await lookupRoom(c);
+      setBusy(false);
+      // 房間還在時共用規則不看時間，麻將這裡另外擋：超過 10 分鐘沒在看就不接回
+      const d = Date.now() - saved.at < RESUME_MS ? resumeDecision(saved, c, r, Date.now()) : { kind: "picker" as const, drop: true };
+      const p = d.kind === "resume" && r.ok ? r.data.players.find((x) => x.playerId === d.target.playerId) : undefined;
+      if (p && r.ok) { setRoom(r.data); setError(null); setViewSeat(p.seat); return; }
+      const drop = d.kind === "picker" ? d.drop : r.ok; // 房號被別場重用、太舊、那位不在這桌了
+      if (drop) clearWatch(store(), MJ_WATCH_KEY);
+      if (drop && !autoFromUrl.current) { setCode(""); return; } // 房號是存的、不是使用者給的：作廢就停在空白入口
+      if (r.ok) { setRoom(r.data); setError(null); } else setError(r.error);
+    })();
   }, [auth.status, lineIn, lookup]);
 
   // 選玩家畫面：每 2 秒向伺服器更新四位的狀態（倒數、同意、拒絕都以伺服器為準）；分頁回前景時馬上更新
@@ -314,6 +337,8 @@ function MahjongWatchPageInner() {
       // 過時（有可能是已經處理完的最終狀態，會比本人早出現），一律丟棄，等慢摸自己的時間軸去拿
       if (isHeldForSlowDraw(holdRef.current, Date.now())) return;
       if (r.ok) {
+        // 正在看這一家：存進這個分頁，重新整理接回用（每次拿到新畫面就更新時間）
+        saveWatch(store(), MJ_WATCH_KEY, { roomId: room.roomId, code: room.code, playerId: target.playerId, seat: target.seat, name: target.name }, Date.now());
         const v = toSpectateView(r.data, focusRef.current);
         focusRef.current = v.focusDiscard;
         const prevDrawnTileId = viewRef.current?.drawnTileId ?? null;
@@ -342,7 +367,7 @@ function MahjongWatchPageInner() {
         alive = false;
         setView(null);
         setViewSeat(null);
-        if (r.status === 403) setRevokedBy(viewSeat);
+        if (r.status === 403) { setRevokedBy(viewSeat); clearWatch(store(), MJ_WATCH_KEY); }
         else setError(r.status === 410 ? "ended" : "not_found");
         const rr = await lookupRoom(room.code);
         setRoom(rr.ok ? rr.data : null);
@@ -518,7 +543,7 @@ function MahjongWatchPageInner() {
   /** 切換視角：先把畫面上的手牌清掉、標籤換成新玩家，等新視角的資料到了才顯示（不顯示上一位的手牌） */
   const watch = (seat: number) => { setView(null); focusRef.current = null; setSlow(false); setRevokedBy(null); setViewSeat(seat); flowerSeenRef.current = new Map(); setFlowerFx([]); finalSettlementRef.current = false; holdRef.current = { on: false, until: 0 }; setSlowDraw(null); revealGenRef.current++; };
   /** 離開觀戰：前端停止拿視角、回玩家清單；不撤銷其他玩家給的同意（對接格式 3.4、規格 5.6） */
-  const leave = async () => { setView(null); setViewSeat(null); finalSettlementRef.current = false; holdRef.current = { on: false, until: 0 }; setSlowDraw(null); revealGenRef.current++; if (room) { const r = await lookupRoom(room.code); if (r.ok) setRoom(r.data); } };
+  const leave = async () => { clearWatch(store(), MJ_WATCH_KEY); setView(null); setViewSeat(null); finalSettlementRef.current = false; holdRef.current = { on: false, until: 0 }; setSlowDraw(null); revealGenRef.current++; if (room) { const r = await lookupRoom(room.code); if (r.ok) setRoom(r.data); } };
 
   const nameOf = (seat: number | null) => targets.find((t) => t.seat === seat)?.name ?? "";
   const approved = targets.filter((t) => t.status === "approved");
@@ -633,8 +658,8 @@ function MahjongWatchPageInner() {
   return (
     <SpectatePicker
       game="mahjong" code={code} setCode={setCode} room={room} skew={skew} error={error} setError={setError} busy={busy} lineIn={lineIn} desk={!mobile}
-      lede="對方同意後，你會即時看到他的手牌" watchLabel="觀看視角" onLookup={lookup} onLogin={() => auth.signIn(null)} onHome={() => { window.location.href = "/mahjong"; }}
-      onBack={() => { setRoom(null); setRevokedBy(null); }} onApply={apply} onWatch={watch} toast={toast}
+      lede="對方同意後，你會即時看到他的手牌" watchLabel="觀看視角" onLookup={lookup} onLogin={() => auth.signIn(null)} onHome={() => { clearWatch(store(), MJ_WATCH_KEY); window.location.href = "/mahjong"; }}
+      onBack={() => { clearWatch(store(), MJ_WATCH_KEY); setRoom(null); setRevokedBy(null); }} onApply={apply} onWatch={watch} toast={toast}
       prefs={<MjPrefsPanel />}
       revoked={revokedBy != null ? {
         seat: revokedBy, name: nameOf(revokedBy), note: "已經停止顯示他的手牌",
