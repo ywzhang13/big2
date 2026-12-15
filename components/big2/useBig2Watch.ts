@@ -77,7 +77,7 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
 
   useEffect(() => {
     if (!target) return;
-    let alive = true, inFlight = false, again = false, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0, subscribedOnce = false;
+    let alive = true, inFlight = false, again = false, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0;
     const sync = new SyncPolicy();
     const rt = getRealtimeClient();
     const later = (ms: number) => { if (!timer) timer = setTimeout(() => { timer = null; void pull(); }, ms); };
@@ -115,9 +115,8 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
       c.subscribe((status) => {
         if (c !== ch) return; // 已經換掉、退掉的舊頻道
         sync.setChannel("room", status === "SUBSCRIBED");
-        if (status !== "SUBSCRIBED") return;
-        if (subscribedOnce) void pull(); // 斷線重連：中間的事件收不到，補抓
-        subscribedOnce = true;
+        // 第一次訂閱好、斷線重連都補抓一次：第一次讀畫面到訂閱好之間（或斷線中）的事件收不到（審伯 B10 R1）。走 pull，照樣合併請求、遵守 429 等待
+        if (status === "SUBSCRIBED") void pull();
       });
     };
     const close = () => {
