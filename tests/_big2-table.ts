@@ -222,11 +222,19 @@ ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.te
     "V3 申請卡：舞台 (262, 下緣 114)、寬 244 最少 228、高 50、在聊天室（59）上面 61");
   const page = src("app/big2/page.tsx"), host = src("components/big2/Big2SpectateHost.tsx"), fit = src("components/big2/useFitStage.ts");
   ok(/const spectateActive = !!seatChannel && !!account && \(state\.status === "playing" \|\| state\.status === "finished"\) && !closed;/.test(page)
-    && /useSpectateManage\(roomId, state\.myId, spectateTick, spectateActive, "big2"\)/.test(page) && /\{spectateActive && \(\s*<Big2SpectateHost[^>]*card=\{state\.status === "playing"\}/.test(page) && /\{card && <SpectateRequestCard/.test(host),
-    "V4 頁面：開局後（出牌中、局間）、有座位頻道和帳號、房間沒關才收申請；觀戰清單走大老二的 API；申請卡只在牌桌上出現（每局結算不蓋結算列）");
-  ok(/game="big2" compact="th-req b2-req"/.test(host) && /<SpectateManage game="big2"/.test(host) && /useStageOnly\(\)/.test(host)
+    && /useSpectateManage\(roomId, state\.myId, spectateTick, spectateActive, "big2"\)/.test(page) && /\{spectateActive && \(\s*<Big2SpectateHost[^>]*card=\{state\.status === "playing" \? "table" : last \? null : "result"\}/.test(page) && /\{card && <SpectateRequestCard/.test(host),
+    "V4 頁面：開局後（出牌中、局間）、有座位頻道和帳號、房間沒關才收申請；觀戰清單走大老二的 API；申請卡在牌桌和每局結算，最後一局的結算不放");
+  ok(/game="big2" compact=\{card === "result" \? "th-req is-result b2-req-res" : "th-req b2-req"\}/.test(host) && /<SpectateManage game="big2"/.test(host) && /useStageOnly\(\)/.test(host)
     && /export function useStageOnly[\s\S]*$/.exec(fit)?.[0].includes("useTableNotch") === false,
     "V5 申請卡沿用十三支小卡、觀戰管理共用視窗；申請卡只量舞台、不標瀏海（卸載時不會拿掉牌桌的瀏海標記）");
+  // 小宜〈結算觀戰申請卡-增量規格-2026-12-15〉：每局結算同十三支左欄最上面（倍數吃 --gr-z）；牌桌卡片一律不放頭像（大老二、撿紅點）
+  const prCss = src("components/pickred/pickred.css"), prHost = src("components/pickred/PrSpectateHost.tsx"), prRoom = src("components/pickred/PrRoom.tsx");
+  ok(/\.th-req\.is-result\.b2-req-res \{ --u: max\(1, var\(--gr-z, 1\)\); \}/.test(css) && /\.th-req\.is-result\.pr-req-res \{ --u: max\(1, var\(--gr-z, 1\)\); \}/.test(prCss),
+    "V7 每局結算的申請卡：放大倍數吃結算的 --gr-z（大老二、撿紅點都沒有 --th-s）");
+  ok(/^\.th-req\.b2-req \.spx-av \{ display: none; \}/m.test(css) && /^\.th-req\.pr-req \.spx-av \{ display: none; \}/m.test(prCss) && !/@container[^{]*\{ \.th-req\.(b2|pr)-req/.test(css + prCss),
+    "V8 牌桌申請卡一律不放頭像（不再只在 250 以下才藏，寬螢幕秒數才放得下）");
+  ok(/game="pickred" compact=\{card === "result" \? "th-req is-result pr-req-res" : "th-req pr-req"\}/.test(prHost) && /<PrSpectateHost stage=\{stage\} card=\{!res \? "table" : last \? null : "result"\}/.test(prRoom),
+    "V9 撿紅點：每局結算換到左欄最上面（同一張卡只換 class），最後一局的結算不放");
   const cli = src("lib/mahjong/spectateClient.ts");
   ok(/const apiDir = \(game: SpectateGame\) => \(game === "big2" \? "game" : game\);/.test(cli) && (cli.match(/`\/api\/\$\{apiDir\(game\)\}\/spectate\//g) ?? []).length === 6 && !/`\/api\/\$\{game\}\//.test(cli),
     "V6 觀戰 API 網址：大老二六支都走 /api/game/spectate，其他款照舊 /api/<款>/spectate");

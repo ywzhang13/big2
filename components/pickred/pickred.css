@@ -268,7 +268,9 @@
 .th-req.pr-req { --u: max(1, var(--pr-s, 1)); z-index: 61;
   left: calc(var(--pr-x) + (797px + var(--pr-er)) * var(--pr-s) - 228px * var(--u)); top: calc(var(--pr-y) + 52px * var(--pr-s) - 50px * var(--u));
   width: calc(228px * var(--u)); height: calc(50px * var(--u)); }
-@container (max-width: 250px) { .th-req.pr-req .spx-av { display: none; } } /* 228 寬放不下頭像：名字和秒數優先（同十三支牌桌的申請卡） */
+.th-req.pr-req .spx-av { display: none; } /* 不放頭像：寬螢幕卡片跟著放大也一樣，秒數才放得下（小宜〈結算觀戰申請卡-增量規格〉4-2） */
+/* 每局結算：左欄最上面，位置、兩列排法在 thirteen/thWatch.css .th-req.is-result；撿紅點頁沒有 --th-s，放大倍數改吃結算的 --gr-z（同上規格 3-2） */
+.th-req.is-result.pr-req-res { --u: max(1, var(--gr-z, 1)); }
 /* 名牌旁的眼睛：左家名牌左下、右家名牌右下、對家名牌左邊（下面是吃到的牌）、自己名牌左上（下面已經出畫面） */
 .pr-stage .gp .gp-view { --k: max(1, 1 / var(--pr-s, 1)); }
 .pr-stage .gp[data-seat="l"] .gp-view { left: -2px; right: auto; top: 44px; bottom: auto; }

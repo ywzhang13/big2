@@ -383,7 +383,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       {nextErr && <GameToast tone="error" role="alert">{nextErr}</GameToast>}
       {leaveMsg && <GameToast tone="error" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</GameToast>}
       {spectateActive && (
-        <PrSpectateHost stage={stage} info={spx.info} roomId={join.roomId} playerId={join.playerId} onChanged={() => void spx.reload()}
+        <PrSpectateHost stage={stage} card={!res ? "table" : last ? null : "result"} info={spx.info} roomId={join.roomId} playerId={join.playerId} onChanged={() => void spx.reload()}
           manage={showSpectate} onCloseManage={() => setShowSpectate(false)} />
       )}
       {askLeave && <LeaveConfirm onCancel={() => setAskLeave(false)} onConfirm={() => void requestLeave()} />}

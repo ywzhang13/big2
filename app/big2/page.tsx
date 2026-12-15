@@ -256,7 +256,7 @@ function RoomView({ join, account, guest, onGoHome, onLeft, onKicked, onForbidde
           players={state.players} hand={handNo ?? 0} last={!!closed} closedAt={closedSeen} />
       )}
       {spectateActive && (
-        <Big2SpectateHost info={spx.info} roomId={roomId} playerId={state.myId} card={state.status === "playing"} onChanged={() => void spx.reload()} manage={showSpectate} onCloseManage={() => setShowSpectate(false)} />
+        <Big2SpectateHost info={spx.info} roomId={roomId} playerId={state.myId} card={state.status === "playing" ? "table" : last ? null : "result"} onChanged={() => void spx.reload()} manage={showSpectate} onCloseManage={() => setShowSpectate(false)} />
       )}
       {/* 解散房間（決策 136，同撿紅點）：投票中不管在牌桌還是每局結算都蓋在上面 */}
       {leaveMsg && <GameToast tone="error" role="alert" onClick={() => setLeaveMsg("")}>{leaveMsg}</GameToast>}

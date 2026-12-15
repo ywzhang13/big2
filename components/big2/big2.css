@@ -87,7 +87,9 @@ html[data-b2-fab] .chat-fab.d { left: calc(var(--b2-fab-x) - 48px); top: calc(va
 .th-req.b2-req { --u: max(1, var(--b2-s, 1)); z-index: 61;
   left: calc(var(--b2-x) + 262px * var(--b2-s)); top: calc(var(--b2-y) + 114px * var(--b2-s) - 50px * var(--u));
   width: max(228px, calc(244px * var(--b2-s))); height: calc(50px * var(--u)); }
-@container (max-width: 250px) { .th-req.b2-req .spx-av { display: none; } } /* 228 寬放不下頭像：名字和秒數優先（同十三支、撿紅點） */
+.th-req.b2-req .spx-av { display: none; } /* 不放頭像：寬螢幕卡片跟著放大也一樣，秒數才放得下（小宜〈結算觀戰申請卡-增量規格〉4-2） */
+/* 每局結算：左欄最上面，位置、兩列排法在 thirteen/thWatch.css .th-req.is-result；大老二頁沒有 --th-s，放大倍數改吃結算的 --gr-z（同上規格 3-2） */
+.th-req.is-result.b2-req-res { --u: max(1, var(--gr-z, 1)); }
 /* 名牌旁的眼睛：三家在名牌左下；自己在名牌右邊、底部對齊（名牌正下方是手牌第一張） */
 .b2-stage .gp .gp-view { --k: max(1, 1 / var(--b2-s, 1)); left: -2px; right: auto; top: 44px; bottom: auto; }
 .b2-stage .gp[data-seat="b"] .gp-view { left: calc(100% + 3px); top: auto; bottom: -1px; }
