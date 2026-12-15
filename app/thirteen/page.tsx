@@ -10,14 +10,14 @@ import { buildDeck, handRuleOf, type Arrangement, type ThirteenMode } from "@/li
 import { useMjAuth } from "@/hooks/useMjAuth";
 import { bindPrefsAccount } from "@/lib/mahjong/prefs";
 import { migrateOldSfxSwitch } from "@/components/thirteen/sfx";
-import { mjStorage } from "@/lib/mahjong/clientAuth";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import ThArrange from "@/components/thirteen/ThArrange";
 import { useDraftSync } from "@/components/thirteen/useDraftSync";
 import ThLobby, { ThBrand } from "@/components/thirteen/ThLobby";
-import { InviteNamePrompt, KickedNotice } from "@/components/gameLobby/GameLobby";
+import { InviteNamePrompt } from "@/components/gameLobby/GameLobby";
 import EnteringRoom from "@/components/gameLobby/EnteringRoom";
-import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
+import { initialName } from "@/components/gameLobby/name";
+import { hashRoom, storedName, useRoomEntry, useRoomEntryEffects, type RoomEntryConfig } from "@/components/gameLobby/useRoomEntry";
 import ThReveal from "@/components/thirteen/ThReveal";
 import { ThFinalResult, type MatchStat } from "@/components/thirteen/ThResult";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
@@ -29,7 +29,7 @@ import ThSocial, { LAST_CHAT_GRACE_MS, type ThSocialPhase } from "@/components/t
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import { clearLastJoin, confirmView, finalSeen, loadLastJoin, loadSeatIds, markFinalSeen, revealClock, revealScreen, saveLastJoin, saveSeatIds, sendConfirm, syncShow, type ConfirmState, type RevealShow } from "@/components/thirteen/roomScreen";
 import { toServerArrangeSec } from "@/components/thirteen/arrangeTime";
-import { apiJson, useThirteenRoom, type ThGameView, type ThJoin } from "@/components/thirteen/useThirteenRoom";
+import { apiJson, useThirteenRoom, type ThGameView } from "@/components/thirteen/useThirteenRoom";
 import { cardSrc, deckSrcs, ghostSrcs } from "@/components/thirteen/cardArt";
 import { preloadGhostFx } from "@/components/thirteen/ThRevealFx";
 import { warmImages } from "@/lib/perf/tableFirst";
@@ -37,32 +37,23 @@ import { useGameAudioSession } from "@/lib/gameAudioSession";
 import { thirteenIsLastHand, useBgm } from "@/lib/bgm";
 import { useAutoUpdate } from "@/lib/autoUpdate";
 import "@/components/thirteen/thRoom.css";
-import BlockedDialog from "@/components/roomCard/BlockedDialog";
-import { blockedFrom, type Blocked } from "@/components/roomCard/client";
+import { blockedFrom } from "@/components/roomCard/client";
 import { RoomGone } from "@/components/RoomClosed";
-import { refreshMyCards } from "@/components/roomCard/useMyCards";
 import { preload } from "react-dom";
 import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
 
 /** 本機送出要比伺服器截止早一點：倒數到 0 的自動送出才不會晚到被拒（伺服器到點也會自己代排） */
 const SUBMIT_EARLY_MS = 1000;
 
-function playerId(): string {
-  const store = mjStorage();
-  let id = store.getItem("th_pid");
-  if (!id) { id = Math.random().toString(36).slice(2, 10); store.setItem("th_pid", id); }
-  return id;
-}
-const hashRoom = () => /(?:^|[#&])room=(\d{4})/.exec(window.location.hash)?.[1] ?? null;
-/** LINE 登入回來帶的 ?room=1234（老柯 b1a68fa）：讀到就換回 #room=（比照麻將 getRoomFromQuery） */
-function adoptQueryRoom(): void {
-  const room = new URLSearchParams(window.location.search).get("room");
-  if (room && /^\d{4}$/.test(room)) window.history.replaceState(window.history.state, "", `${window.location.pathname}#room=${room}`);
-}
 /** 分頁存的「上次入座的房間」（重新整理恢復用，見 components/thirteen/roomScreen.ts） */
 const tabStore = () => window.sessionStorage;
-/** 這台存的暱稱（三款共用 game_name；遊客分頁存 sessionStorage，同麻將）。第一次讀會把麻將手動改過的 mj_name、大老二的 big2_name 搬過來 */
-const storedName = () => loadGameName(mjStorage(), { mj: mjStorage(), big2: window.localStorage });
+/** 進房流程（components/gameLobby/useRoomEntry.tsx）的十三支設定；加入失敗照伺服器 message（沒有額外換字） */
+const TH_ENTRY: RoomEntryConfig = {
+  game: "thirteen",
+  api: apiJson,
+  pidKey: "th_pid",
+  lastJoin: { load: (code) => loadLastJoin(tabStore(), code), save: (j) => saveLastJoin(tabStore(), j), clear: () => clearLastJoin(tabStore()) },
+};
 
 export default function ThirteenPage() {
   const router = useRouter();
@@ -81,16 +72,10 @@ export default function ThirteenPage() {
 function ThirteenScreens() {
   const router = useRouter();
   const auth = useMjAuth();
-  const [join, setJoin] = useState<ThJoin | null>(null);
+  const entry = useRoomEntry(TH_ENTRY, auth);
+  const { join, busy, error, resume, setBlocked, blockedDialog, kickedDialog, invite, lineName, autoName, doJoin } = entry;
   // iPhone：在房間裡用 ambient 模式，跟背景音樂混音（不暫停音樂）；靜音開關打開時沒聲音；錄完語音回喇叭（大廳不改；lib/gameAudioSession.ts）
   useGameAudioSession(!!join);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  // 開房、加入、開局被伺服器擋下（房卡 v1.2 2-4 帳號已暫停、2-5 不能開局）
-  const [blocked, setBlocked] = useState<Blocked | null>(null);
-  const blockedDialog = <BlockedDialog blocked={blocked} onClose={() => setBlocked(null)} />;
-  const [resume, setResume] = useState<{ code: string; status: string } | null>(null);
-  const [invite, setInvite] = useState<string | null>(null); // 點邀請連結進來、這台還沒存過名字：先問名字（小宜 v1.1 §6）
   const [arrangeKey, setArrangeKey] = useState(0);
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -110,85 +95,12 @@ function ThirteenScreens() {
     return () => ctrl.abort();
   }, [auth.status, prefsUserId, prefsGuest]);
 
-  const guest = !!auth.user?.isGuest;
-  const lineName = auth.user?.displayName ?? null;
-  /** 不經過暱稱欄的入座（回到房間、已經有名字的邀請連結）：這台存的名字 → LINE 名稱前 8 個字 */
-  const autoName = useCallback(() => initialName(storedName(), lineName).name || "玩家", [lineName]);
-
-  /** save：名字是玩家在暱稱欄按「建立房間」「加入」送出的，成功才存成 game_name */
-  const doJoin = useCallback(async (code: string, name: string, save = false) => {
-    setBusy(true); setError("");
-    try {
-      const r = await apiJson<{ roomId: string; seat: number; playerId: string; channel: string }>("/api/thirteen/join",
-        { method: "POST", body: JSON.stringify({ code, playerId: playerId(), name }) });
-      if (r.status !== 200) {
-        // 已經開局、自己不在這桌（含開局前被房主請出的人）：改去申請觀戰（同麻將）；觀戰只限 LINE 帳號。頁內換頁，背景音樂不從頭
-        if (r.body.error === "started") {
-          if (hashRoom() === code) history.replaceState(null, "", window.location.pathname);
-          if (guest) setError("需要 LINE 登入才能觀戰");
-          else router.push(`/thirteen/watch?code=${code}`);
-          return;
-        }
-        const block = blockedFrom(r.body);
-        if (block) { setBlocked(block); refreshMyCards(); }
-        else setError(r.body.message ?? (r.status === 404 ? "找不到這個房號" : "加入失敗"));
-        if (hashRoom() === code) history.replaceState(null, "", window.location.pathname);
-        return;
-      }
-      const j = { roomId: r.body.roomId, code, playerId: r.body.playerId, seat: r.body.seat, channel: r.body.channel };
-      if (save) saveGameName(mjStorage(), name);
-      setInvite(null);
-      saveLastJoin(tabStore(), j);
-      setJoin(j);
-      if (hashRoom() !== code) window.location.hash = `room=${code}`;
-    } catch {
-      setError("網路不穩，請再試一次");
-    } finally { setBusy(false); }
-  }, [guest, router]);
-
-  async function doCreate(arrangeSec: number, totalHands: number, baseScore: number, name: string, mode: ThirteenMode) {
-    setBusy(true); setError("");
-    try {
-      const c = await apiJson<{ roomId: string; code: string }>("/api/thirteen/create", { method: "POST", body: JSON.stringify({ hostId: playerId(), arrangeSec: toServerArrangeSec(arrangeSec), totalHands, baseScore, ...(mode === "ghost" ? { mode } : {}) }) }); // 彩金房不帶 mode（和改之前送的一樣）
-      if (c.status !== 200) {
-        const block = blockedFrom(c.body);
-        if (block) { setBlocked(block); refreshMyCards(); } else setError(c.body.message ?? "開房失敗");
-        return;
-      }
-      await doJoin(c.body.code, name, true);
-    } catch {
-      setError("網路不穩，請再試一次");
-    } finally { setBusy(false); }
-  }
-
-  // 登入好：網址有房號就直接入座（重新整理、邀請連結）；沒有就查有沒有還沒打完的房
-  useEffect(() => {
-    if (!loggedIn || join) return;
-    adoptQueryRoom();
-    const code = hashRoom();
-    // 重新整理：網址的房號就是上次入座的那間 → 直接用存的房間 id 讀狀態（末局亮牌、總結算中房間已經關了也讀得到 410 紀錄；
-    // 房號被別場重用也不會用 join 誤入新場）。審伯必修 1
-    const saved = code ? loadLastJoin(tabStore(), code) : null;
-    if (saved) { setJoin(saved); return; }
-    if (code) {
-      if (inviteNeedsName(storedName())) setInvite(code); // 第一次用邀請連結：問名字
-      else void doJoin(code, autoName());                 // 存過名字：直接入座
-      return;
-    }
-    apiJson<{ room: { code: string; status: string } | null }>("/api/thirteen/my-room")
-      .then((r) => setResume(r.status === 200 && r.body.room ? { code: r.body.room.code, status: r.body.room.status } : null))
-      .catch(() => {});
-  }, [loggedIn, join, doJoin, autoName]);
+  /** 開房：十三支的開房欄位（理牌秒數換成伺服器的、彩金房不帶 mode，和改之前送的一樣），開好用同一個名字入座 */
+  const doCreate = (arrangeSec: number, totalHands: number, baseScore: number, name: string, mode: ThirteenMode) =>
+    entry.doCreate({ arrangeSec: toServerArrangeSec(arrangeSec), totalHands, baseScore, ...(mode === "ghost" ? { mode } : {}) }, name);
 
   // 倒數用的時鐘；理牌截止時間（伺服器時間）過了就請伺服器推進一次（代排、亮牌由伺服器決定）
   const view = room.view;
-  const { forbidden } = room;
-  useEffect(() => {
-    if (!forbidden) return;
-    clearLastJoin(tabStore());
-    setJoin(null); // join 清空後上面的 effect 會照網址房號重新 join
-  }, [forbidden]);
-
   const deadline = view && view.status !== "waiting" ? view.arrangeDeadline : null;
   const arranging = !!view && view.status !== "waiting" && view.phase === "arranging";
   const luckyRank = view && view.status !== "waiting" ? view.luckyCard?.rank ?? null : null;
@@ -234,6 +146,7 @@ function ThirteenScreens() {
   const nextHandAt = view && view.status !== "waiting" ? view.nextHandAt ?? null : null;
   const roomId = join?.roomId ?? null;
   // 換局在畫面算的時候就換（syncShow），不等 useEffect：不然新一局亮牌進來的第一個畫面還是上一局，上一局的結算面板會閃一下
+  // eslint-disable-next-line react-hooks/purity -- 原本就照畫面當下的時間換局；進房流程搬走後 lint 才看得到這頁（之前頁內有 try/finally 整頁跳過）
   const show = syncShow(showState, roomId, finalHand ?? liveReveal, !!finalHand, Date.now());
   if (show !== showState) setShow(show);
   // 總結算中重新整理：這場的總結算已經看過 → 直接回總結算，不重播末局亮牌（審伯必修 1）
@@ -291,10 +204,7 @@ function ThirteenScreens() {
   const goHome = () => router.push("/");
   /** 回十三支大廳：清掉網址的房號、離開這間房（useThirteenRoom 的關閉訊息跟著房間 id，離開後就不再顯示結束畫面） */
   const backToLobby = () => {
-    history.replaceState(null, "", window.location.pathname);
-    clearLastJoin(tabStore());
-    setInvite(null);
-    setJoin(null);
+    entry.backToLobby();
     setShow(null);
     setConfirmedKey(null);
   };
@@ -303,17 +213,8 @@ function ThirteenScreens() {
     if (r.ok) backToLobby();
     return r;
   };
-  // 被房主請出房間（th_player_left kicked: true，是我）：回十三支大廳，蓋「你已被請出房間」（按「知道了」才關；老闆 2026-12-02）
-  const [kickedFrom, setKickedFrom] = useState("");
-  const kickedSelf = room.kickEvent?.self ? room.kickEvent : null;
-  const joinCode = join?.code ?? "";
-  useEffect(() => {
-    if (!kickedSelf || !joinCode) return;
-    setKickedFrom(joinCode);
-    backToLobby();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只看這一次被踢（backToLobby 每次重繪都是新的）
-  }, [kickedSelf]);
-  const kickedDialog = kickedFrom ? <KickedNotice code={kickedFrom} onClose={() => setKickedFrom("")} /> : null;
+  // 進房：登入好照網址房號入座、已經不在這間房（403）重新 join、被房主請出（th_player_left kicked: true，是我）回十三支大廳
+  useRoomEntryEffects(entry, room, backToLobby);
 
   if (!loggedIn) {
     return (
@@ -364,6 +265,7 @@ function ThirteenScreens() {
       me: { seat: join.seat, hand: [], arrangement: null }, reveal: rv,
     };
     // 起點、結算面板都照伺服器時間（revealedAt、settleAt）＋時差換算；410 才拿到的末局一樣（審伯必修 2）
+    // eslint-disable-next-line react-hooks/purity -- 同上：起點照畫面當下的時間換算
     const { startAt } = revealClock({ revealedAt: rv.revealedAt ?? null, settleAt: rv.settleAt ?? null }, room.clockSkew, Date.now(), show.startAt);
     const cv = confirmView(confirmSt, show.key, view && view.status !== "waiting" ? view.nextReady : undefined, join.playerId);
     // 亮牌中是牌桌（全壘打、場內全壘打播放中 hold），結算面板出現後是 result：由 ThReveal 往上報，互動元件掛在這一層（不在 ThReveal 裡面），換畫面不重裝

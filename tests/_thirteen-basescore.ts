@@ -43,7 +43,9 @@ const { ThRoundResult } = await import("../components/thirteen/ThResult");
   const onChange = /data-gl-custom=[\s\S]*?onChange=\{\(e\) => set\(\{ text: ([^}]*) \}\)\}/.exec(shellSrc)?.[1] ?? "";
   ok(onChange !== "" && !/replace/.test(onChange) && parseBaseScore("12.5") === null && parseBaseScore("1e3") === null,
     `L6 自訂底分輸入不偷刪字元（${onChange}）：打「12.5」照原樣留著 → 不合法、不能開房（之前會被刪成 125）`);
-  ok(/JSON\.stringify\(\{ hostId: playerId\(\), arrangeSec: toServerArrangeSec\(arrangeSec\), totalHands, baseScore(, \.\.\.\(mode === "ghost" \? \{ mode \} : \{\}\))? \}\)/.test(page), "L5 開房時把底分用 baseScore 送給 /api/thirteen/create");
+  // 共用合併 C6：十三支頁組開房欄位，共用 useRoomEntry 補 hostId 送出
+  ok(/entry\.doCreate\(\{ arrangeSec: toServerArrangeSec\(arrangeSec\), totalHands, baseScore(, \.\.\.\(mode === "ghost" \? \{ mode \} : \{\}\))? \}, name\)/.test(page)
+    && /JSON\.stringify\(\{ hostId: playerIdOf\(cfg\.pidKey\), \.\.\.body \}\)/.test(readFileSync("components/gameLobby/useRoomEntry.tsx", "utf8")), "L5 開房時把底分用 baseScore 送給 /api/thirteen/create");
 }
 
 // ---- W 等人畫面（老柯 API：讀最上層的 baseScore，舊房伺服器補 1）----
