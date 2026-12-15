@@ -143,13 +143,14 @@ const css = src("components/big2/big2.css");
 {
   const play = (cards: string[]) => draw({ lastPlay: { seat: 2, cards, combo: detectCombo(cards)!, playerName: "阿明" } });
   const box = /\.b2-play \{ left: (\d+)px; top: (\d+)px; width: 300px; height: 96px;/.exec(css)!.slice(1).map(Number); // 出牌區左上角
-  const area = (h: string) => /<div class="b2-play .*?出的<\/span><\/div><\/div>/.exec(h)?.[0] ?? "";
+  const area = (h: string) => /<div class="b2-play"[^>]*data-b2-play-area="cards".*?出的<\/span><\/div><\/div>/.exec(h)?.[0] ?? "";
   const lefts = (h: string) => [...area(h).matchAll(/<div style="left:([\d.]+)px;top:([\d.]+)(?:px)?"><img[^>]*width:48px;height:([\d.]+)px/g)].map((m) => [Number(m[1]) + box[0], Number(m[2]) + box[1], Math.round(Number(m[3]) * 10) / 10]);
   eq([["9C"], ["9C", "9D"], ["9C", "9D", "9H", "4S", "4C"]].map((c) => lefts(play(c))), [[398], [383, 413], [338, 368, 398, 428, 458]].map((xs) => xs.map((x) => [x, 128, 67.2])), "P1 出 1、2、5 張：每張 48×67.2、y 128、整組置中在 x 422");
   const hand = /data-b2-hand="AH"><img[^>]*width:(\d+)px;height:([\d.]+)px/.exec(mine), bk = /\.b2-bk \{ width: (\d+)px; height: ([\d.]+)px/.exec(css);
   eq([Number(hand?.[1]), 48, Number(bk?.[1])], [64, 48, 32], "P2 手牌、出的牌、牌背寬 64：48：32（4：3：2）");
   ok(Math.abs(Number(hand?.[2]) - 64 * 1.4) < 0.01 && Number(bk?.[2]) === 44.8 && BACK.w === 32 && BACK.h === 44.8, "P2 高都是寬的 1.4 倍，牌背的 CSS 和 layout.ts 同一個大小");
   ok(/(<div style="left:[^>]*><img[^>]*><\/div>)<div class="b2-said"><span class="b2-combo">葫蘆<\/span><span class="b2-who">阿明 出的<\/span><\/div><\/div>$/.test(area(play(["9C", "9D", "9H", "4S", "4C"]))) && /\.b2-said \{[^}]*top: 72px;[^}]*display: flex/.test(css), "P3 牌型和「誰出的」在牌下面同一列");
+ok(/data-b2-wait=""/.test(area(play(["9C"]))) && /\.b2-play\[data-b2-wait\] \{ visibility: hidden; \}/.test(css) && /data-b2-wait=""/.test(src("components/big2/Big2Result.tsx")), "P5 中間出的牌、結算的牌：牌面載好才顯示，不會先看到空框和陰影");
   ok(/\.b2-free \{[^}]*top: 20px; line-height: 28px;/.test(css) && /\.b2-turn \{[^}]*top: 227px;/.test(css) && /\.b2-pick \{ right: calc\(188px - var\(--er, 0px\)\); top: 234px;/.test(css), "P4 自由出牌在出牌區正中、輪到誰 y 227、選牌提示讓出右家牌背");
 }
 ok(mine.includes("阿明 出的") && mine.includes(">對子<") && free.includes("自由出牌"), "T5 中間：誰出的、牌型名稱；沒有上一手＝自由出牌");

@@ -2,7 +2,7 @@
 // 大老二每局結算、整場總結算（在最下面）。每局結算（決策 127；小宜〈大老二與撿紅點結算-共用外框規格〉第 1～4 節）：外框用三款共用的 GameResultFrame（不改它），這裡只交內容。
 //   左欄：底分、贏家最後一手、自己的扣分明細；右欄：自己在第一列、其餘照座位，剩下的牌一排、輸贏和累計。
 //   「下一局」四家都按才開；最後一局換成「看整場結算」（自己按自己看，不用等人）。上線前開的舊房沒有局數，副標只寫底分、每局都是「下一局」
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import type { GameState } from "@/lib/gameState";
 import type { Big2Final } from "@/lib/big2/match";
 import GameResultFrame from "@/components/gameResult/GameResultFrame";
@@ -14,9 +14,11 @@ import { lossSteps, multiplierMarks, roundResults } from "./room";
 import "./big2.css";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
+const shown = (e: SyntheticEvent<HTMLImageElement>) => e.currentTarget.removeAttribute("data-b2-wait");
 const Cards = ({ cards }: { cards: readonly string[] }) => (
+  // 牌面載好才顯示（data-b2-wait），圖還沒下載完時不會先看到一排空的陰影框
   // eslint-disable-next-line @next/next/no-img-element
-  <>{cards.map((c) => <img key={c} src={big2CardSrc(c)} alt="" draggable={false} data-b2-res-card={c} />)}</>
+  <>{cards.map((c) => <img key={c} src={big2CardSrc(c)} alt="" draggable={false} data-b2-res-card={c} data-b2-wait="" onLoad={shown} onError={shown} />)}</>
 );
 
 export type Big2ResultState = Pick<GameState, "players" | "finishedHands" | "scores" | "winnerLastPlay" | "myId" | "mySeat" | "readyPlayers">;

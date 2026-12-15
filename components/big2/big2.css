@@ -33,6 +33,7 @@
 /* 中間出牌區：牌在上（位置見 layout.ts PLAY）、字都在牌下面，牌的上面留給桌布的神獸頭 */
 .b2-play { left: 272px; top: 128px; width: 300px; height: 96px; pointer-events: none; }
 .b2-play > * { position: absolute; }
+.b2-play[data-b2-wait] { visibility: hidden; } /* 牌面還沒載好（PlayArea.tsx） */
 .b2-said { left: 50%; top: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; height: 22px; white-space: nowrap; }
 .b2-who { font-size: 12px; line-height: 16px; color: rgba(255,255,255,.75); }
 .b2-combo { box-sizing: border-box; height: 22px; line-height: 20px; padding: 0 12px; border-radius: 11px; background: rgba(0,0,0,.5); border: 1px solid rgba(201,169,110,.5); color: var(--gold-l); font-size: 13px; font-weight: 700; }
@@ -71,6 +72,7 @@ html[data-b2-fab] .chat-fab.d { left: calc(var(--b2-fab-x) - 48px); top: calc(va
 .b2-res-meta b { font: 800 13px/14px "Chakra Petch", system-ui; color: #fff; }
 .b2-res-cards { display: flex; }
 .b2-res-cards img { display: block; width: 30px; height: 42px; max-width: none; border-radius: 3px; box-shadow: -1px 0 2px rgba(0,0,0,.35); }
+.b2-res-cards img[data-b2-wait], .b2-res-last .cs img[data-b2-wait] { visibility: hidden; } /* 牌面載好才顯示（Big2Result.tsx） */
 .b2-res-cards img + img { margin-left: -9px; } /* 每張露出 21，13 張 282 */
 .b2-res-out { font-size: 13px; font-weight: 700; color: var(--gold-l); white-space: nowrap; }
 .b2-res-last { display: inline-flex; align-items: center; gap: 6px; }

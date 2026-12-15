@@ -17,6 +17,9 @@ import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import Big2FeltMenu from "./Big2FeltMenu";
 import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fabAnchor, platePos } from "./layout";
 import { useFitStage } from "./useFitStage";
+import { deckSrcs } from "@/components/thirteen/cardArt";
+import { buildDeck } from "@/lib/thirteen";
+import { warmImages, whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
 import "./big2.css";
 
 export type Big2TableState = Pick<GameState, "players" | "mySeat" | "myId" | "myHand" | "currentTurn" | "lastPlay" | "scores">;
@@ -35,6 +38,8 @@ export default function Big2Table({ state, baseScore, hands = null, menuItems, m
 }) {
   const stage = useFitStage(), { fill } = stage;
   useEffect(() => { applyFelt(loadFelt(), false); }, []);
+  // 別家要出的牌面先在背景載好（等人畫面已經載過的直接用快取）：等自己的手牌顯示完才開始，不跟手牌搶網路
+  useEffect(() => { void whenScreenImagesLoaded().then(() => warmImages(deckSrcs(buildDeck()))); }, []);
   // 共用聊天鈕改放「出牌」正上方（右下角是 Pass）：只在牌桌掛著時蓋掉共用位置，進結算就拿掉（big2.css html[data-b2-fab]）
   const { x: fabX, y: fabY } = fabAnchor(stage);
   useLayoutEffect(() => {
