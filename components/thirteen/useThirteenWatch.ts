@@ -145,7 +145,9 @@ export function useThirteenWatch(target: ThWatchTarget | null, onExit: (why: "re
         if (c !== ch) return; // 已經換掉、退掉的舊頻道
         sync.setChannel("room", status === "SUBSCRIBED");
         if (status !== "SUBSCRIBED") return;
-        if (subscribedOnce) void pull(true); // 斷線重連：中間的事件收不到，補抓（排列也請同意者補送）
+        // 第一次訂閱好也補抓（同大老二 B10 R1：第一次讀畫面到訂閱好之間的事件收不到）；斷線重連另外請同意者補送排列
+        //（第一次的排列由觀戰頻道訂閱好時請，見下面 pullSync）。走 pull，照樣合併請求、遵守 429 等待
+        void pull(subscribedOnce);
         subscribedOnce = true;
       });
     };
