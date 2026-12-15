@@ -24,8 +24,9 @@ const TAIL_MS = 3000;
 /** 關房後觀戰頻道再聽多久：最後一局關房後還收 3 秒聊天、互動，再留 2 秒給網路（同撿紅點） */
 const SOCIAL_TAIL_MS = 5000;
 
-/** 公開頻道 game_over 的內容（app/api/game/play/route.ts）：這局打完時四家剩牌、贏家最後一手；最後一局還有總結算 */
-export interface Big2Over { sv: number; hands: Record<string, Card[]>; lastPlay: { cards: Card[]; comboType: string; playerName: string } | null; final: Big2Final | null }
+/** 公開頻道 game_over 的內容（app/api/game/play/route.ts）：這局打完時四家剩牌、贏家最後一手；最後一局還有總結算。
+ *  handNo＝確定是第幾局的才有（事件本身沒帶局號，見 useBig2Watch 的 hand）；不確定＝null，牌桌不拿它和快照合併（審伯 B11 R1） */
+export interface Big2Over { sv: number; handNo: number | null; hands: Record<string, Card[]>; lastPlay: { cards: Card[]; comboType: string; playerName: string } | null; final: Big2Final | null }
 
 /** 觀戰畫面 API 的回應（lib/spectate/routes.ts view＋lib/big2/spectateView.ts）：targetHand＝被看那一家的手牌，其他三家只有張數 */
 export interface Big2WatchView {
@@ -94,6 +95,14 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
     let alive = true, inFlight = false, again = false, timer: ReturnType<typeof setTimeout> | null = null, backoffUntil = 0;
     let tail: ReturnType<typeof setTimeout> | null = null;
     const sync = new SyncPolicy();
+    // 現在是第幾局、從哪一版起確定（審伯 B11 R1）：game_over 沒帶局號，只有公開頻道沒斷、從確定的那一版一路聽下來，才知道它是哪一局。
+    //   來源：頻道沒斷時送出的快照（局號＋版本）、game_start（局號＋版本），取版本大的。頻道每次訂閱好（第一次、重連）、關掉都歸零，等下一份快照
+    let hand: { no: number; sv: number } | null = null;
+    let live = 0; // 頻道訂閱好的第幾輪；0＝沒訂閱
+    let liveSeq = 0;
+    const learn = (no: unknown, sv: unknown) => {
+      if (typeof no === "number" && typeof sv === "number" && (!hand || sv >= hand.sv)) hand = { no, sv };
+    };
     const rt = getRealtimeClient();
     const later = (ms: number) => { if (!timer) timer = setTimeout(() => { timer = null; void pull(); }, ms); };
     const pull = async () => {
@@ -101,11 +110,13 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
       if (inFlight) { again = true; return; }
       inFlight = true;
       sync.markSent(Date.now());
+      const sentLive = live;
       const r = await fetchBig2View(target.roomId, target.playerId);
       inFlight = false;
       if (!alive) return;
       if (r.ok) {
         const verdict = sync.checkState(r.data.sv);
+        if (sentLive && sentLive === live) learn(r.data.handNo, r.data.sv); // 送出時頻道已經訂閱好、中間沒斷，這份快照之後的事件都收得到
         if (verdict === "apply") { sync.noteVersion(r.data.sv, { fromState: true }); setView(r.data); }
         else if (verdict === "refetch") again = true;
       } else {
@@ -127,8 +138,13 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
       const c = rt.channel(`big2-${target.code}`);
       c.on("broadcast", { event: "*" }, (msg) => {
         const p = (msg.payload ?? {}) as Record<string, unknown>;
+        if (msg.event === "game_start") learn(p.handNo, p.sv);
         if (msg.event === "game_over" && typeof p.sv === "number" && p.hands) {
-          setOver({ sv: p.sv, hands: p.hands as Record<string, Card[]>, lastPlay: (p.lastPlay as Big2Over["lastPlay"]) ?? null, final: (p.final as Big2Final | undefined) ?? null });
+          const sv = p.sv;
+          const handNo = live && hand && sv >= hand.sv ? hand.no : null;
+          // 較舊的結算事件晚到，不蓋掉已經收到的較新那份
+          const next: Big2Over = { sv, handNo, hands: p.hands as Record<string, Card[]>, lastPlay: (p.lastPlay as Big2Over["lastPlay"]) ?? null, final: (p.final as Big2Final | undefined) ?? null };
+          setOver((o) => (o && o.sv > sv ? o : next));
         }
         if (alive) later(150); // 連發只補抓一次
       });
@@ -136,6 +152,8 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
       c.subscribe((status) => {
         if (c !== ch) return; // 已經換掉、退掉的舊頻道
         sync.setChannel("room", status === "SUBSCRIBED");
+        hand = null; // 訂閱好之前（或斷線中）可能漏了 game_start：重新確定
+        live = status === "SUBSCRIBED" ? ++liveSeq : 0;
         // 第一次訂閱好、斷線重連都補抓一次：第一次讀畫面到訂閱好之間（或斷線中）的事件收不到（審伯 B10 R1）。走 pull，照樣合併請求、遵守 429 等待
         if (status === "SUBSCRIBED") void pull();
       });
@@ -143,6 +161,7 @@ export function useBig2Watch(target: WatchTarget | null, onExit: (why: "revoked"
     const close = () => {
       const c = ch;
       ch = null;
+      hand = null; live = 0;
       sync.setChannel("room", false);
       if (c) rt.removeChannel(c);
     };

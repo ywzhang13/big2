@@ -47,8 +47,8 @@ type Res = { status: number; body: object };
 let server: () => Res = () => ({ status: 200, body: {} });
 let hold: Promise<void> | null = null; // 不是 null：讀畫面等它放行才回
 let views = 0;
-const viewOf = (sv: number) => ({ status: 200, body: { roomId: "r", code: "1234", status: "playing", sv, target: { playerId: "p0", name: "老闆", seat: 0 }, spectatorCounts: {}, channels: { public: "big2-1234", spectator: "s" },
-  currentTurn: 0, lastPlay: null, passCount: 0, roundStarter: 0, scores: {}, baseScore: 10, totalHands: 4, handNo: 1, readyPlayers: [], players: [], targetHand: ["3C"] } });
+const viewOf = (sv: number, handNo = 1) => ({ status: 200, body: { roomId: "r", code: "1234", status: "playing", sv, target: { playerId: "p0", name: "老闆", seat: 0 }, spectatorCounts: {}, channels: { public: "big2-1234", spectator: "s" },
+  currentTurn: 0, lastPlay: null, passCount: 0, roundStarter: 0, scores: {}, baseScore: 10, totalHands: 4, handNo, readyPlayers: [], players: [], targetHand: ["3C"] } });
 Object.assign(globalThis, { fetch: async (u: string) => {
   if (!String(u).startsWith("/api/game/spectate/view")) return new Response("{}", { status: 404 });
   views++;
@@ -147,10 +147,52 @@ async function mount(): Promise<Ch> {
   server = () => ({ status: 410, body: { error: "room_closed", record: { endReason: "completed", players: [], final: { totalHands: 4, handsPlayed: 4, baseScore: 10, rows: [] } } } });
   await ch.emit("game_over", { sv: 6, hands, lastPlay: { cards: ["5C"], comboType: "single", playerName: "小美" }, final: { totalHands: 4, handsPlayed: 4, baseScore: 10, rows: [] } });
   await step(300);
-  eq([got.over?.sv, got.over?.hands, !!got.over?.final, got.closed?.endReason, got.view?.sv], [6, hands, true, "completed", 5], "S6 公開頻道的 game_over 交給牌桌（四家剩牌、總結算）；之後 410 照樣關房，view 留著最後一份");
+  eq([got.over?.sv, got.over?.handNo, got.over?.hands, !!got.over?.final, got.closed?.endReason, got.view?.sv], [6, 1, hands, true, "completed", 5], "S6 公開頻道的 game_over 交給牌桌（四家剩牌、總結算）；之後 410 照樣關房，view 留著最後一份");
   const kept = chans.includes(ch);
   await step(3500);
   eq([kept, chans.includes(ch)], [true, false], "S6 關房後公開頻道再聽 3 秒才退訂（最後一手、game_over 可能晚到）");
+}
+// S7–S10 game_over 是哪一局（審伯 B11 R1）：事件沒帶局號，只有頻道沒斷、從確定的那一版一路聽下來才算數
+const over = (sv: number) => ({ sv, hands: { p0: ["3C"], p1: [], p2: ["4D"], p3: ["5D"] }, lastPlay: null });
+{
+  server = () => viewOf(20, 2);
+  const ch = await mount();
+  await ch.status("SUBSCRIBED"); await step(300);
+  server = () => ({ status: 500, body: {} }); // 重連後快照一直讀不到，畫面停在第 2 局
+  await ch.status("CLOSED"); await ch.status("SUBSCRIBED"); await step(300);
+  await ch.emit("game_over", over(30)); // 斷線中第 2 局打完、第 3 局發牌，這是第 3 局的結算
+  eq([got.view?.handNo, got.over?.sv, got.over?.handNo], [2, 30, null], "S7 斷線跨局、快照還停在第 2 局：收到的結算事件不標成第 2 局（分不出是哪一局）");
+}
+{
+  server = () => viewOf(20, 2);
+  const ch = await mount();
+  await ch.status("SUBSCRIBED"); await step(300);
+  server = () => ({ status: 500, body: {} });
+  await ch.emit("game_start", { sv: 25, handNo: 3 });
+  await ch.emit("game_over", over(30));
+  eq([got.view?.handNo, got.over?.handNo], [2, 3], "S8 頻道沒斷、聽到第 3 局發牌：之後的結算事件標第 3 局（快照還在第 2 局也不會被當成第 2 局）");
+  await ch.emit("game_over", over(22));
+  eq([got.over?.sv, got.over?.handNo], [30, 3], "S9 較舊的結算事件晚到：不蓋掉已經收到的較新那份");
+}
+{
+  server = () => viewOf(5);
+  let open!: () => void; hold = new Promise<void>((r) => { open = r; });
+  const ch = await mount(); // 第一次讀畫面在訂閱好之前送出
+  hold = null;
+  server = () => ({ status: 500, body: {} });
+  await ch.status("SUBSCRIBED"); open(); await step(300);
+  await ch.emit("game_over", over(6));
+  eq([got.view?.sv, got.over?.handNo], [5, null], "S10 只有訂閱好之前送出的快照：不拿它確定局號");
+}
+{
+  server = () => viewOf(5);
+  const ch = await mount();
+  await ch.status("SUBSCRIBED"); await step(300);
+  server = () => ({ status: 410, body: { error: "room_closed", record: { endReason: "completed", players: [] } } });
+  await ch.emit("play_cards", { sv: 6 }); await step(300); // 先拿到 410
+  const closedFirst = got.closed?.endReason;
+  await ch.emit("game_over", over(6)); // 最後事件比 410 晚到
+  eq([closedFirst, got.over?.sv, got.over?.handNo], ["completed", 6, 1], "S11 最後一局的結算事件比 410 晚到：照樣標這一局");
 }
 await act(async () => { root!.unmount(); });
 

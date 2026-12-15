@@ -71,7 +71,7 @@ export default function Big2WatchDemo({ fast, from }: { fast: boolean; from: num
           r.forEach((x, i) => { if (x.win) s.wins[i]++; if (x.hand && x.hand.length > 0 && calculateScore(x.hand as Card[], BASE) < -x.hand.length * BASE) s.doubled[i]++; });
           const lastPlay = s.g.winnerLastPlay ?? null;
           const isLast = s.g.handNo >= TOTAL;
-          setOver({ sv: s.sv, hands: s.g.finishedHands!, lastPlay, final: isLast ? finalOf(s) : null });
+          setOver({ sv: s.sv, handNo: s.g.handNo, hands: s.g.finishedHands!, lastPlay, final: isLast ? finalOf(s) : null });
           if (isLast) { // 伺服器在最後一步就關房：view 停在出牌中，接著 410
             setClosed({ roomCode: ROOM.code, endReason: "completed", players: NAMES.map((n, i) => ({ seat: i, playerName: n, totalScore: 0 })), final: finalOf(s) } as Big2Closed);
             return;

@@ -72,7 +72,7 @@ const { default: Big2Result, Big2FinalResult } = await import("../components/big
   const left = { p0: ["3D", "4D"], p1: [], p2: ["KS"], p3: ["2S", "2H", "9C"] };
   const playing = { ...view, sv: 20, handNo: 2, scores: { p0: 10, p1: -5, p2: 0, p3: -5 } } as V;
   const finished = { ...playing, status: "finished" as const, sv: 21, finishedHands: left, readyPlayers: ["p1"] } as V;
-  const over = { sv: 21, hands: left, lastPlay: { cards: ["5C"], comboType: "single", playerName: "小美" }, final: null };
+  const over = { sv: 21, handNo: 2 as number | null, hands: left, lastPlay: { cards: ["5C"], comboType: "single", playerName: "小美" }, final: null };
   const r1 = resultOf(finished, null, null);
   eq([r1?.handNo, r1?.state.finishedHands, [...(r1?.state.readyPlayers ?? [])], r1?.state.winnerLastPlay?.playerName], [2, left, ["p1"], "小華"], "E1 view 局間、有四家剩牌：這一局的結算（同一份 view 的局號、剩牌、誰按了下一局）");
   const r2 = resultOf(playing, over, null);
@@ -84,6 +84,11 @@ const { default: Big2Result, Big2FinalResult } = await import("../components/big
   const dealing = { ...finished, sv: 23, finishedHands: undefined } as V;
   eq([resultOf(dealing, over, r1) === r1, resultOf({ ...dealing, handNo: 3 } as V, null, r1)], [true, null], "E5 正在發下一局（局間但沒有剩牌）：留著同一局的結算，不是同一局就不顯示");
   eq(resultOf(null, null, r1) === r1, true, "E6 關房後沒有新的 view：留著畫面上的結算");
+  // 審伯 B11 R1：快照停在第 2 局、收到第 3 局的 game_over（版本較新但不同局）→ 不合併
+  const over3 = { ...over, sv: 30, handNo: 3, hands: { p0: [], p1: ["3D"], p2: ["4D", "5D"], p3: ["6D"] } };
+  eq([resultOf(playing, over3, null), resultOf(playing, over3, r1)], [null, null], "E12 第 2 局舊快照＋第 3 局結算事件：不套用舊局號和累計，不顯示混算");
+  eq(resultOf(playing, { ...over, sv: 30, handNo: null }, null), null, "E13 結算事件分不出是哪一局（斷線跨局）：不和快照合併");
+  eq(resultOf({ ...playing, handNo: 3, sv: 28 } as V, over3, null)?.state.finishedHands, over3.hands, "E14 快照到了第 3 局：同局的事件照常合併");
   const rs = (last: boolean) => renderToStaticMarkup(createElement(Big2Result, { state: r1!.state, baseScore: 10, handNo: 2, last, onNext: async () => null, onLobby: () => {}, onWatchLeave: () => {} }));
   const pl = renderToStaticMarkup(createElement(Big2Result, { state: r1!.state, baseScore: 10, handNo: 2, onNext: async () => null, onLobby: () => {} }));
   eq([/data-th-watch-leave="ghost"[^>]*>離開觀戰/.test(rs(false)), /data-big2-next/.test(rs(false)), /回大廳/.test(rs(false)), />看整場結算</.test(rs(true)), /data-th-watch-leave/.test(rs(true))],

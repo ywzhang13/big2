@@ -33,7 +33,8 @@ export interface Big2WatchRes { handNo: number; sv: number; state: Big2ResultSta
 /**
  * 這一刻要顯示哪一局的結算（純函式，測試直接用）：
  *   ・view 是局間、有四家剩牌 → 這一局（伺服器的累計還沒加上這局，Big2Result 自己加）
- *   ・view 還在出牌、但公開頻道已經收到同一版以後的 game_over → 用這份 view（同一局）＋game_over 的剩牌（最後一局關房、view 來不及變局間）
+ *   ・view 還在出牌、公開頻道收到同一局（局號確定相同）、同一版以後的 game_over → 用這份 view＋game_over 的剩牌（最後一局關房、view 來不及變局間）；
+ *     局號不確定或不同（斷線跨局、快照還停在上一局）就不合併，不會把上一局的局號、累計配上別局的剩牌（審伯 B11 R1）
  *   ・view 是局間但沒有剩牌（正在發下一局）→ 留著同一局之前的結算
  *   ・新的一局開始（view 版本比 game_over 新、在出牌）→ 沒有結算
  */
@@ -48,7 +49,7 @@ export function resultOf(v: Big2WatchView | null, over: Big2Over | null, prev: B
     }
     return prev && prev.handNo === handNo ? prev : null;
   }
-  if (over && over.sv >= v.sv) {
+  if (over && over.handNo !== null && over.handNo === v.handNo && over.sv >= v.sv) {
     const out = Object.entries(over.hands).find(([, h]) => h.length === 0)?.[0];
     return { handNo, sv: over.sv, state: { ...base, scores: v.scores, finishedHands: over.hands, readyPlayers: new Set(),
       players: v.players.map((p) => ({ ...p, cardCount: over.hands[p.id]?.length ?? p.cardCount, isFinished: p.id === out, finishOrder: p.id === out ? 1 : undefined })),
