@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { invalidateGameState } from "@/lib/mahjong/cache";
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
 import { big2FinalOfRecord } from "@/lib/big2/match";
-import type { Big2PlayerRow, Big2RoomRow } from "./build";
+import { handStatsOfRecord, type Big2PlayerRow, type Big2RoomRow } from "./build";
 import type { GameKind, MatchRecordInput, MatchRecordSummary, MyMatch } from "./types";
 
 
@@ -67,6 +67,11 @@ type RecordRow = {
   match_record_players: { seat: number; player_name: string; total_score: number }[];
 };
 const SUMMARY_COLUMNS = "game, room_code, end_reason, ended_at, settings, match_record_players(seat, player_name, total_score)";
+/** 麻將摘要多帶整場統計（格式不對就不帶） */
+function mahjongExtra(game: GameKind, settings: unknown): Pick<MatchRecordSummary, "handStats"> {
+  const handStats = game === "mahjong" ? handStatsOfRecord(settings) : undefined;
+  return handStats ? { handStats } : {};
+}
 function toSummary(r: RecordRow): MatchRecordSummary {
   const players = [...r.match_record_players]
     .sort((a, b) => a.seat - b.seat)
@@ -78,6 +83,7 @@ function toSummary(r: RecordRow): MatchRecordSummary {
     endedAt: r.ended_at,
     players,
     ...(r.game === "big2" ? { final: big2FinalOfRecord(r.settings, players) } : {}),
+    ...mahjongExtra(r.game, r.settings),
   };
 }
 

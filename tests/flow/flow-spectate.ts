@@ -9,10 +9,11 @@
 //   V7 收回後立刻拿不到；被觀戰人數廣播（公開，只有人數）
 //   V8 冷卻 30 秒、逾時 30 秒（伺服器時間）；拒絕後 30 秒內不能再申請
 //   V9 多個視角可以切換；state 帶被觀戰人數
-//   V10 房間結束（整場打完 410、房間刪除 404）後拿不到
+//   V10 房間結束（整場打完 410、房間刪除後沒紀錄 404）後拿不到手牌
 //   V11 查房先驗身分：沒登入、遊客連「房間在不在、開局沒」都查不到（審伯 2026-10-30）
 //   V12 view 限流：同一位觀戰者、同一房每秒最多 10 次，第 11 次 429，而且在讀房間之前就擋
 //   V13 關房時順手刪 7 天前的觀戰資料；刪失敗只記 log，房間照樣關
+//   V14 關房後（打完、中途解散）觀戰畫面 API 回 410＋紀錄摘要（名字、總分、胡放槍自摸次數，沒有牌和任何 id）；沒紀錄 404（阿妍規劃 K1、K2，2026-12-15）
 import { GET as roomInfo } from "../../app/api/mahjong/spectate/room/route";
 import { POST as requestRoute } from "../../app/api/mahjong/spectate/request/route";
 import { GET as view } from "../../app/api/mahjong/spectate/view/route";
@@ -329,6 +330,39 @@ let reqId = "";
   failNext.deleteOld = true;
   const closed2 = await closeMahjongRoom("R", "1234", rooms.R.game_state, "dissolved");
   eq([closed2, await rooms0()], [true, ["KEEP6", "OLD9"]], "V13 清舊資料失敗：房間照樣關、R 的觀戰資料照樣刪，只是 9 天前的沒清到（下次關房再清）");
+}
+
+// ---- V14 關房後：410＋這場紀錄（打完、中途解散），沒紀錄 404（阿妍規劃 K1、K2） ----
+{
+  setup();
+  const STATS = { wins: [3, 1, 0, 2], dealIns: [0, 2, 1, 1], selfDraws: [1, 0, 0, 1] };
+  const mk = (id: string, code: string, extra: Partial<MahjongGameState>) => {
+    const s = { ...JSON.parse(JSON.stringify(rooms.R.game_state)), roomCode: code, handsCompleted: 3, playerScores: [300, -120, -60, -120], ...extra } as MahjongGameState;
+    s.players.forEach((p) => { p.userId = `u:p${p.seat}`; });
+    rooms[id] = { id, code, game_state: s, status: "playing" };
+    return s;
+  };
+  const A = "aaaaaaaa-0000-4000-8000-000000000001", D = "aaaaaaaa-0000-4000-8000-000000000002", B = "aaaaaaaa-0000-4000-8000-000000000003";
+  const Z = "aaaaaaaa-0000-4000-8000-000000000004", N = "aaaaaaaa-0000-4000-8000-000000000005";
+  await post(requestRoute, { roomId: "R", targetPlayerId: "p1" }, "spec"); // spec 只在 R 申請過，A、D 從來沒被同意
+  const closed = [
+    await closeMahjongRoom(A, "2001", mk(A, "2001", { handStats: STATS }), "completed"),
+    await closeMahjongRoom(D, "2002", mk(D, "2002", { handStats: STATS }), "dissolved"),
+    await closeMahjongRoom(B, "2003", mk(B, "2003", { handStats: { wins: [1, 2, 3], dealIns: [0, 0, 0, 0], selfDraws: [0, 0, 0, 0] } }), "completed"), // 格式不對
+    await closeMahjongRoom(Z, "2004", mk(Z, "2004", { handsCompleted: 0 }), "dissolved"), // 一局都沒打完：不記
+  ];
+  const v = (id: string, tok?: string) => get(view, `/?roomId=${id}&target=p1`, tok);
+  const a = await v(A, "spec"), d = await v(D, "spec2"), b = await v(B, "spec");
+  const allTiles = [0, 1, 2, 3].flatMap(handIds);
+  const clean = (x: { text: string }) => [leaks(x.text), hasId(x.text, allTiles), /"(playerId|userId|hand|tiles|wall|channel|gameState)"|mj-\d{4}|"p[0-3]"/.test(x.text)];
+  eq([closed, a.status, Object.keys(a.body), a.body.ended, Object.keys(a.body.record), a.body.record.endReason, a.body.record.players, a.body.record.handStats, clean(a),
+    d.status, d.body.record.endReason, d.body.record.handStats, clean(d), b.status, "handStats" in b.body.record],
+    [[true, true, true, true], 410, ["error", "ended", "record"], true, ["game", "roomCode", "endReason", "endedAt", "players", "handStats"], "completed",
+      [{ seat: 0, playerName: "P0", totalScore: 300 }, { seat: 1, playerName: "P1", totalScore: -120 }, { seat: 2, playerName: "P2", totalScore: -60 }, { seat: 3, playerName: "P3", totalScore: -120 }],
+      STATS, [0, 0, false], 410, "dissolved", STATS, [0, 0, false], 410, false],
+    "V14 關房後觀戰畫面 API：打完、中途解散都回 410＋紀錄（座位、名字、總分、胡放槍自摸次數），沒被同意的人也一樣（關房時觀戰資料已刪，同其他三款）；裡面沒有牌、帳號 id、玩家 id、頻道；handStats 格式不對就不帶");
+  const no = [(await v(Z, "spec")).status, (await v(N, "spec")).status, (await get(view, "/?roomId=nope&target=p1", "spec")).status, (await v(A, "guest")).body.error, (await v(A)).body.error];
+  eq(no, [404, 404, 404, "guest_not_allowed", "not_logged_in"], "V14 沒紀錄（一局都沒打完就解散、從來沒有這房、roomId 格式不對）404；遊客 403、沒登入 401，都拿不到紀錄");
 }
 
 console.log(results.join("\n"));

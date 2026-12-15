@@ -16,6 +16,8 @@
 //   V9 通行票：被同意的觀戰者拿到「公開頻道＋自己的觀戰頻道」（3 分鐘）；沒登入、沒同意、申請中、被拒、遊客、同桌換不到；收回後下一次換票就被擋
 //   V10 讀狀態多一個每家觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道，收回後下一則就不送；
 //       觀戰者送聊天、互動、出牌、Pass、下一局、發起解散、投票全部被拒，也沒有送出任何廣播
+//   V11 聊天紀錄：已同意的觀戰者讀得到這房的紀錄（照撿紅點 bbcf1e1），玩家讀的結果不變；沒登入 401，沒同意、被拒、被收回、申請中、遊客、別房 403；
+//       同意的兩家都收回後下一次就被擋
 //   關房清觀戰資料在 flow-big2-spectate-close.ts（要真的對局紀錄 store）
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -70,6 +72,7 @@ const [create, join, readyCheck, ready, play, pass, cont, leaveReq, leaveVote] =
   ["create", "join", "ready-check", "ready", "play", "pass", "continue", "leave-request", "leave-vote"].map(async (n) => (await route(`game/${n}`)).POST));
 const stateGet = (await route("game/state")).GET;
 const [chat, effect, ticket] = await Promise.all(["game/chat", "game/effect", "realtime/ticket"].map(async (n) => (await route(n)).POST));
+const history = (await route("game/chat/history")).GET;
 const sp = { room: (await route("game/spectate/room")).GET, request: (await route("game/spectate/request")).POST, manage: (await route("game/spectate/manage")).GET,
   respond: (await route("game/spectate/respond")).POST, revoke: (await route("game/spectate/revoke")).POST, view: (await route("game/spectate/view")).GET };
 
@@ -344,6 +347,27 @@ let h1: Record<string, Card[]> = {};
     [200, { [A]: 0, [B]: 1, [C]: 1, [D]: 1 }, 200, 200, ["mj_chat", "mj_effect"], ["mj_chat", "mj_effect"], 0, false, ["mj_chat"], [],
       [["聊天", "403 not_in_room"], ["聊天冒用座位", "403 not_in_room"], ["互動", "403 not_in_room"], ["出牌", 403], ["Pass", 403], ["下一局", 403], ["發起解散", 403], ["投票", 403]], 0, true],
     "V10 讀狀態帶每家觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道（沒有牌、沒有帳號）；d 收回後 w2 下一則就收不到；觀戰者送聊天、互動、出牌、Pass、下一局、發起解散、投票全部被拒、什麼都沒廣播、牌局沒動");
+}
+
+// ═══ V11 聊天紀錄：已同意的觀戰者讀得到 ═══
+{
+  // 這時：watch 看 b、c；w2 被拒 b、看 d 被收回；w3 在這桌只申請過 a，在 V7 那桌有同意（別房）；遊客表裡有同意 b
+  const hist = (as: string | null) => get(history, { roomId: t.roomId }, as);
+  const texts = (r: Res) => (r.body.messages ?? []).map((x: { text: string }) => x.text);
+  const pa = await hist(A);
+  const w = await hist(W("watch"));
+  const no = [["沒登入", code(await hist(null))], ["被拒、被收回（w2）", code(await hist(W("w2")))], ["申請中、別房有同意（w3）", code(await hist(W("w3")))],
+    ["遊客（表裡有同意）", code(await hist("tok:guest"))]];
+  await post(sp.revoke, { roomId: t.roomId, playerId: B }, B);
+  const oneLeft = code(await hist(W("watch")));
+  await post(sp.revoke, { roomId: t.roomId, playerId: C }, C);
+  const allRevoked = code(await hist(W("watch")));
+  eq([pa.status, Object.keys(pa.body), pa.body.role, texts(pa).slice(-2), w.status, Object.keys(w.body), w.body.role, texts(w), w.body.spectatorChannel === spectatorChannelName(t.code, t.roomId, uidOf("watch")),
+    no, oneLeft, allRevoked],
+    [200, ["roomId", "limit", "role", "messages"], "player", ["你好", "再一則"], 200, ["roomId", "limit", "role", "messages", "spectatorChannel"], "spectator", texts(pa), true,
+      [["沒登入", "401 not_logged_in"], ["被拒、被收回（w2）", "403 not_allowed"], ["申請中、別房有同意（w3）", "403 not_allowed"], ["遊客（表裡有同意）", "403 not_allowed"]], 200, "403 not_allowed"],
+    "V11 聊天紀錄：玩家照舊（同樣欄位、role player）；已同意的觀戰者讀得到同一份紀錄和自己的觀戰頻道；沒登入 401，被拒、被收回、申請中、別房、遊客 403；收回一家還看另一家照樣讀得到，兩家都收回後下一次就被擋");
+  await grant(t, B, "watch");
 }
 
 // ═══ V8 整場打完、關房 ═══

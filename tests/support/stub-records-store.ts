@@ -4,7 +4,7 @@
 import { rooms as mjRooms, seats as mjSeats } from "./stub-db";
 import { big2FinalOfRecord } from "../../lib/big2/match";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
-import type { Big2PlayerRow, Big2RoomRow } from "../../lib/records/build";
+import { handStatsOfRecord, type Big2PlayerRow, type Big2RoomRow } from "../../lib/records/build";
 import type { CloseExpect, CloseResult } from "../../lib/records/store";
 import type { GameKind, MatchRecordInput, MatchRecordSummary } from "../../lib/records/types";
 
@@ -63,6 +63,7 @@ const summary = (r: (typeof records)[number]): MatchRecordSummary => ({
   game: r.game, roomCode: r.roomCode, endReason: r.endReason, endedAt: r.endedAt,
   players: r.players.map((p) => ({ seat: p.seat, playerName: p.playerName, totalScore: p.totalScore })),
   ...(r.game === "big2" ? { final: big2FinalOfRecord(r.settings, r.players) } : {}),
+  ...(r.game === "mahjong" && handStatsOfRecord(r.settings) ? { handStats: handStatsOfRecord(r.settings) } : {}), // 同 lib/records/store.ts toSummary
 });
 export async function findRecordByRoomId(game: GameKind, roomId: string) {
   const r = records.find((x) => x.game === game && x.roomId === roomId);
