@@ -15,7 +15,7 @@ import { mjFetch } from "@/lib/mahjong/clientAuth";
 export type TicketRequest =
   | { game: "big2"; roomId: string; playerId: string; seatKey?: string }
   | { game: "mahjong" | "thirteen" | "pickred"; roomId: string; playerId: string }
-  | { game: "mahjong" | "thirteen" | "pickred"; roomId: string; as: "spectator"; target: string };
+  | { game: "mahjong" | "thirteen" | "pickred" | "big2"; roomId: string; as: "spectator"; target: string };
 
 /** 同一間房再呼叫 joinRoom 時，後傳的 options 會蓋掉前面的 */
 export type JoinOptions = {
