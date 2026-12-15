@@ -157,7 +157,7 @@ ok((b2.match(/useAutoUpdate\(/g) ?? []).length === 2 && /useAutoUpdate\(big2Room
 ok(/inRoom: stateLoaded && /.test(mj) && /inRoom: stateLoaded && /.test(b2) && /setStateLoaded\(true\)/.test(src("hooks/useMahjong.ts")) && /setStateLoaded\(true\)/.test(src("hooks/useGame.ts")),
   "R2j 麻將、大老二：拿到過伺服器的房間快照（GET state）才算在房裡；join 回應湊的名單不算");
 // R1：十三支三種表單
-const lobby = src("components/thirteen/ThLobby.tsx");
+const lobby = src("components/gameLobby/GameLobbyHome.tsx"); // 共用合併 C8：三款大廳（含十三支 ThLobby）的表單狀態在共用 GameLobbyHome
 ok(/useAutoUpdate\(screen === "home" \? null : false\)/.test(lobby), "R1a 十三支大廳：建立、加入房間的表單開著時回報不安全");
 ok(/!join && !busy && !invite/.test(th), "R1b 十三支：邀請取名中（invite）、送出中（busy）不算大廳的安全時機");
 

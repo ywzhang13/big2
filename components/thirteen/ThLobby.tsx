@@ -4,16 +4,12 @@
 //   建立：暱稱＋理牌時間（15～120 秒，每次 15）、局數 8／16／32、底分 30／50／100／200＋自訂 10～100000
 //   加入：房號 4 碼＋暱稱
 // 房卡第二批（小宜〈房卡 v1.2〉2-4、第 3 節）：被暫停時按鈕上面紅條「帳號已暫停」、建立／加入變灰不能按；「歷史紀錄」進總大廳紀錄的十三支頁籤
-import LobbyStage from "@/components/lobby/LobbyStage";
-import { useState } from "react";
-import { CreateRoomShell, JoinByCode, parseCustom, type LobbySection } from "@/components/gameLobby/GameLobby";
+import { parseCustom, type LobbySection } from "@/components/gameLobby/GameLobby";
+import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
 import { makeCard, type ThirteenMode } from "@/lib/thirteen";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { AuthBar } from "@/components/mahjong/MjLobbyAuth";
-import { useMyCards } from "@/components/roomCard/useMyCards";
 import { cardSrc } from "./cardArt";
 import { ARRANGE_DEFAULT, ARRANGE_MAX, ARRANGE_MIN, ARRANGE_STEP, normalizeArrangeSec } from "./arrangeTime";
-import { useAutoUpdate } from "@/lib/autoUpdate";
 
 export const HAND_OPTIONS = [8, 16, 32]; // 老闆 2026-11-18：開房局數只能選 8／16／32（伺服器其他值回 400）
 /** 底分（老闆 2026-11-19）：每局分數＝墩數 × 底分；伺服器乘好再回傳，前端只顯示。預設四顆，更大或其他數字用「自訂」（10～100000 的整數） */
@@ -52,7 +48,7 @@ export function ThBrand() {
   );
 }
 
-export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onHome, onRecords }: {
+export default function ThLobby({ resume, onCreate, ...rest }: {
   user: MjAuthUser;
   onSignOut: () => void;
   busy: boolean;
@@ -67,42 +63,7 @@ export default function ThLobby({ user, onSignOut, busy, error, resume, nameInit
   /** 歷史紀錄：頁內換頁（router.push），背景音樂不從頭 */
   onRecords?: () => void;
 }) {
-  const [screen, setScreen] = useState<"home" | "create" | "join">("home");
-  // 自動換新版（lib/autoUpdate.ts，審伯 R1）：建立、加入房間的表單開著時不能重新整理（會清掉填到一半的暱稱、房號、開房設定）
-  useAutoUpdate(screen === "home" ? null : false);
-  const top = <AuthBar user={user} onSignOut={onSignOut} />;
-  const sus = !!useMyCards(user)?.suspended;
-  if (screen === "create") {
-    return <CreateRoomShell game="thirteen" className="mjl" attrs={{ "data-th-lobby": "create" }} brand={<ThBrand />} top={top} sections={TH_SECTIONS} initialName={nameInit} busy={busy} error={error}
-      onCreate={(v, name) => onCreate(v.sec, v.hands, v.base, name, modeOf(v.mode))} onBack={() => setScreen("home")} />;
-  }
-  if (screen === "join") {
-    return <JoinByCode game="thirteen" className="mjl" brand={<ThBrand />} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={() => setScreen("home")} />;
-  }
-  return (
-    // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage，按鈕區位置和樣式在 lobby.css 的 .lb-game
-    <div className="mjl mjl-lobby lb-game lb-th flex-1 bg-[#0f2a1a]" data-th-lobby="home">
-      <LobbyStage game="thirteen" />
-      {top}
-      <ThBrand />
-      <div className="mjl-col">
-        <div className="mjl-col fade-in">
-          {resume && (
-            <button onClick={() => onResume(resume.code)} disabled={busy} className="mjl-btn resume">
-              {resume.status === "waiting" ? "你在房間等開局，" : "你有一局還沒打完，"}
-              <b>回到房間 {resume.code}</b>
-            </button>
-          )}
-          {sus && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
-          <button onClick={() => setScreen("create")} disabled={sus} className={`mjl-btn primary${sus ? " rc-lock" : ""}`}>建立房間</button>
-          <button onClick={() => setScreen("join")} disabled={sus} className={`mjl-btn second${sus ? " rc-lock" : ""}`}>加入房間</button>
-          {/* 頁內換頁（頁面用 router.push）：背景音樂 A 接著播、不從頭（整頁重新載入會從頭播）；沒給 onRecords 就照舊整頁換 */}
-          <a href="/records?game=thirteen" className="mjl-btn ghost text-center" data-th-records
-            onClick={(e) => { if (onRecords && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onRecords(); } }}>歷史紀錄</a>
-          <button onClick={onHome} className="mjl-foot">返回首頁</button>
-        </div>
-        {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
-      </div>
-    </div>
-  );
+  // 三款共用大廳（components/gameLobby/GameLobbyHome.tsx，共用合併 C8）
+  return <GameLobbyHome game="thirteen" brand={<ThBrand />} rootClass="lb-th flex-1 bg-[#0f2a1a]" sections={TH_SECTIONS}
+    resume={resume && { code: resume.code, waiting: resume.status === "waiting" }} onCreate={(v, name) => onCreate(v.sec, v.hands, v.base, name, modeOf(v.mode))} {...rest} />;
 }
