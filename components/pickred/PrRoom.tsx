@@ -30,6 +30,11 @@ type Room = ReturnType<typeof usePickredRoom>;
 const RANK: Record<string, number> = { hand_start: -1, cut_done: 0, redeal: 1, cut_card: 2, deal: 3, redeal_offer: 4 };
 const ENGINE = new Set(["cut_done", "cut_card", "deal", "redeal", "redeal_offer", "redeal_wait", "start", "play", "flip", "choose", "turn", "settle", "anomaly"]);
 const SNAP_MS = 1200;
+/** 同一個動作的事件在正式站是一個一個送，隔超過合併時間就分成同一個 sv 的兩批（自己送出時也會先把收到的那半批播掉）：
+ *  播完一批、state 也是同一版時，先等這麼久再照 state 對齊，晚到的後半批還能接著播動畫（同觀戰 PrWatchRoom） */
+const TAIL_WAIT_MS = 500;
+/** 一個動作的事件裡最後送的（換人、結算、異常）：收到了＝這一版的事件都到齊，不用等後半批 */
+const LAST_EVENTS = new Set(["turn", "settle", "anomaly"]);
 /** 丟道具素材：牌面先（最多等 2.5 秒）再載；不經過十三支的亮牌圖和音效 */
 const preloadToss = () => preloadFxGently(preloadFaces());
 
@@ -87,6 +92,8 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const closedRef = useRef(closed);
   const queue = useRef<PrBatch[]>([]);
   const playedSv = useRef<number | null>(null);
+  /** 剛播完的這一版可能還有後半批沒到（還沒收到換人／結算／異常）：同版本晚到的批次要接著播；照 state 畫過就沒有 */
+  const moreOf = useRef(false);
   const running = useRef(false);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const capturedRef = useRef<Card[][]>([[], [], [], []]);
@@ -137,6 +144,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const snapTo = useCallback((v: PrGameView) => {
     const h = v.hand;
     playedSv.current = v.sv;
+    moreOf.current = false; // state 已經包含這一版所有事件：同版本晚到的批次不再播
     if (ackSv.current !== null && v.sv >= ackSv.current) { ackSv.current = null; sendingRef.current = false; }
     if (!h) return;
     dealerRef.current = h.dealer;
@@ -178,6 +186,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       await sleep(ms(900), tok);
     }
     playedSv.current = b.sv;
+    moreOf.current = !b.events.some((e) => LAST_EVENTS.has(e.type));
     if (ackSv.current !== null && b.sv >= ackSv.current) { ackSv.current = null; sendingRef.current = false; }
     if (settled) {
       const r = settled;
@@ -204,9 +213,11 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
         const v = viewRef.current;
         if (playedSv.current === null) { if (v) snapTo(v); else break; }
         const ps = playedSv.current!;
-        queue.current = queue.current.filter((b) => b.sv > ps).sort((a, b) => a.sv - b.sv);
+        // 同一版晚到的後半批（剛播完的是同一版的前半批）照樣留著接著播；照 state 畫過的同一版就不要了
+        queue.current = queue.current.filter((b) => b.sv > ps || (b.sv === ps && moreOf.current)).sort((a, b) => a.sv - b.sv);
         const b = queue.current[0];
         if (!b) break;
+        if (b.sv === ps) { queue.current.shift(); try { await playBatch(b); } catch (e) { if (e !== ABORT) throw e; playedSv.current = null; } continue; }
         if (b.sv !== ps + 1) {
           // 跳號（漏了事件）：state 已經追上就照 state 畫，再接著播後面的；還沒追上就等 state
           if (v && v.sv >= b.sv - 1 && v.sv > ps) { snapTo(v); continue; }
@@ -220,12 +231,15 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       const v = viewRef.current;
       if (snapTimer.current) { clearTimeout(snapTimer.current); snapTimer.current = null; }
       if (v && playedSv.current !== null && !(closedRef.current?.endReason === "dissolved")) {
-        if (v.sv === playedSv.current) snapTo(v);
-        else if (v.sv > playedSv.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current) { snapTo(viewRef.current); } }, SNAP_MS);
+        if (v.sv === playedSv.current) {
+          // 剛播完一批：等一下再對齊，同一版的後半批晚到還能播（到了會叫 pump，計時器到時在播就不對齊，播完再排）
+          if (moreOf.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current) snapTo(viewRef.current); }, TAIL_WAIT_MS);
+          else snapTo(v);
+        } else if (v.sv > playedSv.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current) { snapTo(viewRef.current); } }, SNAP_MS);
       }
     } finally { running.current = false; }
     // 播的時候又到了下一批（迴圈結束到這裡之間）：下一輪再播（setTimeout：不在同一個呼叫堆疊裡遞迴）
-    if (queue.current.some((b) => playedSv.current !== null && b.sv === playedSv.current + 1)) setTimeout(() => void pumpRef.current(), 0);
+    if (queue.current.some((b) => playedSv.current !== null && (b.sv === playedSv.current + 1 || (b.sv === playedSv.current && moreOf.current)))) setTimeout(() => void pumpRef.current(), 0);
   }, [playBatch, snapTo, room]);
   const pumpRef = useRef(pump);
   useEffect(() => { pumpRef.current = pump; }, [pump]);

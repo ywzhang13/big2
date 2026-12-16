@@ -369,6 +369,14 @@ console.log(results.join("\n"));
   check(/const eatable = drag \? \[\] : eatableHand\(d\)/.test(tbl) && /cls: lifted \|\| eatable\.includes\(c\.id\) \? "is-gold"/.test(tbl), "U17 金框沿用 is-gold；拖曳中不標手牌（只看拖的那張對海底的金框）");
 }
 
+// ── U18 同一個動作分成兩批（2026-12-16，同觀戰 W11b）：正式站事件逐一送、自己送出時也先播收到的前半批，舊寫法 b.sv > ps 把後半批（翻牌、換人）丟掉直接照 state 畫 ──
+{
+  const room = readFileSync(new URL("../components/pickred/PrRoom.tsx", import.meta.url), "utf8");
+  check(/b\.sv > ps \|\| \(b\.sv === ps && moreOf\.current\)/.test(room) && /if \(b\.sv === ps\) \{ queue\.current\.shift\(\); try \{ await playBatch\(b\)/.test(room), "U18 同一版晚到的後半批接著播");
+  check(/moreOf\.current = false/.test(room.slice(room.indexOf("const snapTo"), room.indexOf("const playBatch"))) && /moreOf\.current = !b\.events\.some\(\(e\) => LAST_EVENTS\.has/.test(room), "U18 照 state 畫過的同一版不重播；播完一批看有沒有換人／結算／異常");
+  check(/if \(moreOf\.current\) snapTimer\.current = setTimeout\([^]*?TAIL_WAIT_MS\)/.test(room), "U18 還沒收到換人／結算／異常：先等 TAIL_WAIT_MS 再照 state 對齊");
+}
+
 const fails = results.filter((r) => r.startsWith("❌")).length;
 console.log(`\n${results.length - fails} 通過，${fails} 失敗`);
 if (fails) process.exit(1);
