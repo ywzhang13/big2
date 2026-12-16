@@ -6,7 +6,7 @@
 //   結算不播鑼聲和落袋聲（決策 54）。
 //   純函式（landingCues、這些表）測試直接用；play／cue 只在瀏覽器裡有作用。
 import { points, type Card } from "@/lib/pickred";
-import { loadBuffer, playBuffer } from "@/components/thirteen/thAudio";
+import { loadBuffer, playBuffer } from "@/components/gameTable/thAudio";
 
 export const SFX = {
   shuffle: "/tiles/pickred/sfx/pr-sfx-shuffle-a.v1.mp3",

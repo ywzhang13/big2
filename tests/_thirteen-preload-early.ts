@@ -20,7 +20,7 @@ g.document = { images: screen, addEventListener() {}, querySelector: () => null,
 g.Image = class { onload: (() => void) | null = null; onerror: (() => void) | null = null; decode = async () => {};
   set src(v: string) { imgs.push(v); setTimeout(() => this.onload?.(), 5); } };
 
-const A = await import("../components/thirteen/thAudio");
+const A = await import("../components/gameTable/thAudio");
 const fetched: string[] = [];
 A.__testAudio({ makeCtx: () => ({ state: "suspended", decodeAudioData: async () => ({ duration: 1 }), createGain: () => ({ gain: { value: 1 }, connect() {} }), createWaveShaper: () => ({ connect() {} }), destination: {}, resume: async () => {} }) as unknown as AudioContext,
   fetch: async (u) => { fetched.push(u); return new ArrayBuffer(8); } });

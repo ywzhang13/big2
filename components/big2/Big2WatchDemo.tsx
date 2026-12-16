@@ -13,7 +13,7 @@ import { calculateScore } from "@/lib/big2/scoring";
 import type { Big2Final } from "@/lib/big2/match";
 import { receiveSocialChat, PHRASES } from "@/lib/social/chatClient";
 import { receiveSocialFx } from "@/lib/social/fx/transport";
-import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import Big2WatchRoom from "./Big2WatchRoom";
 import { botMove, deal, NAMES, type Game } from "./Big2SocialPreview";
 import { roundResults, type Big2Closed } from "./room";

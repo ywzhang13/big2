@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const page = read("components/mahjong/spectate/SpectatePicker.tsx"), watch = read("app/mahjong/watch/page.tsx"), host = read("components/mahjong/spectate/SpectateHost.tsx");
-const css = read("components/mahjong/spectate/spectate.css"), sw = read("components/mahjong/spectate/seatSwitch.css");
+const page = read("components/spectate/SpectatePicker.tsx"), watch = read("app/mahjong/watch/page.tsx"), host = read("components/spectate/SpectateHost.tsx");
+const css = read("components/spectate/spectate.css"), sw = read("components/mahjong/spectate/seatSwitch.css");
 
 ok(/<div className="spx gl gl-st" data-spectate-page>\s*<LobbyStage game=\{game\} shade="task" \/>/.test(page) && /<SpectatePicker\s+game="mahjong"/.test(watch) && /className="gl-pn spx-entry"/.test(page) && /className="gl-pn spx-list"/.test(page),
   "E1 入口、選玩家：麻將大廳背景（表單頁遮罩）＋同建立房間的面板");

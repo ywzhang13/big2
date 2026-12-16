@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { openPrefs } from "@/lib/account/prefs";
 import GameRulesPanel, { RulesIcon } from "@/components/gameRules/GameRulesPanel";
-import { GearIcon } from "./MjIcons";
+import { GearIcon } from "../ui/MjIcons";
 
 /** 牌桌左上 ☰ 選單（手機、桌機共用；小宜〈設定整併與雙音量及關閉互動〉）：
  *  第一列「設定」（唯一的設定入口，右上齒輪和「偏好設定／聊天設定」兩列都拿掉了），第二列「玩法說明」（老闆 2026-12-08），下面是房號、圈局、底台、離開房間 */

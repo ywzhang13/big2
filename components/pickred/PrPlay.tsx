@@ -8,11 +8,11 @@ import {
   createMatch, recordHand, settleHand, viewFor,
   type Card, type HandResult, type HandState, type MatchState, type RedealReason, type Seat,
 } from "@/lib/pickred";
-import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
+import { applyFelt, loadFelt } from "@/components/gameTable/feltTheme";
 import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
-import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import { TIMING } from "./layout";
 import { actor, apply, beginHand, botAct, eventsFor, redealWaiting, SEAT_NAMES, type Act, type Rig } from "./previewGame";
 import { cue, landingCues, play, preloadSfx } from "./sfx";

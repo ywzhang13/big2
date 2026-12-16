@@ -52,7 +52,7 @@ for (const [k, o] of Object.entries(OLD)) {
   ok([t, p, b].every((m) => swatch(m).value === k && m.tabs[0].previewCap === o.name), `F2 ${o.name}：選中的色塊和預覽名字`);
 }
 const imgs = (m: Menu) => [...preview(m).matchAll(/<img[^>]*src="([^"]+)"/g)].map((x) => x[1].split("/").at(-1)!.split(".")[0]).join();
-const { cardSrc } = await import("../components/thirteen/cardArt"), { makeCard } = await import("../lib/thirteen");
+const { cardSrc } = await import("../components/gameTable/cardArt"), { makeCard } = await import("../lib/thirteen");
 const face = (s: "S" | "H" | "D", r: number) => cardSrc(makeCard(s, r, 1)).split("/").at(-1)!.split(".")[0];
 ok(imgs(th) === `card-back,${face("S", 14)},${face("H", 13)}` && imgs(pr) === `card-back,${face("H", 14)},${face("D", 9)}`, `F2 預覽的牌：十三支 ${imgs(th)}、撿紅點 ${imgs(pr)}`);
 ok([...preview(b2).matchAll(/data-b2-card="(\w+)"/g)].map((x) => x[1]).join() === "AH,2S", "F2 預覽的牌：大老二 AH、2S");
@@ -69,7 +69,7 @@ menus.撿紅點().tabs[0].onReset!();
 ok(Object.values(menus).every((x) => swatch(x()).value === "green") && root.dataset.thFelt === undefined, "F3 恢復預設：三款都回青龍");
 
 // F4
-const code = ["gamePrefs/FeltMenu.tsx", "thirteen/feltTheme.ts", "thirteen/ThFeltMenu.tsx", "pickred/PrFeltMenu.tsx", "big2/Big2FeltMenu.tsx"].map((f) => readFileSync(`components/${f}`, "utf8")).join("\n");
+const code = ["gamePrefs/FeltMenu.tsx", "gameTable/feltTheme.ts", "thirteen/ThFeltMenu.tsx", "pickred/PrFeltMenu.tsx", "big2/Big2FeltMenu.tsx"].map((f) => readFileSync(`components/${f}`, "utf8")).join("\n");
 const times = Object.values(OLD).flatMap((o) => o.c).map((c) => code.split(c).length - 1);
 ok(times.every((n) => n === 1), `F4 12 個色碼各只出現一次（${times.join("")}）`);
 

@@ -1,4 +1,4 @@
-// 十三支理牌泡泡頭像（老闆 12-06「直接放 LINE 頭貼」）：components/social/SocialChatDock.tsx 的 ChatWho、components/thirteen/ThSocial.tsx 的接線
+// 十三支理牌泡泡頭像（老闆 12-06「直接放 LINE 頭貼」）：components/social/SocialChatDock.tsx 的 ChatWho、components/gameTable/ThSocial.tsx 的接線
 //   A1 有頭貼：名字第一個字墊底＋img 蓋上去（src 就是名牌那張 avatarUrl）
 //   A2 沒頭貼（遊客、null）：只有名字第一個字，沒有 img
 //   A3 載入失敗：onError 把 img 藏起來，露出名字第一個字（不出現破圖）
@@ -27,7 +27,7 @@ const style: Record<string, string> = {};
 img?.props.onError({ currentTarget: { style } });
 ok(!!img && style.display === "none", "A3 頭貼載入失敗就藏起來，露出名字第一個字");
 
-const th = readFileSync("components/thirteen/ThSocial.tsx", "utf8");
+const th = readFileSync("components/gameTable/ThSocial.tsx", "utf8");
 ok(/const avatars = Object\.fromEntries\(players\.map\(\(p\) => \[p\.seat, p\.avatarUrl \?\? null\]\)\)/.test(th) && /initials=\{initials\} avatars=\{avatars\}/.test(th), "A4 ThSocial 照座位把名牌的 avatarUrl 傳給泡泡");
 const dock = readFileSync("components/social/SocialChatDock.tsx", "utf8");
 ok(/<ChatWho who=\{who\} avatar=\{avatars\?\.\[b\.seat\] \?\? null\} \/>/.test(dock), "A4 泡泡頭像用 ChatWho（依泡泡的座位取頭貼）");

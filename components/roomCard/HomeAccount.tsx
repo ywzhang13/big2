@@ -3,9 +3,9 @@
 // 關閉：再點頭像、點選單外面、Esc。沒登入（或還在確認）時右上角不放東西（設計沒有畫，照現況）
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMjAuth } from "@/hooks/useMjAuth";
-import { Avatar } from "@/components/mahjong/MjLobbyAuth";
-import { GearIcon } from "@/components/mahjong/MjIcons";
+import { useMjAuth } from "@/hooks/useAuth";
+import { Avatar } from "@/components/gameLobby/MjLobbyAuth";
+import { GearIcon } from "@/components/ui/MjIcons";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import { openPrefs } from "@/lib/account/prefs";
 import RoomCardChip from "./RoomCardChip";

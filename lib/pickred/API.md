@@ -23,7 +23,7 @@ interface Card { id: string; suit: "S" | "H" | "D" | "C"; rank: number }  // ran
 ```
 
 - `id` 是「花色＋點數字母」，例如 `"HA"`（紅心 A）、`"ST"`（黑桃 10）、`"C9"`。52 張都不重複。
-- 格式和十三支一樣，畫面可以直接用 `components/thirteen/cardArt.ts` 的 `cardSrc(card)` 取圖。不要傳 `lucky`。
+- 格式和十三支一樣，畫面可以直接用 `components/gameTable/cardArt.ts` 的 `cardSrc(card)` 取圖。不要傳 `lucky`。
 - **配對看點數**：`pairValue` 的 A＝1。A～9 兩張合 10，10、J、Q、K 要同點數，花色不限。
 - **計分看分數**：`points` 查第 5 節的表。紅 9～K 都是 10 分，黑色 2～K 都是 0 分，A 是紅 20、黑桃 30、梅花 40。全副合計 280 分。
 

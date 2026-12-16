@@ -26,7 +26,7 @@ const imgs = [0, 1].map(() => { const a: Record<string, string> = { src: "/tiles
 (globalThis as unknown as { document: unknown }).document = { querySelectorAll: (q: string) => imgs.filter((i) => (q.includes("card-back") || q.includes('card-"') ? i.a.src.includes("/tiles/thirteen/card-back") : false)) };
 const shown = () => imgs[0].a.src;
 
-const art = await import("../components/thirteen/cardArt");
+const art = await import("../components/gameTable/cardArt");
 const D = "/tiles/thirteen";
 
 // S1 手機→桌機：手機的青龍牌背還沒載好就放大到桌機

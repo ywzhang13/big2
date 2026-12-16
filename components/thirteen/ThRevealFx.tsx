@@ -8,12 +8,12 @@
 import { useLayoutEffect, useState } from "react";
 import type { PatternFx, Step } from "./revealTimeline";
 import { POS_BY_OFFSET, type Pos } from "./ThTable";
-import { CARD_BACK_SRC } from "./cardArt";
+import { CARD_BACK_SRC } from "../gameTable/cardArt";
 import { whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
 import { stageScale } from "./stageScale";
-import { fxBaseWidth, fxCenter, fxWidth } from "./fanLayout";
+import { fxBaseWidth, fxCenter, fxWidth } from "../gameTable/fanLayout";
 import { ghostVoiceList, preloadList, voiceList } from "./sfx";
-import { loadBuffer } from "./thAudio";
+import { loadBuffer } from "../gameTable/thAudio";
 
 const FX = "/tiles/thirteen/fx";
 const DESKTOP = "(min-width: 1100px) and (min-height: 700px)";

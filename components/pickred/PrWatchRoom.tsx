@@ -9,16 +9,16 @@
 //   ・聊天、互動只看不送（ThSocial watching）
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Card, HandResult, PrEvent, Seat } from "@/lib/pickred";
-import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
-import ThSocial from "@/components/thirteen/ThSocial";
+import { applyFelt, loadFelt } from "@/components/gameTable/feltTheme";
+import ThSocial from "@/components/gameTable/ThSocial";
 import { preloadFxGently } from "@/lib/social/fx";
-import { EyeIcon } from "@/components/mahjong/MjIcons";
+import { EyeIcon } from "@/components/ui/MjIcons";
 import { useBgm } from "@/lib/bgm";
 import PrTable from "./PrTable";
 import PrFx, { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
 import { dispFromView, emptyDisp } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
-import { nextWait } from "./nextWait";
+import { nextWait } from "../gameTable/nextWait";
 import { play, preloadSfx } from "./sfx";
 import { ABORT, preloadFaces, stageStyle, stageVars, UI0, usePrDesk } from "./desk";
 import { finalData, type PrRoomMeta } from "./PrRoom";

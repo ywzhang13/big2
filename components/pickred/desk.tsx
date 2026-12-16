@@ -4,7 +4,7 @@
 //   誰要動手、什麼時候結算由各自的頁面決定；這裡只負責「照事件把畫面一步一步演出來」。
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { isRedFivePair, points, type Card, type HandResult, type PrEvent, type RedealReason, type Seat } from "@/lib/pickred";
-import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
+import { cardSrc, CARD_BACK_SRC } from "@/components/gameTable/cardArt";
 import { makeCard } from "@/lib/cards/deck";
 import type { Card as ThCard } from "@/lib/cards/deck";
 import { EASE_IO, EASE_OUT, type Motion } from "./PrTable";
@@ -14,8 +14,8 @@ import {
   tipPose, TIMING, type Orient, type Pose, type Spot,
 } from "./layout";
 import { cue, finaleCues, landingCues, play, aceOf } from "./sfx";
-import { STAGE_H, STAGE_W } from "@/components/big2/layout";
-import { useFitStage } from "@/components/big2/useFitStage";
+import { STAGE_H, STAGE_W } from "@/components/gameTable/layout";
+import { useFitStage } from "@/components/gameTable/useFitStage";
 import PrFx, { FINALE_MS, FINALE_MS_RM, FX_LATE, FX_MS, preloadFx, type FinaleCast, type FxKind } from "./PrFx";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 

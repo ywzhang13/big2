@@ -7,7 +7,7 @@
 import { useState, type CSSProperties } from "react";
 import type { Card, HandRule, Row } from "@/lib/thirteen";
 import GamePlate from "../GamePlate";
-import { CARD_BACK_SRC, cardSrc, isGold } from "./cardArt";
+import { CARD_BACK_SRC, cardSrc, isGold } from "../gameTable/cardArt";
 import { byRank, derive, EMPTY_ROWS, initArrange, ROW_NAME, ROW_SIZE, ROWS, rowLabel, type Rows } from "./arrangeState";
 import ThFeltMenu from "./ThFeltMenu";
 import { useStageScale } from "./stageScale";

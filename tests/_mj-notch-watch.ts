@@ -14,8 +14,8 @@ const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "ut
 // ---- W1 ----
 type Attach = (w: unknown, r: { dataset: Record<string, string | undefined> }) => () => void;
 let attach: Attach | null = null;
-try { attach = (await import("../components/mahjong/useNotchSide")).attachNotchSide as unknown as Attach; } catch { attach = null; }
-if (!attach) ok(false, "W1 components/mahjong/useNotchSide.ts 的 attachNotchSide 不存在");
+try { attach = (await import("../components/gameTable/useNotchSide")).attachNotchSide as unknown as Attach; } catch { attach = null; }
+if (!attach) ok(false, "W1 components/gameTable/useNotchSide.ts 的 attachNotchSide 不存在");
 else {
   const ls = new Map<string, Set<() => void>>();
   const on = (t: string, f: () => void) => { if (!ls.has(t)) ls.set(t, new Set()); ls.get(t)!.add(f); };
@@ -39,7 +39,7 @@ else {
 // ---- W2 ----
 const watch = src("app/mahjong/watch/page.tsx");
 const play = src("app/mahjong/page.tsx");
-ok(/import \{ useNotchSide \} from "@\/components\/mahjong\/useNotchSide";/.test(watch) && /const mobile = useMobileLandscape\(\);\n(?:\s*\/\/[^\n]*\n)*\s*useNotchSide\(mobile\);/.test(watch),
+ok(/import \{ useNotchSide \} from "@\/components\/gameTable\/useNotchSide";/.test(watch) && /const mobile = useMobileLandscape\(\);\n(?:\s*\/\/[^\n]*\n)*\s*useNotchSide\(mobile\);/.test(watch),
   "W2 觀戰頁：手機橫拿時也標動態島在哪邊（useNotchSide(mobile)），右側填滿和打牌一樣");
 ok(/useNotchSide\(isMobileLandscape\);/.test(play) && !/root\.dataset\.mjNotch/.test(play), "W2 打牌頁改用同一個 useNotchSide（不再各寫一份）");
 

@@ -6,10 +6,10 @@ import { useMemo } from "react";
 import { preloadFxGently } from "@/lib/social/fx";
 import { rectOf } from "@/lib/social/anchors";
 import type { MenuPlacement, SocialMenuPlace } from "@/lib/social/fx/place";
-import ThSocial, { LAST_CHAT_GRACE_MS, menuPlacement, tableStack, type SocialTableLayout } from "@/components/thirteen/ThSocial";
+import ThSocial, { LAST_CHAT_GRACE_MS, menuPlacement, tableStack, type SocialTableLayout } from "@/components/gameTable/ThSocial";
 import type { ThJoin } from "@/components/thirteen/useThirteenRoom";
 import { whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
-import { STAGE_W } from "./layout";
+import { STAGE_W } from "../gameTable/layout";
 
 const GAP = 7;
 /** 對家選單左緣（舞台基準 x）：中央五張牌右緣 506 ＋ 8 */

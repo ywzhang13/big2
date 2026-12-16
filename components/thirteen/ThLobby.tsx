@@ -7,8 +7,8 @@
 import { parseCustom, type LobbySection } from "@/components/gameLobby/GameLobby";
 import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
 import { makeCard, type ThirteenMode } from "@/lib/thirteen";
-import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { cardSrc } from "./cardArt";
+import type { MjAuthUser } from "@/hooks/useAuth";
+import { cardSrc } from "../gameTable/cardArt";
 import { ARRANGE_DEFAULT, ARRANGE_MAX, ARRANGE_MIN, ARRANGE_STEP, normalizeArrangeSec } from "./arrangeTime";
 
 export const HAND_OPTIONS = [8, 16, 32]; // 老闆 2026-11-18：開房局數只能選 8／16／32（伺服器其他值回 400）

@@ -4,7 +4,7 @@
 //   只做橫式（老闆決策 15，2026-12-09）：直拿手機時蓋麻將的「請把手機轉成橫向」提示。
 //   座位方向（老柯 API.md §2、§11）：座位 +1＝下一家，逆時針，所以 +1 畫在自己的右手邊、+2 對家、+3 左手邊。
 import type { Card, Seat } from "@/lib/pickred";
-import { BACK_ROT, NO_FILL, STAGE_H, STAGE_W, type Fill } from "@/components/big2/layout";
+import { BACK_ROT, NO_FILL, STAGE_H, STAGE_W, type Fill } from "@/components/gameTable/layout";
 
 /** 手機怎麼橫拿：沒有瀏海那一側要往外移多少（決策 150；只有橫式，決策 15），版面函式都吃這個。LAND＝沒有瀏海、電腦 */
 export type Orient = Fill;

@@ -6,8 +6,8 @@
 //   點一筆開單場明細：房號、遊戲標籤、時間、局數、四個人各一列（各遊戲自己的明細這一版沒有接，麻將回放照舊在麻將大廳的歷史紀錄）。
 // 帳號綁定：外層用 key＝帳號 id 掛 HistoryList，換人就整個重來；換頁籤時舊的回應晚到也不寫回（seq 比對）
 import { useEffect, useRef, useState } from "react";
-import { useMjAuth } from "@/hooks/useMjAuth";
-import { Avatar } from "@/components/mahjong/MjLobbyAuth";
+import { useMjAuth } from "@/hooks/useAuth";
+import { Avatar } from "@/components/gameLobby/MjLobbyAuth";
 import { getHistory, type HistoryItem, type HistoryPage, type RecordGame } from "./client";
 import LobbyBackdrop from "@/components/lobby/LobbyBackdrop";
 import { LOBBY_BG } from "@/components/lobby/lobbyArt";

@@ -12,9 +12,9 @@ import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/comp
 import { mjConfirmNote, mjConfirmSeats } from "@/components/mahjong/mjStartConfirmView";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { mjRoomSafe, useAutoUpdate } from "@/lib/autoUpdate";
-import { useMjAuth } from "@/hooks/useMjAuth";
+import { useMjAuth } from "@/hooks/useAuth";
 import { isGuestTab, mjFetch, mjStorage, ROOM_CODE_RE } from "@/lib/account/clientAuth";
-import { AuthBar, GuestGate, LoginGate, PairedNotice, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { AuthBar, GuestGate, LoginGate, PairedNotice, PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import MjRecords from "@/components/mahjong/MjRecords";
 import MjBoard from "@/components/mahjong/MjBoard";
 import MjBoardMobile from "@/components/mahjong/MjBoardMobile";
@@ -31,7 +31,7 @@ import { bigWinPlayed } from "@/lib/mahjong/bigWin";
 import { prefetchMeteorFx } from "@/components/mahjong/MeteorFx";
 import { prefetchZimoFx } from "@/components/mahjong/ZimoFx";
 import { isZimoFxNew } from "@/lib/mahjong/winShow";
-import { useNotchSide } from "@/components/mahjong/useNotchSide";
+import { useNotchSide } from "@/components/gameTable/useNotchSide";
 import { setBgWarmPaused } from "@/components/mahjong/FxBgWarm";
 import { useWinShow, WinShowLayer } from "@/hooks/useWinShow";
 import { prefetchBigWin8Next, stopBigWin8Prefetch } from "@/components/mahjong/BigWin8Fx";
@@ -44,7 +44,7 @@ import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
-import { SpectateManage, SpectateRequestCard, useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
+import { SpectateManage, SpectateRequestCard, useSpectateManage } from "@/components/spectate/SpectateHost";
 import { bindPrefsAccount } from "@/lib/account/prefs";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
@@ -637,7 +637,7 @@ function RoomView({
   const spectateActive = !!roomId && state.status === "playing" && state.mySeat >= 0 && !closed;
   const spectateManage = useSpectateManage(roomId, state.myId, state.spectateTick, spectateActive);
   const isMobileLandscape = useMobileLandscape();
-  // 手機橫拿：在 <html> 標動態島在哪一邊，沒有動態島那一側的安全區收到 10px（和觀戰頁共用 components/mahjong/useNotchSide.ts）
+  // 手機橫拿：在 <html> 標動態島在哪一邊，沒有動態島那一側的安全區收到 10px（和觀戰頁共用 components/gameTable/useNotchSide.ts）
   useNotchSide(isMobileLandscape);
   // 本場聊天清單：進房、重新整理時用歷史補齊（hook 要在下面任何 return 之前）
   const chatRetry = useMjChatFeed({ account: accountId, roomId: closed ? "" : roomId, roomCode: code, me: state.myId || null });

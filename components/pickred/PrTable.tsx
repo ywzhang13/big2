@@ -6,7 +6,7 @@
 // 拖曳出牌（決策 16）：手牌按住拖到可以吃的海底牌上，那張亮金框，放開就出牌並吃那張；沒有可吃的牌時拖到桌面就出牌；點選照舊。
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { matchesIn, points, type Card } from "@/lib/pickred";
-import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
+import { cardSrc, CARD_BACK_SRC } from "@/components/gameTable/cardArt";
 import type { Card as ThCard } from "@/lib/cards/deck";
 import { eatableHand, type Disp } from "./disp";
 import { geo, backPose, handPose, midShift, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
@@ -15,7 +15,7 @@ import PrFeltMenu from "./PrFeltMenu";
 import GamePlate from "@/components/GamePlate";
 import { dropTarget } from "./layout";
 import { MY_TURN_ATTR, usePrTurnRemind } from "./turnRemind";
-import SpectateBadge from "@/components/mahjong/spectate/SpectateBadge";
+import SpectateBadge from "@/components/spectate/SpectateBadge";
 
 export const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 export const EASE_IO = "ease-in-out";

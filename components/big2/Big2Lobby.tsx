@@ -2,8 +2,8 @@
 // 大老二大廳（照十三支 ThLobby、撿紅點 PrLobby；決策 135、139）：回到房間／建立房間／加入房間／歷史紀錄／返回首頁，右上角共用帳號列。
 //   建立：暱稱＋局數 4／8／16、底分 1／5／10＋自訂（components/big2/room.ts）。加入：房號 4 碼＋暱稱。被暫停時建立／加入變灰
 import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
-import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { big2CardSrc } from "./layout";
+import type { MjAuthUser } from "@/hooks/useAuth";
+import { big2CardSrc } from "../gameTable/layout";
 import { BIG2_SECTIONS } from "./room";
 
 export function Big2Brand() {

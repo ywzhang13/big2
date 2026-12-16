@@ -5,9 +5,9 @@
 // 牌桌和結算互換時同一張卡只換 class、不重裝：倒數照伺服器時間接著跑，剛按過的不會再跳出來
 // 卡片放在牌桌 .b2-root 外面（fixed）才蓋得過聊天室；位置照舞台座標換算，所以外面包一層帶舞台倍率和位置的變數（display: contents）
 import type { CSSProperties } from "react";
-import { SpectateManage, SpectateRequestCard } from "@/components/mahjong/spectate/SpectateHost";
+import { SpectateManage, SpectateRequestCard } from "@/components/spectate/SpectateHost";
 import type { SpectateManageInfo } from "@/lib/spectate/client";
-import { useStageOnly } from "./useFitStage";
+import { useStageOnly } from "../gameTable/useFitStage";
 import "@/components/thirteen/thWatch.css";
 
 export default function Big2SpectateHost({ info, roomId, playerId, card, onChanged, manage, onCloseManage }: {

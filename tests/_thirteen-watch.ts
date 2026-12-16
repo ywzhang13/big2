@@ -89,12 +89,12 @@ const posOf = (h: string, seat: number) => new RegExp(`data-seat="${seat}" data-
   ok((code.match(/\.channel\(/g) ?? []).length === 2 && /channel\(`th-\$\{target\.code\}`\)/.test(code) && /channel\(spectator\)/.test(code), "D4 只訂閱房間公開頻道和自己的觀戰頻道");
 }
 {
-  const page = read("app/thirteen/page.tsx"), social = read("components/thirteen/ThSocial.tsx");
+  const page = read("app/thirteen/page.tsx"), social = read("components/gameTable/ThSocial.tsx");
   // 共用合併 C6：加入流程搬到共用 useRoomEntry（網址用設定的 game），十三支頁帶 game: "thirteen"
   const entry = read("components/gameLobby/useRoomEntry.tsx");
   ok(/r\.body\.error === "started"/.test(entry) && /router\.push\(`\/\$\{cfg\.game\}\/watch\?code=\$\{code\}`\)/.test(entry) && /需要 LINE 登入才能觀戰/.test(entry) && /game: "thirteen"/.test(page), "E1 大廳輸入已開局的房號：改去觀戰頁；遊客只提示");
   ok(/r\.body\.spectatorCounts\) setSpectatorCounts\(r\.body\.spectatorCounts\)/.test(read("components/thirteen/useThirteenRoom.ts")), "E3 重新整理後四家人數從狀態拿；沒帶就留著原本的");
-  ok(/const skew = useMemo\(\(\) => clockSkew\(info\?\.serverNow\), \[info\]\)/.test(read("components/mahjong/spectate/SpectateHost.tsx")), "E4 申請卡的時差只在拿到新清單時算，倒數會動、過期會消失");
+  ok(/const skew = useMemo\(\(\) => clockSkew\(info\?\.serverNow\), \[info\]\)/.test(read("components/spectate/SpectateHost.tsx")), "E4 申請卡的時差只在拿到新清單時算，倒數會動、過期會消失");
   ok(/canSend=\{!guest && !watching && !sendClosed\}/.test(social) && /enabled=\{!guest && !watching && canToss && phase === "table"\}/.test(social), "E2 觀戰者沒有聊天輸入、不能丟道具");
   const wpage = read("app/thirteen/watch/page.tsx");
   ok(/\n\s*\{social\(rs\.phase, rs\.hold\)\}/.test(wpage) && /revealed=\{!!show\?\.final \|\| view\.phase === "revealed"\} last=\{!!show\?\.final\}/.test(wpage), "E5 整場最後一局比牌，觀戰頁照樣掛互動和聊天框（只能看）");

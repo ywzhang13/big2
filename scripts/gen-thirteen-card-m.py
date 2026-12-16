@@ -1,5 +1,5 @@
 # 十三支牌面手機小圖（老馬 2026-11-21）：public/tiles/thirteen 的 card-front-*.v4／*.gold.v1 和 card-back.v2
-# 縮成 240 寬（等比，LANCZOS），另存成 <原檔名>.m.webp；原圖不動。components/thirteen/cardArt.ts 在手機上用 .m
+# 縮成 240 寬（等比，LANCZOS），另存成 <原檔名>.m.webp；原圖不動。components/gameTable/cardArt.ts 在手機上用 .m
 # 執行：uv run --no-project --with pillow python -I scripts/gen-thirteen-card-m.py
 # 換了原圖要重產時，新圖要換版本號（長期快取，見 README「靜態素材快取」），再跑 node scripts/asset-hashes.mjs --write
 import glob, os

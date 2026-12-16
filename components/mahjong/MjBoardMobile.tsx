@@ -21,7 +21,7 @@ import MjClaimBanner from "./MjClaimBanner";
 import { tileKey } from "@/lib/mahjong/tiles";
 import { discardTingOptions, waitsLeft } from "@/lib/mahjong/tingInfo";
 import { MjTingStrip } from "./MjTingStrip";
-import SpectateBadge from "./spectate/SpectateBadge";
+import SpectateBadge from "../spectate/SpectateBadge";
 import GamePlate, { type PlateSeat } from "@/components/GamePlate";
 import MjCenterBoard from "./MjCenterBoard";
 

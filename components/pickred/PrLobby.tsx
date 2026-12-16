@@ -5,8 +5,8 @@
 import type { LobbySection } from "@/components/gameLobby/GameLobby";
 import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
 import { makeCard } from "@/lib/cards/deck";
-import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { cardSrc } from "@/components/thirteen/cardArt";
+import type { MjAuthUser } from "@/hooks/useAuth";
+import { cardSrc } from "@/components/gameTable/cardArt";
 import { MAX_BASE_SCORE } from "@/lib/pickred";
 import { PICKRED_FREE_PROMO } from "@/lib/roomCard/rules";
 

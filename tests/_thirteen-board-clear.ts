@@ -3,7 +3,7 @@
 // 亮牌扇形的中心本來就緊貼看板左右緣（SEAT_GEO left.o＝328、right.o＝516，看板 366～478），一起內縮就壓進看板。
 // 這裡用 fanLayout 的真實幾何算每張亮牌的範圍，照 thRoom.css 實際的規則決定扇形有沒有跟著內縮，用 iPhone 852×393 的 Δ 算重疊。
 import { readFileSync } from "node:fs";
-import { SEAT_GEO, ROW_SIZES, BOARD_RECT, cardPose, toStage, type Pos } from "../components/thirteen/fanLayout";
+import { SEAT_GEO, ROW_SIZES, BOARD_RECT, cardPose, toStage, type Pos } from "../components/gameTable/fanLayout";
 const css = readFileSync("components/thirteen/thRoom.css", "utf8");
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);

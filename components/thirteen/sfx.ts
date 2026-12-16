@@ -8,7 +8,7 @@ import { MS, scoreWindows, type PatternFx, type Step } from "./revealTimeline";
 import { getPrefs, normalizePrefs, onPrefsChange, setPrefs } from "@/lib/account/prefs";
 import { mjFetch } from "@/lib/account/clientAuth";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
-import { loadBuffer, playBuffer } from "./thAudio";
+import { loadBuffer, playBuffer } from "../gameTable/thAudio";
 
 export type SfxKey = "start" | "play" | "score" | "chongsan" | "tiezhi" | "tonghuashun" | "wulong" | "gunshot" | "hit" | "charge" | "bat" | "homerun" | "fireworks"
   | "hrafter" | IhrSfxKey;

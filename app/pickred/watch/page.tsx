@@ -3,9 +3,9 @@
 //   ?code= 進來：選玩家、申請 → 那位玩家同意 → 觀戰（被看的那一家坐下方、手牌朝上，其他三家只有牌背；出牌、翻牌、結算、聊天互動、音樂音效同玩家；不能點牌、拖牌）→ 被收回／離開
 //   選玩家、申請、等同意、重新整理接回、換人看是共用流程（useSpectateFlow，和十三支同一份）；牌桌和結算在 PrWatchRoom
 //   從撿紅點大廳加入已經開局的房會轉來這裡（app/pickred/page.tsx）
-import { SpxToast } from "@/components/mahjong/spectate/SpectateHost";
-import SpectatePicker from "@/components/mahjong/spectate/SpectatePicker";
-import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { SpxToast } from "@/components/spectate/SpectateHost";
+import SpectatePicker from "@/components/spectate/SpectatePicker";
+import { PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import { useSpectateFlow } from "@/components/spectate/useSpectateFlow";
 import PrWatchRoom from "@/components/pickred/PrWatchRoom";
 import { usePickredWatch } from "@/components/pickred/usePickredWatch";

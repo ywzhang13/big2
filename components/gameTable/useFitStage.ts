@@ -1,7 +1,7 @@
 "use client";
 // 大老二、撿紅點共用的舞台（844×390）：倍數、左上角位置，和沒有瀏海那一側要往外移多少（layout.ts 的 fitStage、fillOf）
 import { useLayoutEffect, useState } from "react";
-import { useTableNotch } from "@/components/mahjong/useNotchSide";
+import { useTableNotch } from "@/components/gameTable/useNotchSide";
 import { EDGE, fillOf, fitStage, NO_FILL, type Fill } from "./layout";
 
 export interface Stage { s: number; x: number; y: number; fill: Fill }

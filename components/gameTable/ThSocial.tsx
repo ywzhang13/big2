@@ -21,10 +21,10 @@ import SocialChatDock, { type SocialDockLayout, type StackPlace } from "@/compon
 import SocialFxMenu from "@/components/social/SocialFxMenu";
 import { bindChatLog, setChatLogOpen } from "@/components/social/chatLog";
 import { useSocialChatFeed } from "@/components/social/useSocialChatFeed";
-import { preloadFxGently } from "@/lib/social/fx";
-import { preloadRevealFx } from "./ThRevealFx";
-import { preloadSfx } from "./sfx";
-import type { ThJoin } from "./useThirteenRoom";
+import { preloadFxGently } from "@/lib/social/fx/index";
+import { preloadRevealFx } from "../thirteen/ThRevealFx";
+import { preloadSfx } from "../thirteen/sfx";
+import type { ThJoin } from "../thirteen/useThirteenRoom";
 
 /** 丟道具素材理牌時就在背景載（老馬 2026-12-04：原本送出後才載，開始比牌時按鈕還是灰的）。
  *  先後：牌面（preloadRevealFx 裡等）→ 亮牌圖 → 亮牌音效 → 丟道具素材，慢速網路下亮牌不會被丟道具擠到後面。載過了直接回來 */

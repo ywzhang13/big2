@@ -248,7 +248,7 @@ __testGameAudio(null);
 
 // B 入口：三款牌桌頁、兩個音訊模組、錄音都有接上（大老二目前沒有任何音效，不用接）
 const src = (p: string) => readFileSync(p, "utf8");
-ok(/registerAudioContext\(ctx\)/.test(src("components/thirteen/thAudio.ts")), "B1 十三支音訊（thAudio）建好就登記，回前景叫得醒");
+ok(/registerAudioContext\(ctx\)/.test(src("components/gameTable/thAudio.ts")), "B1 十三支音訊（thAudio）建好就登記，回前景叫得醒");
 ok(/registerAudioContext\(AC\)/.test(src("lib/social/fx/engine.ts")), "B2 麻將音訊（fx/engine）建好就登記");
 ok(/useGameAudioSession\(!!join\)/.test(src("app/thirteen/page.tsx")), "B3 十三支：進房間（join）才開遊戲播放模式");
 ok(/useGameAudioSession\(!!roomId\)/.test(src("hooks/useTableSounds.ts")), "B4 麻將打牌頁：在房間（roomId）才開");

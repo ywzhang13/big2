@@ -8,7 +8,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { Seat } from "@/lib/pickred";
-import { STAGE_H, STAGE_W } from "@/components/big2/layout";
+import { STAGE_H, STAGE_W } from "@/components/gameTable/layout";
 import { capPose, spotOf } from "./layout";
 import type { PrStage } from "./desk";
 import { FINALE_WORD_AT } from "./sfx";

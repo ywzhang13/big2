@@ -58,7 +58,7 @@ ok(!/#20321f|#101c14|#182a1b|#e8c97a/i.test(fxCss) && ["components/mahjong/MjFx.
 
 // 舊色號：整檔都屬於規格範圍的樣式檔裡不能再出現
 const OLD = /#20321f|#101c14|#153a25|#0b2115|#1a1408|#0f2a1a|#0b1d14|#d7b554|#f3d68a|#d9b25f|#e8c97a|#8b6914|#be9530|#ff9b92|rgba\(217, ?178, ?95|rgba\(3, ?12, ?7/i;
-for (const f of [PREFS, LOBBY, START, RULES, "components/lobby/lobby.css", "components/gameResult/gameResult.css", "components/mahjong/spectate/spectate.css"]) {
+for (const f of [PREFS, LOBBY, START, RULES, "components/lobby/lobby.css", "components/gameResult/gameResult.css", "components/spectate/spectate.css"]) {
   const hit = read(f).split("\n").findIndex((l) => OLD.test(l));
   ok(hit < 0, `W7 ${f} 沒有舊色號${hit < 0 ? "" : `（第 ${hit + 1} 行）`}`);
 }

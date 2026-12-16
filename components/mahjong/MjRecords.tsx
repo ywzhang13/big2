@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mjFetch } from "@/lib/account/clientAuth";
-import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { Avatar } from "./MjLobbyAuth";
+import type { MjAuthUser } from "@/hooks/useAuth";
+import { Avatar } from "../gameLobby/MjLobbyAuth";
 import MjReplay from "./replay/MjReplay";
 import { fetchReplayList, ERROR_TEXT, type ReplayError } from "./replay/replayApi";
 import { expiryText } from "./replay/replayView";

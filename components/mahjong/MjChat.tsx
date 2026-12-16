@@ -17,7 +17,7 @@ import {
 } from "@/lib/mahjong/chatClient";
 import { createChatMic } from "@/lib/mahjong/chatMic";
 import { withCaptureSession } from "@/lib/gameAudioSession";
-import { SpeakerIcon } from "./MjIcons";
+import { SpeakerIcon } from "../ui/MjIcons";
 import { mjDockLeft, toggleMjChatBox } from "./MjChatLog";
 import { useChatLog } from "@/components/social/chatLog";
 

@@ -10,7 +10,7 @@ export async function resolve(s, c, n) { return n(s === "next/navigation" ? "nex
 export async function load(u, c, n) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : n(u, c); }`));
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
-const { nextWait } = await import("../components/pickred/nextWait");
+const { nextWait } = await import("../components/gameTable/nextWait");
 const { default: Big2Result } = await import("../components/big2/Big2Result");
 const { lossSteps, multiplierMarks, roundResults } = await import("../components/big2/room");
 const { PrRoundResult } = await import("../components/pickred/PrResult");

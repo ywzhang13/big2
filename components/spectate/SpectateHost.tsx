@@ -2,10 +2,10 @@
 // 牌桌上被申請／被觀戰的玩家這一側（小宜〈麻將觀戰模式-UIUX完整規格-2026-10-30〉5.5、5.8；老柯〈觀戰模式-前後端對接格式〉第 4 節）：
 //   ・申請卡：非阻斷（沒有遮罩，只有卡片吃點擊），手機在左上、桌機在右上；一次只顯示最早一筆，其他寫「另有 n 筆」；30 秒倒數用伺服器時間
 //   ・觀戰管理：牌桌選單「觀戰管理・n 人」打開，可單筆或全部收回，收回前先確認
-// 清單用 useSpectateManage 抓（進牌桌時、收到 mj_spectate_request／mj_spectators 時、分頁回前景時；2026-11-01 起不再每 5 秒輪詢，見 lib/mahjong/spectate/manageSync.ts）
+// 清單用 useSpectateManage 抓（進牌桌時、收到 mj_spectate_request／mj_spectators 時、分頁回前景時；2026-11-01 起不再每 5 秒輪詢，見 lib/spectate/manageSync.ts）
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clockSkew, fetchManage, respondSpectate, revokeSpectate, secondsLeft, type SpectateGame, type SpectateManageInfo } from "@/lib/spectate/client";
-import { browserManageSyncEnv, startManageSync } from "@/lib/mahjong/spectate/manageSync";
+import { browserManageSyncEnv, startManageSync } from "@/lib/spectate/manageSync";
 import GameToast from "@/components/gameLobby/GameToast";
 import "./spectate.css";
 

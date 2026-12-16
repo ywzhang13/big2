@@ -5,21 +5,21 @@
 //   理牌時只看得到同意的那位玩家的牌和他即時的排列（ThWatchHand；伺服器只給這一位，其他三家亮牌前一張都不給，見 useThirteenWatch）；他一送出就回到牌桌
 import { useCallback, useEffect, useState } from "react";
 import { buildDeck, handRuleOf } from "@/lib/thirteen";
-import { SpxToast } from "@/components/mahjong/spectate/SpectateHost";
-import SpectatePicker from "@/components/mahjong/spectate/SpectatePicker";
-import { EyeIcon } from "@/components/mahjong/MjIcons";
-import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { SpxToast } from "@/components/spectate/SpectateHost";
+import SpectatePicker from "@/components/spectate/SpectatePicker";
+import { EyeIcon } from "@/components/ui/MjIcons";
+import { PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import ThReveal from "@/components/thirteen/ThReveal";
 import ThWatchHand from "@/components/thirteen/ThWatchHand";
 import { ThFinalResult } from "@/components/thirteen/ThResult";
-import ThSocial, { type ThSocialPhase } from "@/components/thirteen/ThSocial";
+import ThSocial, { type ThSocialPhase } from "@/components/gameTable/ThSocial";
 import type { ThReveal as Reveal } from "@/components/thirteen/revealTimeline";
-import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
+import { applyFelt, loadFelt } from "@/components/gameTable/feltTheme";
 import { revealClock, revealScreen, syncShow, type RevealShow } from "@/components/thirteen/roomScreen";
 import { arrangingHand, useThirteenWatch } from "@/components/thirteen/useThirteenWatch";
 import type { ThGameView } from "@/components/thirteen/useThirteenRoom";
 import { useSpectateFlow } from "@/components/spectate/useSpectateFlow";
-import { cardSrc, deckSrcs, ghostSrcs } from "@/components/thirteen/cardArt";
+import { cardSrc, deckSrcs, ghostSrcs } from "@/components/gameTable/cardArt";
 import { warmImages } from "@/lib/perf/tableFirst";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
 import { thirteenIsLastHand, useBgm } from "@/lib/bgm";

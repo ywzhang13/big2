@@ -64,7 +64,7 @@ const GamePlate = (await import("../components/GamePlate")).default;
 
 // ---- W 純白牌面 ----
 {
-  const { cardSrc } = await import("../components/thirteen/cardArt");
+  const { cardSrc } = await import("../components/gameTable/cardArt");
   const { buildDeck } = await import("../lib/thirteen");
   const srcs = buildDeck().map(cardSrc);
   ok(srcs.every((x) => (/-[jqk]\.v\d/.test(x) ? x.endsWith(".v5.webp") : x.endsWith(".v4.webp")) && existsSync(`public${x}`)) && new Set(srcs).size === 52,

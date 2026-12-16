@@ -8,7 +8,7 @@ const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 const page = readFileSync("app/thirteen/page.tsx", "utf8");
 const reveal = readFileSync("components/thirteen/ThReveal.tsx", "utf8");
-const social = readFileSync("components/thirteen/ThSocial.tsx", "utf8");
+const social = readFileSync("components/gameTable/ThSocial.tsx", "utf8");
 const fx = readFileSync("components/social/SocialFxMenu.tsx", "utf8");
 
 // 1. 頁面：ThSocial 有固定的 key，理牌、牌桌、亮牌三條路都在頁面這一層掛、而且是「片段的子元素」

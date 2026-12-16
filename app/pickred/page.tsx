@@ -6,9 +6,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { preload } from "react-dom";
-import { useMjAuth } from "@/hooks/useMjAuth";
+import { useMjAuth } from "@/hooks/useAuth";
 import { bindPrefsAccount } from "@/lib/account/prefs";
-import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import { InviteNamePrompt } from "@/components/gameLobby/GameLobby";
 import EnteringRoom from "@/components/gameLobby/EnteringRoom";
 import { initialName } from "@/components/gameLobby/name";

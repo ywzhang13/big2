@@ -8,7 +8,7 @@ import { big2Final, big2HandResult } from "@/lib/big2/match";
 import type { Card } from "@/lib/big2/constants";
 import { CreateRoomShell, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import LeaveVote, { LeaveConfirm, type LeaveVoteState } from "@/components/gameLobby/LeaveVote";
-import { AuthBar } from "@/components/mahjong/MjLobbyAuth";
+import { AuthBar } from "@/components/gameLobby/MjLobbyAuth";
 import Big2Ended from "./Big2Ended";
 import { Big2Brand } from "./Big2Lobby";
 import Big2Result from "./Big2Result";

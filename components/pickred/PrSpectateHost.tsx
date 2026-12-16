@@ -4,7 +4,7 @@
 // 每局結算時在左欄最上面（同十三支 .th-req.is-result，不蓋自己的分數；小宜〈結算觀戰申請卡-增量規格-2026-12-15〉4-1）。
 // 牌桌和結算互換時同一張卡只換 class、不重裝：倒數照伺服器時間接著跑，剛按過的不會再跳出來
 // 卡片放在舞台外面（fixed）才蓋得過聊天室；位置照舞台座標換算，所以外面包一層帶舞台倍率和位置的變數（display: contents）
-import { SpectateManage, SpectateRequestCard } from "@/components/mahjong/spectate/SpectateHost";
+import { SpectateManage, SpectateRequestCard } from "@/components/spectate/SpectateHost";
 import type { SpectateManageInfo } from "@/lib/spectate/client";
 import { stageVars, type PrStage } from "./desk";
 import "@/components/thirteen/thWatch.css";

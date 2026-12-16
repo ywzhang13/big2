@@ -4,8 +4,8 @@
 //   座位照原本：下一家（座位 +1）在右、+2 對家、+3 在左。
 import { getCardRank, getCardSuit } from "@/lib/big2/card";
 import { makeCard } from "@/lib/cards/deck";
-import { cardSrc } from "@/components/thirteen/cardArt";
-import { SEAT_GEO } from "@/components/thirteen/fanLayout";
+import { cardSrc } from "@/components/gameTable/cardArt";
+import { SEAT_GEO } from "@/components/gameTable/fanLayout";
 
 export const STAGE_W = 844, STAGE_H = 390;
 /** 左右安全區以內能放東西的寬度（47～797） */

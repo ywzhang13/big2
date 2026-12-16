@@ -29,8 +29,8 @@ ok(/--tile-hand-w: clamp\(30px, calc\(\(100dvw - var\(--sa-l0\) - var\(--sa-r0\)
 const mjmEnvLR = css.split("}").filter((blk) => /\.mjm-[\w-]+[^{]*\{/.test(blk) && /env\(safe-area-inset-(left|right)/.test(blk));
 ok(mjmEnvLR.length === 0, `N4 .mjm-* 規則裡沒有直接寫 env(safe-area-inset-left／right)${mjmEnvLR.length ? "：" + mjmEnvLR.map((b) => b.trim().slice(0, 40)).join("｜") : ""}`);
 
-// N5 接線（2026-12-09 搬到 components/mahjong/useNotchSide.ts，打牌頁和觀戰頁共用；行為照舊，細節在 _mj-notch-watch W1）
-const hook = readFileSync("components/mahjong/useNotchSide.ts", "utf8");
+// N5 接線（2026-12-09 搬到 components/gameTable/useNotchSide.ts，打牌頁和觀戰頁共用；行為照舊，細節在 _mj-notch-watch W1）
+const hook = readFileSync("components/gameTable/useNotchSide.ts", "utf8");
 ok(/useEffect\(\(\) => \(active \? attachNotchSide\(window, document\.documentElement\) : undefined\), \[active\]\);/.test(hook) && /root\.dataset\.mjNotch = side;/.test(hook) && /delete root\.dataset\.mjNotch;/.test(hook)
   && /useNotchSide\(isMobileLandscape\);/.test(readFileSync("app/mahjong/page.tsx", "utf8")), "N5 只在手機版橫拿時標，離開就拿掉（打牌頁 useNotchSide(isMobileLandscape)）");
 ok(["change", "orientationchange", "resize"].every((t) => new RegExp(`addEventListener\\?\\.\\("${t}", apply\\)`).test(hook) && new RegExp(`removeEventListener\\?\\.\\("${t}", apply\\)`).test(hook)), "N5 轉向事件三種都聽（screen.orientation change、orientationchange、resize），拆的時候都拆");

@@ -3,7 +3,7 @@
 // 「玩法說明」（老闆 2026-12-08）→ 這一款的玩法說明面板（components/gameRules）。
 // 按鈕和下拉的外觀直接用麻將的 .mjm-menu、.mjm-menu-pop（只引用、不改）；位置由各遊戲傳 className 決定
 import { useState } from "react";
-import { GearIcon } from "@/components/mahjong/MjIcons";
+import { GearIcon } from "@/components/ui/MjIcons";
 import GameRulesPanel, { RulesIcon } from "@/components/gameRules/GameRulesPanel";
 import { rulesShown, type RulesGame } from "@/components/gameRules/rulesData";
 import GamePrefsPanel, { type PrefsTab } from "./GamePrefsPanel";

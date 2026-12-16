@@ -303,7 +303,7 @@ const must = (name: string) => { const rv = buildCase(name); if (!rv) throw new 
 
 // ---- F 扇形出牌（小宜 v13）、四家牌背往中間靠攏（v14.2）、大牌大字分級（v14）：幾何數字和設計說明逐項對 ----
 {
-  const L = await import("../components/thirteen/fanLayout");
+  const L = await import("../components/gameTable/fanLayout");
   const near = (a: number, b: number, e = 0.6) => Math.abs(a - b) <= e;
   const P = ["bottom", "right", "top", "left"] as const;
   // F1 頭墩中間那張牌（v13 §2）；中墩、尾墩往玩家方向錯開 36／31／30／31（v14.2 §6）

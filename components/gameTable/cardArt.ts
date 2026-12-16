@@ -2,7 +2,7 @@
 // J／Q／K v5／gold.v2＝加角落雲紋竹葉（小宜 2026-11-26 乙案，從黑桃 A 取出、縮 60%；老闆：風格統一），A～10 照舊 v4／gold.v1。
 // 放在 public/tiles/thirteen/（tiles 是長期快取目錄，換圖一律換檔名，見 lib/staticCache.ts）。
 // 兩副黑桃（id 結尾 1／2）共用同一張圖。
-import { buildDeck, GHOST_COLOR, isGhost, type Card } from "@/lib/thirteen";
+import { buildDeck, GHOST_COLOR, isGhost, type Card } from "@/lib/thirteen/index";
 import { warmImages } from "@/lib/perf/tableFirst";
 import type { FeltKey } from "./feltTheme";
 

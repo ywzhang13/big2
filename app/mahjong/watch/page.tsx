@@ -13,7 +13,7 @@ import type { WinFx } from "@/lib/mahjong/gameState";
 import { getRealtimeClient } from "@/lib/realtime/client";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
-import { useMjAuth } from "@/hooks/useMjAuth";
+import { useMjAuth } from "@/hooks/useAuth";
 import MjBoard from "@/components/mahjong/MjBoard";
 import MjBoardMobile from "@/components/mahjong/MjBoardMobile";
 import MjFlowerFx from "@/components/mahjong/MjFlowerFx";
@@ -27,8 +27,8 @@ import { useTableVoice } from "@/hooks/useTableSounds";
 import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
 import MjSeatSwitch from "@/components/mahjong/spectate/MjSeatSwitch";
-import SpectatePicker from "@/components/mahjong/spectate/SpectatePicker";
-import { SpxToast, useTick } from "@/components/mahjong/spectate/SpectateHost";
+import SpectatePicker from "@/components/spectate/SpectatePicker";
+import { SpxToast, useTick } from "@/components/spectate/SpectateHost";
 import {
   clockSkew, fetchView, lookupRoom, requestSpectate, toSpectateView,
   type SpectateLookupError, type SpectateRoom, type SpectateTarget, type SpectateView,
@@ -36,10 +36,10 @@ import {
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import MjFx from "@/components/mahjong/MjFx";
-import { useNotchSide } from "@/components/mahjong/useNotchSide";
+import { useNotchSide } from "@/components/gameTable/useNotchSide";
 import { clearWatch, loadWatch, RESUME_MS, resumeDecision, saveWatch, type SavedWatch, type WatchTarget } from "@/components/spectate/watchResume";
 import MjWatchFinal, { type MjWatchRecord } from "@/components/mahjong/spectate/MjWatchFinal";
-import "@/components/mahjong/spectate/spectate.css";
+import "@/components/spectate/spectate.css";
 
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
 function useMobileLandscape(): boolean {

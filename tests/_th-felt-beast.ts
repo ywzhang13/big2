@@ -12,8 +12,8 @@ const imgs = [0, 1].map(() => { const a: Record<string, string> = { src: "/tiles
 const mem = new Map<string, string>();
 (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
 
-const { FELTS, applyFelt, loadFelt } = await import("../components/thirteen/feltTheme");
-const art = await import("../components/thirteen/cardArt");
+const { FELTS, applyFelt, loadFelt } = await import("../components/gameTable/feltTheme");
+const art = await import("../components/gameTable/cardArt");
 
 const names = Object.fromEntries(FELTS.map((f) => [f.key, f.name]));
 ok(names.green === "青龍" && names.wine === "朱雀" && names.gray === "白虎" && names.blue === "玄武",

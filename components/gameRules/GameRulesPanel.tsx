@@ -4,7 +4,7 @@
 // 上方分頁（大老二｜麻將｜十三支｜撿紅點，順序跟大廳一樣）：牌桌裡打開停在這一款（game），大廳打開停在第一個。用 portal 掛在 body，不跟著牌桌縮放
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CloseIcon } from "@/components/mahjong/MjIcons";
+import { CloseIcon } from "@/components/ui/MjIcons";
 import {
   BIG2_MATCH, BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
   type MjTai, type RuleRow, type RulesGame,

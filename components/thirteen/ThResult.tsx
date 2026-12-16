@@ -5,8 +5,8 @@
 import { useState } from "react";
 import { CAT, type Card } from "@/lib/thirteen";
 import GameResultFrame from "../gameResult/GameResultFrame";
-import { cardSrc, isGold } from "./cardArt";
-import { useTableNotch } from "@/components/mahjong/useNotchSide";
+import { cardSrc, isGold } from "../gameTable/cardArt";
+import { useTableNotch } from "@/components/gameTable/useNotchSide";
 import { useStageScale } from "./stageScale";
 import { badgeOf, breakdown, handScore, ROWS, rowDisplayOrder, type ThReveal } from "./revealTimeline";
 import { signed } from "@/components/gameResult/signed";

@@ -154,7 +154,7 @@ const { useThirteenWatch } = await import("../components/thirteen/useThirteenWat
 const { socialFxCooldownLeft } = await import("../lib/social/fx/transport");
 const { sendSocialText } = await import("../lib/social/chatClient");
 const { __peekChatLog } = await import("../components/social/chatLog");
-const { LAST_CHAT_GRACE_MS, LAST_READONLY } = await import("../components/thirteen/ThSocial");
+const { LAST_CHAT_GRACE_MS, LAST_READONLY } = await import("../components/gameTable/ThSocial");
 const Page = (await import("../app/thirteen/page")).default;
 
 const NAMES = ["阿瑋", "小明", "小華", "小美"];

@@ -33,7 +33,7 @@ g.Image = class {
 };
 
 const L = await import("../lib/thirteen");
-const Art = await import("../components/thirteen/cardArt");
+const Art = await import("../components/gameTable/cardArt");
 const Lobby = await import("../components/thirteen/ThLobby");
 const T = await import("../components/thirteen/revealTimeline");
 const A = await import("../components/thirteen/arrangeState");

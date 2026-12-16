@@ -24,7 +24,7 @@ g.Image = class { onload: (() => void) | null = null; onerror: (() => void) | nu
   set src(v: string) { imgs.push(v); if (!v) return; if (holdImgs) heldImgs.push(this); else setTimeout(() => this.onload?.(), 5); } };
 
 // 假網路：blockAudio＝true 時音檔請求先掛著，release() 才回來
-const A = await import("../components/thirteen/thAudio");
+const A = await import("../components/gameTable/thAudio");
 const fetched: string[] = [];
 let blockAudio = false;
 const held: (() => void)[] = [];

@@ -1,4 +1,4 @@
-// 十三支聲音改成 Web Audio 之後（components/thirteen/thAudio.ts，老闆甲案）：理牌提醒、靜音、震動開關、總音量、防爆音曲線。
+// 十三支聲音改成 Web Audio 之後（components/gameTable/thAudio.ts，老闆甲案）：理牌提醒、靜音、震動開關、總音量、防爆音曲線。
 //   用假的 AudioContext 跑：立即起播、音訊被暫停 150ms 才叫醒、解碼失敗、載太久、雙聲／單聲、靜音、震動關閉、不支援震動、
 //   互動音效 70／100 的總音量、軟限幅曲線 0.9 以下不動
 export {};
@@ -36,7 +36,7 @@ class FakeCtx {
     return s;
   }
 }
-const A = await import("../components/thirteen/thAudio");
+const A = await import("../components/gameTable/thAudio");
 const S = await import("../components/thirteen/sfx");
 const P = await import("../lib/account/prefs");
 const V = await import("../components/gamePrefs/vibrate");

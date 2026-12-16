@@ -16,7 +16,7 @@ const g = globalThis as unknown as Record<string, unknown>;
 g.window = { matchMedia: () => mq };
 g.document = { querySelectorAll: () => imgs, readyState: "complete" };
 
-const art = await import("../components/thirteen/cardArt");
+const art = await import("../components/gameTable/cardArt");
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
 const card = { id: "SA1", suit: "S", rank: 14, deck: 1 } as Card, seven = { id: "H71", suit: "H", rank: 7, deck: 1 } as Card;

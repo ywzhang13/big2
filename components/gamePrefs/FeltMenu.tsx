@@ -3,8 +3,8 @@
 // 桌布是同一個設定（feltTheme：記在本機 th_felt、掛 <html data-th-felt>），在哪一款換，其他款也跟著換；牌背也跟著換。
 // 各款只交：自己的代號（玩法說明開哪一款）、選單位置的 class、預覽的底圖和兩張牌、選單多放的項目
 import { useState, type ReactNode } from "react";
-import { applyFelt, FELTS, isFelt, loadFelt, type FeltKey } from "@/components/thirteen/feltTheme";
-import { CARD_BACK_SRC } from "@/components/thirteen/cardArt";
+import { applyFelt, FELTS, isFelt, loadFelt, type FeltKey } from "@/components/gameTable/feltTheme";
+import { CARD_BACK_SRC } from "@/components/gameTable/cardArt";
 import GameMenu from "./GameMenu";
 import type { PrefsTab } from "./GamePrefsPanel";
 

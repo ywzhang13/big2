@@ -34,12 +34,12 @@ Object.defineProperty(globalThis, "navigator", { value: { vibrate: (p: unknown) 
 
 const { soundCues, big2Remind, SFX, dealCues } = await import("../components/big2/sfx");
 const { fitMenu } = await import("../components/big2/Big2Social");
-const { fabAnchor, fitStage, fillOf, platePos } = await import("../components/big2/layout");
+const { fabAnchor, fitStage, fillOf, platePos } = await import("../components/gameTable/layout");
 const { placeBesidePlate } = await import("../lib/social/fx/place");
-const { menuPlacement } = await import("../components/thirteen/ThSocial");
+const { menuPlacement } = await import("../components/gameTable/ThSocial");
 const { createTurnReminder } = await import("../lib/gameTable/tableSound");
 const { setVibrateOn } = await import("../components/gamePrefs/vibrate");
-const { __testAudio } = await import("../components/thirteen/thAudio");
+const { __testAudio } = await import("../components/gameTable/thAudio");
 const { setPrefs } = await import("../lib/account/prefs");
 type S = Parameters<typeof soundCues>[0];
 

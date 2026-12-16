@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { mjStorage } from "@/lib/account/clientAuth";
-import type { useMjAuth } from "@/hooks/useMjAuth";
+import type { useMjAuth } from "@/hooks/useAuth";
 import { KickedNotice } from "@/components/gameLobby/GameLobby";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";

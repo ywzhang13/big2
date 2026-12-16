@@ -1,13 +1,13 @@
 "use client";
 // 大老二牌桌音效和「太久沒出牌」提醒（小宜〈大老二聊天互動特效音效規格〉第 7 節，決策 167）。
-//   播放走 components/thirteen/thAudio.ts，音量、靜音跟著共用設定「互動音效」；音檔全部沿用十三支、撿紅點、麻將現有的，沒有新檔。
+//   播放走 components/gameTable/thAudio.ts，音量、靜音跟著共用設定「互動音效」；音檔全部沿用十三支、撿紅點、麻將現有的，沒有新檔。
 //   從牌局狀態的前後差別決定播什麼（soundCues，純函式）：推播、輪詢補抓都走同一條，同一手不會響兩次。結算不播
 import { useEffect, useRef, useState } from "react";
 import type { GameState } from "@/lib/big2/gameState";
 import { createTurnReminder } from "@/lib/gameTable/tableSound";
 import { shakeHandForRemind } from "@/lib/gameTable/remindShake";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
-import { loadBuffer, playBuffer } from "@/components/thirteen/thAudio";
+import { loadBuffer, playBuffer } from "@/components/gameTable/thAudio";
 
 export const SFX = {
   deal: "/tiles/pickred/sfx/pr-sfx-deal-a.v1.mp3",

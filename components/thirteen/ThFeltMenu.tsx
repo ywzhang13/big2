@@ -1,7 +1,7 @@
 "use client";
 // 十三支左上角的選單（共用 FeltMenu）：預覽用牌桌底圖，多觀戰管理、解散房間兩列
 import FeltMenu, { type FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
-import { cardSrc } from "./cardArt";
+import { cardSrc } from "../gameTable/cardArt";
 import { makeCard } from "@/lib/thirteen";
 import "./thRoom.css"; // .th-menu 位置（理牌預覽頁沒有載牌桌樣式）
 

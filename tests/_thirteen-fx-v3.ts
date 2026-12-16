@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
-const L = await import("../components/thirteen/fanLayout");
+const L = await import("../components/gameTable/fanLayout");
 const T = await import("../components/thirteen/revealTimeline");
 const S = await import("../components/thirteen/sfx");
 // 鬼衝三（鬼牌模式第三版分層演出）另外在 _thirteen-ghost-ui 測

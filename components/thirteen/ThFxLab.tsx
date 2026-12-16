@@ -5,10 +5,10 @@ import { CAT, GHOST_CAT, type HandValue, type Row } from "@/lib/thirteen";
 import ThTable from "./ThTable";
 import ThRevealFx, { FX_FINAL, preloadGhostFx, preloadRevealFx, type FxTrial } from "./ThRevealFx";
 import { allOpen, MS, type PatternFx, type Step, type ThReveal } from "./revealTimeline";
-import { applyFelt, FELTS, isFelt, loadFelt, type FeltKey } from "./feltTheme";
+import { applyFelt, FELTS, isFelt, loadFelt, type FeltKey } from "../gameTable/feltTheme";
 import { BIG_SFX, HR_AFTER, HR_AFTER_DEFAULT, IHR_DEFAULT, IHR_SFX, loadBigSfx, loadHrAfter, loadIhrSfx, playSfx, playSrc, saveBigSfx, saveHrAfter, saveIhrSfx, sfxSrc, useRevealSfx, voiceList, type HrAfterPick, type IhrPick, type IhrSfxKey } from "./sfx";
 import type { ThGameView } from "./useThirteenRoom";
-import { loadBuffer } from "./thAudio";
+import { loadBuffer } from "../gameTable/thAudio";
 import "./thRoom.css";
 import "./thReveal.css";
 

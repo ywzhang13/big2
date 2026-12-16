@@ -3,7 +3,7 @@
 //   Q2 有事件（tick 變了，hook 重新開始同步）就拿 1 次
 //   Q3 靜態素材：tiles、mahjong-fx、fonts、home 都回 Cache-Control: public, max-age=31536000, immutable；PWA 圖示、manifest、API 不加
 //   Q4 長期快取素材不能「同檔名換內容」：目前檔案和 scripts/immutable-assets.json 一致；改了內容、或有新檔沒登記都會被抓到；腳本和 lib/staticCache 的目錄一致
-import { startManageSync, type ManageSyncEnv } from "../lib/mahjong/spectate/manageSync";
+import { startManageSync, type ManageSyncEnv } from "../lib/spectate/manageSync";
 import { IMMUTABLE_ASSET_DIRS, IMMUTABLE_CACHE, immutableHeaders } from "../lib/staticCache";
 import { currentHashes, diffHashes, DIRS, LIST } from "../scripts/asset-hashes.mjs";
 import { readFileSync } from "node:fs";

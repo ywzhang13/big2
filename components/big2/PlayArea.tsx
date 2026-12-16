@@ -2,7 +2,7 @@
 // 牌桌中間：上一手的牌，下面一列是牌型名稱和誰出的；沒有上一手＝自由出牌
 import { useLayoutEffect, useRef } from "react";
 import Card from "./Card";
-import { PLAY, playXs } from "@/components/big2/layout";
+import { PLAY, playXs } from "@/components/gameTable/layout";
 import { showCardFallback } from "@/components/big2/cardFallback";
 
 /** 牌面最多等多久（ms）：還沒好的那幾張換成替代牌面（cardFallback.ts）照樣顯示，不讓這一手一直看不到 */

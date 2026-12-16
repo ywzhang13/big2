@@ -9,19 +9,19 @@
 import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import { memo, useEffect, type ReactNode } from "react";
 import type { Card } from "@/lib/thirteen";
-import { CARD_BACK_SRC, cardSrc, isGold } from "./cardArt";
+import { CARD_BACK_SRC, cardSrc, isGold } from "../gameTable/cardArt";
 import { badgeOf, plateScore, ROW_NAME, ROWS, rowDisplayOrder, type RevealFrame, type ThReveal } from "./revealTimeline";
 import type { ThGameView } from "./useThirteenRoom";
 import { holdRevealEarly, preloadGhostFx, preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
 import GamePlate, { type PlateSeat } from "../GamePlate";
 import HandsTag from "../gameLobby/HandsTag";
-import SpectateBadge from "../mahjong/spectate/SpectateBadge";
-import { useTableNotch } from "@/components/mahjong/useNotchSide";
+import SpectateBadge from "../spectate/SpectateBadge";
+import { useTableNotch } from "@/components/gameTable/useNotchSide";
 import { useStageScale } from "./stageScale";
-import { BACK_SLIDE_MS, FAN_FLY_MS, FAN_STAGGER_MS, ROW_SIZES, SEAT_GEO, backGroupX, backY, cardPose, type Pos } from "./fanLayout";
+import { BACK_SLIDE_MS, FAN_FLY_MS, FAN_STAGGER_MS, ROW_SIZES, SEAT_GEO, backGroupX, backY, cardPose, type Pos } from "../gameTable/fanLayout";
 
-export type { Pos } from "./fanLayout";
+export type { Pos } from "../gameTable/fanLayout";
 export const POS_BY_OFFSET: Pos[] = ["bottom", "right", "top", "left"];
 
 type RowView = { cards: Card[] | null; glow?: boolean };

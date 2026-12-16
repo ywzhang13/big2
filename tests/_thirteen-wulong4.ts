@@ -36,7 +36,7 @@ const { revealDurationMs } = await import("../lib/thirteen/flow");
 const T = await import("../components/thirteen/revealTimeline");
 const F = await import("../components/thirteen/ThRevealFx");
 const S = await import("../components/thirteen/sfx");
-const LAY = await import("../components/thirteen/fanLayout");
+const LAY = await import("../components/gameTable/fanLayout");
 const LAB = await import("../components/thirteen/ThFxLab");
 type Arr = { front: ReturnType<typeof L.parseCards>; middle: ReturnType<typeof L.parseCards>; back: ReturnType<typeof L.parseCards> };
 const arr = (f: string, m: string, b: string): Arr => ({ front: L.parseCards(f, new Set()), middle: L.parseCards(m, new Set()), back: L.parseCards(b, new Set()) });

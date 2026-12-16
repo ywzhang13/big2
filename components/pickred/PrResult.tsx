@@ -5,11 +5,11 @@
 import type { ReactNode } from "react";
 import { type Card, type HandResult, type MatchState, type Seat } from "@/lib/pickred";
 import GameResultFrame from "@/components/gameResult/GameResultFrame";
-import { cardSrc } from "@/components/thirteen/cardArt";
+import { cardSrc } from "@/components/gameTable/cardArt";
 import type { Card as ThCard } from "@/lib/cards/deck";
 import { SEAT_NAMES } from "./previewGame";
 import { captureGroups } from "./disp";
-import type { NextWait } from "./nextWait";
+import type { NextWait } from "../gameTable/nextWait";
 import { signed } from "@/components/gameResult/signed";
 
 const src = (c: Card) => cardSrc({ ...c, deck: 1 } as ThCard);

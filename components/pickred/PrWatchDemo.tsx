@@ -11,7 +11,7 @@ import type { PickredGameState, PrSeatPlayer } from "@/lib/pickred/db";
 import { spectatorView } from "@/lib/pickred/spectateView";
 import { receiveSocialChat, PHRASES } from "@/lib/social/chatClient";
 import { receiveSocialFx } from "@/lib/social/fx/transport";
-import { PortraitHint } from "@/components/mahjong/MjLobbyAuth";
+import { PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import PrWatchRoom from "./PrWatchRoom";
 import { actor, apply, botAct, SEAT_NAMES } from "./previewGame";
 import type { PrBatch, PrRecord } from "./usePickredRoom";

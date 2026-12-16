@@ -17,7 +17,7 @@ const held: (() => void)[] = []; // 圖片都卡著，release() 才載完
 const release = () => { for (const f of held.splice(0)) f(); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const A = await import("../components/thirteen/thAudio");
+const A = await import("../components/gameTable/thAudio");
 const fetched: string[] = [];
 A.__testAudio({ makeCtx: () => ({ state: "suspended", decodeAudioData: async () => ({ duration: 1 }), createGain: () => ({ gain: { value: 1 }, connect() {} }), createWaveShaper: () => ({ connect() {} }), destination: {}, resume: async () => {} }) as unknown as AudioContext,
   fetch: async (u) => { fetched.push(u); await sleep(400); return new ArrayBuffer(8); } }); // 慢網路：每個音檔 0.4 秒

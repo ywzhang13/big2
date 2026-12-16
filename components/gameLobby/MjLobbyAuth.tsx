@@ -6,10 +6,10 @@ import { useState } from "react";
 import { openPrefs } from "@/lib/account/prefs";
 import { authHeaders } from "@/lib/account/clientAuth";
 import { refreshMyPicture } from "@/lib/linePicture/client";
-import { GearIcon } from "./MjIcons";
+import { GearIcon } from "../ui/MjIcons";
 import RoomCardChip from "@/components/roomCard/RoomCardChip";
 import { useMyCards } from "@/components/roomCard/useMyCards";
-import type { GuestLoginError, MjAuthStatus, MjAuthUser, MjHandoff } from "@/hooks/useMjAuth";
+import type { GuestLoginError, MjAuthStatus, MjAuthUser, MjHandoff } from "@/hooks/useAuth";
 
 /** LINE 登入按鈕：icon 用官方素材 public/line/btn_base.png，文字用「使用 LINE 登入」 */
 export function LineLoginButton({ onClick }: { onClick: () => void }) {

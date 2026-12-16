@@ -88,7 +88,7 @@ for (const [hold, o] of HOLDS) {
 
 // ── U16 滿版 ──
 {
-  const { fitStage } = await import("../components/big2/layout");
+  const { fitStage } = await import("../components/gameTable/layout");
   const css = readFileSync(new URL("../components/pickred/pickred.css", import.meta.url), "utf8");
   const read = (f: string) => readFileSync(new URL(`../components/pickred/${f}`, import.meta.url), "utf8");
   const tbl = read("PrTable.tsx"), desk = read("desk.tsx"), room = read("PrRoom.tsx");
@@ -104,7 +104,7 @@ for (const [hold, o] of HOLDS) {
 
 // ── U17 沒有瀏海那一側往外填滿（決策 150） ──
 {
-  const { fillOf, fitStage } = await import("../components/big2/layout");
+  const { fillOf, fitStage } = await import("../components/gameTable/layout");
   const { EDGE } = await import("../components/pickred/layout");
   const near = (a: number, b: number) => Math.abs(a - b) < 0.06;
   // 小宜規格 3-1 的表：[寬, 高, 瀏海側安全區, 位移]

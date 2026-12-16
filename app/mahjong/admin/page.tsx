@@ -6,7 +6,7 @@
 // 「已收」要填實收金額，預設＝應給合計，多給算打賞、少給不能送出；「記一筆」只記打賞，不再抵扣。
 // 老闆 2026-10-31：文字越少越好——不顯示有效日期、到期、說明文字；沒有匿名。
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useMjAuth } from "@/hooks/useMjAuth";
+import { useMjAuth } from "@/hooks/useAuth";
 import {
   addDonation, findPlayers, fmtTaipei, fxName, getAudit, getDonateOverview, getDonations, getPlayerFx, getPlayerMatches, getUnsettled, grantFx, nowTaipeiLocal,
   payCheck, revokeBatch, revokeFx, settleMatches, taipeiIso, voidDonation, ZIMO_FX_LIST,

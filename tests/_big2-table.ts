@@ -18,8 +18,8 @@ const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { BIG2_SECTIONS, createBody, createError, joinError, roundResults, waitingSummary } = await import("../components/big2/room");
 const { sectionValue } = await import("../components/gameLobby/GameLobby");
-const { BACK, big2CardSrc, EDGE, backCenters, countPos, fillOf, fitStage, HAND, handXs, NO_FILL, platePos, STAGE_W, STAGE_H } = await import("../components/big2/layout");
-const { sizedCardUrl } = await import("../components/thirteen/cardArt");
+const { BACK, big2CardSrc, EDGE, backCenters, countPos, fillOf, fitStage, HAND, handXs, NO_FILL, platePos, STAGE_W, STAGE_H } = await import("../components/gameTable/layout");
+const { sizedCardUrl } = await import("../components/gameTable/cardArt");
 const { ALL_CARDS } = await import("../lib/big2/constants");
 const { isBig2BaseScore } = await import("../lib/big2/scoring");
 const { detectCombo } = await import("../lib/big2/combo");
@@ -155,7 +155,7 @@ const css = src("components/big2/big2.css");
 ok(/data-b2-wait=""/.test(area(play(["9C"]))) && /\.b2-play\[data-b2-wait\] \{ visibility: hidden; \}/.test(css) && /data-b2-wait=""/.test(src("components/big2/Big2Result.tsx")), "P5 中間出的牌、結算的牌：牌面載好才顯示，不會先看到空框和陰影");
 { // 等太久、載不到、解不開：換成看得出點數花色的替代牌面，照樣顯示（審伯 5390032 R1；瀏覽器逐格實測在 .voai-preview-b2s/fb.mjs）
   const fb = (c: string) => decodeURIComponent(cardFallbackSrc(c));
-  const pa = src("components/PlayArea.tsx"), res = src("components/big2/Big2Result.tsx");
+  const pa = src("components/big2/PlayArea.tsx"), res = src("components/big2/Big2Result.tsx");
   ok(fb("10H").includes(">10<") && fb("10H").includes("♥") && fb("10H").includes("#c8102e") && fb("AS").includes(">A<") && fb("AS").includes("♠") && fb("2C").includes("♣") && fb("KD").includes("♦")
     && /width="100" height="140"/.test(fb("9C")) && /setTimeout\(show, PLAY_WAIT_MAX\)/.test(pa) && /if \(!ok\[k\]\) showCardFallback/.test(pa)
     && /onError=\{broken\}/.test(res) && /RES_WAIT_MAX/.test(res) && /showCardFallback/.test(res),
@@ -194,7 +194,7 @@ ok(/"\/api\/game\/create", createBody\(getMyId\(\), values\)/.test(entry) && /se
 ok(/baseScore: data\.baseScore \?\? prev\.baseScore/.test(hook) && /<Big2Result state=\{state\} baseScore=\{state\.baseScore\}/.test(page) && /summary=\{stateLoaded \? waitingSummary\(state\)/.test(page), "W2 底分從 GET state 來，等待室、牌桌、結算都用它");
 ok(/<PortraitHint label="返回首頁"/.test(page), "W3 手機直拿提示轉橫（共用 PortraitHint，同撿紅點）");
 const felt = src("components/gamePrefs/FeltMenu.tsx");
-ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.test(felt) && !/localStorage/.test(felt) && /<FeltMenu game="big2"/.test(src("components/big2/Big2FeltMenu.tsx")), "W4 桌布用十三支、撿紅點同一個設定（feltTheme），沒有另外存");
+ok(/from "@\/components\/gameTable\/feltTheme"/.test(felt) && /applyFelt\(k\)/.test(felt) && !/localStorage/.test(felt) && /<FeltMenu game="big2"/.test(src("components/big2/Big2FeltMenu.tsx")), "W4 桌布用十三支、撿紅點同一個設定（feltTheme），沒有另外存");
 {
   const env = process.env as Record<string, string | undefined>;
   const Page = (await import("../app/big2/preview/table/page")).default;
@@ -220,7 +220,7 @@ ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.te
     "V2 眼睛位置：三家名牌左下（左 −2、上 44），自己名牌右邊 3、底部對齊");
   ok(/\.th-req\.b2-req \{[^}]*z-index: 61;[^}]*262px \* var\(--b2-s\)[^}]*114px \* var\(--b2-s\) - 50px \* var\(--u\)[^}]*max\(228px, calc\(244px \* var\(--b2-s\)\)\)/.test(css),
     "V3 申請卡：舞台 (262, 下緣 114)、寬 244 最少 228、高 50、在聊天室（59）上面 61");
-  const page = src("app/big2/page.tsx"), host = src("components/big2/Big2SpectateHost.tsx"), fit = src("components/big2/useFitStage.ts");
+  const page = src("app/big2/page.tsx"), host = src("components/big2/Big2SpectateHost.tsx"), fit = src("components/gameTable/useFitStage.ts");
   ok(/const spectateActive = !!seatChannel && !!account && \(state\.status === "playing" \|\| state\.status === "finished"\) && !closed;/.test(page)
     && /useSpectateManage\(roomId, state\.myId, spectateTick, spectateActive, "big2"\)/.test(page) && /\{spectateActive && \(\s*<Big2SpectateHost[^>]*card=\{state\.status === "playing" \? "table" : last \? null : "result"\}/.test(page) && /\{card && <SpectateRequestCard/.test(host),
     "V4 頁面：開局後（出牌中、局間）、有座位頻道和帳號、房間沒關才收申請；觀戰清單走大老二的 API；申請卡在牌桌和每局結算，最後一局的結算不放");

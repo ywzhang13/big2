@@ -6,8 +6,8 @@
 import { useState, type ReactNode } from "react";
 import LobbyStage from "@/components/lobby/LobbyStage";
 import { CreateRoomShell, JoinByCode, type LobbySection } from "@/components/gameLobby/GameLobby";
-import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { AuthBar } from "@/components/mahjong/MjLobbyAuth";
+import type { MjAuthUser } from "@/hooks/useAuth";
+import { AuthBar } from "@/components/gameLobby/MjLobbyAuth";
 import { useMyCards } from "@/components/roomCard/useMyCards";
 import { useAutoUpdate } from "@/lib/autoUpdate";
 

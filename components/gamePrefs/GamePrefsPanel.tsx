@@ -6,7 +6,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_PREFS, setPrefs, usePrefs } from "@/lib/account/prefs";
-import { CloseIcon, SpeakerIcon } from "@/components/mahjong/MjIcons";
+import { CloseIcon, SpeakerIcon } from "@/components/ui/MjIcons";
 import { canVibrate, setVibrateOn, useVibrateOn } from "./vibrate";
 import { BGM_DEFAULT_VOL, setBgmOn, setBgmVol, useBgmOn, useBgmVol } from "@/lib/bgm";
 import "./gamePrefsPanel.css";

@@ -77,8 +77,8 @@ eq([r1, r2, r3, r4, calls.length, calls[0]?.url], ["https://profile.line-scdn.ne
   "C5 一頁只問一次；拿到 https 網址才回傳，非 https 或沒換到回 null");
 // C6
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const hook = readFileSync(path.join(ROOT, "hooks/useMjAuth.ts"), "utf8");
-const lobby = readFileSync(path.join(ROOT, "components/mahjong/MjLobbyAuth.tsx"), "utf8");
+const hook = readFileSync(path.join(ROOT, "hooks/useAuth.ts"), "utf8");
+const lobby = readFileSync(path.join(ROOT, "components/gameLobby/MjLobbyAuth.tsx"), "utf8");
 const signOutBody = hook.slice(hook.indexOf("const signOut = useCallback"));
 eq([/rememberLineToken\(data\.session\)/.test(hook), /event === "SIGNED_IN"\) void rememberLineToken\(session\)/.test(hook),
   signOutBody.indexOf("forgetLineToken(") > 0 && signOutBody.indexOf("forgetLineToken(") < signOutBody.indexOf("auth.signOut("), /<Avatar user=\{user\} self \/>/.test(lobby)],

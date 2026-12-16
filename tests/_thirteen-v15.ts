@@ -7,7 +7,7 @@ import type { ThGameView } from "../components/thirteen/useThirteenRoom";
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
 const { parseCards, buildDeck, CAT } = await import("../lib/thirteen");
-const { cardSrc, isGold, sizedCardUrl } = await import("../components/thirteen/cardArt");
+const { cardSrc, isGold, sizedCardUrl } = await import("../components/gameTable/cardArt");
 const T = await import("../components/thirteen/revealTimeline");
 const ThTable = (await import("../components/thirteen/ThTable")).default;
 const ThArrange = (await import("../components/thirteen/ThArrange")).default;

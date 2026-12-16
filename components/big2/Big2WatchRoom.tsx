@@ -14,11 +14,11 @@ import Big2Social from "./Big2Social";
 import Big2Table from "./Big2Table";
 import { isLastHand, type Big2Closed } from "./room";
 import { useBig2Sfx } from "./sfx";
-import { useStageOnly } from "./useFitStage";
+import { useStageOnly } from "../gameTable/useFitStage";
 import { watchTableState, type Big2Over, type Big2WatchView } from "./useBig2Watch";
-import { EyeIcon } from "@/components/mahjong/MjIcons";
+import { EyeIcon } from "@/components/ui/MjIcons";
 import { RoomGone } from "@/components/RoomClosed";
-import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
+import { applyFelt, loadFelt } from "@/components/gameTable/feltTheme";
 import { useBgm } from "@/lib/bgm";
 
 const SPECTATOR_ID = "*spectators";

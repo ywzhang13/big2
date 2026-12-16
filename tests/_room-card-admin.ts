@@ -143,7 +143,7 @@ const DENY = (status: number): Res => ({ ok: false, status, error: status === 40
   const map: Record<string, string> = {
     react: put("react.mjs", "const R = globalThis.__mini; export const useState = (...a) => R.useState(...a); export const useMemo = (...a) => R.useMemo(...a); export const useEffect = (...a) => R.useEffect(...a);"),
     "react/jsx-runtime": put("jsx.mjs", `import { createRequire } from "node:module"; const m = createRequire(${JSON.stringify(path.join(ROOT, "package.json"))})("react/jsx-runtime"); export const jsx = m.jsx, jsxs = m.jsxs, Fragment = m.Fragment;`),
-    "@/hooks/useMjAuth": put("auth.mjs", "export const useMjAuth = () => globalThis.__auth;"),
+    "@/hooks/useAuth": put("auth.mjs", "export const useMjAuth = () => globalThis.__auth;"),
     "@/components/mahjong/fxshop/FxsAvatar": put("avatar.mjs", "export function FxsAvatar() { return null; }"),
     "@/components/roomCard/client": put("client.mjs", `export * from ${JSON.stringify(url("components/roomCard/client.ts"))};
 export const getCardPlayers = (...a) => globalThis.__api.getCardPlayers(...a);

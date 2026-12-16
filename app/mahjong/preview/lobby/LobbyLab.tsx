@@ -4,8 +4,8 @@
 import { useSearchParams } from "next/navigation";
 import LobbyStage from "@/components/lobby/LobbyStage";
 import ThLobby from "@/components/thirteen/ThLobby";
-import { AuthBar, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
-import type { MjAuthUser } from "@/hooks/useMjAuth";
+import { AuthBar, PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
+import type { MjAuthUser } from "@/hooks/useAuth";
 
 const USER: MjAuthUser = { id: "preview-guest", displayName: "預覽玩家", pictureUrl: null, isGuest: true };
 const say = (m: string) => () => window.alert(`預覽頁：${m}`);

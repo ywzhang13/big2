@@ -6,21 +6,21 @@
 //   - 整場打完：伺服器在最後一步就關房（之後 state 回 410 附紀錄），最後一局照事件播完、按「看整場結算」再出總結算
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Card, HandResult, PrEvent, PrView, Seat } from "@/lib/pickred";
-import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
-import ThSocial, { LAST_CHAT_GRACE_MS } from "@/components/thirteen/ThSocial";
+import { applyFelt, loadFelt } from "@/components/gameTable/feltTheme";
+import ThSocial, { LAST_CHAT_GRACE_MS } from "@/components/gameTable/ThSocial";
 import { preloadFxGently } from "@/lib/social/fx";
 import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
 import GameToast from "@/components/gameLobby/GameToast";
-import { nextWait } from "./nextWait";
+import { nextWait } from "../gameTable/nextWait";
 import { play, preloadSfx } from "./sfx";
 import { useBgm } from "@/lib/bgm";
 import { FX_EARLY, FX_LATE, finaleCast, preloadFx } from "./PrFx";
 import { ABORT, DeskOverlays, preloadFaces, UI0, stageStyle, usePrDesk } from "./desk";
 import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import { RoomGone } from "@/components/RoomClosed";
-import { useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
+import { useSpectateManage } from "@/components/spectate/SpectateHost";
 import PrSpectateHost from "./PrSpectateHost";
 import type { PrBatch, PrClosed, PrGameView, PrJoin, usePickredRoom } from "./usePickredRoom";
 import "./pickred.css";

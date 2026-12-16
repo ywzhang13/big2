@@ -1,7 +1,7 @@
 "use client";
 // 自己的手牌：一排、後一張疊在前一張上面（露出左邊的點數花色）；選起來往上浮＋金框
 import Card from "./Card";
-import { HAND, handXs, type Fill } from "@/components/big2/layout";
+import { HAND, handXs, type Fill } from "@/components/gameTable/layout";
 
 export default function Hand({ cards, selectedCards, onToggleCard, fill }: {
   cards: string[];

@@ -1,4 +1,4 @@
-// 三款共用聊天互動（lib/social/chatClient.ts、lib/social/fx/transport.ts、lib/social/fx/place.ts）和十三支的錨點（components/thirteen/ThSocial.tsx）：
+// 三款共用聊天互動（lib/social/chatClient.ts、lib/social/fx/transport.ts、lib/social/fx/place.ts）和十三支的錨點（components/gameTable/ThSocial.tsx）：
 //   C  文字聊天：送到遊戲給的網址、泡泡貼 fromSeat、每家最多 3 則、5 秒淡出、去重、換場清空、舊場晚到的回應和事件丟掉、429 照伺服器倒數
 //   F  互動送收：送到遊戲給的網址、名稱換成伺服器的、冷卻分輕重組、對方保護期不算自己冷卻、理牌中（target_arranging）、同一則只收一次
 //   P  選單位置：左家放名牌右邊、右家放左邊（垂直置中）、對家放左邊上緣對齊；超出畫面夾回；提示放名牌（或思考中泡泡）下方
@@ -9,7 +9,7 @@ Object.assign(globalThis, { window: globalThis, document: { documentElement: { s
 const C = await import("../lib/social/chatClient");
 const F = await import("../lib/social/fx/transport");
 const P = await import("../lib/social/fx/place");
-const L = await import("../components/thirteen/ThSocial");
+const L = await import("../components/gameTable/ThSocial");
 
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
@@ -231,7 +231,7 @@ ok(n1.top === 82 && n1.width === 88 && n1.left === 214, "P5 對家有思考中�
 ok(P.noteUnderPlate(box(4, 166, 88, 38), null).top === 210, "P6 沒有泡泡：放名牌下面 +6");
 
 // ---------- L 十三支三個階段的位置（手機 844×390，倍率 1） ----------
-const M = (o: Partial<import("../components/thirteen/ThSocial").Measured>) => ({ vw: VW, vh: VH, menu: box(8, 8, 34, 34), me: null, side: null, stage: null, submit: null, hand: null, frame: null, ok: null, ...o });
+const M = (o: Partial<import("../components/gameTable/ThSocial").Measured>) => ({ vw: VW, vh: VH, menu: box(8, 8, 34, 34), me: null, side: null, stage: null, submit: null, hand: null, frame: null, ok: null, ...o });
 // 聊天鈕改成三款共用的右下圓鈕（iPhone UI 規格 P2、A3），位置是 CSS，不再由 phaseButton 算；844×390 時在 (745–789, 317–361)
 const FAB = box(745, 317, 44, 44);
 const td = L.phaseDock("table", M({ right: box(655, 120, 182, 130) }), FAB, 250)!;

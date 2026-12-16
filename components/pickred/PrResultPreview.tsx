@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { buildDeck, canPair, settleHand, sumPoints, type Card } from "@/lib/pickred";
 import { PrRoundResult } from "./PrResult";
-import { nextWait } from "./nextWait";
+import { nextWait } from "../gameTable/nextWait";
 import "./pickred.css";
 
 export const PR_RESULT_VIEWS = [["mine", "我按了"], ["others", "別人按了"], ["none", "沒人按"], ["many", "兩家吃很多"], ["last", "最後一局"]] as const;

@@ -8,7 +8,7 @@
 // 名單、統計、明細、視窗、提示都綁「讀它的那個帳號」（adminState）：登出、換帳號那一次畫面就不顯示前一個人的，舊回應晚到也不寫回。
 // 張數欄位照原樣留住打的字，不是 1～100000 的整數就不能送，欄位下面寫原因（不會偷偷改成別的數字）。
 import { useEffect, useMemo, useState } from "react";
-import { useMjAuth } from "@/hooks/useMjAuth";
+import { useMjAuth } from "@/hooks/useAuth";
 import { FxsAvatar } from "@/components/mahjong/fxshop/FxsAvatar";
 import {
   cardWrite, fmtAt, fmtCards, getCardLedger, getCardPlayers,

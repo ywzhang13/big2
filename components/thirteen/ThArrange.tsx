@@ -7,12 +7,12 @@
 import type { FeltMenuItem } from "@/components/gamePrefs/FeltMenu";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Arrangement, Card, HandRule, Row } from "@/lib/thirteen";
-import { cardSrc, isGold } from "./cardArt";
+import { cardSrc, isGold } from "../gameTable/cardArt";
 import { findCombos, SHORTCUTS, type ShortcutKind } from "./shortcuts";
 import { arrangeReducer, derive, HAND, initArrange, ROW_NAME, ROW_SIZE, ROWS, rowLabel, type ArrangeAction, type Rows, type Zone } from "./arrangeState";
 import { holdRevealEarly, preloadRevealFx } from "./ThRevealFx";
 import ThFeltMenu from "./ThFeltMenu";
-import { useTableNotch } from "@/components/mahjong/useNotchSide";
+import { useTableNotch } from "@/components/gameTable/useNotchSide";
 import { useStageScale } from "./stageScale";
 import "./thArrange.css";
 import { useArrangeRemind } from "./sfx";
