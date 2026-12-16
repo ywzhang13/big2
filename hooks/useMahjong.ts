@@ -1243,6 +1243,8 @@ export function useMahjong(
         flowerLabel: false,
         flowerAnimating: false,
         opponentHands: null,
+        // 這一局的發牌（座位頻道）還沒到：先清空手牌，不能露出上一局的牌（老闆決策 226：新局開始閃 0.幾秒上一局手牌）；先到就保留
+        myHand: dealtThisGameRef.current ? prev.myHand : [],
         // 座位頻道的發牌（含莊家的眼牌選項）可能先到，先到就保留
         eyeOptions: dealtThisGameRef.current ? prev.eyeOptions : [],
         eyeWithTing: dealtThisGameRef.current ? prev.eyeWithTing : false,
