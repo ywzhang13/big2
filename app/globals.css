@@ -122,54 +122,9 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 .mjm-menu-pop button { height: 44px; padding: 0 10px; text-align: left; border-radius: 8px; color: #fca5a5; font-weight: 700; font-size: 14px; }
 
 /* 名牌 */
-.mjm-plate {
-  display: flex; align-items: center; gap: 5px; height: 26px; padding: 2px 7px 2px 2px; border-radius: 999px;
-  background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); flex: 0 0 auto;
-}
-.mjm-plate.on {
-  background: linear-gradient(90deg, rgba(201,169,110,.35), rgba(227,194,122,.18));
-  border-color: rgba(201,169,110,.6); box-shadow: 0 0 10px rgba(201,169,110,.2);
-}
-.mjm-wind {
-  width: 20px; height: 20px; border-radius: 50%; flex: 0 0 auto;
-  background: rgba(255,255,255,.1); color: rgba(255,255,255,.6);
-  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
-}
-.mjm-plate.on .mjm-wind { background: var(--gold); color: var(--gold-ink); }
-.mjm-wind.door { box-shadow: 0 0 0 1px #dc2626; }
-.mjm-nm {
-  /* line-height 原本是 1：英文名字有 g／y／p 這類降部字母時，字形的降部比 1em 高、會被 overflow:hidden
-     切掉一點點（老闆 2026-11-08）。改成 1.3 多留一點垂直空間，名牌的寬高、排版都不動，只有這裡的
-     行高變高一點；外層容器（.mjm-plate 26px、.mjm-me-info 24px）都比這個高，置中後不會被夾住 */
-  font-size: 11px; font-weight: 700; line-height: 1.3; color: rgba(255,255,255,.72);
-  max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.mjm-plate.on .mjm-nm { color: var(--gold-l); }
-.mjm-sc { font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.mjm-sc.pos { color: #4ade80; } .mjm-sc.neg { color: #f87171; } .mjm-sc.zero { color: rgba(255,255,255,.4); }
 .mjm-tag { font-size: 9px; font-weight: 900; line-height: 1; padding: 2px 5px; border-radius: 999px; white-space: nowrap; }
 .mjm-tag.dealer { background: linear-gradient(135deg, #dc2626, #C9A96E); color: #fff8dc; border: 1px solid rgba(240,214,138,.6); }
 .mjm-tag.ting { background: linear-gradient(135deg, #059669, #34d399); color: #042f1f; border: 1px solid rgba(167,243,208,.7); }
-.mjm-plate-v { flex-direction: column; align-items: stretch; width: 68px; height: auto; border-radius: 10px; padding: 2px 4px; gap: 2px; }
-.mjm-plate-v .l1 { display: flex; align-items: center; gap: 4px; }
-.mjm-plate-v .l2 { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
-.mjm-plate-v .mjm-nm { max-width: 42px; }
-/* 手機左右家名牌固定 68×54：風位＋名字／標示（同一行、縮小一號）／分數，標示變多也不會撐大或換行 */
-.mjm-plate-v { height: 54px; }
-.mjm-plate-v .l2 { flex-wrap: nowrap; height: 11px; }
-.mjm-plate-v .l2 .mjm-tag { font-size: 8px; padding: 1px 3px; }
-.mjm-plate-v .l2 .mjm-tag.migi { font-size: 8px; padding: 1px 4px; letter-spacing: .02em; box-shadow: 0 0 6px rgba(52, 211, 153, .55); }
-/* 名字獨立一行、不斷行（老闆 2026-10-24：名牌留在左右兩側、海底左右縮窄）：名牌加寬到 88px（667 這類窄螢幕 80px，見下方），
-   中文 7 字、英文 10 個字母放得下，再長結尾才是「…」；三行＝風位＋分數／名字／莊連＋聽眼，名牌 54 高 */
-.mjm-plate-v .l1 { justify-content: space-between; height: 16px; }
-.mjm-plate-v .l1 .mjm-wind { width: 16px; height: 16px; font-size: 10px; }
-/* 13→16px（老闆 2026-11-08：英文名字 g／y／p 這類降部字母被切到）：風位／標示兩行高度不動，
-   名字這一行留 16px（line-height 16px）讓降部有空間。審伯首審抓到：Tailwind 是 border-box，
-   54px 扣掉 border 2px、padding 原本 6px，內容區只有 46px，三行 16+16+12 加兩個 2px gap 共 48px，
-   超出內容區 2px 會被 flex 壓縮，16px 不保證真的拿得到。改成 padding 上下各 2px（.mjm-plate-v，
-   少 2px）、.l2 那行 12→11px（少 1px），三行＋gap 變成 16+16+11+2+2=47px，內容區讓到 48px，
-   有 1px 餘裕不會被壓縮；名牌外框 68×54、風位行高度都沒動 */
-.mjm-plate-v .mjm-nm { display: block; height: 16px; line-height: 16px; }
 
 /* 對家的牌背：一張一張貼緊（摸進的那張隔開 4px，放在最左端＝對家的右手；老闆 2026-11-07，貼緊改法 2026-11-08） */
 .mjm-topbacks { display: flex; align-items: center; gap: 0; flex: 0 0 auto; }
@@ -192,10 +147,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 
 /* 上：對家 */
 .mjm-top { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 48px; min-width: 0; overflow: hidden; }
-/* 對家名字維持一行，最寬 80px：中文 7 字、英文 10 個字母放得下，再長結尾才是「…」（老闆 2026-10-24：對家名字常被截）。
-   這一行塞不下（吃碰很多、標示和花也多的窄螢幕）時名牌先讓：名字縮短（最少留 3 個字寬）再加「…」，吃碰和牌背不被擠掉 */
-.mjm-top .mjm-plate { flex-shrink: 99; min-width: 0; }
-.mjm-top .mjm-nm { max-width: 80px; min-width: 33px; }
 
 /* 中：左 桌 右 */
 .mjm-mid { display: grid; grid-template-columns: var(--col-side) minmax(0, 1fr) var(--col-side); min-height: 0; padding: 0 4px; }
@@ -231,13 +182,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 
 /* 中央資訊盤 */
 .mjm-center { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
-.mjm-info {
-  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 10px; border-radius: 10px;
-  background: rgba(0,0,0,.3); border: 1px solid rgba(201,169,110,.25);
-}
-.mjm-info .big { font-size: 20px; font-weight: 800; line-height: 1; color: var(--gold-l); text-shadow: 0 0 8px rgba(240,214,138,.3); font-variant-numeric: tabular-nums; }
-.mjm-info .lab { font-size: 8px; line-height: 1.2; letter-spacing: .08em; color: rgba(201,169,110,.65); }
-.mjm-info .rnd { font-size: 10px; font-weight: 700; line-height: 1.2; color: rgba(255,255,255,.55); white-space: nowrap; }
 .mjm-focus { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .mjm-focus .tile { border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.5), 0 0 0 2px rgba(201,169,110,.45); }
 .mjm-focus.alert .tile { box-shadow: 0 2px 10px rgba(0,0,0,.5), 0 0 0 2px rgba(220,38,38,.7); }
@@ -267,8 +211,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 /* 下：我的區 */
 .mjm-me { background: linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,.45)); border-top: 1px solid rgba(201,169,110,.18); min-width: 0; }
 .mjm-me-info { height: var(--row-myinfo); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; }
-.mjm-me-info .mjm-wind { width: 18px; height: 18px; font-size: 10px; background: var(--gold); color: var(--gold-ink); }
-.mjm-me-info .mjm-nm { color: var(--gold-l); max-width: 80px; } /* 中文 7 字放得下（老闆 2026-10-24） */
 .mjm-me-l, .mjm-me-r { flex: 1 0 0; display: flex; align-items: center; gap: 6px; }
 .mjm-me-r { justify-content: flex-end; }
 .mjm-me-info .cnt { font-size: 10px; color: rgba(255,255,255,.35); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
@@ -347,8 +289,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   45% { transform: scale(1); }
   100% { transform: scale(1); }
 }
-/* 自己的資訊列沒有名牌容器：風位＋名字＋標示包一層當特效錨點（外觀不變） */
-.mjm-me-who { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; flex: 0 0 auto; }
 
 /* 5) 眼牌者才看得到的三家手牌（老闆 2026-11-08：對家牌貼緊，摸到的那張照舊空一格，放在最左端＝對家的右手，
    跟沒眼牌的 TopBacks 同一個位置規則，不用金框標示；審伯必修③） */
@@ -502,16 +442,12 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   width: 88px; flex: 0 0 auto; min-height: 0; gap: 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
-.mjm-side .mjm-plate-v { width: 88px; }
-.mjm-side .mjm-plate-v .mjm-nm { max-width: none; }
 /* 667 這類窄螢幕：名牌 80px、名字 10px（中文 7 字 70px 放得下），海底左右只讓 20px；
    中間的剩餘張數盤和打出的牌靠緊一點（間距 10→4、資訊盤左右內距 10→5），「XXX 打出」拆成兩行、名字最寬 48px、再長結尾「…」，
    最後打出的人是長名字時，左右家海底棄到第 20 張也不會蓋到中間 */
 @media (max-width: 700px) {
-  .mjm-side .sideplate, .mjm-side .mjm-plate-v { width: 80px; }
-  .mjm-side .mjm-plate-v .mjm-nm { font-size: 10px; }
+  .mjm-side .sideplate { width: 80px; }
   .mjm-center { gap: 4px; }
-  .mjm-info { padding: 4px 5px; }
   .mjm-focus .cap { display: flex; flex-direction: column; align-items: center; gap: 1px; }
   .mjm-focus .cap .who { max-width: 48px; overflow: hidden; text-overflow: ellipsis; }
 }
@@ -609,8 +545,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
 }
-/* 建立房間的設定分組：桌機不影響排版（照舊一欄），手機橫向才變成左右兩欄 */
-.mjl-cset { display: contents; }
 @media (orientation: landscape) and (max-height: 500px) {
   .mjl { --btn-h: 44px; --line-x: 20px; --rec-row: 52px; --fs-ttl: 30px; }
 }
@@ -752,14 +686,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
 .mjl-guest .mjl-btn:disabled { opacity: .5; cursor: not-allowed; }
 .mjl-guest .mjl-err { justify-content: center; }
 
-/* 暱稱輸入框右側「● LINE 名稱」 */
-.mjl-field { position: relative; }
-.mjl-from-line {
-  position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px;
-  font-size: 11px; color: rgba(255,255,255,.4); background: rgba(0,0,0,.3); padding: 3px 8px; border-radius: 999px; pointer-events: none;
-}
-.mjl-from-line i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-green); display: block; }
-
 /* 歷史紀錄面板 */
 .mjl-rec {
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: rgba(9,26,16,.985);
@@ -874,7 +800,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   .mjl-brand .tiles { gap: 3px; }
   .mjl-brand p { font-size: 9px; letter-spacing: .18em; margin-top: 3px; }
   .mjl-col { gap: 10px; max-width: 300px; }
-  .mjl-col.mjl-form { max-width: 330px; }
   .mjl-join-ttl { font-size: 19px; }
   .mjl-btn { font-size: 15px; }
   .mjl-btn.ghost { height: 40px; font-size: 14px; }
@@ -903,19 +828,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
   .mjl-authbar > * { flex: none; }
   .mjl-authbar > .mjl-who { flex: 0 1 auto; min-width: 0; }
   .mjl-authbar > .mjl-who .nm { min-width: 0; }
-  .mjl-col.mjl-form { max-width: 560px; }
-  .mjl-create { gap: 6px; }
-  .mjl-create .mjl-field input { height: 40px; padding: 0 16px; font-size: 16px; border-radius: 14px; }
-  .mjl-cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
-  .mjl-cset { display: flex; flex-direction: column; gap: 6px; }
-  .mjl-card { padding: 8px 10px; border-radius: 14px; }
-  .mjl-card > div:first-child { margin-bottom: 6px; }
-  .mjl-sub { display: none; }
-  .mjl-card .grid { gap: 6px; }
-  .mjl-opt { height: 32px; padding: 0; font-size: 14px; border-radius: 10px; }
-  .mjl-formula { padding: 6px 10px; }
-  .mjl-go { height: 44px; padding: 0; font-size: 16px; }
-  .mjl-back { padding: 2px 0; font-size: 12px; }
 
   /* 等待開局（小宜《手機不捲動》3.2）：左欄房間碼、底台、返回；右欄座位和開始鈕；拿掉標題 */
   .mjw {
@@ -923,19 +835,6 @@ html[data-mj-notch="right"] { --sa-l: min(var(--sa-l0), 10px); }
     grid-template-columns: 210px minmax(0, 300px); column-gap: 24px; row-gap: 8px;
     grid-template-areas: ". full" "code seats" "set seats" "back start";
   }
-  .mjw-ttl { display: none; }
-  .mjw-full { grid-area: full; padding: 8px; }
-  .mjw-code { grid-area: code; padding: 10px 12px; }
-  .mjw-num { font-size: 34px; letter-spacing: .24em; line-height: 1.15; }
-  .mjw-code button { margin-top: 2px; font-size: 12px; }
-  .mjw-set { grid-area: set; padding: 6px 10px; }
-  .mjw-set > div { gap: 16px; font-size: 13px; }
-  .mjw-back { grid-area: back; padding: 2px 0; font-size: 12px; }
-  .mjw-seats { grid-area: seats; gap: 8px; }
-  .mjw-seat { padding: 8px 10px; }
-  .mjw-seat p:first-child { font-size: 11px; margin-bottom: 2px; }
-  .mjw-seat p:last-child { font-size: 15px; }
-  .mjw-start { grid-area: start; height: 50px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; }
 }
 
 @theme inline {
@@ -977,44 +876,6 @@ body {
   font-family: "Chakra Petch", "PingFang TC", "Noto Sans TC", sans-serif;
 }
 
-/* Pulsing ring for turn indicator */
-@keyframes pulse-ring {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.8);
-    opacity: 0;
-  }
-}
-
-.turn-pulse-ring {
-  position: absolute;
-  inset: -3px;
-  border-radius: 16px;
-  border: 2px solid #4ade80;
-  animation: pulse-ring 1.5s ease-out infinite;
-  pointer-events: none;
-}
-
-/* Pulsing dot */
-@keyframes pulse-dot {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.6;
-    transform: scale(1.3);
-  }
-}
-
-.turn-pulse {
-  animation: pulse-dot 1.2s ease-in-out infinite;
-}
-
 /* Card play animation */
 @keyframes card-enter {
   from {
@@ -1047,30 +908,6 @@ body {
   animation: fade-in 0.3s ease-out;
 }
 
-/* Winner celebration */
-@keyframes trophy-bounce {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.15); }
-}
-
-.trophy-bounce {
-  animation: trophy-bounce 1s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
-}
-
-.shimmer-gold {
-  background: linear-gradient(90deg, var(--gold) 0%, var(--gold-light) 40%, #fff 50%, var(--gold-light) 60%, var(--gold) 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: shimmer 3s linear infinite;
-}
-
 /* Free play pulse */
 @keyframes free-play-pulse {
   0%, 100% { text-shadow: 0 0 8px rgba(201, 169, 110, 0.4); }
@@ -1079,15 +916,6 @@ body {
 
 .free-play-pulse {
   animation: free-play-pulse 1.5s ease-in-out infinite;
-}
-
-/* Scrollbar hide for hand area */
-.hide-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.hide-scrollbar::-webkit-scrollbar {
-  display: none;
 }
 
 /* ===== 吃碰槓提示（小宜 2026-10-17 方向 C「吃碰區原地閃」）=====
@@ -1131,8 +959,6 @@ body {
   70%  { opacity: 1; }
   100% { opacity: 0; transform: translateY(-6px); }
 }
-/* 牌桌中間：骰子放在剩餘張數的框裡（最下面一行，只有骰子） */
-.mjm-info .dice { display: flex; align-items: center; gap: 2px; margin-top: 2px; }
 
 /* ===== 輪到你可以吃碰槓胡：金色橫幅（小宜 2026-10-17 方向 A，老闆修改：不顯示誰打出哪張、倒數只是提醒） =====
    position: fixed 疊層，底邊由 JS 對齊我的資訊列上緣；不動 .mjm-app 的 grid 和 --row-action */
@@ -1247,58 +1073,12 @@ body {
    偏好設定面板（小宜規格 2026-10-20）：這次只有「外觀」，沒有分頁列。
    桌機 620 寬、預覽在下；手機橫向 720×332、預覽在右
    --------------------------------------------------------------------------- */
-.mjp-mask { position: fixed; inset: 0; z-index: 950; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; animation: mjp-fade .12s ease-out; }
-.mjp-card {
-  width: 620px; max-height: min(660px, 96dvh); border-radius: 16px; overflow: hidden; color: #fff;
-  background: linear-gradient(200deg, #20321f, #101c14); border: 1px solid rgba(201,169,110,.4); box-shadow: 0 20px 60px rgba(0,0,0,.6);
-  display: grid; grid-template: "head" 44px "body" minmax(0, 1fr) "pv" auto "foot" 52px / 1fr;
-  animation: mjp-pop .14s ease-out;
-}
-@keyframes mjp-fade { from { opacity: 0; } }
-@keyframes mjp-pop { from { opacity: 0; transform: scale(.96); } }
-.mjp-head { grid-area: head; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 16px; color: #f0d68a; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.06); }
-/* 特效開通狀態（小宜〈斗內改版〉D2、D3）：一次全開 */
-.mjp-grant { margin-left: auto; margin-right: 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; color: #86efac; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.45); }
-.mjp-grant.off { color: rgba(255,255,255,.6); background: transparent; border: 1px dashed rgba(255,255,255,.3); }
-.mjp-x { position: relative; width: 32px; height: 32px; border-radius: 999px; background: rgba(255,255,255,.06); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.mjp-x::before { content: ""; position: absolute; inset: -6px; }
-.mjp-x:hover { background: rgba(255,255,255,.12); } .mjp-x:active { transform: scale(.92); }
-.mjp-body { grid-area: body; overflow-y: auto; padding: 4px 16px 10px; }
-.mjp-sec { font-size: 12px; color: rgba(255,255,255,.55); margin: 10px 0 6px; }
-.mjp-themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .mjp-theme { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 62px; padding: 6px 4px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); color: #fff; font-size: 12px; cursor: pointer; }
 .mjp-theme:hover { border-color: rgba(201,169,110,.5); } .mjp-theme:active { transform: scale(.98); }
 .mjp-theme.on { border-color: #f0d68a; background: rgba(201,169,110,.14); color: #f0d68a; }
 .mjp-theme .sw { width: 64px; height: 34px; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; }
 .mjp-theme .sw i { width: 16px; height: 22px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
-.mjp-sws { display: flex; flex-wrap: wrap; gap: 10px; }
-.mjp-sw { position: relative; width: 42px; height: 42px; margin: 1px 0; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); cursor: pointer; }
-.mjp-sw:hover { transform: translateY(-1px); } .mjp-sw:active { transform: scale(.96); }
-.mjp-sw.on { box-shadow: 0 0 0 2px #f0d68a, 0 0 12px rgba(240,214,138,.45); }
-.mjp-sw.on::after { content: "✓"; position: absolute; right: -5px; bottom: -5px; width: 16px; height: 16px; border-radius: 999px; background: #f0d68a; color: #0f2a1a; font-size: 11px; line-height: 16px; font-weight: 800; }
-.mjp-preview { grid-area: pv; padding: 8px 16px 0; }
-.mjp-preview .felt { border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: center;
-  background: linear-gradient(145deg, var(--mj-felt-1), var(--mj-felt-2) 50%, var(--mj-felt-3)); border: 2px solid #8B6914; }
-.mjp-preview .row { display: flex; gap: 3px; }
-.mjp-preview .cap { font-size: 11px; color: rgba(255,255,255,.55); text-align: center; margin-top: 4px; }
-.mjp-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-top: 1px solid rgba(255,255,255,.06); }
-.mjp-reset { color: rgba(255,255,255,.55); font-size: 13px; cursor: pointer; min-height: 44px; }
-.mjp-done { min-height: 40px; padding: 8px 26px; border-radius: 10px; font-weight: 800; color: #0f2a1a; background: linear-gradient(135deg, #C9A96E, #e8c97a); cursor: pointer; }
-.mjp-done:hover { filter: brightness(1.08); } .mjp-done:active { transform: scale(.96); }
-.mjp-card button:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; }
-.mjp-card.fx { width: min(1080px, 94vw); height: min(700px, 92dvh); grid-template: "head head" 44px "body pv" minmax(0, 1fr) "foot foot" 52px / minmax(0, 55fr) minmax(0, 45fr); }
-.mjp-card.fx .mjp-fxs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 /* 自摸特效分頁（小宜〈自摸特效偏好頁〉）：所有卡都能點進預覽；鎖定卡只停在預覽，不能套用。 */
-.mjp-fxs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding-top: 10px; }
-.mjp-fx { position: relative; min-height: 118px; padding: 7px 8px 6px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
-  color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
-.mjp-fx:hover { border-color: rgba(201,169,110,.55); } .mjp-fx:active { transform: scale(.98); }
-.mjp-fx.on { border-color: #f0d68a; background: rgba(201,169,110,.16); color: #f0d68a; }
-.mjp-fx.peek { border-style: dashed; border-color: rgba(255,255,255,.42); background: rgba(255,255,255,.06); } /* 沒開通、正在預覽：不像已選中 */
-.mjp-fx .use { font-size: 12px; font-weight: 700; color: #62d6a5; }
-.mjp-fx .ready { font-size: 12px; font-weight: 700; color: #f0d68a; }
-.mjp-fx .lock { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.5); }
-.mjp-fx.locked .mjp-fx-thumb { filter: grayscale(.55) brightness(.72); }
 .mjp-fx-thumb { width: 72px; height: 50px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, rgba(113,190,255,.42), rgba(12,30,27,.15) 58%), #120A05; border: 1px solid rgba(255,255,255,.1); }
 .mjp-fx-thumb.gold { background: radial-gradient(ellipse at 50% 40%, #fff3b4 0 8%, #e8be4e 26%, rgba(201,169,110,.35) 48%, transparent 70%), #1d2519; }
 .mjp-fx-thumb.gold::after { content: "自摸"; color: #fff0ad; font-size: 15px; letter-spacing: .12em; text-shadow: 0 0 7px #c58c18; }
@@ -1315,45 +1095,14 @@ body {
 .mjp-fx-stage .mjp-replay { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); height: 30px; padding: 0 16px; border-radius: var(--btn-r); color: var(--gold-l); font-size: 14px; font-weight: 700; white-space: nowrap; border: var(--btn-line-border); background: var(--btn-line-bg); cursor: pointer; }
 .mjp-fx-stage .mjp-replay::before { content: ""; position: absolute; inset: -14px -8px 0; }
 .mjp-simple { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; text-align: center; opacity: 0; transition: opacity .18s ease; }.mjp-simple.show { opacity: 1; }.mjp-simple i { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,218,105,.62), rgba(255,167,42,.15) 28%, transparent 62%); }.mjp-simple.meteor i { background: radial-gradient(circle, rgba(255,96,24,.75), rgba(255,184,66,.18) 35%, transparent 64%); }.mjp-simple b { position: relative; color: #fff2ac; font-size: clamp(28px, 17cqw, 60px); letter-spacing: .15em; text-shadow: 0 0 14px #d6901c, 0 3px 3px #34210b; }.mjp-simple span { position: relative; color: #fff; font-size: 11px; }
-.mjp-fxpv { height: 100%; min-height: 110px; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden;
-  position: relative; background: radial-gradient(circle at 50% 50%, rgba(240,214,138,.28), rgba(15,42,26,.0) 62%), #0b1d14; border: 1px solid rgba(201,169,110,.3); }
-.mjp-fxpv b { font-size: 34px; letter-spacing: .12em; color: #f0d68a; text-shadow: 0 0 18px rgba(240,214,138,.7); animation: mjp-fxpv 1.1s cubic-bezier(.2,.9,.3,1.2); }
-.mjp-fxpv > span { position: absolute; right: 10px; bottom: 8px; padding: 3px 7px; border-radius: 999px; font-size: 11px; color: rgba(255,255,255,.72); background: rgba(0,0,0,.35); }
-@keyframes mjp-fxpv { 0% { opacity: 0; transform: scale(1.8); filter: blur(6px); } 55% { opacity: 1; transform: scale(.94); filter: none; } 100% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .mjp-fxpv b { animation: none; } }
-.mjp-card.fx .mjp-foot { justify-content: flex-end; gap: 12px; }
-.mjp-done:disabled { opacity: .55; cursor: default; filter: none; }
-.mjp-fx-err { margin-right: auto; font-size: 13px; font-weight: 700; color: #ff9d8a; }
 @media (max-height: 500px) {
-  .mjp-card { width: min(720px, 96vw); height: min(332px, 94dvh);
-    grid-template: "head head" 40px "body pv" minmax(0, 1fr) "foot foot" 44px / minmax(0, 1fr) 196px; }
-  .mjp-card.sound { grid-template: "head" 40px "body" minmax(0, 1fr) "foot" 44px / minmax(0, 1fr); }
-  .mjp-body { padding: 0 12px 6px; }
-  /* 和左邊內容至少隔 12px（萬一真的要捲，捲動軸也不會貼著預覽） */
-  .mjp-preview { padding: 10px 10px 0 12px; }
-  .mjp-preview .row { gap: 2px; }
-  .mjp-themes { gap: 6px; }
   /* 外觀分頁一頁放得下（老闆 2026-10-21：手機不要捲動）：標題和色塊間距收緊，色塊 38px 一排放得下 9 個 */
-  .mjp-sec { margin: 8px 0 4px; }
   .mjp-theme { min-height: 58px; padding: 5px 4px; }
-  .mjp-sws { gap: 8px; }
-  .mjp-sw { width: 38px; height: 38px; }
-  .mjp-fxs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding-top: 6px; }
-  .mjp-fx { min-height: 84px; padding: 4px 3px; font-size: 12px; gap: 1px; }
   .mjp-fx-thumb { width: 47px; height: 33px; border-radius: 6px; }
   .mjp-fx-thumb.gold::after { font-size: 11px; }
-  .mjp-fx .use, .mjp-fx .ready, .mjp-fx .lock { font-size: 10px; }
-  .mjp-fxpv { min-height: 0; }
-  .mjp-fxpv b { font-size: 24px; }
-  .mjp-card.fx .mjp-fxs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .mjp-fx-stage { min-height: 0; }
   .mjp-fx-stage-inner { border-radius: 10px; }
 }
-/* 牌桌上會捲動的區塊（設定內容、結算畫面的牌牆）：細的金色捲動軸，不用瀏覽器原生的白色 */
-.mjp-body { scrollbar-width: thin; scrollbar-color: rgba(201,169,110,.7) transparent; }
-.mjp-body::-webkit-scrollbar { width: 4px; height: 4px; }
-.mjp-body::-webkit-scrollbar-track { background: transparent; }
-.mjp-body::-webkit-scrollbar-thumb { background: rgba(201,169,110,.7); border-radius: 999px; }
 
 /* 設定入口：牌桌只在左上 ☰ 裡（右上齒輪拿掉了）；大廳登入列旁 40×40 齒輪（金色線條 SVG） */
 .mjl-gear { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 999px; background: rgba(0,0,0,.3); border: 1px solid rgba(201,169,110,.35); color: #f0d68a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -1368,14 +1117,7 @@ body {
    打字聊天與語音訊息（小宜〈麻將聊天與語音訊息-UIUX設計規格-2026-10-21〉）
    泡泡貼名牌（手機距名牌 7px、最寬 156；桌機 8px、最寬 220）；底板手機左下 308 寬、桌機自己名牌上方 420 寬
    --------------------------------------------------------------------------- */
-.mjc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 0 0 auto; border-radius: 999px; color: #f0d68a; font-weight: 700;
-  background: rgba(8,27,47,.7); border: 1px solid rgba(201,169,110,.55); cursor: pointer; position: relative; }
-.mjc-btn.m { height: 22px; padding: 0 8px; font-size: 11px; gap: 3px; }
-.mjc-btn.m::before { content: ""; position: absolute; inset: -9px -4px; } /* 手機看起來 22 高，點擊範圍補到 40 高（老闆 2026-10-21：聊天鈕小一點，觸控區不小於 36） */
-.mjc-btn.d { height: 36px; padding: 0 14px; font-size: 14px; margin-right: 12px; } /* 桌機原本 128×48，縮成跟文字一樣寬的 36 高膠囊 */
-.mjc-btn.on { background: rgba(201,169,110,.22); }
-.mjc-btn:active { transform: scale(.97); }
-.mjc-btn:focus-visible, .mjc-panel button:focus-visible, .mjc-panel input:focus-visible, .mjc-b:focus-visible { outline: 2px solid #F0D68A; outline-offset: 2px; }
+.mjc-panel button:focus-visible, .mjc-panel input:focus-visible, .mjc-b:focus-visible { outline: 2px solid #F0D68A; outline-offset: 2px; }
 
 .mjc-stack { position: fixed; z-index: 58; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
 .mjc-b { max-width: 156px; min-height: 34px; padding: 6px 12px; border-radius: 12px; font-size: 14px; line-height: 20px; color: #fff; text-align: left;
@@ -1428,7 +1170,7 @@ body:has(.zf-l, .mt, .b8L, [data-win-cele]) .mjc-panel { z-index: 66; } /* 胡�
 .mjc-panel .hint .warn { display: flex; flex-direction: column; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(201,169,110,.7); color: rgba(255,255,255,.8); }
 .mjc-panel .hint .warn b { color: #F0D68A; font-size: 12px; }
 .mjc-panel button:active:not(:disabled) { transform: scale(.97); }
-@media (hover: hover) { .mjc-panel .phrases button:hover:not(:disabled), .mjc-btn:hover { background: rgba(201,169,110,.16); } }
+@media (hover: hover) { .mjc-panel .phrases button:hover:not(:disabled) { background: rgba(201,169,110,.16); } }
 .mjc-panel .micbox { flex: 0 0 auto; width: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .mjc-panel .mic { width: 56px; height: 56px; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f0d68a;
   background: rgba(255,255,255,.06); border: 2px solid rgba(201,169,110,.7); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; position: relative; }
@@ -1449,29 +1191,11 @@ body:has(.zf-l, .mt, .b8L, [data-win-cele]) .mjc-panel { z-index: 66; } /* 胡�
 .mjc-stack.r2, .mjc-stack.r3, .mjc-stack.r0 { align-items: flex-start; }
 .mjc-stack.r0 { flex-direction: column-reverse; }
 /* 偏好設定「聲音訊息」：開關 44×25、音量三段（不用滑桿，避免橫向手機誤觸） */
-.mjp-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 14px; }
 .mjp-switch { position: relative; width: 44px; height: 25px; border-radius: 999px; background: rgba(255,244,220,.16); cursor: pointer; flex: 0 0 auto; }
 .mjp-switch::before { content: ""; position: absolute; inset: -10px -2px; }
 .mjp-switch.on { background: var(--btn-gold); }
 .mjp-switch i { position: absolute; top: 2.5px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: left .16s; }
 .mjp-switch.on i { left: 21px; }
-/* 設定面板的分組標題（外觀、聲音）和聲音區（小宜〈設定整併與雙音量及關閉互動〉）：
-   拉霸視覺軌 12px、可拖曳範圍 44px 高、滑塊 28px；靜音鈕至少 112×44；靜音時拉霸 45% 透明、停用 */
-.mjp-cap { margin: -2px 0 4px; font-size: 11px; line-height: 16px; color: rgba(255,255,255,.5); }
-.mjp-vol .top { display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; font-size: 14px; }
-.mjp-vol .pct { font-weight: 700; color: #f0d68a; font-variant-numeric: tabular-nums; }
-.mjp-vol .ctl { display: flex; align-items: center; gap: 16px; }
-.mjp-vol input[type=range] { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
-.mjp-vol input[type=range]::-webkit-slider-runnable-track { height: 12px; border-radius: 999px; background: linear-gradient(90deg, #C9A96E 0 var(--p), rgba(255,255,255,.18) var(--p) 100%); }
-.mjp-vol input[type=range]::-moz-range-track { height: 12px; border-radius: 999px; background: linear-gradient(90deg, #C9A96E 0 var(--p), rgba(255,255,255,.18) var(--p) 100%); }
-.mjp-vol input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -8px; border-radius: 999px; background: #f0d68a; border: 2px solid #fff8dc; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
-.mjp-vol input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 999px; background: #f0d68a; border: 2px solid #fff8dc; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
-.mjp-vol input[type=range]:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; border-radius: 8px; }
-.mjp-vol.muted input[type=range] { opacity: .45; cursor: default; }
-.mjp-vol.muted .pct { color: rgba(255,255,255,.4); }
-.mjp-mute { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 112px; height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #f0d68a; border: 1px solid rgba(201,169,110,.55); background: rgba(0,0,0,.25); cursor: pointer; }
-.mjp-mute.on { background: rgba(201,169,110,.22); border-color: #C9A96E; }
-.mjp-mute:active { transform: scale(.97); }
 .mjc-panel.m { width: 308px; }
 .mjc-panel.d { width: 420px; }
 /* 手機底板：四個快捷短語要一次看得到（不用滑） */
@@ -1486,80 +1210,6 @@ body:has(.zf-l, .mt, .b8L, [data-win-cele]) .mjc-panel { z-index: 66; } /* 胡�
 .mjc-panel.m .phrases button { padding: 0 6px; }
 .mjc-panel .mic small { font-size: 9px; line-height: 11px; color: rgba(255,255,255,.85); }
 
-/* ── 首頁（綠金華麗風，小宜 2026-10-24《阿瑋娛樂城首頁-綠金華麗風-設計規格》）──
-   手機直向：徽章、名稱、兩張卡上下排、說明在最下面；手機橫向（高 ≤ 500）：徽章和名稱橫排在左上、兩張卡並排；
-   桌機（寬 ≥ 1000）：徽章置中、兩張卡並排（各 508×178）。深色底用負 margin 蓋過 body 為 iPhone 安全區留的 padding */
-.home {
-  position: relative; display: flex; flex-direction: column; align-items: center;
-  min-height: 100dvh; width: auto;
-  margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) calc(-1 * env(safe-area-inset-bottom)) calc(-1 * env(safe-area-inset-left));
-  padding: calc(36px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
-  background: radial-gradient(ellipse 85% 55% at 50% 28%, #0A5B38 0%, rgba(10, 91, 56, 0) 72%), #032D20;
-  border-top: 4px solid #E6B84D; border-bottom: 4px solid #8E531A;
-  color: #FFF4CF; font-family: "PingFang TC", "Noto Sans TC", sans-serif;
-}
-.home-brand { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px; }
-.home-badge { width: 204px; height: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
-.home-title { font-size: 15px; font-weight: 600; color: #F7D276; letter-spacing: .08em; }
-.home-sub { margin-top: 6px; font-size: 17px; color: #FFF4CF; letter-spacing: .06em; }
-.home-cards { display: grid; grid-template-columns: 1fr; gap: 18px; width: 100%; max-width: 420px; margin-top: 40px; }
-.home-card {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
-  height: 150px; padding: 0 16px; border-radius: 18px; text-align: left; cursor: pointer;
-  border: 2px solid #F7D276;
-  /* 內側一圈暗金細線＋外圈淡金光，做出設計稿的雙金框 */
-  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, .35), inset 0 0 0 5px rgba(157, 95, 22, .95),
-              0 0 14px rgba(247, 210, 118, .32), 0 10px 22px rgba(0, 0, 0, .45);
-  transition: filter .2s ease-out, transform .1s;
-}
-.home-card.big2 { background: linear-gradient(180deg, #4A080F 0%, #1E0407 100%); }
-.home-card.mj { background: linear-gradient(180deg, #12080B 0%, #070E0B 100%); }
-.home-card:hover { filter: brightness(1.08); }
-.home-card:active { transform: translateY(1px); }
-.home-card:active .home-go { opacity: .7; }
-.home-card:focus-visible { outline: 3px solid #FFE18A; outline-offset: 4px; }
-.home-art { width: 108px; height: auto; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5)); }
-.home-card-text { display: flex; flex-direction: column; min-width: 0; }
-.home-name { font-size: 30px; font-weight: 700; line-height: 1.15; color: #FFF4CF; letter-spacing: .04em; white-space: nowrap; }
-.home-desc { margin-top: 6px; font-size: 12px; color: #DDBF8A; }
-.home-go {
-  width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #F7D276; color: #F7D276;
-  display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; padding-bottom: 2px;
-}
-.home-foot { margin-top: auto; padding-top: 28px; font-size: 12px; color: rgba(221, 191, 138, .8); text-align: center; }
-@media (prefers-reduced-motion: reduce) { .home-card { transition: none; } }
-
-/* 手機橫向：徽章＋名稱橫排在左上，兩張卡並排；字和圖跟著寬度縮（667 也放得下） */
-@media (orientation: landscape) and (max-height: 500px) {
-  .home { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-  .home-brand { flex-direction: row; align-self: stretch; justify-content: flex-start; gap: 36px; padding: 0 clamp(0px, 4vw, 40px); }
-  .home-badge { width: auto; height: 76px; }
-  .home-title { font-size: 14px; }
-  .home-sub { font-size: 16px; }
-  .home-cards { grid-template-columns: 1fr 1fr; gap: 22px; max-width: 760px; margin-top: 18px; padding: 0 clamp(0px, 3.5vw, 30px); }
-  .home-card { height: 136px; padding: 0 14px; }
-  .home-art { width: clamp(84px, 12.6vw, 106px); }
-  .home-name { font-size: clamp(22px, 3.6vw, 30px); }
-  .home-desc { font-size: 12px; }
-  .home-go { width: 36px; height: 36px; font-size: 20px; }
-  .home-foot { margin-top: 0; padding-top: 18px; }
-}
-
-/* 桌機：徽章置中、兩張卡並排 */
-@media (min-width: 1000px) and (min-height: 501px) {
-  .home { padding-top: calc(68px + env(safe-area-inset-top)); padding-bottom: 45px; }
-  .home-brand { gap: 34px; }
-  .home-badge { width: 240px; }
-  .home-title { font-size: 16px; }
-  .home-sub { font-size: 19px; }
-  .home-cards { grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1040px; margin-top: 56px; }
-  .home-card { height: 178px; padding: 0 20px; column-gap: 18px; }
-  .home-art { width: 132px; }
-  .home-name { font-size: 36px; }
-  .home-desc { font-size: 14px; }
-  .home-go { width: 48px; height: 48px; font-size: 26px; }
-}
-
 /* 聽牌剩張（老闆 2026-10-29）：小牌面＋數字，點牌預覽和眼牌後常駐都在左下角（手牌上方、名字那列上面），不攔點擊 */
 .mjm-me { position: relative; }
 .mjm-ting { --ting-tile-w: 20px; --ting-tile-h: 27px; display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 10px;
@@ -1570,12 +1220,6 @@ body:has(.zf-l, .mt, .b8L, [data-win-cele]) .mjc-panel { z-index: 66; } /* 胡�
 @media (min-width: 1024px) and (min-height: 600px) { .mjm-ting { --ting-tile-w: 26px; --ting-tile-h: 35px; } .mjm-ting .it b { font-size: 18px; } }
 .mjm-ting .it.zero b { color: #ff5b5b; }
 .mjm-ting .it.zero > :first-child { opacity: .45; } /* 剩 0 張：數字紅、小牌面調暗 */
-/* 名牌頭像（A 款風位側章，老闆 2026-10-29）：風位小方章在頭像左邊，間距 4px、不重疊；方章約頭像的 0.75 倍（規格 26:38、33:52） */
-.mjm-av { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-.mjm-wseal > * { width: calc(var(--av) * .78) !important; height: calc(var(--av) * .78) !important; border-radius: 4px !important;
-  font-size: max(9px, calc(var(--av) * .5)) !important; line-height: 1; border: 1px solid rgba(226, 199, 111, .8); }
-.mjm-avatar { display: inline-block; flex: 0 0 auto; width: var(--av); height: var(--av); border-radius: 50%; }
-.mjm-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; border: 1px solid rgba(201, 169, 110, .75); }
 
 /* ===== 麻將換共用名牌＋中央看板（小宜〈麻將換共用元件 v1〉§2、§3，2026-11-21） ===== */
 /* 名牌位置：對家下緣貼這一列底（y 8，右上角的旗往上凸 8 不被切）；自己的名牌下緣在資訊列下緣上面 6、往上凸 20 進動作列 */

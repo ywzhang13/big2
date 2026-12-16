@@ -19,7 +19,9 @@ ok(urls.every(({ p, u }) => u.includes(`.${want[p]}.`)), "V1 特寫、三家反�
 ok(urls.every(({ d, u }) => u.endsWith(d ? ".d.webp" : ".m.webp")), "V1 手機 .m、桌機 .d");
 ok(urls.every(({ u }) => pub(u) && u in list), `V1 用到的 ${urls.length} 個檔都在 public、都登記長期快取`);
 const v1 = urls.filter(({ p }) => p !== "word").map(({ u }) => u.replace(".v2.", ".v1."));
-ok(v1.every((u) => pub(u) && u in list), "V1 被換掉的 v1 檔都保留（上線確認沒問題再刪）");
+// 2026-12-16 舊檔清理：v2 上線確認沒問題，被換掉的 v1 檔已下架
+const retired = JSON.parse(readFileSync(new URL("scripts/retired-assets.json", root), "utf8")) as Record<string, string>;
+ok(v1.length === 16 && v1.every((u) => !pub(u) && !(u in list) && u in retired), `V1 被換掉的 v1 檔 ${v1.length} 個已刪、長期快取沒有、記進退休清單`);
 
 const money = ["pr-fx-cash", "pr-fx-cash-tilt", "pr-fx-ingot-gold", "pr-fx-ingot-silver"].flatMap((n) => ["m", "d"].map((x) => `/tiles/pickred/fx/${n}.v1.${x}.webp`));
 ok(money.every((u) => pub(u) && u in list), "V2 古錢正面、斜面、金元寶、銀元寶 .m／.d 共 8 個檔都在、都登記");

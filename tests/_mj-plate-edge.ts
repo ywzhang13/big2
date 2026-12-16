@@ -21,7 +21,8 @@ ok(!!rv && !!rf && Number(rv[1]) >= 0 && Number(rf[1]) >= 0, `E1 麻將右家名
 // E2
 const PLATE = px(/\.gp\s*\{[^}]*width:\s*(\d+)px/, gp);
 const colWide = px(/\.mjm-side \.sideplate\s*\{[^}]*width:\s*(\d+)px/, css);
-const narrow = /@media \(max-width: 700px\)\s*\{[^}]*\.mjm-side \.sideplate, \.mjm-side \.mjm-plate-v\s*\{\s*width:\s*(\d+)px/.exec(css);
+// 2026-12-16 舊檔清理：沒畫面用的 .mjm-plate-v 已從同一條規則拿掉，只剩 .mjm-side .sideplate
+const narrow = /@media \(max-width: 700px\)\s*\{[^}]*\.mjm-side \.sideplate\s*\{\s*width:\s*(\d+)px/.exec(css);
 const colNarrow = Number(narrow?.[1] ?? NaN);
 const zoom = Number(/@media \(max-width: 700px\)\s*\{\s*\.mjm-side \.sideplate > \.gp\.in-flow\s*\{\s*--gp-s:\s*([\d.]+);\s*\}/.exec(css)?.[1] ?? NaN);
 ok(PLATE === 88 && colWide === 88 && colNarrow === 80, `E2 名牌 ${PLATE}、側欄寬 ${colWide}、窄螢幕側欄 ${colNarrow}`);
