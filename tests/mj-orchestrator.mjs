@@ -8,10 +8,13 @@
 import { chromium } from "playwright";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const BASE = process.env.BASE_URL || "http://localhost:3000";
 const TOTAL_ROUNDS = Number(process.env.TOTAL_ROUNDS || 1);
-const VIDEO_DIR = "./tests/videos";
+// 錄影與截圖放系統暫存資料夾，不進 repo（舊的 tests/videos/ 已在 2026-12-16 刪除）
+const VIDEO_DIR = process.env.VIDEO_DIR || join(tmpdir(), "mj-orchestrator-videos");
 const LOG_FILE = "./tests/mj-test.log";
 
 mkdirSync(VIDEO_DIR, { recursive: true });

@@ -115,10 +115,12 @@ ok(SAKURA_TL.total === 3400 && SAKURA_TL.hit === 1120 && SAKURA_TL.tile === 1420
   ok(off2(zt, ".zz.driven .zz-art") && off2(zt, ".zz.driven .zz-back") && off2(zt, ".zz.driven .zz-name"), "C12 樣式表關掉大字、暗底、名字的動畫"); }
 
 // C13
+// 2026-12-16 舊檔清理：過渡期留給舊頁面的 6 張櫻花舊圖已下架，改驗「刪了、長期快取沒有、記進退休清單」
 { const manifest = JSON.parse(readFileSync(new URL("../scripts/immutable-assets.json", import.meta.url), "utf8")) as Record<string, string>;
+  const retired = JSON.parse(readFileSync(new URL("../scripts/retired-assets.json", import.meta.url), "utf8")) as Record<string, string>;
   for (const f of ["branch-growth", "bud-opening", "bud", "halo", "impact-petal-burst", "petal-clusters"]) {
     const url = `/mahjong-fx/zimo/sakura/sakura-${f}.webp`;
-    ok(existsSync(new URL(`../public${url}`, import.meta.url)) && !!manifest[url], `C13 舊頁面還要用的 ${url} 留著、在雜湊清單裡`);
+    ok(!existsSync(new URL(`../public${url}`, import.meta.url)) && !manifest[url] && url in retired, `C13 櫻花舊圖 ${url} 已刪、長期快取沒有、記進退休清單`);
   } }
 
 for (const r of results) console.log(r);
