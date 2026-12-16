@@ -183,7 +183,10 @@ const finger = (h: string, cut = "") => { const t = bodyText(h).replace(cut, "")
 // 麻將：老闆 12-08 說「門風＝圈風」不用寫，整條拿掉（1273 字的指紋扣掉「門風＝圈風共2台座位風和這一圈的風剛好是同一個，那一組算2台」30 字）
 // 決策 157（12-14）最後多「離開房間」一段：扣掉以後其他文字照舊
 const MJ_LEAVE = "離開房間誰要同意其他玩家都同意才能離開，這場就結束。有一家不同意，就繼續打不計票輪到他超過3分鐘沒動作的人不計票";
-ok(bodyText(mj).includes(MJ_LEAVE) && finger(mj, MJ_LEAVE) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條、多「離開房間」一段（${finger(mj, MJ_LEAVE)}）`);
+// 決策 236（12-17）「槓上開花」那條加上明槓例外：換回原句後其他文字照舊
+const MJ_KONG = "暗槓、加槓補到自摸才算。明槓別人的牌補到能胡也不能胡（過水），打出不是聽的牌解除";
+const mjOld = mj.replace(MJ_KONG, "槓完補牌，補到的牌剛好自摸");
+ok(mj.includes(MJ_KONG) && bodyText(mj).includes(MJ_LEAVE) && finger(mjOld, MJ_LEAVE) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條、多「離開房間」一段、槓上開花補明槓例外（${finger(mjOld, MJ_LEAVE)}）`);
 ok(!mj.includes("門風＝圈風") && !items.some((t) => t.name.includes("門風＝圈風")), "U 麻將說明裡沒有「門風＝圈風」（老闆 12-08）");
 ok(["門風", "圈風", "小四喜", "大四喜"].join() === MJ_TAI_GROUPS.find((g) => g.title.startsWith("風牌"))?.items.map((t) => t.name).join(), "U 風牌小節只剩門風、圈風、小四喜、大四喜");
 // 鬼牌模式（決策 113）是加在最後的新段落：拿掉那一段，一般房／彩金房的文字仍和 6e921dd 一字不差
@@ -225,6 +228,10 @@ ok(/for \(const w of winners\) \{\s*const payment = basePoints \+ w\.score\.tota
 const thScoreSrc = readFileSync(new URL("../lib/thirteen/score.ts", import.meta.url), "utf8");
 ok(/for \(let s = 0; s < 4; s\+\+\) for \(const row of ROWS\) \{\s*if \(arrangements\[s\]\[row\]\.filter\(\(c\) => c\.rank === lucky\)\.length < SCORING\.LUCKY_ROW_MIN\) continue;/.test(thScoreSrc)
   && th.includes("每一墩分開算，兩墩都擺到就收 2 次"), "C3 彩金每一墩分開算：兩墩都滿就收 2 次（文字已補）");
+
+// C4 槓上開花的明槓例外（老闆決策 236）：明槓別人的牌補到胡牌張進過水、不能胡
+ok(/if \(isWinningHand\(kp\.hand, kp\.revealed\.length\)\) setGuoShui\(s, action\.playerSeat, true\);/.test(logicSrc)
+  && MJ_TAI_GROUPS.flatMap((g) => g.items).find((r) => r.name === "槓上開花")?.note.includes("明槓別人的牌補到能胡也不能胡（過水）") === true, "C4 明槓補牌不能胡（過水），說明寫得出來");
 
 // ── G 十三支鬼牌模式（決策 85、86、112，〈鬼牌模式規則定案〉2026-12-10）：數字從規則常數來，改常數這裡會紅 ──
 ok(TH_GHOST.ghostThree === 5 && TH_GHOST.ghostFiveMiddle === 4 && TH_GHOST.ghostFiveBack === 2 && TH_GHOST.backStraightFlush === 1,
