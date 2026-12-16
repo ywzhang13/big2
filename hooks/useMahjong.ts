@@ -75,6 +75,14 @@ export interface MjFlowerFx {
  *  mj_opponent_hands 不在這裡：它是別家（可能是正在慢慢摸牌的那家）打出後的權威快照，要跟著排隊，
  *  不能搶先套用、提早洩漏「這家已經打出了」（見 pendingEyeRevealSeatRef 的說明） */
 const SLOW_DRAW_PASS = new Set(["mj_draw_tile", "mj_draw"]);
+/** 摸牌回應回來後，摸牌事件還沒到：等這麼久就先用回應裡的那張牌放進手牌 */
+const DRAW_BACKFILL_MS = 300;
+/** 摸牌 API 的回應（app/api/mahjong/draw/route.ts） */
+type DrawResponse = { drawnTile?: Tile | null; canWin?: boolean; autoWin?: boolean; addKongOptions?: number[]; flowerRob?: boolean; autoDiscarded?: unknown };
+/** 成功後一定會收到自己的手牌事件的動作 */
+const CLAIM_ACTIONS = new Set(["chi", "pong", "kong", "add_kong"]);
+/** 摸牌、吃碰槓成功後這麼久都沒收到自己的手牌事件：補抓一次完整狀態（花、槓的選項、吃碰後的手牌） */
+const MY_EVENT_REFETCH_MS = 1500;
 const SLOW_DRAW_MS = 800;
 /** 眼牌者摸牌：翻到正面後一律再停 1 秒，才自動打出或進結算 */
 const SLOW_DRAW_PAUSE_MS = 1000;
@@ -312,17 +320,40 @@ export function useMahjong(
   const discardingRef = useRef(false);
   // 房間已關閉（整場打完或解散後刪房）：顯示「這場已結束」，不再輪詢
   const [closed, setClosed] = useState<RoomClosedInfo | null>(null);
+  // 座位頻道收到的自己的手牌通知（收到就記、排隊中也算；過時、重送的舊通知不算）：摸牌、吃碰槓後判斷這一次要的通知到了沒
+  // （老闆 2026-12-17 摸牌沒摸到、吃下去卡住；審伯 R2：要分事件種類、摸牌要對到同一張牌，不能被別的通知湊數）
+  const myRecvRef = useRef({ hand: 0, draw: 0, drawTileId: -1 });
+  // 我打出、吃碰槓過幾次：補上的牌之後我已經動過，晚到的摸牌通知就不能把動作前的手牌蓋回來（審伯 R1）
+  const myActsRef = useRef(0);
+  // 摸牌回應先放進手牌的那一張（等它的摸牌通知；晚到時不重播補花、我動過就不套用）
+  const drawBackfillRef = useRef<{ tileId: number; acts: number } | null>(null);
+  // 摸牌、吃碰槓後的保險計時器：卸載、換局、房間結束時一律作廢（審伯 R3）
+  const guardLifeRef = useRef(0);
+  const guardTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  /** 這一輪（life）還有效才排、才執行：送出請求前記下 life，回應回來時已經換局或卸載就不排 */
+  const guardLater = useCallback((life: number, ms: number, fn: () => void) => {
+    if (guardLifeRef.current !== life) return;
+    const t = setTimeout(() => { guardTimersRef.current.delete(t); if (guardLifeRef.current === life) fn(); }, ms);
+    guardTimersRef.current.add(t);
+  }, []);
+  const endGuards = useCallback(() => {
+    guardLifeRef.current++;
+    guardTimersRef.current.forEach(clearTimeout);
+    guardTimersRef.current.clear();
+    drawBackfillRef.current = null;
+  }, []);
   const closedRef = useRef(false);
   const autoDrawKickRef = useRef<() => void>(() => {}); // 自動摸牌（lib/mahjong/autoDraw.ts）：重連時馬上補摸
   const markClosed = useCallback((info: RoomClosedInfo) => {
     closedRef.current = true;
+    endGuards();
     flowerAnimGuardRef.current.invalidate(); // 房間結束：補花動畫如果還沒播完，剩下的計時器都要失效，不能再寫 state（審伯 2026-11-08 必修②）
     // 已經有總分的就不要被沒有總分的蓋掉（例如先收到事件、之後輪詢回 404）
     setClosed((prev) => (prev && prev.players.length > 0 && info.players.length === 0 ? prev : info));
     // 老闆 2026-11-08 必修②：跟上面的 invalidate() 一起歸零，房間關閉畫面雖然會取代整個牌桌，
     // 但轉場那一瞬間也不該留著卡住的 flowerAnimating（一致性；不是卸載，可以寫 state）
     setState((prev) => (prev.flowerAnimating || prev.flowerLabel ? { ...prev, flowerAnimating: false, flowerLabel: false } : prev));
-  }, []);
+  }, [endGuards]);
   // 自己回合按「過」收起自摸胡／暗槓／加槓按鈕：記下是哪一張摸牌時收起的，輪詢就不再補回。
   // 只對「這一回合」有效：換局、別人出牌／吃碰槓、我重新摸牌都會清掉（牌 id 每局會重複使用）
   const dismissedOwnActionsRef = useRef<string | null>(null);
@@ -444,7 +475,7 @@ export function useMahjong(
   }, [releaseHold]);
   // 元件卸載（離開牌局頁、換房）：自己補花如果還在播，剩下的巢狀計時器要失效，不能在卸載後還寫 state
   // （審伯 2026-11-08 必修②；myGen 捕捉到的號碼跟卸載後的不一樣，setState 前都會先擋下來）
-  useEffect(() => () => { flowerAnimGuardRef.current.invalidate(); }, []);
+  useEffect(() => () => { flowerAnimGuardRef.current.invalidate(); endGuards(); }, [endGuards]);
   /** 顯示節奏提示 ms 毫秒（新的蓋掉舊的；舊的計時器到了不會清掉新的） */
   const paceTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const showPace = useCallback((note: NonNullable<MjClientState["paceNote"]>, ms: number) => {
@@ -478,6 +509,9 @@ export function useMahjong(
         return;
       }
       if (svKey) syncRef.current.markApplied(svKey);
+      const mine = (msg.payload as { playerId?: unknown } | undefined)?.playerId === myIdRef.current;
+      if (mine && event === "mj_hand_update") myRecvRef.current.hand++;
+      if (mine && event === "mj_draw_tile") { myRecvRef.current.draw++; myRecvRef.current.drawTileId = (msg.payload as { tile?: { id?: number } }).tile?.id ?? -1; }
       progressRef.current++;
       stateGateRef.current.noteLocalChange(); // 牌局變了：在這之前送出的 state 請求回來時不能整份蓋掉（老闆 2026-10-25 打出去畫面回朔）
       const m = { payload: (msg.payload ?? {}) as Record<string, unknown> };
@@ -823,6 +857,14 @@ export function useMahjong(
           eyeWithTing?: boolean;
         };
         if (playerId !== myId) return;
+        // 摸牌回應已經先放了這張（DRAW_BACKFILL_MS）：花照記基線、不重播補花；我已經打出或槓了，這份是動作前的手牌，整個略過（審伯 R1）
+        const bf = drawBackfillRef.current;
+        const backfilled = bf !== null && (payload.tile as Tile | undefined)?.id === bf.tileId;
+        if (backfilled) {
+          drawBackfillRef.current = null;
+          if (flowers) noteFlowers(stateRef.current.mySeat, flowers);
+          if (myActsRef.current !== bf.acts) return;
+        }
         dismissedOwnActionsRef.current = null; // 新摸的牌（含槓後補牌）重新判斷
         freshPrivateActionsRef.current = true;
         const actions: { type: string; tiles?: Tile[] }[] = [];
@@ -843,7 +885,7 @@ export function useMahjong(
         // 這一次眼牌摸牌已經由 API 回應處理過（可能動畫已播完、打出已套用）：整個略過
         if (drawnTile && !eyeDrawRef.current.claimEvent(drawnTile.id)) return;
         // 自己新補到的花（依序）：FlowerTracker 的基線只有這裡會動（mj_draw 那邊自己這家會跳過），不會被搶走
-        const addedFlowers = flowers ? noteFlowers(stateRef.current.mySeat, flowers) : [];
+        const addedFlowers = flowers && !backfilled ? noteFlowers(stateRef.current.mySeat, flowers) : [];
         // 眼牌的人自己送出的摸牌：開始翻牌，翻開（0.8 秒）後再停 1 秒，才套用排隊中的自動打出／自動胡
         const slow = holdRef.current.on && drawnTile ? { tileId: drawnTile.id, win: canWin } : null;
         // API 回應已經先開始翻同一張：不重新計時
@@ -884,7 +926,8 @@ export function useMahjong(
           // 之後每個 setTimeout 的回呼先比對自己拿到的號碼還是不是目前這個，不是就直接不寫 state
           const myGen = flowerAnimGuardRef.current.start();
           const isStale = () => flowerAnimGuardRef.current.isStale(myGen);
-          const base0 = stateRef.current.myHand;
+          // 防呆：摸到的那張不該已經在基底裡（回應先放的那張上面已經整個略過補花動畫）
+          const base0 = stateRef.current.myHand.filter((t) => t.id !== drawnTile?.id);
           const half = FLOWER_PACE_MS / 2;
           const showFlower = (i: number) => {
             if (isStale()) return;
@@ -1198,6 +1241,7 @@ export function useMahjong(
       // 上一局自己補花的動畫如果還沒播完就換局了，剩下的巢狀計時器要失效，不能再把這一局的手牌
       // 蓋回上一局補花演到一半的樣子（審伯 2026-11-08 必修②）；myGen 捕捉到的號碼跟這裡不一樣就不會寫 state
       flowerAnimGuardRef.current.invalidate();
+      endGuards(); // 上一局摸牌、吃碰槓的保險計時器作廢（牌 id 每局重複使用）
       const msg = payload as {
         currentTurn: number;
         dealerSeat: number;
@@ -1669,6 +1713,7 @@ export function useMahjong(
       dismissedOwnActionsRef.current = null;
       freshPrivateActionsRef.current = false;
       dealtThisGameRef.current = false;
+      endGuards(); // 這一局結束：摸牌、吃碰槓的保險計時器作廢
       if ((payload as { gameOver?: boolean }).gameOver) matchOverRef.current = true;
       // 牌局結束：三家手牌改看結算攤牌（allHands），不再顯示眼牌視角
       setState((prev) => ({ ...prev, opponentHands: null }));
@@ -1750,7 +1795,7 @@ export function useMahjong(
       rt.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace, rtGen]);
+  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace, rtGen, endGuards]);
 
   const isHost = state.hostId === myId || (state.hostId === "" && state.mySeat === 0);
 
@@ -1835,6 +1880,40 @@ export function useMahjong(
   /** 倒數到 0：麻將沒有 tick，讀一次狀態，伺服器就會判斷要不要作廢 */
   const refreshState = useCallback(() => { const rid = roomIdRef.current; if (rid) fetchStateRef.current?.(rid); }, []);
 
+  /**
+   * 摸牌回應回來後，座位頻道的摸牌通知（mj_draw_tile）漏掉的保險（老闆 2026-12-17「輪到自己摸牌卻沒摸到」）：
+   * DRAW_BACKFILL_MS 後還沒收到「這一張」的摸牌通知，就先用回應裡的那張牌放進手牌（加自摸胡、加槓按鈕）；
+   * MY_EVENT_REFETCH_MS 後還是沒收到，補抓一次完整狀態（花、暗槓選項以伺服器為準）。通知正常到就什麼都不做、不多打 API。
+   * recv0＝送出摸牌前收到過幾個摸牌通知；life＝送出前的保險輪次（卸載、換局後回來的回應不排）
+   */
+  const backfillDraw = useCallback((rid: string, life: number, recv0: number, res: DrawResponse) => {
+    const tile = res.drawnTile;
+    // 這一次的摸牌通知到了沒：回應有牌就要對到同一張（別的通知不算）；沒牌（流局等）就看有沒有新的摸牌通知
+    const got = () => { const r = myRecvRef.current; return r.draw !== recv0 && (!tile || r.drawTileId === tile.id); };
+    const missed = () => !got() && roomIdRef.current === rid && !closedRef.current;
+    if (tile && !res.autoDiscarded && !res.autoWin && !res.flowerRob) guardLater(life, DRAW_BACKFILL_MS, () => {
+      const cur = stateRef.current;
+      // 還在等這一張：輪到我、手牌是「該摸牌」的張數、手上還沒有這張（事件晚到、補抓已經套用就不重複放）
+      if (!missed() || cur.status !== "playing" || cur.currentTurn !== cur.mySeat || cur.myHand.length % 3 !== 1 || cur.myHand.some((t) => t.id === tile.id)) return;
+      progressRef.current++;
+      stateGateRef.current.noteLocalChange(); // 在這之前送出的 state 請求回來時不能把這張牌拿掉
+      dismissedOwnActionsRef.current = null;
+      freshPrivateActionsRef.current = true;
+      drawBackfillRef.current = { tileId: tile.id, acts: myActsRef.current };
+      setState((prev) => {
+        if (prev.currentTurn !== prev.mySeat || prev.myHand.length % 3 !== 1 || prev.myHand.some((t) => t.id === tile.id)) return prev;
+        const hand = safeHand([...prev.myHand, tile]);
+        const actions: { type: string; tiles?: Tile[] }[] = res.canWin ? [{ type: "win" }] : [];
+        for (const id of res.addKongOptions ?? []) {
+          const t = hand.find((x) => x.id === id);
+          if (t) actions.push({ type: "add_kong", tiles: [t] });
+        }
+        return { ...prev, myHand: hand, availableActions: actions, hasDrawn: true, drawnTileId: tile.id, drawnSeat: prev.mySeat };
+      });
+    });
+    guardLater(life, MY_EVENT_REFETCH_MS, () => { if (missed() && stateRef.current.status === "playing") fetchStateRef.current?.(rid); });
+  }, [guardLater]);
+
   /** 摸牌：回傳結果給自動摸牌決定要不要重試（lib/mahjong/autoDraw.ts） */
   const drawTileAction = useCallback(async (): Promise<DrawOutcome> => {
     const rid = roomIdRef.current;
@@ -1842,12 +1921,13 @@ export function useMahjong(
     const cur = stateRef.current;
     const eye = cur.eyeSeats.includes(cur.mySeat) && !document.hidden;
     const drawToken = eyeDrawRef.current.start(eye);
+    const recv0 = myRecvRef.current.draw, life = guardLifeRef.current;
     if (eye) holdFor(SLOW_DRAW_WAIT_MS); // 眼牌：先排隊，收到摸到的牌再翻（在背景就不翻，直接套用）
     try {
       const res = (await call("/api/mahjong/draw", {
         roomId: rid,
         playerId: myId,
-      })) as { drawnTile?: Tile | null; canWin?: boolean; autoWin?: boolean } | null;
+      })) as DrawResponse | null;
       const h = holdRef.current;
       const tile = res?.drawnTile;
       // 私人事件還沒到（不同頻道、順序不保證）：用 API 回應的那張先開始翻，打出等翻完＋停 1 秒。
@@ -1866,6 +1946,8 @@ export function useMahjong(
         }));
       } else if (eye && !tile && h.on && h.slowTile === undefined) {
         releaseHold(); // 沒摸到牌（例如進入七搶一）：直接套用
+      } else if (!eye && res) {
+        backfillDraw(rid, life, recv0, res);
       }
     } catch (err) {
       releaseHold();
@@ -1876,7 +1958,7 @@ export function useMahjong(
       return outcome;
     }
     return "ok";
-  }, [myId, call, holdFor, releaseHold]);
+  }, [myId, call, holdFor, releaseHold, backfillDraw]);
 
   const discardTile = useCallback(
     async (tileId: number, declareEye?: boolean) => {
@@ -1885,6 +1967,7 @@ export function useMahjong(
       // Bug #16: prevent double-discard race condition
       if (discardingRef.current) return;
       discardingRef.current = true;
+      myActsRef.current++;
       freshPrivateActionsRef.current = false;
       stateGateRef.current.beginLocal(); // 打出前（和伺服器處理完之前）送出的 state 回應不能把這張牌放回手上
       // Optimistically remove tile from hand + mark hasDrawn=false so UI
@@ -1957,6 +2040,8 @@ export function useMahjong(
       actionsInFlightRef.current++;
       setState((prev) => ({ ...prev, availableActions: [] }));
       let failed = false;
+      myActsRef.current++;
+      const recv0 = { ...myRecvRef.current }, acts0 = myActsRef.current, life = guardLifeRef.current;
       try {
         const res = await call("/api/mahjong/action", {
           roomId: rid,
@@ -1976,8 +2061,23 @@ export function useMahjong(
       const refetch = stateGateRef.current.endLocal(); // 動作在路上時丟掉過輪詢：補抓一次
       // Resync state from server to recover（要在上面放行之後，這份回應的按鈕才會採用）
       if (failed || refetch) fetchState(rid);
+      else if (CLAIM_ACTIONS.has(actionType)) {
+        // 吃碰槓成功後通知漏掉的保險（老闆 2026-12-17「吃下去就卡住」）：MY_EVENT_REFETCH_MS 後這一次要的通知沒到
+        // （吃碰＝新手牌；槓＝新手牌和補到的牌兩種都要；加槓＝新手牌或補到的牌），或吃碰槓的公開通知漏了、畫面還不能打牌，就補抓一次。
+        // 只算送出之後收到、不過時的那幾種（審伯 R2）；正常收到就不多打 API
+        guardLater(life, MY_EVENT_REFETCH_MS, () => {
+          const cur = stateRef.current, r = myRecvRef.current;
+          if (roomIdRef.current !== rid || closedRef.current || cur.status !== "playing") return;
+          const hand = r.hand !== recv0.hand, drew = r.draw !== recv0.draw;
+          const got = actionType === "kong" ? hand && drew : actionType === "add_kong" ? hand || drew : hand;
+          // 加槓可能進搶槓等待、槓後補花動畫或七搶一等待中：本來就還不能打牌，只看通知；我已經打出去也不用看
+          const waiting = actionType === "add_kong" || cur.flowerAnimating || cur.pendingFlowerRob != null || cur.robFlower;
+          const canDiscard = waiting || myActsRef.current !== acts0 || (cur.currentTurn === cur.mySeat && cur.hasDrawn && cur.myHand.length % 3 === 2);
+          if (!got || !canDiscard) fetchStateRef.current?.(rid);
+        });
+      }
     },
-    [myId, fetchState, discardTile, call]
+    [myId, fetchState, discardTile, call, guardLater]
   );
 
   /**

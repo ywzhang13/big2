@@ -161,7 +161,7 @@ void (async () => {
   check(!/setTimeout\(\(\) => \{\s*drawTileAction\(\);\s*\}, 250\)/.test(hook), "W2 舊的只送一次（setTimeout 250 呼叫 drawTileAction）已拿掉");
   check(/const shouldAutoDraw = canAutoDraw\(\{ needsDraw, mySeat: state\.mySeat, actionCount: state\.availableActions\.length, justDiscarded, closed: closed !== null \}\);/.test(hook), "W3 該摸牌的條件跟原本一樣（有吃碰按鈕、剛打出時不摸），另外房間關了不摸（canAutoDraw）");
   check(["visibilitychange", "pageshow", "online"].every((e) => new RegExp(`addEventListener\\("${e}", kick\\)`).test(hook)) && /autoDrawKickRef\.current\(\); \/\/ 斷線期間該摸的牌/.test(hook), "W4 回前景、網路恢復、即時連線重連都會馬上補摸");
-  check(/classifyDrawError\(err\)/.test(hook) && /return "ok";\n  \}, \[myId, call, holdFor, releaseHold\]\)/.test(hook), "W5 摸牌把結果回報給 AutoDrawer（錯誤分類、成功回 ok）");
+  check(/classifyDrawError\(err\)/.test(hook) && /return "ok";\n  \}, \[myId, call, holdFor, releaseHold, backfillDraw\]\)/.test(hook), "W5 摸牌把結果回報給 AutoDrawer（錯誤分類、成功回 ok）");
 }
 
 if (failed) { console.log(`❌ 失敗 ${failed} 項`); process.exit(1); }
