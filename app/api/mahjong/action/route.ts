@@ -1,13 +1,13 @@
 import { applyZimoFx, prefetchZimoFx } from "@/lib/mahjong/zimoFx/attach";
 import {
-  loadRoom,
-  saveGameStateIfUnchanged,
+  loadRoom as loadRoomRaw,
+  saveGameStateIfUnchanged as saveGameStateIfUnchangedRaw,
   findSeatByPlayerId,
   hideConcealedKongs,
   retryOnConflict,
 } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { mjBroadcast, mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/mahjong/access";
+import { mjBroadcast as mjBroadcastRaw, mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/mahjong/broadcast";
 import {
   executeAction,
   executeConcealedKong,
@@ -32,8 +32,8 @@ import {
   chiForbiddenKeys,
 } from "@/lib/mahjong/gameLogic";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
-import { closeMahjongIfOver } from "@/lib/records/close";
-import { applyPace, paceMs, newPaceBudget, waitPaceOnce, type PaceBudget } from "@/lib/mahjong/pace";
+import { closeMahjongIfOver as closeMahjongIfOverRaw } from "@/lib/records/close";
+import { applyPace, paceMs, newPaceBudget, waitPaceOnce as waitPaceOnceRaw, type PaceBudget } from "@/lib/mahjong/pace";
 import { Tile } from "@/lib/mahjong/tiles";
 import {
   applySettlement,
@@ -43,6 +43,16 @@ import {
   gameOverEvent,
   type MjEvent,
 } from "@/lib/mahjong/events";
+import { timed, withTiming } from "@/lib/mahjong/timing";
+
+// 分段計時（決策 228 K0）：只量時間、寫一行 log，呼叫方式和結果都不變（lib/mahjong/timing.ts）
+const loadRoom = timed("load", loadRoomRaw);
+const saveGameStateIfUnchanged = timed("save", saveGameStateIfUnchangedRaw);
+const seatOwnerError = timed("auth", seatOwnerErrorRaw);
+const mjBroadcastBatch = timed("bcast", mjBroadcastBatchRaw);
+const mjBroadcast = timed("bcast", mjBroadcastRaw);
+const closeMahjongIfOver = timed("close", closeMahjongIfOverRaw);
+const waitPaceOnce = timed("pace", waitPaceOnceRaw);
 
 /**
  * 加槓完成後的廣播：公開 mj_add_kong（把該組碰升成槓）＋補牌的 mj_draw／mj_draw_tile。
@@ -69,7 +79,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "缺少必要欄位" }, { status: 400 });
   }
   const budget = newPaceBudget(); // 這個請求只等一次、最多 4 秒（衝突重試也共用）
-  return retryOnConflict((fresh) => handleAction(request, body, fresh, budget));
+  return withTiming("action", () => retryOnConflict((fresh) => handleAction(request, body, fresh, budget)));
 }
 
 /**

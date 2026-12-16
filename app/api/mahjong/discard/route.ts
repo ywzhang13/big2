@@ -1,17 +1,26 @@
 import { applyZimoFx, prefetchZimoFx } from "@/lib/mahjong/zimoFx/attach";
 import {
-  loadRoom,
-  saveGameStateIfUnchanged,
+  loadRoom as loadRoomRaw,
+  saveGameStateIfUnchanged as saveGameStateIfUnchangedRaw,
   findSeatByPlayerId,
   retryOnConflict,
 } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/mahjong/access";
+import { mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/mahjong/broadcast";
 import { chiForbiddenBy, discardTile, declareEyeAndDiscard, eyeDiscardOptions, forbiddenDiscardMessage, isChiForbidden, isLocked } from "@/lib/mahjong/gameLogic";
 import { discardEvents, eyeAutoplay, eyeViewEvents, type MjEvent } from "@/lib/mahjong/events";
-import { closeMahjongIfOver } from "@/lib/records/close";
-import { newPaceBudget, waitPaceOnce, type PaceBudget } from "@/lib/mahjong/pace";
+import { closeMahjongIfOver as closeMahjongIfOverRaw } from "@/lib/records/close";
+import { newPaceBudget, waitPaceOnce as waitPaceOnceRaw, type PaceBudget } from "@/lib/mahjong/pace";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
+import { timed, withTiming } from "@/lib/mahjong/timing";
+
+// 分段計時（決策 228 K0）：只量時間、寫一行 log，呼叫方式和結果都不變（lib/mahjong/timing.ts）
+const loadRoom = timed("load", loadRoomRaw);
+const saveGameStateIfUnchanged = timed("save", saveGameStateIfUnchangedRaw);
+const seatOwnerError = timed("auth", seatOwnerErrorRaw);
+const mjBroadcastBatch = timed("bcast", mjBroadcastBatchRaw);
+const closeMahjongIfOver = timed("close", closeMahjongIfOverRaw);
+const waitPaceOnce = timed("pace", waitPaceOnceRaw);
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -21,7 +30,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "缺少必要欄位" }, { status: 400 });
   }
   const budget = newPaceBudget(); // 這個請求只等一次、最多 4 秒（衝突重試也共用）
-  return retryOnConflict((fresh) => handleDiscard(request, body, fresh, budget));
+  return withTiming("discard", () => retryOnConflict((fresh) => handleDiscard(request, body, fresh, budget)));
 }
 
 async function handleDiscard(request: Request, body: unknown, fresh: boolean, budget: PaceBudget): Promise<Response> {
