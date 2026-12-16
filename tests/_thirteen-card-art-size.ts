@@ -10,7 +10,7 @@ const imgs = [
   fakeImg("/tiles/thirteen/card-front-spade-a.v4.m.webp"),
   fakeImg("/tiles/thirteen/card-front-heart-7.gold.v1.m.webp"),
   fakeImg("/tiles/thirteen/card-back.v2.m.webp"),
-  fakeImg("/home/home-big2.webp"), // 不是十三支牌圖：不能動
+  fakeImg("/lobby/lobby-big2.v1.webp"), // 不是十三支牌圖：不能動
 ];
 const g = globalThis as unknown as Record<string, unknown>;
 g.window = { matchMedia: () => mq };
@@ -27,10 +27,10 @@ let s = snap();
 ok(s.face.endsWith("spade-a.v4.m.webp") && s.gold.endsWith("heart-7.gold.v1.m.webp") && s.back.endsWith("card-back.v2.m.webp"), "C1 手機開頁：牌面、金卡、牌背都用 .m 小圖");
 flip(true); s = snap();
 ok(s.face.endsWith("spade-a.v4.webp") && s.gold.endsWith("heart-7.gold.v1.webp") && s.back.endsWith("card-back.v2.webp"), `C2 手機 → 桌機：三種圖都換原圖（牌背 ${s.back}）`);
-ok(s.dom[0].endsWith("spade-a.v4.webp") && s.dom[1].endsWith("heart-7.gold.v1.webp") && s.dom[2].endsWith("card-back.v2.webp") && s.dom[3] === "/home/home-big2.webp", "C3 手機 → 桌機：畫面上已經畫好的牌面、金卡、牌背跟著換，別的圖不動");
+ok(s.dom[0].endsWith("spade-a.v4.webp") && s.dom[1].endsWith("heart-7.gold.v1.webp") && s.dom[2].endsWith("card-back.v2.webp") && s.dom[3] === "/lobby/lobby-big2.v1.webp", "C3 手機 → 桌機：畫面上已經畫好的牌面、金卡、牌背跟著換，別的圖不動");
 flip(false); s = snap();
 ok(s.face.endsWith(".v4.m.webp") && s.gold.endsWith(".gold.v1.m.webp") && s.back.endsWith("card-back.v2.m.webp"), "C4 桌機 → 手機：三種圖都換回小圖");
-ok(s.dom[0].endsWith(".v4.m.webp") && s.dom[1].endsWith(".gold.v1.m.webp") && s.dom[2].endsWith("card-back.v2.m.webp") && s.dom[3] === "/home/home-big2.webp", "C5 桌機 → 手機：畫面上的牌跟著換回小圖");
+ok(s.dom[0].endsWith(".v4.m.webp") && s.dom[1].endsWith(".gold.v1.m.webp") && s.dom[2].endsWith("card-back.v2.m.webp") && s.dom[3] === "/lobby/lobby-big2.v1.webp", "C5 桌機 → 手機：畫面上的牌跟著換回小圖");
 flip(true); flip(true); s = snap();
 ok(s.dom[0].endsWith("spade-a.v4.webp") && !s.dom[0].includes(".m.m") && !s.dom[2].includes("..") , "C6 重複通知同一個尺寸：網址不會壞掉");
 ok(art.deckSrcs([card]).every((u) => !u.includes(".m.webp")), "C7 桌機時預載清單（deckSrcs）也是原圖，和畫面一致");

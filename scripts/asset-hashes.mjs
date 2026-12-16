@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DIRS = ["tiles", "mahjong-fx", "fonts", "home", "lobby"];
+export const DIRS = ["tiles", "mahjong-fx", "fonts", "lobby"];
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUB = path.join(ROOT, "public");
 export const LIST = path.join(ROOT, "scripts", "immutable-assets.json");
