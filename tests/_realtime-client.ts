@@ -18,8 +18,10 @@
 //   R17 十三支、麻將的請求（玩家、觀戰者）原樣送出
 //   R18 getChannels 只回目前開著的頻道
 //   R19 同一間房再 joinRoom 帶 minLeftMs：票剩不到就先換，夠就不打 API（十三支最後一局用）
+//   R20 關掉頻道後馬上 joinRoom（觀戰換人看）：等退訂回覆回來才 resolve，呼叫端之後開同名頻道才是新的（2026-12-16）
+//   R21 退訂一直沒回覆：最多等 RELEASE_WAIT_MS 就 resolve，不卡住進房
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { createRealtimeTicketClient, RETRY_MS, type TicketRequest } from "../lib/realtime/client";
+import { createRealtimeTicketClient, RELEASE_WAIT_MS, RETRY_MS, type TicketRequest } from "../lib/realtime/client";
 
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
@@ -44,6 +46,9 @@ function setup() {
   const plan: (number | { status: number; defer: Promise<void> })[] = [];
   let ttl = 10 * MIN;
   let wake: (() => void) | null = null;
+  // 退訂回覆：hold 時先不回，release() 才回（模擬正式站退訂要一趟來回）
+  let hold = false;
+  const held: (() => void)[] = [];
 
   const realtime = {
     setAuth: async (t: string) => { tokens.push(t); },
@@ -61,6 +66,7 @@ function setup() {
       const c = chans.find((x) => (x as FakeCh & { ch: unknown }).ch === ch)!;
       c.removed = true;
       removed.push(c.topic);
+      if (hold) await new Promise<void>((done) => held.push(done));
       c.statusCb?.("CLOSED"); // 跟真的一樣：退訂也會回 CLOSED
     },
   };
@@ -103,6 +109,8 @@ function setup() {
 
   return {
     client, tokens, removed, chans, calls, plan, timers, advance,
+    holdLeave: (v: boolean) => { hold = v; },
+    releaseLeave: async () => { for (const f of held.splice(0)) f(); await flush(); },
     get now() { return now; },
     setTtl: (v: number) => { ttl = v; },
     wake: async () => { wake?.(); await flush(); },
@@ -397,6 +405,38 @@ async function main() {
     const before = s.calls.length;
     const topics = await s.client.joinRoom(reqA, {}, 9 * MIN);
     ok(before === 1 && s.calls.length === 2 && topics.length === 1, `R19 票剩 8 分鐘：要 5 分鐘、預設都不打 API（${before} 次），要 9 分鐘就換（${s.calls.length} 次）`);
+  }
+
+  // R20 換人看：關掉公開頻道 → 換目標 joinRoom；退訂回覆回來前不 resolve
+  {
+    const s = setup();
+    const w1 = { game: "pickred" as const, roomId: "R", as: "spectator" as const, target: "p1" };
+    await s.client.joinRoom(w1);
+    const a = s.client.channel("pr-1234"); a.subscribe();
+    s.holdLeave(true);
+    s.client.removeChannel(a);
+    let done = false;
+    void s.client.joinRoom({ ...w1, target: "p2" }).then(() => { done = true; });
+    await s.advance(0);
+    const early = done;
+    await s.releaseLeave();
+    await s.advance(0);
+    ok(!early && done && s.calls.length === 2, `R20 退訂回覆回來前 joinRoom 不 resolve（之前 ${early}、之後 ${done}、票 ${s.calls.length} 次）`);
+  }
+
+  // R21 退訂一直沒回覆：RELEASE_WAIT_MS 後照樣 resolve；同一張票（同目標重開）也一樣等
+  {
+    const s = setup();
+    await s.client.joinRoom(reqA);
+    const a = s.client.channel("big2-A"); a.subscribe();
+    s.holdLeave(true);
+    s.client.removeChannel(a);
+    let done = false;
+    void s.client.joinRoom(reqA).then(() => { done = true; });
+    await s.advance(RELEASE_WAIT_MS - 1);
+    const early = done;
+    await s.advance(1);
+    ok(!early && done && s.calls.length === 1, `R21 退訂沒回覆：${RELEASE_WAIT_MS} 毫秒前不 resolve（${early}）、到了就 resolve（${done}），不另外拿票（${s.calls.length} 次）`);
   }
 
   for (const r of results) console.log(r);
