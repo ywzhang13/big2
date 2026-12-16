@@ -2,9 +2,9 @@
 // SQL 認得哪些房間：th_rooms（20261117_thirteen_chat.sql）、pr_rooms（20261209_pickred_rooms.sql）、big2_rooms（20261215_big2_chat.sql）。
 // 「誰在這桌」「送到哪個頻道」由各款自己給（lib/social/roomRoutes.ts 的 SocialTable）。
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { CHAT_HISTORY_LIMIT, RATE } from "@/lib/mahjong/chat/rules";
-import { fromStored, toStored, type StoredMessage } from "@/lib/mahjong/chat/history";
-import { deleteRoomEffects } from "@/lib/mahjong/effects/store";
+import { CHAT_HISTORY_LIMIT, RATE } from "@/lib/social/chat/rules";
+import { fromStored, toStored, type StoredMessage } from "@/lib/social/chat/history";
+import { deleteRoomEffects } from "@/lib/social/effects/store";
 import type { ChatMessage } from "@/lib/social/events";
 
 /** postRoomText 回傳：房間已經關掉，什麼都沒寫（和麻將 ROOM_CLOSED 一樣） */

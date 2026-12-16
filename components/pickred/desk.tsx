@@ -5,8 +5,8 @@
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { isRedFivePair, points, type Card, type HandResult, type PrEvent, type RedealReason, type Seat } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
-import { makeCard } from "@/lib/thirteen";
-import type { Card as ThCard } from "@/lib/thirteen";
+import { makeCard } from "@/lib/cards/deck";
+import type { Card as ThCard } from "@/lib/cards/deck";
 import { EASE_IO, EASE_OUT, type Motion } from "./PrTable";
 import { emptyDisp, sortHand, type Disp, type Float } from "./disp";
 import {

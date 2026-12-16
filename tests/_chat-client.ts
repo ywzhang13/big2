@@ -13,7 +13,7 @@ Object.assign(globalThis, {
   document: { documentElement: { style: { setProperty: () => {} } } },
 });
 const C = await import("../lib/mahjong/chatClient");
-const P = await import("../lib/mahjong/prefs");
+const P = await import("../lib/account/prefs");
 
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);

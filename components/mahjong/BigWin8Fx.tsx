@@ -22,11 +22,11 @@
 //     → 1.05 四組刻子成列、靈珠金環、背景四色提亮＋8px 重震 → 1.34 牌型名
 // 每一個動作用 Web Animations 排在同一條時間軸上（從大牌段開始算 ms），閃光、衝擊波、粒子、牌桌震動（[data-mt-stage]）都排在重擊點。
 // 播放中不能跳過（老闆 2026-12-02，點擊由 hooks/useWinShow.tsx 擋）；減少動態：不動、不閃、不震，直接停在定格那一格，同樣長度後結束。
-// 音效：從大牌段的時間零點起播、音量 1、不另外位移；觸控裝置手機加強版、其他一般版；走互動音效的音量和靜音（lib/mahjong/fx/engine.ts）。
+// 音效：從大牌段的時間零點起播、音量 1、不另外位移；觸控裝置手機加強版、其他一般版；走互動音效的音量和靜音（lib/social/fx/engine.ts）。
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import MjTile from "@/components/mahjong/MjTile";
 import { disposeAnim, isTouchDevice } from "./fxParts";
-import { playBigWin8Sound, preloadBigWin8Sound } from "@/lib/mahjong/fx/engine";
+import { playBigWin8Sound, preloadBigWin8Sound } from "@/lib/social/fx/engine";
 import { BIG_WIN16_FONT_RANGE, BIG_WIN_LIGU_FONT_RANGE, BIG_WIN8, BIG_WIN8_DIR, BIG_WIN_ORDER, bigWin8Files, type BigWin8Theme } from "@/lib/mahjong/bigWin";
 import type { Tile, TileSuit } from "@/lib/mahjong/tiles";
 import { holdStageForSegment, stepPlay, warmImg, type WarmMode } from "./fxWarmUp";

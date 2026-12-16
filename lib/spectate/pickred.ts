@@ -4,8 +4,8 @@
 //   ・事件：申請 pr_spectate_request（只送被申請者的座位頻道）、人數 pr_spectators（公開頻道）
 //   B2：通行票（app/api/realtime/ticket）、讀狀態的人數（spectatorCounts）、聊天特效轉送和關房清資料（lib/pickred/server.ts）
 import { loadPlayers, loadRoom, loadRoomByCode, type PickredGameState, type PrRoom } from "@/lib/pickred/db";
-import { viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { viewerCounts } from "@/lib/spectate/rules";
+import { loadRoomSpectate } from "@/lib/spectate/store";
 import { fail, goneResponse, send } from "@/lib/pickred/server";
 import { spectatorView } from "@/lib/pickred/spectateView";
 import { spectateRoutes, type SpectateTable } from "./routes";

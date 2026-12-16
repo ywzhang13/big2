@@ -2,7 +2,7 @@
 // 麻將的設定面板：換成三款共用的 GamePrefsPanel（阿妍〈麻將換共用名牌設定結算〉第 1 張卡；小宜〈共用設定面板 v1〉）。
 // 麻將只交「外觀」「自摸特效」兩頁的區塊資料，外框、聲音頁（語音、互動音效、自動播放、震動）是共用的。
 // 入口不變：≡ 選單（MjTableMenu）、大廳齒輪都是 openPrefs() 發 mj-open-prefs；掛載點（牌桌、觀戰、總大廳）都不用改。
-// 設定值不搬家：外觀、聲音本來就存在 lib/mahjong/prefs（LINE 帳號跟帳號、沒登入存這台 mj.prefs.v4），共用面板讀寫同一份；
+// 設定值不搬家：外觀、聲音本來就存在 lib/account/prefs（LINE 帳號跟帳號、沒登入存這台 mj.prefs.v4），共用面板讀寫同一份；
 // 自摸特效存在伺服器（/api/mahjong/zimo-fx）。
 // 自摸特效頁：點卡片＝預覽＋直接存（阿哲 2026-11-20 拿掉「確定」）。存的順序交給整頁共用的佇列（./zimoFxSaver，審伯 R1、R2）：
 // 關閉再打開、連點都只有一條佇列、一次一筆，最後存的是最後點的；回應遺失、失敗時向伺服器確認，確認前不標「使用中」。
@@ -12,7 +12,7 @@ import GamePrefsPanel, { type CardSection, type PrefsTab } from "@/components/ga
 import MjTile from "./MjTile";
 import ZimoFxPreferencePreview from "./ZimoFxPreferencePreview";
 import type { Tile } from "@/lib/mahjong/tiles";
-import { BACKS, FELTS, THEMES, DEFAULT_PREFS, usePrefs, setPrefs, type BackId, type FeltId } from "@/lib/mahjong/prefs";
+import { BACKS, FELTS, THEMES, DEFAULT_PREFS, usePrefs, setPrefs, type BackId, type FeltId } from "@/lib/account/prefs";
 import { getMyFx, selectMyFx, type ZimoFxChoice } from "@/lib/mahjong/zimoFxClient";
 import { createZimoFxSaver } from "./zimoFxSaver";
 

@@ -4,7 +4,7 @@
 //   P2 別人丟我（有裂痕／沒裂痕）：沒有星星（老闆 2026-12-07：別人丟我畫面上不用轉圈圈），和 8de4dea 一樣只有正面拳套、白閃、震動、裂痕、聲音
 //   P3 中途取消（名牌上星星繞到一半、自己畫面裂痕停留中）：全部清掉
 //   P4 飛拖鞋的星星和改之前一樣（同一個 dizzyStars，參數不變）
-import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
+import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
 
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://localhost:54321"; // 麻將送出走 mjFetch（沒有登入 session 也會送）
@@ -77,7 +77,7 @@ const node = () => ({ connect: (x: unknown) => x });
   }
 };
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

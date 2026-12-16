@@ -5,8 +5,8 @@ import {
   toPublicGameState,
   retryOnConflict,
 } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { mjBroadcast, mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { seatOwnerError } from "@/lib/account/access";
+import { mjBroadcast, mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
 import { applySettlement, flowerRobEvents, gameOverEvent } from "@/lib/mahjong/events";
 import { startNextGame, isAllRoundsComplete, eyeDiscardOptions, canDeclareTingNow } from "@/lib/mahjong/gameLogic";
 import { MahjongGameState } from "@/lib/mahjong/gameState";

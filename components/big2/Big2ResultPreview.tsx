@@ -1,7 +1,7 @@
 "use client";
 // 大老二結算預覽（/big2/preview/result）：假資料，不接 API。左下切換情境；「下一局」按得動（送出中 → 已同意）
 import { useState } from "react";
-import type { Card } from "@/lib/constants";
+import type { Card } from "@/lib/big2/constants";
 import Big2Result, { type Big2ResultState } from "./Big2Result";
 
 export const RESULT_VIEWS = [["mine", "我按了"], ["others", "別人按了"], ["none", "沒人按"], ["win", "我贏"], ["max", "三家剩 13 張"]] as const;

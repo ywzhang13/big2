@@ -9,7 +9,7 @@
 //   ・一次只持有一間房的票：新票一定要包含所有還在訂閱的頻道，少了的頻道會被伺服器立刻關掉。
 // 用法：頻道一律用 channel(topic) 開、用 removeChannel(ch) 關（不要直接 ch.unsubscribe()，不然會被當成意外 CLOSED）。
 import { createClient, REALTIME_SUBSCRIBE_STATES, type RealtimeChannel, type RealtimeClient } from "@supabase/supabase-js";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 
 /** 票請求（老柯〈Realtime通行票API說明〉）：都靠登入 token（getRealtimeClient 的 mjFetch 會帶）；大老二的舊座位（LINE 登入上線前入座）另外帶入座憑證。大老二以外的 roomId 是 uuid */
 export type TicketRequest =

@@ -21,8 +21,8 @@ const { SCORING } = await import("../lib/thirteen/score");
 const { IDLE_VOTE_MS } = await import("../lib/mahjong/leave/rules");
 const { IDLE_VOTE_MS: TH_IDLE_VOTE_MS } = await import("../lib/thirteen/flow");
 const { GameRulesCard } = await import("../components/gameRules/GameRulesPanel");
-const { calculateScore } = await import("../lib/scoring");
-const { detectCombo } = await import("../lib/combo");
+const { calculateScore } = await import("../lib/big2/scoring");
+const { detectCombo } = await import("../lib/big2/combo");
 
 // ── M 麻將 ──
 const scoringSrc = readFileSync(new URL("../lib/mahjong/scoring.ts", import.meta.url), "utf8");

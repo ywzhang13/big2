@@ -27,7 +27,7 @@ const fx = await import("../support/stub-effects-store");
 const { tokens } = await import("../support/stub-auth");
 const { sweepIdleRooms } = await import("../../lib/records/close");
 const { legacyCreate, legacyJoin } = await import("../support/big2-legacy");
-type Card = import("../../lib/constants").Card;
+type Card = import("../../lib/big2/constants").Card;
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

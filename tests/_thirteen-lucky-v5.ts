@@ -8,7 +8,7 @@
 //   K4 v5 加分表：上面每一種；彩金分只算 3 張以上（2 張不算）；沒有彩金牌時沒有彩金分
 //   K5 同一副牌在 v4 房：照 v4（中墩彩金鐵支每家 6、沒有彩金分）
 //   K6 隨機 3000 局（真的發牌、推薦排法、彩金牌）：v5 和獨立參考值一樣、四家總和都是 0；左欄明細各項加起來等於這局總分
-import { deal, makeCard, type Card } from "../lib/thirteen/cards";
+import { deal, makeCard, type Card } from "../lib/cards/deck";
 import { autoArrange } from "../lib/thirteen/arrange";
 import { CAT, compareValue, evalFive, evalThree, type HandValue } from "../lib/thirteen/hand";
 import { bonusOf, handRuleOf, homeRunPenaltyOf, rowPoints, ROWS, scoreRound, SCORING, type RoundResult, type Row, type ScoreRule } from "../lib/thirteen/score";

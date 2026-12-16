@@ -4,7 +4,7 @@
 //   錯誤：401 未登入、400 缺欄位／cannot_kick_self、403 not_host、404 not_in_room／target_not_in_room、409 game_in_progress／start_confirming
 // 被踢的帳號記進大廳狀態 kickedUserIds，/api/mahjong/join 看到就回 403 kicked。流程和自己離開共用（lib/mahjong/lobbyRemove.ts）。
 import { getAuthUser } from "@/lib/auth";
-import { notLoggedIn } from "@/lib/mahjong/access";
+import { notLoggedIn } from "@/lib/account/access";
 import { removeLobbySeat } from "@/lib/mahjong/lobbyRemove";
 
 export async function POST(request: Request) {

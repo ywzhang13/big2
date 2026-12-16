@@ -13,8 +13,8 @@ const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { big2WatchOutcome, watchTableState } = await import("../components/big2/useBig2Watch");
 const { default: Big2Table } = await import("../components/big2/Big2Table");
-const { detectCombo } = await import("../lib/combo");
-const { compareCardsDisplay } = await import("../lib/card");
+const { detectCombo } = await import("../lib/big2/combo");
+const { compareCardsDisplay } = await import("../lib/big2/card");
 
 const results: string[] = [];
 const eq = (a: unknown, e: unknown, m: string) => { const ok = JSON.stringify(a) === JSON.stringify(e); results.push(`${ok ? "✅" : "❌"} ${m}${ok ? "" : `\n   預期=${JSON.stringify(e)}\n   實際=${JSON.stringify(a)}`}`); };

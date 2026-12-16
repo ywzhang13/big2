@@ -4,14 +4,14 @@
 //   ・同桌：big2_players 任一個座位是這個帳號
 //   ・事件：申請 big2_spectate_request（只送被申請者的座位頻道）、人數 big2_spectators（公開頻道 big2-<房號>）
 //   B4：通行票（app/api/realtime/ticket）、讀狀態的人數（spectatorCounts）、聊天特效轉送（lib/big2/social.ts）、關房清資料（lib/records/close.ts clearBig2Social）
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
 import { isBig2MatchOver } from "@/lib/big2/match";
 import { findRoomByCode, loadRoomPlayers, loadRoomState } from "@/lib/big2/roomStore";
 import { big2SeatChannel } from "@/lib/big2/social";
 import { big2SpectatorView, type Big2SeatRow } from "@/lib/big2/spectateView";
-import { viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { fail } from "@/lib/mahjong/spectate/server";
-import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { viewerCounts } from "@/lib/spectate/rules";
+import { fail } from "@/lib/spectate/server";
+import { loadRoomSpectate } from "@/lib/spectate/store";
 import { endedResponse } from "@/lib/records/close";
 import { spectateRoutes, type SpectateSeat, type SpectateTable } from "./routes";
 

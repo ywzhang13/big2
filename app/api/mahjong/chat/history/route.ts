@@ -5,13 +5,13 @@
 //   ・其他人 403 not_allowed；沒登入 401；房間不在 404（關房時紀錄一起刪掉）
 // 只在進房、重連時呼叫，打牌當下不會呼叫。格式見 lib/social/README.md。
 import { getAuthUser } from "@/lib/auth";
-import { spectatorChannelName } from "@/lib/mahjong/access";
-import { CHAT_HISTORY_LIMIT } from "@/lib/mahjong/chat/rules";
-import { loadHistory } from "@/lib/mahjong/chat/store";
+import { spectatorChannelName } from "@/lib/account/access";
+import { CHAT_HISTORY_LIMIT } from "@/lib/social/chat/rules";
+import { loadHistory } from "@/lib/social/chat/store";
 import { loadPlayers, loadRoom } from "@/lib/mahjong/db";
-import { fail } from "@/lib/mahjong/effects/members";
+import { fail } from "@/lib/social/effects/members";
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
-import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { loadRoomSpectate } from "@/lib/spectate/store";
 
 export async function GET(request: Request) {
   try {

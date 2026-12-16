@@ -102,7 +102,7 @@ g.fetch = (async (url: string, init?: RequestInit) => {
 const React = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useGame } = await import("./../hooks/useGame");
-const { POLL_TICK_MS, OFFLINE_POLL_MS } = await import("../lib/mahjong/syncPolicy");
+const { POLL_TICK_MS, OFFLINE_POLL_MS } = await import("../lib/realtime/syncPolicy");
 
 const box: { api?: ReturnType<typeof useGame> } = {};
 function Probe() { const v = useGame("1234", "me", "me"); React.useEffect(() => { box.api = v; }); return null; }

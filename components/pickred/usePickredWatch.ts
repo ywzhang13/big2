@@ -9,8 +9,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { mjFetch } from "@/lib/account/clientAuth";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import type { WatchTarget } from "@/components/spectate/watchResume";
 import type { PrBatch, PrGameView, PrRecord } from "./usePickredRoom";
 

@@ -6,7 +6,7 @@
 // 證明勝負真的是由那一張決定。
 // 牌的來源：一對、同花、烏龍兩手共用同一個 used（同一局裡真的拿得到）；同花一對、三條兩手各用自己的 used——
 // 65 張裡同點數只有 5 張、同點數黑桃只有 2 張，同一局裡兩家不可能都有同點數的三條或同點數的黑桃對，這裡只驗引擎的比較邏輯。
-import { parseCards, type Card } from "../lib/thirteen/cards";
+import { parseCards, type Card } from "../lib/cards/deck";
 import { validateSubmission } from "../lib/thirteen/arrange";
 import { CAT, compareValue, evalFive, evalThree, type HandValue } from "../lib/thirteen/hand";
 

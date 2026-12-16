@@ -4,11 +4,11 @@
 //   ・判斷之後卡住的人剛好出牌（版本變了）→ changed，什麼都沒改 → 丟 StateConflictError，由 retryOnConflict 重讀重判（他已經恢復投票權）
 //   ・先關房 → 之後的出牌找不到房間
 import { StateConflictError } from "@/lib/mahjong/db";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
-import { deleteRoomEffects } from "@/lib/mahjong/effects/store";
-import { deleteRoomChat } from "@/lib/mahjong/chat/store";
-import { deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { deleteRoomEffects } from "@/lib/social/effects/store";
+import { deleteRoomChat } from "@/lib/social/chat/store";
+import { deleteRoomSpectate } from "@/lib/spectate/store";
 import { closeRoom } from "@/lib/records/store";
 import { buildMahjongRecord } from "@/lib/records/build";
 import { evaluateLeave, type LeaveEval } from "./rules";

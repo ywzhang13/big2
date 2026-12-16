@@ -2,7 +2,7 @@
 // 觀戰頁的入口（輸入房號、錯誤）、選玩家（申請、等待、同意、拒絕、冷卻）、被收回提示：麻將和十三支共用（2026-12-03 從 app/mahjong/watch/page.tsx 抽出來，畫面不變）。
 // 只管畫面；查房、申請、進觀戰由各遊戲的頁面做。文字不同的地方（說明、按鈕、收回提示）由頁面傳進來
 import type { ReactNode } from "react";
-import { secondsLeft, type SpectateGame, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/mahjong/spectateClient";
+import { secondsLeft, type SpectateGame, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/spectate/client";
 import LobbyStage from "@/components/lobby/LobbyStage";
 import { SpxAvatar, SpxToast } from "./SpectateHost";
 import "@/components/gameLobby/gameLobby.css";

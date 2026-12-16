@@ -7,7 +7,7 @@
 //   E  出聲：走互動音效的音量和靜音；出牌聲只用一個樣本（每次同一聲）；提醒聲只用 turn-remind；
 //      iPhone 音訊被暫停或打斷時先叫醒再播，叫不醒就回報沒出聲（老闆 2026-10-22：沒聽到滴滴聲）
 import { el, installFakeDom } from "./support/fake-dom";
-import { REMIND_MAX, REMIND_MS, createDiscardWatcher, createTurnReminder, discardKey, remindActive } from "../lib/mahjong/tableSound";
+import { REMIND_MAX, REMIND_MS, createDiscardWatcher, createTurnReminder, discardKey, remindActive } from "../lib/gameTable/tableSound";
 
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
@@ -171,7 +171,7 @@ class FakeAC {
 }
 let theAC: FakeAC | null = null;
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = function () { theAC = new FakeAC(); return theAC; };
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 ok(!(await E.playTableSound("tile")).played, "E1 音效還沒載好：不出聲（played＝false），也不會出錯");
 ok(await E.preloadFx(), "E2 預載完成（含 tile、turn-remind）");
 E.setFxLayer(el() as unknown as HTMLElement);

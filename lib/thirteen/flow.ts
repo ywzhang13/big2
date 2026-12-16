@@ -3,7 +3,7 @@
 // 時間一律由伺服器判定：送出要在截止「之前」才收，截止「之後」才代排，同一個時間點只會有一邊成立。
 // 安全：給玩家的畫面（viewFor）亮牌前只有本人的手牌和三墩；別人只看得到「送出了沒」。
 // 65 張發完剩下的 1 張：v4 的房是這一局的彩金牌（luckyCard，開局就公開）；舊規則房照舊不給。別人沒用到的牌（unusedCards）亮牌後才給。
-import { deal, sortCards, type Card, type ThirteenMode } from "./cards";
+import { deal, sortCards, type Card, type ThirteenMode } from "../cards/deck";
 import { autoArrange, validateSubmission, type ArrangeError, type Arrangement } from "./arrange";
 import { bonusOf, handRuleOf, homeRunPenaltyOf, isV4Family, revealOrder, ROWS, rowPoints, scoreRound, SCORING, type Row, type RoundResult, type ScoreRule } from "./score";
 import { CAT, CAT_NAME, GHOST_CAT, type HandRule } from "./hand";

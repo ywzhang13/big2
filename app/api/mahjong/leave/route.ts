@@ -3,7 +3,7 @@
 // 已開局 409 game_in_progress（開局後照舊走 leave-request／leave-vote 投票離開）。
 // 流程（房主交接、作廢開局確認、最後一人關房）在 lib/mahjong/lobbyRemove.ts，和房主踢人共用，由資料庫函式一次做完（2026-12-03）。
 import { getAuthUser } from "@/lib/auth";
-import { notLoggedIn } from "@/lib/mahjong/access";
+import { notLoggedIn } from "@/lib/account/access";
 import { removeLobbySeat } from "@/lib/mahjong/lobbyRemove";
 
 export async function POST(request: Request) {

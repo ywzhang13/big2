@@ -84,7 +84,7 @@ const msg = (id: string, from = "p2"): Msg => ({ id, kind: "text", from, fromNam
 {
   const { onSpectatorEvent } = await import("../components/mahjong/MjChatLog");
   const { subscribeFx } = await import("../lib/mahjong/fx/transport");
-  const { FX_LABEL } = await import("../lib/mahjong/fx/engine");
+  const { FX_LABEL } = await import("../lib/social/fx/engine");
   L.__resetChatLog();
   C.bindChatSession({ account: "watcher", roomId: "r9", roomCode: "5555", myId: "*spectator", mySeat: 2 });
   L.bindChatLog("watcher|r9|*spectator", null);

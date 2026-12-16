@@ -34,7 +34,7 @@ export async function chargePickredHand(roomId: string, roomCode: string, handNo
   return charge("pickred", roomId, roomCode, handNo, userIds);
 }
 
-/** 大老二：第 handNo 局發牌成功後每人扣 1 張（每局都扣；沒有局數的舊房不會呼叫這裡，見 lib/deal-and-start.ts） */
+/** 大老二：第 handNo 局發牌成功後每人扣 1 張（每局都扣；沒有局數的舊房不會呼叫這裡，見 lib/big2/deal-and-start.ts） */
 export async function chargeBig2Hand(roomId: string, roomCode: string, handNo: number, userIds: (string | null)[]): Promise<number> {
   return charge("big2", roomId, roomCode, handNo, userIds);
 }

@@ -18,7 +18,7 @@ import { POST as submitRoute } from "../../app/api/thirteen/submit/route";
 import { POST as tickRoute } from "../../app/api/thirteen/tick/route";
 import { POST as nextRoute } from "../../app/api/thirteen/next-game/route";
 import * as flow from "../../lib/thirteen/flow";
-import { buildDeck, shuffle, type Card } from "../../lib/thirteen/cards";
+import { buildDeck, shuffle, type Card } from "../../lib/cards/deck";
 import { autoArrange } from "../../lib/thirteen/arrange";
 import { ruleOf } from "../support/thirteen-rule";
 import { bonusOf, ROWS, type RoundResult } from "../../lib/thirteen/score";

@@ -1,15 +1,15 @@
 // npm test 用的 Node 模組 hook（不需要另外安裝套件）：
 //   - 支援專案裡沒寫副檔名的 import，以及 tsconfig 的 "@/..." 路徑
 //   - 用專案已有的 typescript 把 .ts 轉成 JS（會移除只當型別用的 import）
-//   - 路由裡的 "@/lib/mahjong/db"、"broadcast" 換成 tests/support 的記憶體版本（不連資料庫）；
+//   - 路由裡的 "@/lib/mahjong/db"、"realtime/roomBroadcast"、"broadcast" 換成 tests/support 的記憶體版本（不連資料庫）；
 //     "gameLogic" 換成 forced-deal（沒指定花牌時和真的完全一樣，用來測開局花牌）；
 //     "records/store"（對局紀錄的資料庫存取）換成記憶體版本；"auth"（驗證登入 token）、"guest/store"（遊客帳號與猜錯次數）、"pairing/store"（主畫面登入交接）換成記憶體版本；
 //     "mahjong/donate/store"（斗內的自摸次數）換成記憶體 PostgreSQL 版本（跑真的 SQL 函式）；
 //     "mahjong/userPrefs/store"（帳號的偏好設定）換成記憶體 PostgreSQL 版本（跑真的 migration）；
-//     "mahjong/effects/store"（互動特效冷卻）換成記憶體 PostgreSQL 版本（跑真的 SQL 函式）；
-//     "mahjong/chat/store"（聊天冷卻、語音檔）換成記憶體版本（冷卻跑真的 SQL 函式，語音檔存在記憶體）；
+//     "social/effects/store"（互動特效冷卻）換成記憶體 PostgreSQL 版本（跑真的 SQL 函式）；
+//     "social/chat/store"（聊天冷卻、語音檔）換成記憶體版本（冷卻跑真的 SQL 函式，語音檔存在記憶體）；
 //     "mahjong/zimoFx/store"（自摸特效庫、斗內）換成記憶體 PostgreSQL 版本（跑真的 migration 和 SQL 函式）；
-//     "mahjong/spectate/store"（觀戰申請、同意、收回）換成記憶體 PostgreSQL 版本（跑真的 migration 和 SQL 函式）；
+//     "spectate/store"（觀戰申請、同意、收回）換成記憶體 PostgreSQL 版本（跑真的 migration 和 SQL 函式）；
 //     "big2/leaveStore"、"big2/dealStore"、"big2/roomStore"、"big2/startConfirmStore"（大老二等人階段退出、發牌、加入房間／讀牌桌狀態的資料存取）換成記憶體版本；
 //     "mahjong/replay/store"（牌局回放）換成記憶體 PostgreSQL 版本（跑真的 migration 和 SQL 函式）；
 //     "roomCard/store"（房卡帳）換成記憶體 PostgreSQL 版本（跑真的 migration 和 SQL 函式）；
@@ -25,7 +25,7 @@ import ts from "typescript";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const STUBS = {
   "@/lib/mahjong/db": "tests/support/stub-db.ts",
-  "@/lib/mahjong/broadcast": "tests/support/stub-broadcast.ts",
+  "@/lib/realtime/roomBroadcast": "tests/support/stub-broadcast.ts",
   "@/lib/mahjong/gameLogic": "tests/support/forced-deal.ts",
   "@/lib/records/store": "tests/support/stub-records-store.ts",
   "@/lib/broadcast": "tests/support/stub-broadcast.ts",
@@ -34,10 +34,10 @@ const STUBS = {
   "@/lib/pairing/store": "tests/support/stub-pairing-store.ts",
   "@/lib/mahjong/donate/store": "tests/support/stub-donate-store.ts",
   "@/lib/mahjong/userPrefs/store": "tests/support/stub-prefs-store.ts",
-  "@/lib/mahjong/effects/store": "tests/support/stub-effects-store.ts",
-  "@/lib/mahjong/chat/store": "tests/support/stub-chat-store.ts",
+  "@/lib/social/effects/store": "tests/support/stub-effects-store.ts",
+  "@/lib/social/chat/store": "tests/support/stub-chat-store.ts",
   "@/lib/mahjong/zimoFx/store": "tests/support/stub-zimofx-store.ts",
-  "@/lib/mahjong/spectate/store": "tests/support/stub-spectate-store.ts",
+  "@/lib/spectate/store": "tests/support/stub-spectate-store.ts",
   "@/lib/mahjong/replay/store": "tests/support/stub-replay-store.ts",
   "@/lib/big2/leaveStore": "tests/support/stub-big2-leave-store.ts",
   "@/lib/big2/dealStore": "tests/support/stub-big2-deal-store.ts",
@@ -65,7 +65,7 @@ let realBig2Db = false;
 let realMjDb = false;
 // realSpectateDb：觀戰和對局紀錄的 store 走真的 supabase-js（tests/flow/flow-spectate-clean.ts 接記憶體 PostgreSQL 用）
 let realSpectateDb = false;
-const SPECTATE_REAL = ["@/lib/mahjong/spectate/store", "@/lib/records/store"];
+const SPECTATE_REAL = ["@/lib/spectate/store", "@/lib/records/store"];
 export async function initialize(data) {
   if (data?.stubs === false) useStubs = false;
   if (data?.realBig2Db === true) realBig2Db = true;

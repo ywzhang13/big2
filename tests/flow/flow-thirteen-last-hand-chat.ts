@@ -25,9 +25,9 @@ import { POST as chatRoute } from "../../app/api/thirteen/chat/route";
 import { GET as historyRoute } from "../../app/api/thirteen/chat/history/route";
 import { clock } from "../../lib/thirteen/flow";
 import { privateChannel } from "../../lib/thirteen/server";
-import { spectatorChannelName } from "../../lib/mahjong/access";
+import { spectatorChannelName } from "../../lib/account/access";
 import { autoArrange } from "../../lib/thirteen/arrange";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 import { ruleOf } from "../support/thirteen-rule";
 
 const results: string[] = [];

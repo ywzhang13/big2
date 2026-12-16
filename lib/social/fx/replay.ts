@@ -2,7 +2,7 @@
 //   ・一次全播會超過引擎「輕組同時 4 則」的上限，多的會被引擎丟掉：輕組接輕組隔 0.8 秒、而且要有空位；和重組相鄰就等前一則播完
 //   ・素材一直載不好：排超過 ASSET_WAIT_MS 就放棄、通知畫面更正（不能停在「已送出」），之後載好了也不補播
 // 換局、換房、離場、切到背景由畫面呼叫 clear，舊的不會留到後面（審伯 2026-12-04 R1～R3）
-import { hasFxRoom, isFxBusy, isLightFx, type FxKind } from "@/lib/mahjong/fx/engine";
+import { hasFxRoom, isFxBusy, isLightFx, type FxKind } from "@/lib/social/fx/engine";
 
 /** 輕組接輕組，中間隔多久 */
 export const REPLAY_GAP_MS = 800;

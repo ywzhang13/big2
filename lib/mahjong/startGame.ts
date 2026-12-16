@@ -5,7 +5,7 @@
 import { applyZimoFx, prefetchZimoFx } from "@/lib/mahjong/zimoFx/attach";
 import { saveGameStateIfUnchanged, toPublicGameState, type MjPlayer, type MjRoom } from "@/lib/mahjong/db";
 import { getPictureUrls } from "@/lib/auth";
-import { mjBroadcast, mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { mjBroadcast, mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
 import { applyPace, dealPaceMs } from "@/lib/mahjong/pace";
 import { initGame, dealTiles, eyeDiscardOptions, canDeclareTingNow, rollDice, shuffleSeats } from "@/lib/mahjong/gameLogic";
 import { applySettlement, flowerRobEvents, gameOverEvent } from "@/lib/mahjong/events";

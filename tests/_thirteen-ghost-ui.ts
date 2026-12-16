@@ -173,7 +173,7 @@ const Sc = await import("../components/thirteen/shortcuts");
 // ---- U7 理牌墩標籤：鬼牌房尾墩同花順 +1（決策 112）----
 {
   const { rowLabel } = await import("../components/thirteen/arrangeState");
-  const { parseCards } = await import("../lib/thirteen/cards");
+  const { parseCards } = await import("../lib/cards/deck");
   const { handRuleOf } = await import("../lib/thirteen/score");
   const rule = handRuleOf("v5", null);
   const L = (row: "middle" | "back", cards: string, ghost: boolean) => rowLabel(row, parseCards(cards), rule, ghost);

@@ -13,7 +13,7 @@
 import * as nodeModule from "node:module";
 import { act, createElement as h, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import type { FxKind } from "../lib/mahjong/fx/engine";
+import type { FxKind } from "../lib/social/fx/engine";
 import type { ThFinalRecord, ThGameView } from "../components/thirteen/useThirteenRoom";
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://stub.supabase.co";
@@ -147,7 +147,7 @@ const { getRealtimeClient } = await import("../lib/realtime/client");
 Object.assign(getRealtimeClient(), { joinRoom: async () => [], leaveRoom: () => {}, channel: (n: string) => { const t = `realtime:${n}`, old = chans.find((c) => c.topic === t); if (old) return old; const c = new Ch(t); chans.push(c); return c; }, getChannels: () => chans, removeChannel: (c: Ch) => { chans = chans.filter((x) => x !== c); c.live = false; } });
 const ch = (n: string) => chans.find((c) => c.topic === `realtime:${n}`);
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const { buildCase } = await import("../app/thirteen/preview/reveal/cases");
 const { buildTimeline } = await import("../components/thirteen/revealTimeline");
 const { useThirteenWatch } = await import("../components/thirteen/useThirteenWatch");

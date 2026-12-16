@@ -5,8 +5,8 @@ import {
   findSeatByPlayerId,
   retryOnConflict,
 } from "@/lib/mahjong/db";
-import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/mahjong/access";
-import { mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/mahjong/broadcast";
+import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/account/access";
+import { mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/realtime/roomBroadcast";
 import { chiForbiddenBy, discardTile, declareEyeAndDiscard, eyeDiscardOptions, forbiddenDiscardMessage, isChiForbidden, isLocked } from "@/lib/mahjong/gameLogic";
 import { discardEvents, eyeAutoplay, eyeViewEvents, type MjEvent } from "@/lib/mahjong/events";
 import { closeMahjongIfOver as closeMahjongIfOverRaw } from "@/lib/records/close";

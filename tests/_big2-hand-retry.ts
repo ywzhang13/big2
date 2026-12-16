@@ -72,7 +72,7 @@ const React = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useGame } = await import("./../hooks/useGame");
 const sb = await import("./support/fake-big2-realtime.mjs");
-const { compareCardsDisplay } = await import("../lib/card");
+const { compareCardsDisplay } = await import("../lib/big2/card");
 
 const box: { api?: ReturnType<typeof useGame> } = {};
 function Probe() { const v = useGame("1234", "me", "me"); React.useEffect(() => { box.api = v; }); return null; } // 每次畫完把 hook 的回傳值交給測試

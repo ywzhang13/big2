@@ -20,9 +20,9 @@ const { BIG2_SECTIONS, createBody, createError, joinError, roundResults, waiting
 const { sectionValue } = await import("../components/gameLobby/GameLobby");
 const { BACK, big2CardSrc, EDGE, backCenters, countPos, fillOf, fitStage, HAND, handXs, NO_FILL, platePos, STAGE_W, STAGE_H } = await import("../components/big2/layout");
 const { sizedCardUrl } = await import("../components/thirteen/cardArt");
-const { ALL_CARDS } = await import("../lib/constants");
-const { isBig2BaseScore } = await import("../lib/scoring");
-const { detectCombo } = await import("../lib/combo");
+const { ALL_CARDS } = await import("../lib/big2/constants");
+const { isBig2BaseScore } = await import("../lib/big2/scoring");
+const { detectCombo } = await import("../lib/big2/combo");
 const { default: Big2Table } = await import("../components/big2/Big2Table");
 const { cardFallbackSrc } = await import("../components/big2/cardFallback");
 
@@ -235,7 +235,7 @@ ok(/from "@\/components\/thirteen\/feltTheme"/.test(felt) && /applyFelt\(k\)/.te
     "V8 牌桌申請卡一律不放頭像（不再只在 250 以下才藏，寬螢幕秒數才放得下）");
   ok(/game="pickred" compact=\{card === "result" \? "th-req is-result pr-req-res" : "th-req pr-req"\}/.test(prHost) && /<PrSpectateHost stage=\{stage\} card=\{!res \? "table" : last \? null : "result"\}/.test(prRoom),
     "V9 撿紅點：每局結算換到左欄最上面（同一張卡只換 class），最後一局的結算不放");
-  const cli = src("lib/mahjong/spectateClient.ts");
+  const cli = src("lib/spectate/client.ts");
   ok(/const apiDir = \(game: SpectateGame\) => \(game === "big2" \? "game" : game\);/.test(cli) && (cli.match(/`\/api\/\$\{apiDir\(game\)\}\/spectate\//g) ?? []).length === 6 && !/`\/api\/\$\{game\}\//.test(cli),
     "V6 觀戰 API 網址：大老二六支都走 /api/game/spectate，其他款照舊 /api/<款>/spectate");
 }

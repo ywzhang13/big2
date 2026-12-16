@@ -1,9 +1,9 @@
 // 大老二順子（決策 126，老闆 2026-12-13）：J-Q-K-A-2 不算順子、同花色也不算同花順；其他順子的大小不變。
 // 前端選牌（components/big2/Big2Table.tsx）和伺服器出牌（app/api/game/play）用同一個 detectCombo，所以判斷一致。
 import { readFileSync } from "node:fs";
-import { detectCombo } from "../lib/combo";
-import { beats } from "../lib/compare";
-import type { Card } from "../lib/constants";
+import { detectCombo } from "../lib/big2/combo";
+import { beats } from "../lib/big2/compare";
+import type { Card } from "../lib/big2/constants";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

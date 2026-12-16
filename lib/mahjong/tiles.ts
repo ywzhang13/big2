@@ -88,7 +88,7 @@ export function buildTiles(): Tile[] {
 }
 
 /** 洗牌：四款遊戲同一份，安全亂數，取不到就丟錯（決策 157） */
-export { shuffle } from "../thirteen/cards";
+export { shuffle } from "../cards/deck";
 
 /** Sort tiles in display order: m < p < s < z (wind order) < f */
 export function sortTiles(tiles: Tile[]): Tile[] {

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildDeck, handRuleOf, type Arrangement, type ThirteenMode } from "@/lib/thirteen";
 import { useMjAuth } from "@/hooks/useMjAuth";
-import { bindPrefsAccount } from "@/lib/mahjong/prefs";
+import { bindPrefsAccount } from "@/lib/account/prefs";
 import { migrateOldSfxSwitch } from "@/components/thirteen/sfx";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import ThArrange from "@/components/thirteen/ThArrange";

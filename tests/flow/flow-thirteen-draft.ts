@@ -24,10 +24,10 @@ import { GET as spViewRoute } from "../../app/api/thirteen/spectate/view/route";
 import { POST as draftRoute } from "../../app/api/thirteen/draft/route";
 import { clock, NEXT_HAND_MAX_MS } from "../../lib/thirteen/flow";
 import { privateChannel, publicChannel } from "../../lib/thirteen/server";
-import { spectatorChannelName } from "../../lib/mahjong/access";
+import { spectatorChannelName } from "../../lib/account/access";
 import { autoArrange } from "../../lib/thirteen/arrange";
 import { ruleOf } from "../support/thirteen-rule";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

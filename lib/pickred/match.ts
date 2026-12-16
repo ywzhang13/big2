@@ -2,7 +2,7 @@
 //   - 輪數 1～4，每輪 4 局（每家各當莊一次）；底分 1～100 的正整數；130 加倍預設關。
 //   - 首局莊家隨機；每局結算後莊家往下一家（座位 +1，跟出牌方向一樣）；重洗不算局、不換莊。
 
-import { secureRandomInt } from "../thirteen/cards";
+import { secureRandomInt } from "../cards/deck";
 import { newHand, nextSeat, type HandState } from "./hand";
 import type { Seat } from "./score";
 

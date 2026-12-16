@@ -2,7 +2,7 @@
 // 打出前送出、打出後才回來的 state 回應，不能把手牌、海底、最後打出的牌、輪到誰蓋回打出前；改成馬上重抓，最後和伺服器一致。
 // 下面的 Client 照 useMahjong 的接法模擬（樂觀打出、mj_discard 廣播、輪詢套用／重抓），用的是真的 StateRequestGate。
 // 修改前的 StateRequestGate 沒有 noteLocalChange／beginLocal／endLocal：呼叫不到，情境 A、B、C 會失敗（用 ?. 呼叫，讓舊版也跑得到斷言）
-import { StateRequestGate, MAX_STALE_REFETCH, LOCAL_PENDING_MAX_MS } from "../lib/mahjong/stateSync";
+import { StateRequestGate, MAX_STALE_REFETCH, LOCAL_PENDING_MAX_MS } from "../lib/realtime/stateSync";
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };

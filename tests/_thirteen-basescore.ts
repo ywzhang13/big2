@@ -97,7 +97,7 @@ const { ThRoundResult } = await import("../components/thirteen/ThResult");
 
 // ---- J 甲案（老闆 2026-11-19：特殊牌型那一墩只算表上的墩數，衝三＝每家 2 墩）：老柯驗證紀錄裡老闆截圖那一局 ----
 {
-  const { makeCard } = await import("../lib/thirteen/cards");
+  const { makeCard } = await import("../lib/cards/deck");
   const { scoreRound } = await import("../lib/thirteen/score");
   const { handStats } = await import("../lib/thirteen/flow");
   type Card = ReturnType<typeof makeCard>;
@@ -133,7 +133,7 @@ const { ThRoundResult } = await import("../components/thirteen/ThResult");
     `J6 舊房沒有 scoreRule：備用看板頭墩 ${v1.front.join("／")}（舊規則衝三 3 墩：Ming −1−3−3、張育瑋 +1−3−3、偉鉅 +3+3−3、莊子緣 +3+3+3）；有 scoreRule "jia" 才用甲案`);
   // J7 前端備用看板和後端 flow.rowDeltas（底分 1）同一條規則：截圖那局＋規則書範例，兩種規則逐墩一樣
   const F = await import("../lib/thirteen/flow");
-  const { deal } = await import("../lib/thirteen/cards");
+  const { deal } = await import("../lib/cards/deck");
   const { autoArrange } = await import("../lib/thirteen/arrange");
   let same = 0, total = 0;
   for (let k = 0; k < 300; k++) {

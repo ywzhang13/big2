@@ -5,8 +5,8 @@
 import { useEffect, useRef } from "react";
 import { CAT, GHOST_CAT, type HandValue, type Row } from "@/lib/thirteen";
 import { MS, scoreWindows, type PatternFx, type Step } from "./revealTimeline";
-import { getPrefs, normalizePrefs, onPrefsChange, setPrefs } from "@/lib/mahjong/prefs";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { getPrefs, normalizePrefs, onPrefsChange, setPrefs } from "@/lib/account/prefs";
+import { mjFetch } from "@/lib/account/clientAuth";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { loadBuffer, playBuffer } from "./thAudio";
 
@@ -267,7 +267,7 @@ export function useRevealSfx(steps: Step[], t: number, mySeat: number, values?: 
 }
 
 /** 理牌最後 10 秒提醒（老闆 2026-11-18）：照麻將「太久沒出牌」——提醒聲共用麻將的 turn-remind.mp3、震動同麻將 navigator.vibrate(200)。
- *  麻將的做法（lib/mahjong/tableSound.ts、fx/engine.ts playTableSound）：那個檔案本身就是「滴滴」——0.25 秒、兩個短音（0～60ms、160～220ms，間隔 100ms），一次播放就是快速兩聲。
+ *  麻將的做法（lib/gameTable/tableSound.ts、fx/engine.ts playTableSound）：那個檔案本身就是「滴滴」——0.25 秒、兩個短音（0～60ms、160～220ms，間隔 100ms），一次播放就是快速兩聲。
  *  老闆 2026-11-18：剩 10 秒像麻將那樣快速兩聲（整個檔案播一次），剩 3、2、1 秒各一聲（Web Audio 只播檔案的前 90ms，停在兩音之間的靜音，不會有破音）；
  *  9～4 秒安靜；送出後就停；聲音跟著共用設定的互動音效，震動跟著共用設定的「震動」開關；不支援震動的裝置（iPhone 瀏覽器）只有聲音 */
 export const REMIND_SRC = "/mahjong-fx/s/turn-remind.mp3", REMIND_AT: readonly number[] = [10, 3, 2, 1], REMIND_DOUBLE_AT = 10, REMIND_SINGLE_SEC = 0.09, REMIND_VIBRATE_MS = 200;

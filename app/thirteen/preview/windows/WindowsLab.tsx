@@ -16,10 +16,10 @@ import ThFeltMenu from "@/components/thirteen/ThFeltMenu";
 import { useThLeave } from "@/components/thirteen/ThLeave";
 import { ThFinalResult } from "@/components/thirteen/ThResult";
 import { menuPlacement, plateKey } from "@/components/thirteen/ThSocial";
-import { openPrefs } from "@/lib/mahjong/prefs";
+import { openPrefs } from "@/lib/account/prefs";
 import { ZIMO_FX_LIST, type MyZimoFx, type ZimoFxChoice } from "@/lib/mahjong/zimoFxClient";
 import { isDesk } from "@/lib/social/anchors";
-import { preloadFx } from "@/lib/mahjong/fx/engine";
+import { preloadFx } from "@/lib/social/fx/engine";
 import type { EffectEvent } from "@/lib/social/events";
 import type { ThGameView } from "@/components/thirteen/useThirteenRoom";
 

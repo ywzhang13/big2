@@ -38,7 +38,7 @@ class FakeCtx {
 }
 const A = await import("../components/thirteen/thAudio");
 const S = await import("../components/thirteen/sfx");
-const P = await import("../lib/mahjong/prefs");
+const P = await import("../lib/account/prefs");
 const V = await import("../components/gamePrefs/vibrate");
 const fakeIO = { get: async () => null, put: async () => {} };
 function reset(opts: { state?: AudioContextState; resume?: number; fail?: string; fetch?: number } = {}) {

@@ -9,7 +9,7 @@
 //   X 關房：冷卻紀錄刪掉、之後再送 404
 import { POST as effectApi } from "../../app/api/mahjong/effect/route";
 import { closeMahjongRoom } from "../../lib/records/close";
-import { privateChannelName } from "../../lib/mahjong/access";
+import { privateChannelName } from "../../lib/account/access";
 import { rooms, seats } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
 import { tokens } from "../support/stub-auth";

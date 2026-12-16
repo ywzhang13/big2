@@ -36,7 +36,7 @@ class FakeAC {
 }
 g.AudioContext = FakeAC;
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const own = () => got.filter((u) => OWN.test(u));
 
 // D3 牌面還沒載完：先不下載
@@ -74,7 +74,7 @@ ok(own().length === before && before === 3, `D4 再叫一次不重抓（專屬�
 
 // D5 舊大牌音效
 {
-  const src = readFileSync("lib/mahjong/fx/engine.ts", "utf8");
+  const src = readFileSync("lib/social/fx/engine.ts", "utf8");
   const retired = JSON.parse(readFileSync("scripts/retired-assets.json", "utf8")) as Record<string, string>;
   const imm = JSON.parse(readFileSync("scripts/immutable-assets.json", "utf8")) as Record<string, string>;
   const old = ["/mahjong-fx/s/bigwin-t2.mp3", "/mahjong-fx/s/bigwin-g3.mp3"];

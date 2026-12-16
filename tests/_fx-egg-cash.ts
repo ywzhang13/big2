@@ -12,7 +12,7 @@
 //   C5 預覽對照用的「目前版」開關已拿掉（定案）
 //   C6 貼在名牌上的大小縮 10%（老闆 2026-12-08）：停住後是 CASH_STUCK＝0.9 倍（改前 1 倍），旁觀、被丟的人、發送者都一樣；打中那一刻仍是 1 倍（飛行不變）
 // 假 DOM、假 AudioContext 沿用 tests/_fx-love-rhythm.ts 的寫法，在 node 裡跑真的 engine.ts。
-import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
+import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
 
 const nameOf = new WeakMap<ArrayBuffer, string>();
@@ -103,7 +103,7 @@ class FakeAC {
 }
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = FakeAC;
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

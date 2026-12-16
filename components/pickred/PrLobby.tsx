@@ -4,7 +4,7 @@
 //   加入：房號 4 碼＋暱稱。被暫停時建立／加入變灰（房卡 v1.2 2-4）
 import type { LobbySection } from "@/components/gameLobby/GameLobby";
 import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
-import { makeCard } from "@/lib/thirteen";
+import { makeCard } from "@/lib/cards/deck";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
 import { cardSrc } from "@/components/thirteen/cardArt";
 import { MAX_BASE_SCORE } from "@/lib/pickred";

@@ -18,8 +18,8 @@ const { asUser, uidOf, tokens } = await import("../support/stub-auth");
 const { sent } = await import("../support/stub-broadcast");
 const card = await import("../support/stub-roomcard-store");
 const { sweepIdleRooms } = await import("../../lib/records/close");
-const { spectatorChannelName } = await import("../../lib/mahjong/access");
-type Card = import("../../lib/constants").Card;
+const { spectatorChannelName } = await import("../../lib/account/access");
+type Card = import("../../lib/big2/constants").Card;
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

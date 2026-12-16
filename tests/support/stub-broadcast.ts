@@ -1,7 +1,7 @@
 // 記下送出的事件；麻將事件照真的規則決定頻道（私人事件走座位頻道），記在 channel
 // private（方案 B 卡 K3）：真的程式每一則都送私人頻道（lib/broadcast.ts 的 PRIVATE_CHANNEL），這裡照著記 true；
 //   真的程式有沒有帶旗標，由 tests/_broadcast-private.ts 用真的 supabase-js 攔 REST 內容驗
-import { routeEvents, withVersion } from "../../lib/mahjong/access";
+import { routeEvents, withVersion } from "../../lib/account/access";
 type Sent = { event: string; payload: Record<string, unknown>; channel?: string; private: true };
 export const sent: Sent[] = [];
 const priv = <T extends object>(xs: T[]) => xs.map((x) => ({ ...x, private: true as const }));

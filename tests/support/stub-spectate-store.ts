@@ -1,11 +1,11 @@
-// 測試用：lib/mahjong/spectate/store.ts 的記憶體版本。
+// 測試用：lib/spectate/store.ts 的記憶體版本。
 // 在 PGlite（記憶體 PostgreSQL）跑真的 20261030_mahjong_spectate.sql，呼叫真的 SQL 函式，時間用 clock.now 控制。
 import { PGlite } from "@electric-sql/pglite";
 import { rooms } from "./stub-db";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SPECTATE_KEEP_MS, SPECTATE_WINDOW_MS, toRequestResult, type RequestResult, type SpectateRow } from "../../lib/mahjong/spectate/rules";
+import { SPECTATE_KEEP_MS, SPECTATE_WINDOW_MS, toRequestResult, type RequestResult, type SpectateRow } from "../../lib/spectate/rules";
 
 export const clock = { now: Date.parse("2026-10-30T00:00:00Z") };
 export const nowMs = () => clock.now;

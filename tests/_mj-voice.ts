@@ -60,7 +60,7 @@ class FakeAC {
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = FakeAC;
 
 const V = await import("../lib/mahjong/tableVoice");
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 type Snap = import("../lib/mahjong/tableVoice").VoiceSnapshot;
 
 // V1

@@ -8,7 +8,7 @@
 //   C7 動圖已開始、第 4／5 聲還沒到點時中止（換局、結算、背景共用的 abortFx）：之後不再響任何拍手聲；
 //      只停這次播放自己排的聲音，不關音訊、不改總音量，下一則照常 5 聲都響（審伯 2026-10-22 退回）
 // 用最小的假 DOM（tests/support/fake-dom.ts）和假的 AudioContext 在 node 裡跑真的 engine.ts。
-import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
+import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom, liveAnims } from "./support/fake-dom";
 
 // 假的 fetch：音效檔回傳帶檔名的 ArrayBuffer，解碼後的 AudioBuffer 就知道是哪一個音效
@@ -48,7 +48,7 @@ class FakeAC {
 }
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = FakeAC;
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

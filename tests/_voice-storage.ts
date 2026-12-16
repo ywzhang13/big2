@@ -1,4 +1,4 @@
-// 語音 bucket 的清除邏輯（lib/mahjong/chat/storage-ops.ts）：用照 Supabase Storage 規則分頁的假 bucket 測邊界。
+// 語音 bucket 的清除邏輯（lib/social/chat/storage-ops.ts）：用照 Supabase Storage 規則分頁的假 bucket 測邊界。
 //   假 bucket：list(prefix) 只列直接底下一層、照名字排序、一頁最多 limit 筆；資料夾 id 是 null、檔案有 id 和 created_at
 //   S1 定期清除超過 100 個資料夾（250 個房間已經不在＋3 個還在）：全部掃到；房間還在的只刪超過 24 小時的；根目錄散檔、不像房間 id 的資料夾也清
 //   S2 查「房間還在不在」分批（每批最多 100 個 id）
@@ -7,7 +7,7 @@
 //   S5 回滾清空（purgeAll）：多個資料夾、每個超過一頁、還有更深一層的子資料夾，全部清光；inventory 數字正確
 //   S6 前 120 個資料夾都要保留、要刪的排在後段：一次 sweep 就刪到
 //   S7 根目錄超過 1000 項、單一資料夾超過 1000 個檔：只列出數量正確且不刪，清空後全數刪光
-import { LIST_PAGE, inventory, purgeAll, removeFolder, sweep, type StorageEntry, type VoiceBucket } from "../lib/mahjong/chat/storage-ops";
+import { LIST_PAGE, inventory, purgeAll, removeFolder, sweep, type StorageEntry, type VoiceBucket } from "../lib/social/chat/storage-ops";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

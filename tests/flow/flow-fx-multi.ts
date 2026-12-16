@@ -11,7 +11,7 @@ import { rooms } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
 import { clock, db } from "../support/stub-effects-store";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
-import type { FxKind } from "../../lib/mahjong/fx/engine";
+import type { FxKind } from "../../lib/social/fx/engine";
 
 // 前端（mjFetch）要的瀏覽器環境：沒有登入 session，token 由下面的假 fetch 依「現在是誰在送」補上
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://localhost:54321";
@@ -33,7 +33,7 @@ installFakeDom({
 const g = globalThis as unknown as Record<string, unknown>;
 g.localStorage = mem(); g.sessionStorage = mem();
 
-const E = await import("../../lib/mahjong/fx/engine");
+const E = await import("../../lib/social/fx/engine");
 const T = await import("../../lib/mahjong/fx/transport");
 
 const results: string[] = [];

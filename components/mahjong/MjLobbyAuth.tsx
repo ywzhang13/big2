@@ -3,8 +3,8 @@
 // 麻將大廳的登入元件（小宜規格 v2）：LINE 登入按鈕、登入閘門、遊客登入（測試用）、右上登入列、直向轉向提示
 
 import { useState } from "react";
-import { openPrefs } from "@/lib/mahjong/prefs";
-import { authHeaders } from "@/lib/mahjong/clientAuth";
+import { openPrefs } from "@/lib/account/prefs";
+import { authHeaders } from "@/lib/account/clientAuth";
 import { refreshMyPicture } from "@/lib/linePicture/client";
 import { GearIcon } from "./MjIcons";
 import RoomCardChip from "@/components/roomCard/RoomCardChip";

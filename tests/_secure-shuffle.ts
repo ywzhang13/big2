@@ -4,11 +4,11 @@
 //   S3 骰子只出 1～6，六個點數機率相同；門位照骰子算
 //   S4 每張牌落在每個位置的機率相同（兩款）；座位 24 種排列都出現
 //   S5 取不到安全亂數：全部丟錯，不退回一般亂數
-import { ALL_CARDS } from "../lib/constants";
-import { deal } from "../lib/deck";
+import { ALL_CARDS } from "../lib/big2/constants";
+import { deal } from "../lib/big2/deck";
 import { dealTiles, initGame, rollDice, shuffleSeats } from "../lib/mahjong/gameLogic";
 import { buildTiles, shuffle, tileKey } from "../lib/mahjong/tiles";
-import { shuffle as sharedShuffle } from "../lib/thirteen/cards";
+import { shuffle as sharedShuffle } from "../lib/cards/deck";
 import { fixCrypto } from "./support/fixed-crypto";
 
 const results: string[] = [];

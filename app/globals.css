@@ -9,7 +9,7 @@
   --sa-l: var(--sa-l0);
   --sa-r: var(--sa-r0);
   --sa-b: env(safe-area-inset-bottom, 0px);
-  /* 偏好設定的顏色（lib/mahjong/prefs.ts 會覆寫）：牌背、桌布、外圈（牌面固定白色，不在這裡） */
+  /* 偏好設定的顏色（lib/account/prefs.ts 會覆寫）：牌背、桌布、外圈（牌面固定白色，不在這裡） */
   --mj-back-1: #4a8a5a; --mj-back-2: #2a6038; --mj-back-3: #1a4828;
   --mj-felt-1: #1e4a2e; --mj-felt-2: #153a22; --mj-felt-3: #0f2a1a;
   --mj-amb-1: #1a3f25; --mj-amb-2: #0f2a1a; --mj-amb-3: #091a10;
@@ -1018,7 +1018,7 @@ body {
 .mjfx-glow-hit { box-shadow: 0 0 0 2px #ef4444, 0 0 18px rgba(239,68,68,.7) !important; }
 .mjfx-shk { animation: mjfx-shk .34s cubic-bezier(.36,.07,.19,.97) both; }
 .mjfx-shk-s { animation: mjfx-shk-s .3s both; }
-/* 提醒聲「滴滴」時自己的手牌像鬧鐘在桌上震動的輕抖（老闆 2026-10-22 選定；lib/mahjong/remindShake.ts）：
+/* 提醒聲「滴滴」時自己的手牌像鬧鐘在桌上震動的輕抖（老闆 2026-10-22 選定；lib/gameTable/remindShake.ts）：
    左右 2px、0.45 秒，牌不會被抖到點不到；系統設定「減少動態」的人不抖 */
 .mj-remind-shake { animation: mj-remind-buzz .45s linear both; }
 @keyframes mj-remind-buzz {

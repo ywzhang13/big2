@@ -3,7 +3,7 @@
 // 先比三墩的牌型加分合計（頭墩衝三、中尾墩鐵支／同花順／五龍；阿哲 2026-11-18 拍板），一樣多再比尾道、中道、頭道（字典序最大）。
 // bestTripleByBruteForce(cards, { bonus: false }) 是 14a83b2 舊判準（只比尾、中、頭），給新舊對照用。這裡把所有尾道（5 張）× 剩下牌的所有中道（5 張）× 再剩下牌的所有頭道（3 張）全部列出來比，
 // 不靠任何「先挑最大的」捷徑，所以可以當作獨立的對照。張數多時很慢，只給測試用。
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 import { compareValue, evalFive, evalThree, V4_NO_LUCKY, type HandRule, type HandValue } from "../../lib/thirteen/hand";
 import { bonusOf } from "../../lib/thirteen/score";
 

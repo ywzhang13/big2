@@ -7,7 +7,7 @@ import { useMjAuth } from "@/hooks/useMjAuth";
 import { Avatar } from "@/components/mahjong/MjLobbyAuth";
 import { GearIcon } from "@/components/mahjong/MjIcons";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
-import { openPrefs } from "@/lib/mahjong/prefs";
+import { openPrefs } from "@/lib/account/prefs";
 import RoomCardChip from "./RoomCardChip";
 import { useMyCards } from "./useMyCards";
 import "./roomCard.css";

@@ -4,9 +4,9 @@
 //     已同意看這位玩家的觀戰者頻道；2026-12-06 老闆定案），其他三家只看得到「送出了沒」；亮牌後才看得到四家三墩
 //   ・申請通知只送到被申請那位玩家的座位頻道（th_spectate_request），人數變化送公開頻道（th_spectators）
 //   ・同意後能讀聊天、收聊天（觀戰頻道），不能發言（/api/thirteen/chat 回 403 not_in_room）
-import { viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
-import type { Card } from "./cards";
+import { viewerCounts } from "@/lib/spectate/rules";
+import { loadRoomSpectate } from "@/lib/spectate/store";
+import type { Card } from "../cards/deck";
 import { loadPlayers, type ThirteenGameState, type ThRoom } from "./db";
 import { isOver } from "./flow";
 import { fail } from "./server";

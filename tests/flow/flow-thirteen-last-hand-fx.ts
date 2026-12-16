@@ -26,9 +26,9 @@ import { POST as chatRoute } from "../../app/api/thirteen/chat/route";
 import { POST as effectRoute } from "../../app/api/thirteen/effect/route";
 import { clock, revealDurationMs, REVEAL_TIMING } from "../../lib/thirteen/flow";
 import { privateChannel } from "../../lib/thirteen/server";
-import { spectatorChannelName } from "../../lib/mahjong/access";
+import { spectatorChannelName } from "../../lib/account/access";
 import { autoArrange } from "../../lib/thirteen/arrange";
-import { buildDeck, type Card } from "../../lib/thirteen/cards";
+import { buildDeck, type Card } from "../../lib/cards/deck";
 import type { RoundResult } from "../../lib/thirteen/score";
 import { ruleOf } from "../support/thirteen-rule";
 

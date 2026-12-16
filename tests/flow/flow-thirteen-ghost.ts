@@ -13,7 +13,7 @@ import { POST as startRoute } from "../support/thirteen-start-all";
 import { GET as stateRoute } from "../../app/api/thirteen/state/route";
 import { POST as submitRoute } from "../../app/api/thirteen/submit/route";
 import { clock, dealer } from "../../lib/thirteen/flow";
-import { buildDeck, isGhost, shuffle, type Card } from "../../lib/thirteen/cards";
+import { buildDeck, isGhost, shuffle, type Card } from "../../lib/cards/deck";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

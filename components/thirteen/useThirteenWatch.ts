@@ -9,10 +9,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 import type { Card } from "@/lib/thirteen";
 import type { Rows } from "./arrangeState";
-import { POLL_TICK_MS, SAFETY_POLL_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { POLL_TICK_MS, SAFETY_POLL_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { NEXT_HAND_MAX_MS, SETTLE_WAIT_MS } from "@/lib/thirteen/flow";
 import { saveSkew } from "./roomScreen";
 import type { ThFinalRecord, ThGameView } from "./useThirteenRoom";

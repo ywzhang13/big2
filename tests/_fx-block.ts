@@ -1,7 +1,7 @@
-// 名牌選單的「關閉互動」（lib/mahjong/fx/block.ts；老闆 2026-10-21）：
+// 名牌選單的「關閉互動」（lib/social/fx/block.ts；老闆 2026-10-21）：
 //   不播某位玩家丟給自己的 5 種特效；只在這一房有效（房間、自己的玩家 id、座位一變就清空）；
 //   別人之間互丟、自己丟出去的、沒關掉的玩家，都照常播
-import { bindFxBlockRoom, isFxBlocked, setFxBlocked, shouldPlayFx } from "../lib/mahjong/fx/block";
+import { bindFxBlockRoom, isFxBlocked, setFxBlocked, shouldPlayFx } from "../lib/social/fx/block";
 
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);

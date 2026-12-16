@@ -6,7 +6,7 @@
 // 讀不到時退回「已同意 x / 3」，不影響投票。
 import { useEffect, useState } from "react";
 import LeaveVote from "@/components/gameLobby/LeaveVote";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 
 interface Status { active: boolean; needed?: number; approvedCount?: number; idleSeats?: { seat: number; name: string; idleSec: number }[]; idleAfterSec?: number }
 

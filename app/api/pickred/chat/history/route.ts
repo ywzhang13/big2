@@ -3,9 +3,9 @@
 //   ・觀戰者要在這房被至少一位玩家同意觀戰才能讀，另外回他自己的觀戰頻道；遊客就算表裡有同意也不行（同通行票）
 //   ・其他人 403 not_allowed；沒登入 401；房間不在 404（關房時紀錄一起刪掉）
 import { getAuthUser } from "@/lib/auth";
-import { spectatorChannelName } from "@/lib/mahjong/access";
-import { CHAT_HISTORY_LIMIT } from "@/lib/mahjong/chat/rules";
-import { approvedSpectators } from "@/lib/mahjong/chat/send";
+import { spectatorChannelName } from "@/lib/account/access";
+import { CHAT_HISTORY_LIMIT } from "@/lib/social/chat/rules";
+import { approvedSpectators } from "@/lib/social/chat/send";
 import { chatMembers, fail, json } from "@/lib/pickred/server";
 import { loadRoomChat } from "@/lib/social/roomChat";
 

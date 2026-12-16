@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installPostgrest } from "./support/thirteen-postgrest";
-import { deal } from "../lib/thirteen/cards";
+import { deal } from "../lib/cards/deck";
 import { autoArrange } from "../lib/thirteen/arrange";
 import { scoreRound } from "../lib/thirteen/score";
 import { matchStats } from "../lib/thirteen/flow";

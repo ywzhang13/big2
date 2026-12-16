@@ -62,7 +62,7 @@ const panel = src("components/gamePrefs/GamePrefsPanel.tsx");
 ok(/SwitchButton id="bgm"/.test(panel) && /setBgmOn\(true\)/.test(panel), "B6 共用設定的聲音頁有「背景音樂」開關（在音量拉桿那一排），回復預設會打開");
 // 背景音樂不碰音效：lib/bgm.ts 不引用音效引擎、互動音效設定
 const bgmSrc = src("lib/bgm.ts");
-ok(!/fx\/engine|thAudio|lib\/mahjong\/prefs/.test(bgmSrc), "B6 背景音樂獨立：不引用音效引擎和音效設定（關掉音樂不影響音效）");
+ok(!/fx\/engine|thAudio|lib\/account\/prefs/.test(bgmSrc), "B6 背景音樂獨立：不引用音效引擎和音效設定（關掉音樂不影響音效）");
 ok(/sampleRate: 32000/.test(bgmSrc) && !/new Audio\(/.test(bgmSrc), "B6 用 Web Audio（32kHz）播，不用 <audio>（不會停掉玩家的 Spotify、iPhone 調得了音量）");
 
 // B7 音量：預設 35（增益 0.35，跟原本一樣）；存在這台、重新載入仍是那個數；超出範圍夾住；存成預設就拿掉 key

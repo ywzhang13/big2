@@ -13,7 +13,7 @@ import { mjConfirmNote, mjConfirmSeats } from "@/components/mahjong/mjStartConfi
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { mjRoomSafe, useAutoUpdate } from "@/lib/autoUpdate";
 import { useMjAuth } from "@/hooks/useMjAuth";
-import { isGuestTab, mjFetch, mjStorage, ROOM_CODE_RE } from "@/lib/mahjong/clientAuth";
+import { isGuestTab, mjFetch, mjStorage, ROOM_CODE_RE } from "@/lib/account/clientAuth";
 import { AuthBar, GuestGate, LoginGate, PairedNotice, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import MjRecords from "@/components/mahjong/MjRecords";
 import MjBoard from "@/components/mahjong/MjBoard";
@@ -45,7 +45,7 @@ import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 import { SpectateManage, SpectateRequestCard, useSpectateManage } from "@/components/mahjong/spectate/SpectateHost";
-import { bindPrefsAccount } from "@/lib/mahjong/prefs";
+import { bindPrefsAccount } from "@/lib/account/prefs";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 import { refreshMyCards, useMyCards } from "@/components/roomCard/useMyCards";
@@ -75,7 +75,7 @@ function getRoomFromHash(): string | null {
   return match ? match[1] : null;
 }
 
-// LINE 登入完回來時房號在 query（?room=XXXX，見 lib/mahjong/clientAuth 的 loginReturnUrl）
+// LINE 登入完回來時房號在 query（?room=XXXX，見 lib/account/clientAuth 的 loginReturnUrl）
 function getRoomFromQuery(): string | null {
   if (typeof window === "undefined") return null;
   const room = new URLSearchParams(window.location.search).get("room");

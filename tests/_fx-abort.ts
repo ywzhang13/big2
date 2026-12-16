@@ -2,7 +2,7 @@
 // 以前中止時只 clearTimeout，run.wait()／run.later()／雞蛋 Lottie 保險計時器的 Promise 永遠不會結束，
 // pump() 卡在等它們，isFxBusy() 一直是 true，之後收到的特效全部不播。
 // 這裡用最小的假 DOM（tests/support/fake-dom.ts）在 node 裡跑真的 engine.ts。
-import type { FxKind } from "../lib/mahjong/fx/engine"; // 只拿型別（不會先載入 engine，假 DOM 要先裝好）
+import type { FxKind } from "../lib/social/fx/engine"; // 只拿型別（不會先載入 engine，假 DOM 要先裝好）
 
 import { el, installFakeDom } from "./support/fake-dom";
 
@@ -13,7 +13,7 @@ globalThis.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
   realSetTimeout(fn, Math.max(1, Math.round((ms ?? 0) * 0.1)), ...args)) as typeof setTimeout;
 installFakeDom();
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

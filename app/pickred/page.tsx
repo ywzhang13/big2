@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { preload } from "react-dom";
 import { useMjAuth } from "@/hooks/useMjAuth";
-import { bindPrefsAccount } from "@/lib/mahjong/prefs";
+import { bindPrefsAccount } from "@/lib/account/prefs";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import { InviteNamePrompt } from "@/components/gameLobby/GameLobby";
 import EnteringRoom from "@/components/gameLobby/EnteringRoom";

@@ -23,10 +23,10 @@ const { installPostgrest } = await import("../support/thirteen-postgrest");
 const { SUPABASE_SETUP } = await import("../support/pg-mj");
 const { asUser } = await import("../support/stub-auth");
 const { sent } = await import("../support/stub-broadcast");
-const { compareCards } = await import("../../lib/card");
-const { detectCombo } = await import("../../lib/combo");
-const { beats } = await import("../../lib/compare");
-type Card = import("../../lib/constants").Card;
+const { compareCards } = await import("../../lib/big2/card");
+const { detectCombo } = await import("../../lib/big2/combo");
+const { beats } = await import("../../lib/big2/compare");
+type Card = import("../../lib/big2/constants").Card;
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

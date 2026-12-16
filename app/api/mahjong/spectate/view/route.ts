@@ -5,9 +5,9 @@
 // 房間已經不在（打完、解散後關房）：照大老二（lib/spectate/big2.ts gone）回 410＋這場紀錄的摘要（名字、名次用的總分、胡放槍自摸次數；
 // 沒有牌、沒有帳號 id），沒有紀錄才 404。關房時觀戰資料已刪，這裡不查同意（其他三款也一樣）；身分、限流照舊先擋。
 import { loadRoom, toSpectatorGameState } from "@/lib/mahjong/db";
-import { fail, spectatorUser, startedState } from "@/lib/mahjong/spectate/server";
-import { takeView, viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate, nowMs } from "@/lib/mahjong/spectate/store";
+import { fail, spectatorUser, startedState } from "@/lib/spectate/server";
+import { takeView, viewerCounts } from "@/lib/spectate/rules";
+import { loadRoomSpectate, nowMs } from "@/lib/spectate/store";
 import { endedResponse } from "@/lib/records/close";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

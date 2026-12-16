@@ -1,11 +1,11 @@
 "use client";
 // 三款遊戲共用的設定面板（小宜〈共用設定面板-設計說明 v1〉）：外框、聲音頁三款一樣；各遊戲只交「自己的分頁＋區塊資料」，由這裡用同一套區塊畫。
 // 樣式 .gpp-*（gamePrefsPanel.css），數值照麻將的 .mjp-*；麻將的 MjPrefsPanel、.mjp-* 都不動（麻將另外一張卡才換）。
-// 聲音設定直接讀寫麻將現有的那一份（lib/mahjong/prefs：登入 LINE 跟帳號、沒登入存這台 mj.prefs.v4），三款同步、伺服器不用改；
+// 聲音設定直接讀寫麻將現有的那一份（lib/account/prefs：登入 LINE 跟帳號、沒登入存這台 mj.prefs.v4），三款同步、伺服器不用改；
 // 震動存在這台 gp.vibrate（./vibrate）。面板用 portal 掛在 body，不跟著牌桌縮放
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { DEFAULT_PREFS, setPrefs, usePrefs } from "@/lib/mahjong/prefs";
+import { DEFAULT_PREFS, setPrefs, usePrefs } from "@/lib/account/prefs";
 import { CloseIcon, SpeakerIcon } from "@/components/mahjong/MjIcons";
 import { canVibrate, setVibrateOn, useVibrateOn } from "./vibrate";
 import { BGM_DEFAULT_VOL, setBgmOn, setBgmVol, useBgmOn, useBgmVol } from "@/lib/bgm";

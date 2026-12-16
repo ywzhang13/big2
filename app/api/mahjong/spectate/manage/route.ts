@@ -1,9 +1,9 @@
 // 觀戰：被觀戰者的管理清單（還沒回應的申請、已同意的人）。GET ?roomId=…&playerId=…（要是那個座位本人）
 import { loadRoom } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { fail, startedState } from "@/lib/mahjong/spectate/server";
-import { SPECTATE_WINDOW_MS } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate, nowMs } from "@/lib/mahjong/spectate/store";
+import { seatOwnerError } from "@/lib/account/access";
+import { fail, startedState } from "@/lib/spectate/server";
+import { SPECTATE_WINDOW_MS } from "@/lib/spectate/rules";
+import { loadRoomSpectate, nowMs } from "@/lib/spectate/store";
 
 export async function GET(request: Request) {
   try {

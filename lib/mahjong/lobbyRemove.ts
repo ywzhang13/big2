@@ -4,7 +4,7 @@
 // 開局、開局確認的存檔要版本對得上：離開先做完 → 開局撞到版本、重讀看到 3 人；開局先做完 → 這裡看到已開局、拒絕。
 // 房裡沒人了函式直接刪房（一局都沒打，不寫對局紀錄），這裡再清這房的聊天、特效、觀戰資料。
 import { lobbyRemove, StateConflictError } from "@/lib/mahjong/db";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
 import { mahjongLobbyEmptied } from "@/lib/records/close";
 
 const ERRORS: Record<string, [number, string?]> = {

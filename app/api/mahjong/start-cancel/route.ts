@@ -2,7 +2,7 @@
 //   200 { ok, cancelled: true }；沒有確認 200 { ok, cancelled: false }；400 confirm_id_required；409 stale_confirm（上一輪的取消）；
 //   不在這次確認的座位 403 not_in_confirm；沒登入 401／不是本人 403
 import { loadRoom, loadPlayers, retryOnConflict } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
+import { seatOwnerError } from "@/lib/account/access";
 import { cancelMj } from "@/lib/mahjong/startConfirm";
 
 export async function POST(request: Request) {

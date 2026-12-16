@@ -1,10 +1,10 @@
 // 大老二開局確認（老柯 2026-11-20；規則同十三支，判斷用共用的 lib/lobby/startConfirm.ts）：
-//   房主按開始 → 發起確認（房間狀態 ready_check，房主自己算同意），倒數 10 秒；四家都同意才發牌（lib/deal-and-start.ts）；
+//   房主按開始 → 發起確認（房間狀態 ready_check，房主自己算同意），倒數 10 秒；四家都同意才發牌（lib/big2/deal-and-start.ts）；
 //   2026-11-26 v3：倒數中誰都不能取消；倒數到了還有人沒按 → 繼續等（狀態維持 ready_check），之後到齊就開局；
 //   這時四家任一人可以「取消對戰」→ 回到等人（waiting）；確認期間有人退出 → 作廢。
 //   沒開成的原因、誰沒按記在 last_start_confirm，等人狀態看得到；房主重新按開始、開局時清掉。
 // 大老二沒有 tick：座位變了由讀狀態（保底輪詢、前端倒數到 0 時讀一次）和任何一次同意、發起觸發作廢。
-// 寫入都帶 row_version 條件，輸的重讀再做：同時按同意不會漏人、同時到期不會重複作廢。發牌成功後扣房卡（lib/deal-and-start.ts）。
+// 寫入都帶 row_version 條件，輸的重讀再做：同時按同意不會漏人、同時到期不會重複作廢。發牌成功後扣房卡（lib/big2/deal-and-start.ts）。
 // 2026-12-14 起座位本人的判斷在 lib/big2/seatAuth.ts：有帳號的座位認登入帳號，沒帳號的舊座位才認入座憑證（下面 R4）；
 //   房裡有人被停權 → 不能發起、最後一家同意時也不開（回到等人，reason "suspended"），同撿紅點。
 // 審伯 2026-11-20 初審四項必修：
@@ -14,7 +14,7 @@
 //   R4 發起要房主本人、取消要按的那一家本人的入座憑證（seatKey：入座時只回給本人，資料庫只存 sha256），
 //      只知道公開的玩家 id、或用別人的憑證，都不能發起或取消。房主退出換人時，新房主用自己入座時的憑證
 import { broadcast } from "@/lib/broadcast";
-import { dealAndStart } from "@/lib/deal-and-start";
+import { dealAndStart } from "@/lib/big2/deal-and-start";
 import { addStartReady, beginStartConfirm, isCurrentConfirm, START_CANCEL_ERRORS, startCancelBlock, startConfirmStatus, type StartConfirm } from "@/lib/lobby/startConfirm";
 import { checkSeat, notLoggedIn, seatDenied } from "@/lib/big2/seatAuth";
 import { startBlockedError } from "@/lib/roomCard/guard";

@@ -3,8 +3,8 @@
 // 收：遊戲把座位頻道的 mj_effect 交給 receiveSocialFx；發送者自己也會收到，API 回應和廣播是同一則，用伺服器給的 id 去重。
 // 冷卻以伺服器為準：成功照 cooldownMs、429 照 retryAfterMs 倒數；target_protected（對方剛被打過）不算自己的冷卻；
 // target_arranging（對方還在理牌，十三支）回「理牌中」。麻將這次不換，繼續用自己的 transport。
-import { mjFetch } from "@/lib/mahjong/clientAuth";
-import { isLightFx, type FxKind } from "@/lib/mahjong/fx/engine";
+import { mjFetch } from "@/lib/account/clientAuth";
+import { isLightFx, type FxKind } from "@/lib/social/fx/engine";
 import type { EffectEvent } from "../events";
 
 /** 伺服器的特效名稱 ↔ 前端的 */

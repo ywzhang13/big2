@@ -4,10 +4,10 @@
 //   ・送收（transport.ts）：送出網址由遊戲傳進來、多一個 target_arranging
 //   ・選單位置（place.ts）：位置由遊戲指定
 //   ・名牌錨點換成遊戲自己的鍵（下面 playSocialFx）
-export { FX_LABEL, abortFx, dropQueuedFx, enqueueFx, isFxBusy, isFxReady, preloadFxGently, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
-export { bindFxBlockRoom, onFxBlock, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/mahjong/fx/block";
-export { createFxMenu, type FxMenu } from "@/lib/mahjong/fx/menu";
-import { enqueueFx, type FxKind } from "@/lib/mahjong/fx/engine";
+export { FX_LABEL, abortFx, dropQueuedFx, enqueueFx, isFxBusy, isFxReady, preloadFxGently, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/social/fx/engine";
+export { bindFxBlockRoom, onFxBlock, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/social/fx/block";
+export { createFxMenu, type FxMenu } from "@/lib/social/fx/menu";
+import { enqueueFx, type FxKind } from "@/lib/social/fx/engine";
 
 /** 互動選單上的順序（和麻將一樣）：愛心、砸錢、拍手、丟雞蛋、飛拖鞋、拳擊 */
 export const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "egg", "slipper", "punch"];

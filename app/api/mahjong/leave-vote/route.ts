@@ -5,8 +5,8 @@
 // 發起、投票、看狀態、重新確認都不是牌局動作：seatOwnerError 順手記的時間一律還原，不會讓卡住的人重新起算。
 // 解散時照原本的中途解散流程（打過至少一局就記下當下總分，再關房），但改成原子解散：lib/mahjong/leave/dissolve.ts。
 import { loadRoom, saveGameStateIfUnchanged, retryOnConflict } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
+import { seatOwnerError } from "@/lib/account/access";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
 import { activeBefore, evaluateLeave, IDLE_VOTE_MS, restoreActive, type LeaveEval } from "@/lib/mahjong/leave/rules";
 import { decideLeave, idleSeatsOf } from "@/lib/mahjong/leave/dissolve";

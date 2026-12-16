@@ -8,8 +8,8 @@ import { endedResponse } from "@/lib/records/close";
 import { confirmView, settleBig2Confirm } from "@/lib/big2/startConfirm";
 import { finishedHandsOf } from "@/lib/big2/spectateView";
 import { spectatorCounts } from "@/lib/spectate/big2";
-import { big2RoomBaseScore } from "@/lib/scoring";
-import type { Card } from "@/lib/constants";
+import { big2RoomBaseScore } from "@/lib/big2/scoring";
+import type { Card } from "@/lib/big2/constants";
 
 export async function GET(request: NextRequest) {
   try {

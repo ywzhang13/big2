@@ -11,7 +11,7 @@ let failed = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };
 
 const src = readFileSync(new URL("../hooks/useMahjong.ts", import.meta.url), "utf8");
-const policy = readFileSync(new URL("../lib/mahjong/syncPolicy.ts", import.meta.url), "utf8");
+const policy = readFileSync(new URL("../lib/realtime/syncPolicy.ts", import.meta.url), "utf8");
 const num = (name: string) => Number(new RegExp(`const ${name} = (\\d+)`).exec(src)?.[1]);
 
 check(num("DRAW_BACKFILL_MS") > 0 && num("DRAW_BACKFILL_MS") <= 400, "摸牌事件沒到：回應後 0.4 秒內就放牌（驗收要 0.5 秒內看到）");

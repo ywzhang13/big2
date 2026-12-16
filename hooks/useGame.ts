@@ -2,20 +2,20 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { compareCardsDisplay } from "@/lib/card";
-import type { Card } from "@/lib/constants";
-import type { GameState, Player } from "@/lib/gameState";
-import type { Combo } from "@/lib/combo";
+import { compareCardsDisplay } from "@/lib/big2/card";
+import type { Card } from "@/lib/big2/constants";
+import type { GameState, Player } from "@/lib/big2/gameState";
+import type { Combo } from "@/lib/big2/combo";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { big2ClosedOfEvent, big2ClosedOfResponse, type Big2Closed } from "@/components/big2/room";
 import type { LeaveVoteState } from "@/components/gameLobby/LeaveVote";
 import type { Big2Final } from "@/lib/big2/match";
-import { StateRequestGate } from "@/lib/mahjong/stateSync";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { StateRequestGate } from "@/lib/realtime/stateSync";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { BIG2_CLIENT_PROTO } from "@/lib/big2/clientProto";
-import { BIG2_BASE_SCORE_DEFAULT } from "@/lib/scoring";
+import { BIG2_BASE_SCORE_DEFAULT } from "@/lib/big2/scoring";
 import { kickEventOf, kickOutcome, parseBody, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";
 
 /** 開局確認（老柯〈大老二開局確認 API〉2026-11-20）：房主按開始後 10 秒內四家都同意才發牌；deadline、serverNow 是伺服器毫秒 */
@@ -382,7 +382,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
         roundScores: undefined,
         myHand: [], // 上一場的牌先清掉，新的手牌下面讀狀態拿
       }));
-      // 手牌不再走公開頻道（2026-11-27，lib/deal-and-start.ts）：開局後馬上讀一次狀態，帶入座憑證拿自己的 13 張
+      // 手牌不再走公開頻道（2026-11-27，lib/big2/deal-and-start.ts）：開局後馬上讀一次狀態，帶入座憑證拿自己的 13 張
       refetch();
     });
 

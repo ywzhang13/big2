@@ -4,7 +4,7 @@
 // （mj_draw 設、mj_discard／mj_action／mj_game_start 清），重現六種真的會發生的情境：
 //   摸牌、吃、碰、連續吃碰（吃完又碰）、槓後補牌（明槓→補牌）、補花完成後（補花鏈最後一張收尾）
 // 每一步都驗證：只有真的摸進那張的座位 drawnSeat 會指到它，吃／碰／槓完成（還沒摸補牌前）一律是 null（貼緊）。
-import { SyncPolicy } from "../lib/mahjong/syncPolicy";
+import { SyncPolicy } from "../lib/realtime/syncPolicy";
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };

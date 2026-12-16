@@ -5,7 +5,7 @@
 //   P4 載失敗回 false，再呼叫會重試
 //   R1 補播：素材沒好或 hold 時全部收下；可以播之後照收到的順序、一則都不少、不會同時全播；補播途中新來的排最後
 //   R2 補播和真的引擎接起來：6 則輕組（含最長的拍手）＋3 則重組混著，一則都沒被引擎丟掉
-import type { FxKind } from "../lib/mahjong/fx/engine";
+import type { FxKind } from "../lib/social/fx/engine";
 import { readFileSync } from "node:fs";
 import { el, installFakeDom } from "./support/fake-dom";
 installFakeDom();
@@ -32,7 +32,7 @@ Object.assign(globalThis.window, {
 });
 const fire = (t: string) => L.get(t)?.forEach((f) => f({}));
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 {
   failNext = true;
   ok((await E.preloadFxGently(Promise.resolve())) === false && !E.isFxReady(), "P4 有檔案載不到：回 false、不算載好");

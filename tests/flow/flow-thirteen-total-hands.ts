@@ -18,7 +18,7 @@ import { autoArrange } from "../../lib/thirteen/arrange";
 import { ruleOf } from "../support/thirteen-rule";
 import { closeIdleRoom } from "../../lib/thirteen/server";
 import { listIdleThirteenRooms } from "../../lib/thirteen/db";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

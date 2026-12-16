@@ -375,7 +375,7 @@ targetHand: { seat: number; handNo: number; hand: Card[]; arrangement: { front: 
 - **判斷是不是鬼牌一律看 `ghost === true`**（或 `isGhost(card)`）。鬼牌的 `suit`、`rank` 沒有意義，固定是 `"S"`、`0`，不要拿來找牌面圖。一般牌沒有 `ghost` 欄位。
 - 三張鬼的 id 都不一樣，68 張沒有重複。理牌、拖曳、送出都用 id，和一般牌一樣。
 - **牌面顏色**（老闆 12-10 給的三張人物圖，原圖在 `.tmp/thirteen-ghost-2026-12-10/老闆素材-2026-12-10/鬼牌人物-紅／藍紫／綠.jpeg`）：
-  `GHOST_COLOR = { JK1: "red", JK2: "purple", JK3: "green" }`（`lib/thirteen/cards.ts`）。只影響畫面，三張比大小完全一樣。
+  `GHOST_COLOR = { JK1: "red", JK2: "purple", JK3: "green" }`（`lib/cards/deck.ts`）。只影響畫面，三張比大小完全一樣。
 - `sortCards` 把鬼牌排在最前面（rank 0），依序 JK1、JK2、JK3。
 - 測試、除錯：`parseCards("JK JK 5H")` 的 `"JK"` 依序變成 JK1～JK3。
 

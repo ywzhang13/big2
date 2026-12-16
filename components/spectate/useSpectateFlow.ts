@@ -6,8 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMjAuth } from "@/hooks/useMjAuth";
-import { bindPrefsAccount } from "@/lib/mahjong/prefs";
-import { clockSkew as skewOf, lookupRoom, requestSpectate, type SpectateGame, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/mahjong/spectateClient";
+import { bindPrefsAccount } from "@/lib/account/prefs";
+import { clockSkew as skewOf, lookupRoom, requestSpectate, type SpectateGame, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/spectate/client";
 import { useTick } from "@/components/mahjong/spectate/SpectateHost";
 import { isDesk } from "@/lib/social/anchors";
 import { clearWatch, loadWatch, resumeDecision, saveWatch, type WatchTarget } from "./watchResume";

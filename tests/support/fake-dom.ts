@@ -1,4 +1,4 @@
-// 測試用的最小假 DOM：讓 lib/mahjong/fx/engine.ts（Web Animations、圖片池、Lottie）能在 node 裡跑。
+// 測試用的最小假 DOM：讓 lib/social/fx/engine.ts（Web Animations、圖片池、Lottie）能在 node 裡跑。
 // 動畫照 duration 用 setTimeout 結束、cancel 時 reject（ready 馬上好、startTime＝0，document.timeline 停在 0）；Lottie 只送 DOMLoaded、不送 complete（逼引擎走保險計時器）。
 // 要在 import engine 之前呼叫 installFakeDom()（engine 載入時會看 document）。
 type Anim = { finished: Promise<void>; ready: Promise<void>; startTime: number; cancel: () => void; done: boolean };

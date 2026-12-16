@@ -1,6 +1,6 @@
 // 牌面圖載不到、或等太久時的替代牌面（審伯 5390032 R1）：直接畫一張白底、左上角點數花色、中間大花色的小圖（SVG，不用下載），
 // 換到同一個 <img> 上：大小、圓角、陰影、疊放都照原本的樣式，不會露出空框或破圖
-import { getCardRank, getCardSuit } from "@/lib/card";
+import { getCardRank, getCardSuit } from "@/lib/big2/card";
 
 const SUIT: Record<string, [string, string]> = { S: ["♠", "#1d1d1f"], C: ["♣", "#1d1d1f"], H: ["♥", "#c8102e"], D: ["♦", "#c8102e"] };
 

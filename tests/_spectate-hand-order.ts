@@ -6,7 +6,7 @@
 import { dealTiles, discardTile, drawTile, initGame } from "../lib/mahjong/gameLogic";
 import { toPlayerGameState, toSpectatorGameState } from "../lib/mahjong/db";
 import { safeHand } from "../lib/mahjong/handOrder";
-import { toSpectateView } from "../lib/mahjong/spectateClient";
+import { toSpectateView } from "../lib/spectate/client";
 import type { MahjongGameState } from "../lib/mahjong/gameState";
 import type { Tile } from "../lib/mahjong/tiles";
 

@@ -14,7 +14,7 @@
 // 只有十三支有的「暫停開新局」：paused 有給才擋 start、start-confirm（503 paused）
 import { getAuthUser } from "@/lib/auth";
 import { startBlockedError, suspendedError } from "@/lib/roomCard/guard";
-import { NAME_MESSAGE, normalizeName } from "@/lib/thirteen/playerName";
+import { NAME_MESSAGE, normalizeName } from "@/lib/account/playerName";
 
 interface LobbyRoom { id: string; code: string; status: string }
 interface LobbySeat { player_id: string; user_id: string | null; name: string; seat: number }

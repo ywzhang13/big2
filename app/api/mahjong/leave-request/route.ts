@@ -1,6 +1,6 @@
 import { loadRoom, saveGameStateIfUnchanged, retryOnConflict } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
+import { seatOwnerError } from "@/lib/account/access";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
 import { decideLeave, idleSeatsOf } from "@/lib/mahjong/leave/dissolve";
 import { activeBefore, restoreActive } from "@/lib/mahjong/leave/rules";

@@ -5,8 +5,8 @@
 //   ・加上：被看那一位的手牌
 //   ・這局有贏家（結算中）才加四家剩牌，判斷和 /api/game/state 一樣（finishedHandsOf）
 //   ・不給：其他三家的牌、帳號、入座憑證、解散投票、開局確認、整副牌
-import type { Card } from "@/lib/constants";
-import { big2RoomBaseScore } from "@/lib/scoring";
+import type { Card } from "@/lib/big2/constants";
+import { big2RoomBaseScore } from "@/lib/big2/scoring";
 
 export interface Big2SeatRow { player_id: string; name: string; seat: number; card_count: number; is_finished: boolean; finish_order: number | null; hand: unknown; user_id?: string | null; avatar_url?: string | null }
 export interface Big2RoomRow { status: string; current_turn: number | null; last_play: unknown; pass_count: number | null; round_starter: number | null; scores: unknown;

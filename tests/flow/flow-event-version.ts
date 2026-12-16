@@ -9,8 +9,8 @@ import { POST as discard } from "../../app/api/mahjong/discard/route";
 import { GET as getState } from "../../app/api/mahjong/state/route";
 import { rooms } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
-import { withVersion } from "../../lib/mahjong/access";
-import { SyncPolicy } from "../../lib/mahjong/syncPolicy";
+import { withVersion } from "../../lib/account/access";
+import { SyncPolicy } from "../../lib/realtime/syncPolicy";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
 import type { Tile, TileSuit } from "../../lib/mahjong/tiles";
 

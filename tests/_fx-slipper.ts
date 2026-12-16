@@ -10,7 +10,7 @@
 //   S4 上線過渡：伺服器上沿用 "water"。收到 "water"（舊版或新版送的）都播飛拖鞋；送出飛拖鞋時帶 "water"（舊版收到播它的潑水，不會壞）
 //   S5 素材：預載拖鞋 4 張，不再載潑水的圖和音效
 //   S7 潑水舊素材下架（2026-12-14 上線）：6 個檔已刪、記進退休清單、長期快取清單不再有；收到 "water" 仍播飛拖鞋（S4）
-import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
+import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom, liveAnims, type El } from "./support/fake-dom";
 
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://localhost:54321"; // 麻將送出走 mjFetch（沒有登入 session 也會送）
@@ -89,7 +89,7 @@ const node = () => ({ connect: (x: unknown) => x });
   }
 };
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const MT = await import("../lib/mahjong/fx/transport");
 const ST = await import("../lib/social/fx/transport");
 const results: string[] = [];

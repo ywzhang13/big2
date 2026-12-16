@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { previewAllowed } from "@/app/thirteen/preview/gate";
 import FxLab, { type LabView, type Thrower } from "./FxLab";
-import type { FxKind } from "@/lib/mahjong/fx/engine";
+import type { FxKind } from "@/lib/social/fx/engine";
 
 export const metadata: Metadata = { title: "互動特效測試", robots: { index: false } };
 

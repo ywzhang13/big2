@@ -6,7 +6,7 @@
 //   S4 倒水：中墩黑桃同花順＋尾墩鐵支要算倒水（v4）；反過來（中鐵支＋尾黑桃同花順）合法
 //   S5 推薦排法：同時有黑桃同花順和鐵支 → 尾墩黑桃同花順、中墩鐵支
 //   S6 舊規則房：黑桃的同花順就是同花順，照樣大於鐵支、中墩同花順＋尾墩鐵支照樣倒水
-import { makeCard, type Card } from "../lib/thirteen/cards";
+import { makeCard, type Card } from "../lib/cards/deck";
 import { CAT, compareValue, evalFive, evalThree, type HandRule } from "../lib/thirteen/hand";
 import { autoArrange, checkArrangement } from "../lib/thirteen/arrange";
 

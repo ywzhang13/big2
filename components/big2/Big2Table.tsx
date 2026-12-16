@@ -2,10 +2,10 @@
 // 大老二牌桌（小宜乙版橫拿，決策 127、131～133）：四家共用名牌、三家牌背（朝各自的方向）和張數、中間出牌區、底分、自己一排手牌、右邊出牌／Pass。
 // 只管畫面和選牌；資料和送出由外面給（正式房間 app/big2/page.tsx、預覽頁 Big2TablePreview 共用）
 import { Fragment, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
-import type { Card } from "@/lib/constants";
-import type { GameState } from "@/lib/gameState";
-import { detectCombo } from "@/lib/combo";
-import { beats } from "@/lib/compare";
+import type { Card } from "@/lib/big2/constants";
+import type { GameState } from "@/lib/big2/gameState";
+import { detectCombo } from "@/lib/big2/combo";
+import { beats } from "@/lib/big2/compare";
 import { CARD_BACK_SRC } from "@/components/thirteen/cardArt";
 import { applyFelt, loadFelt } from "@/components/thirteen/feltTheme";
 import Hand from "@/components/Hand";
@@ -19,7 +19,7 @@ import SpectateBadge from "@/components/mahjong/spectate/SpectateBadge";
 import { BACK, BACK_ROT, backCenters, COMBO_NAMES, countPos, fabAnchor, platePos } from "./layout";
 import { useFitStage } from "./useFitStage";
 import { deckSrcs } from "@/components/thirteen/cardArt";
-import { buildDeck } from "@/lib/thirteen";
+import { buildDeck } from "@/lib/cards/deck";
 import { warmImages, whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
 import "./big2.css";
 

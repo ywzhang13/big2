@@ -11,10 +11,10 @@
 //   ・檢查全過才會呼叫 view()；view() 只給同意的那一位的手牌，其他家只給張數
 //   ・回應和公開廣播不放帳號編號、別人的座位頻道名稱
 import { getAuthUser } from "@/lib/auth";
-import { spectatorChannelName } from "@/lib/mahjong/access";
-import { isUuid, SPECTATE_WINDOW_MS, spectateStatus, takeView, viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { fail, spectatorUser } from "@/lib/mahjong/spectate/server";
-import { loadRoomSpectate, nowMs, requestSpectate, respondSpectate, revokeSpectate } from "@/lib/mahjong/spectate/store";
+import { spectatorChannelName } from "@/lib/account/access";
+import { isUuid, SPECTATE_WINDOW_MS, spectateStatus, takeView, viewerCounts } from "@/lib/spectate/rules";
+import { fail, spectatorUser } from "@/lib/spectate/server";
+import { loadRoomSpectate, nowMs, requestSpectate, respondSpectate, revokeSpectate } from "@/lib/spectate/store";
 
 export interface SpectateSeat { id: string; name: string; seat: number; userId?: string | null; avatarUrl?: string | null }
 export interface SpectateEvent { event: string; payload: Record<string, unknown>; to?: { playerId: string; userId: string | null } }

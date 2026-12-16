@@ -3,7 +3,7 @@
 // 關房＋寫對局紀錄走共用的 close_room_with_record（pickred 分支）。
 import type { StartConfirm } from "@/lib/lobby/startConfirm";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import type { Member } from "@/lib/mahjong/effects/members";
+import type { Member } from "@/lib/social/effects/members";
 import { findCompletedRoom } from "@/lib/social/seats";
 import type { HandState } from "./hand";
 import type { PrLeaveRequest } from "./leave";

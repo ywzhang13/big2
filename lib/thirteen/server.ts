@@ -1,17 +1,17 @@
 // 十三支路由共用（只在伺服器）：房間鎖＋樂觀鎖重試、頻道、廣播、座位檢查、「推進牌局→存檔→廣播→整場結束就關房」。
 // 沿用麻將的工具，不另寫一套（阿妍〈十三支-可重用架構地圖〉①）：
-//   ・房間鎖 withRoomLock（lib/mahjong/cache.ts）：鍵是房間 uuid，和麻將房不會撞
-//   ・廣播 mjBroadcastBatch（lib/mahjong/broadcast.ts）：每個事件都明確指定十三支自己的頻道（th-房號、座位頻道），
+//   ・房間鎖 withRoomLock（lib/realtime/cache.ts）：鍵是房間 uuid，和麻將房不會撞
+//   ・廣播 mjBroadcastBatch（lib/realtime/roomBroadcast.ts）：每個事件都明確指定十三支自己的頻道（th-房號、座位頻道），
 //     不走麻將的 mj- 頻道（房號都是 4 碼，會和麻將房撞名）；帶 sv（存檔版本），前端照麻將的 SyncPolicy 跳號補抓
 //   ・登入 getAuthUser（lib/auth.ts）
 import { getAuthUser } from "@/lib/auth";
-import { withRoomLock } from "@/lib/mahjong/cache";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
-import { spectatorChannelName } from "@/lib/mahjong/access";
-import type { Member } from "@/lib/mahjong/effects/members";
+import { withRoomLock } from "@/lib/realtime/cache";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
+import { spectatorChannelName } from "@/lib/account/access";
+import type { Member } from "@/lib/social/effects/members";
 import { deleteRoomChat } from "@/lib/social/roomChat";
 import { LAST_HAND_GRACE_MS, seatChannel } from "@/lib/social/seats";
-import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/spectate/store";
 import { IDLE_ACTIVE_MS, IDLE_WAITING_MS } from "@/lib/records/types";
 import { chargeThirteenHand } from "@/lib/roomCard/charge";
 import { buildThirteenRecord, closeThirteen, findCompletedTable, findThirteenRecord, listIdleThirteenRooms, loadPlayers, loadRoom, saveGameStateIfUnchanged, StateConflictError,

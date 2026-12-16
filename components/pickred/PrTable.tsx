@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { matchesIn, points, type Card } from "@/lib/pickred";
 import { cardSrc, CARD_BACK_SRC } from "@/components/thirteen/cardArt";
-import type { Card as ThCard } from "@/lib/thirteen";
+import type { Card as ThCard } from "@/lib/cards/deck";
 import { eatableHand, type Disp } from "./disp";
 import { geo, backPose, handPose, midShift, pilePose, seaPose, spotOf, tipPose, type Orient, type Pose, type Spot } from "./layout";
 import { SEAT_NAMES } from "./previewGame";

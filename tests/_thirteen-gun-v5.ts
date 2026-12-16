@@ -7,7 +7,7 @@
 //   G5 隨機 3000 局（真的發牌、推薦排法、彩金牌）：v4、v5 各自和獨立算的參考值一模一樣；四家總和都是 0；v5 打槍數 ≥ v4
 //   G6 規則版本：scoreRuleOf 認得 "v5"；v5 的房有彩金牌、牌型和加分表照 v4
 //   G7 伺服器真的亮牌（revealIfReady）：v5 房照新規則存打槍、左欄明細、乘底分、整場累計；亮牌動畫長度多算 3 槍＋全壘打；同一副牌的 v4 房照舊規則
-import { deal, makeCard, type Card } from "../lib/thirteen/cards";
+import { deal, makeCard, type Card } from "../lib/cards/deck";
 import { autoArrange } from "../lib/thirteen/arrange";
 import { compareValue, type HandValue } from "../lib/thirteen/hand";
 import { bonusOf, handRuleOf, homeRunPenaltyOf, rowPoints, ROWS, scoreRound, SCORING, type RoundResult, type Row, type ScoreRule } from "../lib/thirteen/score";

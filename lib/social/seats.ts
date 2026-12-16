@@ -1,8 +1,8 @@
 // 大老二、十三支、撿紅點共用：座位專屬頻道怎麼命名、聊天和互動怎麼送到同桌、最後一局關房後的寬限（只在伺服器）。
 import { createHmac } from "node:crypto";
-import { SPECTATORS, spectatorChannelName } from "@/lib/mahjong/access";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
-import type { Member } from "@/lib/mahjong/effects/members";
+import { SPECTATORS, spectatorChannelName } from "@/lib/account/access";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
+import type { Member } from "@/lib/social/effects/members";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export interface SocialRoom { id: string; code: string; members: Member[] }

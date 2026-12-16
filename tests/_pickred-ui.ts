@@ -338,12 +338,12 @@ console.log(results.join("\n"));
   const tbl = readFileSync("components/pickred/PrTable.tsx", "utf8");
   const css = readFileSync("components/pickred/pickred.css", "utf8");
   const tr = readFileSync("components/pickred/turnRemind.ts", "utf8");
-  const shake = readFileSync("lib/mahjong/remindShake.ts", "utf8");
+  const shake = readFileSync("lib/gameTable/remindShake.ts", "utf8");
   const { SFX } = await import("../components/pickred/sfx");
   check(/turn: d\.handTap/.test(tbl) && /usePrTurnRemind\(d\.handTap\)/.test(tbl),
     "U16 提醒只在 handTap（真人、出牌階段、輪到自己）；輪到別人、出完牌就沒有");
   check(!/is-turn/.test(tbl + css), "U16 整排手牌金暈 is-turn 已拿掉（決策 120）");
-  check(/createTurnReminder\(prRemind\)/.test(tr) && /from "@\/lib\/mahjong\/tableSound"/.test(tr), "U16 計時共用麻將 createTurnReminder（同 REMIND_MS 6 秒、最多 REMIND_MAX 3 次）");
+  check(/createTurnReminder\(prRemind\)/.test(tr) && /from "@\/lib\/gameTable\/tableSound"/.test(tr), "U16 計時共用麻將 createTurnReminder（同 REMIND_MS 6 秒、最多 REMIND_MAX 3 次）");
   check(SFX.remind === "/mahjong-fx/s/turn-remind.mp3" && /play\("remind", 1\)/.test(tr) && /gameVibrate\(REMIND_VIBRATE_MS\)/.test(tr), "U16 提醒音＝麻將 turn-remind.mp3（走共用互動音效）、手機短震跟共用震動開關");
   const buzz = /@keyframes pr-remind-buzz \{([^}]*\}){3}/.exec(css)?.[0] ?? "";
   check(/shakeHandForRemind\(`\[\$\{MY_TURN_ATTR\}\]`, SHAKE_CLASS\)/.test(tr) && /\.pr-card\.pr-remind-shake:not\(\.is-dragging\) \{ animation: pr-remind-buzz \.45s linear both; \}/.test(css)

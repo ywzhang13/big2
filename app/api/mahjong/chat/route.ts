@@ -4,10 +4,10 @@
 // 確認後走同桌四人各自的座位頻道和觀戰頻道廣播 mj_chat（公開頻道 mj-<房號> 收不到）。
 // 2026-11-13 起存進這房的聊天紀錄（最多最近 CHAT_HISTORY_LIMIT 則，關房就刪）；冷卻檢查和存檔是同一次資料庫呼叫。
 // 觀戰者不在這桌 → 403 not_in_room（只能讀，不能發言）。房間在送出當下已經關掉 → 410 room_closed（什麼都不存、不送）。
-import { fail, resolveMember } from "@/lib/mahjong/effects/members";
-import { cleanText, isPhrase, PHRASES } from "@/lib/mahjong/chat/rules";
-import { approvedSpectators, broadcastMessage, buildMessage } from "@/lib/mahjong/chat/send";
-import { postText, ROOM_CLOSED } from "@/lib/mahjong/chat/store";
+import { fail, resolveMember } from "@/lib/social/effects/members";
+import { cleanText, isPhrase, PHRASES } from "@/lib/social/chat/rules";
+import { approvedSpectators, broadcastMessage, buildMessage } from "@/lib/social/chat/send";
+import { postText, ROOM_CLOSED } from "@/lib/social/chat/store";
 
 export async function POST(request: Request) {
   try {

@@ -2,7 +2,7 @@
 // 寫紀錄＋刪房一律走 close_room_with_record（同一個交易），不分開呼叫。
 // 測試時整個檔案會被換成 tests/support/stub-records-store.ts 的記憶體版本。
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { invalidateGameState } from "@/lib/mahjong/cache";
+import { invalidateGameState } from "@/lib/realtime/cache";
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
 import { big2FinalOfRecord } from "@/lib/big2/match";
 import { handStatsOfRecord, type Big2PlayerRow, type Big2RoomRow } from "./build";

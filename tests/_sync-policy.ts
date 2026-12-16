@@ -1,5 +1,5 @@
-// 省量（老馬 2026-11-01）：牌桌、觀戰畫面以即時推播為主，輪詢只當保險（lib/mahjong/syncPolicy.ts）
-import { MAX_STALE_STATE_REFETCH, OFFLINE_POLL_MS, SAFETY_POLL_MS, SyncPolicy } from "../lib/mahjong/syncPolicy";
+// 省量（老馬 2026-11-01）：牌桌、觀戰畫面以即時推播為主，輪詢只當保險（lib/realtime/syncPolicy.ts）
+import { MAX_STALE_STATE_REFETCH, OFFLINE_POLL_MS, SAFETY_POLL_MS, SyncPolicy } from "../lib/realtime/syncPolicy";
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };

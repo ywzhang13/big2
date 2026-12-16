@@ -3,9 +3,9 @@ import { confirmView, lobbyOf, settleMjConfirm } from "@/lib/mahjong/startConfir
 import { endedResponse } from "@/lib/records/close";
 import { getPictureUrls } from "@/lib/auth";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
-import { privateChannelName, seatOwnerError } from "@/lib/mahjong/access";
-import { viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { privateChannelName, seatOwnerError } from "@/lib/account/access";
+import { viewerCounts } from "@/lib/spectate/rules";
+import { loadRoomSpectate } from "@/lib/spectate/store";
 
 /** 每位玩家的被觀戰人數（名牌旁的眼睛；同桌每個人都看得到）。查不到不擋 state，前端等 mj_spectators 廣播再補 */
 async function spectatorCounts(roomId: string, state: MahjongGameState): Promise<Record<string, number> | undefined> {

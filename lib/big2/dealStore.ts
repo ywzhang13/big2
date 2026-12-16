@@ -1,7 +1,7 @@
-// 大老二發牌（lib/deal-and-start.ts）的資料存取。大老二資料表只給伺服器讀寫（service role，20261127_big2_rls_enforce.sql）。
+// 大老二發牌（lib/big2/deal-and-start.ts）的資料存取。大老二資料表只給伺服器讀寫（service role，20261127_big2_rls_enforce.sql）。
 // 測試時整個檔案換成 tests/support/stub-big2-deal-store.ts 的記憶體版本。
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import type { Card } from "@/lib/constants";
+import type { Card } from "@/lib/big2/constants";
 
 /** 發牌前先記下房間的 row_version 和狀態（發牌時用它做條件）；hand_no＝已經發到第幾局，total_hands null＝舊版開的房，沒有局數 */
 export async function loadRoomForDeal(roomId: string): Promise<{ row_version: number; status: string; hand_no: number; total_hands: number | null } | null> {

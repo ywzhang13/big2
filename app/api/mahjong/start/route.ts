@@ -4,7 +4,7 @@
 //   成功 200 { success, ok, confirm: { id, startedBy, readyIds, seatIds, deadline, serverNow } }（舊前端只看 success，不會壞）
 //   錯誤照舊：不是房主 403、已開始 400、不滿 4 人 400、沒登入 401／不是本人 403、有人被暫停 403 player_suspended（不進確認）
 import { loadRoom, loadPlayers, retryOnConflict } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
+import { seatOwnerError } from "@/lib/account/access";
 import { startBlockedError } from "@/lib/roomCard/guard";
 import { beginMjConfirm } from "@/lib/mahjong/startConfirm";
 

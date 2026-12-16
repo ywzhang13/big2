@@ -5,7 +5,7 @@
 //   selfDraws：有每把紀錄就用它（遊客也算）；沒有就照舊用自摸紀錄 mj_zimo_wins 算（只有 LINE 帳號，遊客 0）
 //   玩家看得到的斗內拿掉（老闆 2026-12-03）：不再回應給金額和結清狀態（myDue、players[].settled），只有老闆後台查得到
 import { getAuthUser } from "@/lib/auth";
-import { notLoggedIn } from "@/lib/mahjong/access";
+import { notLoggedIn } from "@/lib/account/access";
 import { listMyMahjongMatches, summarizeMyMahjong } from "@/lib/records/store";
 import { matchHandStats, matchZimo } from "@/lib/mahjong/zimoFx/store";
 import type { MyMatch } from "@/lib/records/types";

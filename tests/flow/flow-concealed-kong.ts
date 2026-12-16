@@ -12,7 +12,7 @@ import { GET as getState } from "../../app/api/mahjong/state/route";
 import { rooms } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
 import { toPlayerGameState, toPublicGameState } from "../../lib/mahjong/db";
-import { privateChannelName } from "../../lib/mahjong/access";
+import { privateChannelName } from "../../lib/account/access";
 import { waitsLeft } from "../../lib/mahjong/tingInfo";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
 import type { Tile, TileSuit } from "../../lib/mahjong/tiles";

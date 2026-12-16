@@ -8,9 +8,9 @@
 // 牌局核心（hooks/useMahjong.ts）不用改。
 import { useEffect, useState } from "react";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 import { receiveChat, setChatOpen, subscribeChat, subscribeChatRoomClosed, toggleLogVoice, useChatState, type ChatMessage as LiveChat } from "@/lib/mahjong/chatClient";
-import { FX_LABEL } from "@/lib/mahjong/fx/engine";
+import { FX_LABEL } from "@/lib/social/fx/engine";
 import { receiveFx, subscribeFx, type FxEvent } from "@/lib/mahjong/fx/transport";
 import type { ChatMessage } from "@/lib/social/events";
 import { addChatEffect, addChatMessage, bindChatLog, loadChatHistory, markChatLogClosed, setChatLogOpen, useChatLog, type HistoryResult } from "@/components/social/chatLog";

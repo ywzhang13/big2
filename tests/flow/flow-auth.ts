@@ -22,7 +22,7 @@ import { rooms, seats, opts } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
 import { tokens } from "../support/stub-auth";
 import * as rs from "../support/stub-records-store";
-import { privateChannelName, PRIVATE_EVENTS } from "../../lib/mahjong/access";
+import { privateChannelName, PRIVATE_EVENTS } from "../../lib/account/access";
 import { buildBig2Record } from "../../lib/records/build";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
 import { seatRng } from "../../lib/mahjong/gameLogic";
@@ -240,7 +240,7 @@ let roomId = "", code = "";
     }
   };
   for (const d of ["app", "lib", "hooks", "components"]) walk(path.join(ROOT, d));
-  const usesAuth = files.filter((f) => /from "@\/lib\/auth"|from "\.\.?\/.*auth"|mahjong\/access"/.test(readFileSync(path.join(ROOT, f), "utf8")));
+  const usesAuth = files.filter((f) => /from "@\/lib\/auth"|from "\.\.?\/.*auth"|account\/access"/.test(readFileSync(path.join(ROOT, f), "utf8")));
   const outside = usesAuth.filter((f) => !f.startsWith("app/api/mahjong/") && !f.startsWith("app/api/auth/") && !f.startsWith("lib/mahjong/") && f !== "lib/records/close.ts"
     && !f.startsWith("app/api/thirteen/") && !f.startsWith("lib/thirteen/") // 十三支也要登入（老柯 2026-11-16）
     && !f.startsWith("app/api/pickred/") && !f.startsWith("lib/pickred/") // 撿紅點也要登入（老柯 2026-12-09）
@@ -250,8 +250,11 @@ let roomId = "", code = "";
     && f !== "lib/social/roomRoutes.ts" && f !== "lib/social/seats.ts" // 十三支、撿紅點、大老二共用的聊天和互動後端（老柯 2026-12-15，決策 167）：只列這兩個檔，lib/social 其他檔前端也在用，不能接登入
     && f !== "lib/lobby/routes.ts" && f !== "lib/lobby/confirmFlow.ts" // 十三支、撿紅點共用的等人階段 API 和開局確認（老柯 2026-12-16，共用合併 C1～C3）：只列這兩個檔，lib/lobby/startConfirm.ts 前端也在用，不能接登入
     && f !== "app/api/records/route.ts" // 總大廳歷史紀錄（老柯 2026-11-20 第二批）：查自己的對局要登入
-    && f !== "app/api/realtime/ticket/route.ts"); // Realtime 通行票（老柯 2026-12-07 方案 B）：票要驗登入
-  eq(outside, [], "E1 會檢查登入的程式只在麻將路由／登入路由（app/api/auth）／麻將函式庫／十三支路由與函式庫／撿紅點路由與函式庫／房卡路由與函式庫／大老二路由與函式庫／共用聊天互動後端兩個檔（lib/social/roomRoutes.ts、seats.ts）／共用觀戰處理（lib/spectate/routes.ts）／共用等人階段和開局確認（lib/lobby/routes.ts、confirmFlow.ts）；頁面、其他共用函式庫都沒有接登入");
+    && f !== "app/api/realtime/ticket/route.ts" // Realtime 通行票（老柯 2026-12-07 方案 B）：票要驗登入
+    // 共用檔搬家（老柯 2026-12-16，決策 219）：原本在 lib/mahjong/、靠上面的前綴放行，只換位置不改內容；只列這 5 個檔，所在資料夾其他檔前端也在用，不能接登入
+    && f !== "lib/account/access.ts" && f !== "lib/realtime/roomBroadcast.ts" && f !== "lib/social/chat/send.ts"
+    && f !== "lib/social/effects/members.ts" && f !== "lib/spectate/server.ts");
+  eq(outside, [], "E1 會檢查登入的程式只在麻將路由／登入路由（app/api/auth）／麻將函式庫／十三支路由與函式庫／撿紅點路由與函式庫／房卡路由與函式庫／大老二路由與函式庫／共用聊天互動後端兩個檔（lib/social/roomRoutes.ts、seats.ts）／共用觀戰處理（lib/spectate/routes.ts）／共用等人階段和開局確認（lib/lobby/routes.ts、confirmFlow.ts）／從麻將搬出的 5 個共用後端檔；頁面、其他共用函式庫都沒有接登入");
   const b2 = buildBig2Record({ id: "B", code: "3001", status: "finished", created_at: "2026-10-20T08:00:00.000Z", records_enabled: true, scores: {} },
     [0, 1, 2, 3].map((seat) => ({ player_id: `b${seat}`, name: `大${seat}`, seat, hand: seat === 0 ? [] : ["3C" as never] })), "dissolved");
   eq(b2?.players.map((p) => p.userId ?? null), [null, null, null, null], "E2 上線登入前的大老二舊座位：紀錄不帶 user_id");

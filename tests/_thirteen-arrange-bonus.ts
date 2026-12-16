@@ -7,7 +7,7 @@
 //   B4 這些例子都和窮舉所有不倒水排法的最佳（新判準）完全相同；B4b 另外隨機 15 手拿得到加分的也是
 //   B5 前後對照：同一批固定種子的 2000 手 16 張，新判準的平均牌型加分不低於舊判準，而且每一手都不低於
 //   B6 伺服器單次計算時間：列出平均和最慢（2000 手）
-import { buildDeck, parseCards, shuffle, type Card } from "../lib/thirteen/cards";
+import { buildDeck, parseCards, shuffle, type Card } from "../lib/cards/deck";
 import { autoArrange as autoArrangeR, checkArrangement as checkArrangementR, type Arrangement } from "../lib/thirteen/arrange";
 import { CAT, evalFive as evalFiveR, evalThree, type HandRule } from "../lib/thirteen/hand";
 import { bonusOf as bonusOfR, type Row } from "../lib/thirteen/score";

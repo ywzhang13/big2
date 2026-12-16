@@ -5,7 +5,7 @@
 //   P1 其他素材好了就 ready（不等影片）；P2 愛心、砸錢照播；P3 雞蛋走 Lottie 退回版、完整收尾
 //   P4 之後下載成功（卡住的放行／網路恢復），下一則雞蛋改播影片
 import { execFile } from "node:child_process";
-import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
+import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom, type El } from "./support/fake-dom";
 
 const CASES = ["mj", "th", "th-mj"].flatMap((p) => ["webm", "still", "fail"].map((s) => `${p}:${s}`));
@@ -61,7 +61,7 @@ doc.createElement = (tag?: string) => {
   createBufferSource() { return { buffer: null, playbackRate: { value: 1 }, connect: (x: unknown) => x, start() {}, stop() {}, addEventListener() {} }; }
 };
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const name = `[${{ mj: "麻將首次預載", th: "十三支分批預載", "th-mj": "十三支載到一半切進麻將" }[path]}・${{ webm: "影片卡住", still: "靜止圖卡住", fail: "影片下載失敗" }[stuck]}]`;
 const out: string[] = [];
 const ok = (cond: boolean, msg: string) => out.push(`${cond ? "✅" : "❌"} ${name} ${msg}`);

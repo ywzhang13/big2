@@ -11,7 +11,7 @@
 // 寫入衝突一律丟 StateConflictError，呼叫端用 retryOnConflict 重讀整個重做。
 import { addStartReady, beginStartConfirm, isCurrentConfirm, START_CANCEL_ERRORS, startCancelBlock, startConfirmStatus, type StartConfirm } from "@/lib/lobby/startConfirm";
 import { claimLobbyForLeave, type MjPlayer, type MjRoom } from "@/lib/mahjong/db";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
 import { startBlockedError } from "@/lib/roomCard/guard";
 import { startMahjongGame } from "@/lib/mahjong/startGame";
 

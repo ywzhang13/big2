@@ -11,7 +11,7 @@ g.window = globalThis;
 g.document = { documentElement: { style: { setProperty() {} } }, addEventListener() {} };
 g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
 
-const P = await import("../lib/mahjong/prefs");
+const P = await import("../lib/account/prefs");
 const S = await import("../components/thirteen/sfx");
 const device = () => JSON.parse(store.get("mj.prefs.v4") ?? "null") as Record<string, unknown> | null;
 const puts: { account: string; prefs: Record<string, unknown> }[] = [];

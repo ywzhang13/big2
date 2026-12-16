@@ -22,7 +22,7 @@ const origWarn = console.warn;
 console.warn = (...a: unknown[]) => { warns.push(a.map(String).join(" ")); };
 
 const { broadcast } = await import("../lib/broadcast");
-const { mjBroadcast, mjBroadcastBatch } = await import("../lib/mahjong/broadcast");
+const { mjBroadcast, mjBroadcastBatch } = await import("../lib/realtime/roomBroadcast");
 
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);

@@ -3,8 +3,8 @@
 // 收：自己座位頻道的 mj_effect（useMahjong 收到後呼叫 receiveFx）。發送者自己也會收到；API 回應和廣播是同一則，用伺服器給的 id 去重。
 // 冷卻以伺服器為準：成功時照 cooldownMs 倒數，429 時照 retryAfterMs 倒數；被擋下的就不播，不會播半套。
 // 收到的特效一次只播一個、照順序排隊（engine.ts，上限 QUEUE_MAX），所以多人同時丟不會疊在一起。
-import { mjFetch } from "../clientAuth";
-import { isFxReady, isLightFx, type FxKind } from "./engine";
+import { mjFetch } from "../../account/clientAuth";
+import { isFxReady, isLightFx, type FxKind } from "../../social/fx/engine";
 
 /** 伺服器的特效名稱 ↔ 前端的 */
 // 飛拖鞋（2026-12-07 取代潑水）在伺服器上沿用 "water" 這個名字：後端、冷卻規則都不用改；還開著舊版的人收到 "water" 會播他那版的潑水，不會壞

@@ -2,7 +2,7 @@
 // 和 stub-big2-leave-store 共用（退出、發牌看同一份資料）。dealRoomIf 檢查之後沒有 await＝等同資料庫鎖住房間的同一個交易。
 import { big2Rooms } from "./stub-records-store";
 import { applyPatch } from "./stub-big2-leave-store";
-import type { Card } from "../../lib/constants";
+import type { Card } from "../../lib/big2/constants";
 /** 讀完座位之後、改房間狀態之前要插進來的事（模擬這段時間有人退出） */
 export const dealHooks: { beforeStart?: (roomId: string) => Promise<void> } = {};
 const wait = () => new Promise((r) => setTimeout(r, 2));

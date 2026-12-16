@@ -4,7 +4,7 @@
 //     （觀戰要先申請、被同意，比照麻將；觀戰者請用 /api/thirteen/spectate/view，內容一樣）
 // 每次讀都先推進牌局（截止時間到了就代排、亮牌、開下一局），截止時間只看伺服器時間
 import { getAuthUser, getPictureUrls } from "@/lib/auth";
-import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { loadRoomSpectate } from "@/lib/spectate/store";
 import { loadPlayers } from "@/lib/thirteen/db";
 import { baseScoreOf, clock, modeOf, viewFor } from "@/lib/thirteen/flow";
 import { advanceAndSave, goneResponse, fail, json, seatOwnerError, withRoom } from "@/lib/thirteen/server";

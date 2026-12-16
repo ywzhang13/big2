@@ -23,7 +23,7 @@ const { sent } = await import("../support/stub-broadcast");
 const card = await import("../support/stub-roomcard-store");
 const { legacyCreate, legacyJoin } = await import("../support/big2-legacy");
 type Final = import("../../lib/big2/match").Big2Final;
-type Card = import("../../lib/constants").Card;
+type Card = import("../../lib/big2/constants").Card;
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

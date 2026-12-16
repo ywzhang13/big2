@@ -11,7 +11,7 @@ import type { Tile } from "@/lib/mahjong/tiles";
 import type { MjHandReveal } from "@/hooks/useMahjong";
 import type { WinFx } from "@/lib/mahjong/gameState";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
 import { useMjAuth } from "@/hooks/useMjAuth";
 import MjBoard from "@/components/mahjong/MjBoard";
@@ -21,7 +21,7 @@ import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjResultMobile from "@/components/mahjong/MjResultMobile";
 import { useWinShow, WinShowLayer } from "@/hooks/useWinShow";
 import { mahjongBgm, useBgm } from "@/lib/bgm";
-import { preloadFx, unlockAudio } from "@/lib/mahjong/fx/engine";
+import { preloadFx, unlockAudio } from "@/lib/social/fx/engine";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
 import { useTableVoice } from "@/hooks/useTableSounds";
 import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
@@ -32,7 +32,7 @@ import { SpxToast, useTick } from "@/components/mahjong/spectate/SpectateHost";
 import {
   clockSkew, fetchView, lookupRoom, requestSpectate, toSpectateView,
   type SpectateLookupError, type SpectateRoom, type SpectateTarget, type SpectateView,
-} from "@/lib/mahjong/spectateClient";
+} from "@/lib/spectate/client";
 import MjChat, { MjChatButton } from "@/components/mahjong/MjChat";
 import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import MjFx from "@/components/mahjong/MjFx";

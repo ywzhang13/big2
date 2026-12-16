@@ -5,7 +5,7 @@
 //   ・送出時房間剛好關掉（410）→ 聊天室顯示「房間已關閉」
 // 回傳 retry（讀不到歷史時「重試」）。觀戰（第二階段、十三支目前沒有觀戰頁）不在這裡
 import { useEffect, useRef, useState } from "react";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 import { subscribeSocialChat, subscribeSocialChatClosed } from "@/lib/social/chatClient";
 import { FX_LABEL } from "@/lib/social/fx";
 import { subscribeSocialFx } from "@/lib/social/fx/transport";

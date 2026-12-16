@@ -1,5 +1,5 @@
 import { getBroadcastClient, PRIVATE_CHANNEL, sendBroadcast } from "../broadcast";
-import { routeEvents, withVersion } from "./access";
+import { routeEvents, withVersion } from "../account/access";
 
 /**
  * Broadcast an event to a mahjong room's Realtime channel.

@@ -1,10 +1,10 @@
-// 點名牌丟特效的選單（lib/mahjong/fx/menu.ts）：審伯 2026-10-21 兩項必修＋老闆 2026-10-21「選單要在名牌旁邊，不要在海底」。
+// 點名牌丟特效的選單（lib/social/fx/menu.ts）：審伯 2026-10-21 兩項必修＋老闆 2026-10-21「選單要在名牌旁邊，不要在海底」。
 //   G  只有 LINE 登入、已入座的人能用；訪客、觀戰者、結算畫面都不行
 //   R  結算、換局、卸載（都走 reset）：選單和提示立刻清空、4 秒收起的 interval 和提示的 timeout 都取消，送出中的結果作廢
 //   I  原本的行為不變：4 秒沒操作收起、有操作重新算、提示 1.8 秒消失、再點同一家收起
 //   P  位置：貼在名牌旁邊（≤ 8px）、箭頭朝名牌、不進海底（牌桌）、不超過牌桌底（下面是動作列和手牌）、不超出畫面
 // 用假時鐘跑，計時器有沒有被取消看得到。
-import { MENU_GAP, MENU_IDLE_MS, NOTE_MS, TICK_MS, canUseFx, createFxMenu, placeFxMenu, relOf, type Box, type FxMenuClock, type FxRel } from "../lib/mahjong/fx/menu";
+import { MENU_GAP, MENU_IDLE_MS, NOTE_MS, TICK_MS, canUseFx, createFxMenu, placeFxMenu, relOf, type Box, type FxMenuClock, type FxRel } from "../lib/social/fx/menu";
 
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);

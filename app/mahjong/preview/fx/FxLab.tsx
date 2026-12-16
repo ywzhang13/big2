@@ -1,7 +1,7 @@
 "use client";
 // 互動特效測試頁本體（只在預覽站）：假的四家名牌（data-fx-seat 0 自己在下、1 右、2 對家、3 左），直接叫播放引擎，和牌桌上播的是同一支程式
 import { useEffect, useRef, useState } from "react";
-import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
+import { FX_LABEL, abortFx, enqueueFx, fxLog, isFxReady, preloadFx, setFxLayer, unlockAudio, type FxKind } from "@/lib/social/fx/engine";
 import { FX_ICON } from "@/lib/social/fx";
 
 export type LabView = "sender" | "bystander" | "victim";

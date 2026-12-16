@@ -9,7 +9,7 @@
 import { fail, ok, readBody, requireOwner } from "@/lib/mahjong/zimoFx/admin";
 import { ZIMO_PRICE } from "@/lib/mahjong/zimoFx/rules";
 import { lineProfile, lineProfiles, nowMs, ownerSeatedRooms, settledMatches, settleMatches, unsettledMatches } from "@/lib/mahjong/zimoFx/store";
-import { isUuid } from "@/lib/mahjong/spectate/rules";
+import { isUuid } from "@/lib/spectate/rules";
 import { unlessDonateDisabled } from "@/lib/mahjong/donate/off";
 
 const PAID_DAYS = 30;

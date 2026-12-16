@@ -8,14 +8,14 @@
 // 被收回＝403；整場打完、中途解散＝410 附紀錄；沒有紀錄的關房＝404
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import type { Card } from "@/lib/constants";
-import { compareCardsDisplay } from "@/lib/card";
-import type { Player } from "@/lib/gameState";
+import type { Card } from "@/lib/big2/constants";
+import { compareCardsDisplay } from "@/lib/big2/card";
+import type { Player } from "@/lib/big2/gameState";
 import type { Big2TableState } from "./Big2Table";
 import { big2ClosedOfResponse, type Big2Closed } from "./room";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { mjFetch } from "@/lib/account/clientAuth";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import type { WatchTarget } from "@/components/spectate/watchResume";
 import type { Big2Final } from "@/lib/big2/match";
 

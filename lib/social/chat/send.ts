@@ -3,10 +3,10 @@
 //   ・觀戰者：每位已同意觀戰的人各自的觀戰頻道（綁這一場＋帳號，見 access.ts spectatorChannelName）
 // 知道房號的外人訂閱公開頻道 mj-<房號> 收不到。訊息格式見 lib/social/events.ts。
 import { randomUUID } from "node:crypto";
-import { SPECTATORS, spectatorChannelName } from "@/lib/mahjong/access";
-import { loadRoomSpectate } from "@/lib/mahjong/spectate/store";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
-import type { Member } from "@/lib/mahjong/effects/members";
+import { SPECTATORS, spectatorChannelName } from "@/lib/account/access";
+import { loadRoomSpectate } from "@/lib/spectate/store";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
+import type { Member } from "@/lib/social/effects/members";
 import type { ChatMessage } from "@/lib/social/events";
 
 export type { ChatMessage } from "@/lib/social/events";

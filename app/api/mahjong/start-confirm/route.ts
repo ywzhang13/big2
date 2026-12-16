@@ -3,7 +3,7 @@
 //   400 confirm_id_required（沒帶編號）、409 stale_confirm（上一輪的編號）、409 expired（時間到了）、409 no_confirm（沒按開始或已取消）、
 //   409 started（已經開局）、403 player_suspended（發牌前再檢查一次，有人被暫停就不開，這次作廢）、401／403（不是座位本人）
 import { loadRoom, loadPlayers, retryOnConflict } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
+import { seatOwnerError } from "@/lib/account/access";
 import { agreeMj } from "@/lib/mahjong/startConfirm";
 
 export async function POST(request: Request) {

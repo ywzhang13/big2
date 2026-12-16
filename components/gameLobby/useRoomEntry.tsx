@@ -6,7 +6,7 @@
 // 開房欄位、牌桌畫面、各款自己的狀態都留在各款頁面
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { mjStorage } from "@/lib/mahjong/clientAuth";
+import { mjStorage } from "@/lib/account/clientAuth";
 import type { useMjAuth } from "@/hooks/useMjAuth";
 import { KickedNotice } from "@/components/gameLobby/GameLobby";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";

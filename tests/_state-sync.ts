@@ -1,6 +1,6 @@
 // 審伯退件兩項（stateSync）：①按下一局的樂觀「已同意」不能殘留到新局 ②回前景連發只多抓一次、舊回應不能蓋掉新的，
 // 慢慢摸牌期間照樣延後、結束只重抓一次，花牌紀錄不倒退。下面的 Client 照 useMahjong 的 fetchState／nextGame 接法模擬。
-import { StateRequestGate, readyAfterNextGame, type HoldSnapshot } from "../lib/mahjong/stateSync";
+import { StateRequestGate, readyAfterNextGame, type HoldSnapshot } from "../lib/realtime/stateSync";
 import { FlowerTracker, gameKeyOf } from "../lib/mahjong/flowerTracker";
 import type { RoundInfo } from "../lib/mahjong/gameState";
 import type { Tile } from "../lib/mahjong/tiles";

@@ -2,8 +2,8 @@
 //   座標原點是舞台左上角，單位 px：以橫拿 844×390 為基準，整個舞台等比縮放、置中（Big2Table 的 useFitStage）。
 //   圖上左右各 47 是 iPhone 的安全區，裡面不放東西，所以舞台本身鋪滿畫面、不用再縮進安全區。
 //   座位照原本：下一家（座位 +1）在右、+2 對家、+3 在左。
-import { getCardRank, getCardSuit } from "@/lib/card";
-import { makeCard } from "@/lib/thirteen";
+import { getCardRank, getCardSuit } from "@/lib/big2/card";
+import { makeCard } from "@/lib/cards/deck";
 import { cardSrc } from "@/components/thirteen/cardArt";
 import { SEAT_GEO } from "@/components/thirteen/fanLayout";
 

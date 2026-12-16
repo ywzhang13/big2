@@ -3,7 +3,7 @@
 // 申請卡、觀戰管理和麻將共用同一個元件；這裡只決定十三支三個階段的位置（thWatch.css）：
 //   table（送出後、亮牌）右上角一列；arrange（理牌）右下「送出」和聊天鈕中間；result（本局結算）左上
 import { SpectateManage, SpectateRequestCard } from "@/components/mahjong/spectate/SpectateHost";
-import type { SpectateManageInfo } from "@/lib/mahjong/spectateClient";
+import type { SpectateManageInfo } from "@/lib/spectate/client";
 import type { ThSocialPhase } from "./ThSocial";
 import "./thWatch.css";
 

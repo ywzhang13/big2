@@ -1,11 +1,11 @@
 // 觀戰：被觀戰者收回同意。POST { roomId, playerId, requestId? }（沒帶 requestId＝收回全部；要是那個座位本人）
 // 收回當下生效：觀戰者下一次讀視角就是 403 not_approved。成功後廣播 mj_spectators。
 import { loadRoom } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
-import { fail, startedState } from "@/lib/mahjong/spectate/server";
-import { isUuid, viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate, nowMs, revokeSpectate } from "@/lib/mahjong/spectate/store";
+import { seatOwnerError } from "@/lib/account/access";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
+import { fail, startedState } from "@/lib/spectate/server";
+import { isUuid, viewerCounts } from "@/lib/spectate/rules";
+import { loadRoomSpectate, nowMs, revokeSpectate } from "@/lib/spectate/store";
 
 export async function POST(request: Request) {
   try {

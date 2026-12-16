@@ -1,5 +1,5 @@
 "use client";
-// 撿紅點房間的資料同步（照十三支 useThirteenRoom：即時推播為主、輪詢只當保險，見 lib/mahjong/syncPolicy.ts）
+// 撿紅點房間的資料同步（照十三支 useThirteenRoom：即時推播為主、輪詢只當保險，見 lib/realtime/syncPolicy.ts）
 //   - 訂閱公開頻道 pr-<房號> 和自己的座位頻道（join 回的 channel，通行票 game: "pickred"）
 //   - 等人階段：收到事件就補抓一次完整狀態（同十三支）
 //   - 開局後：牌局事件帶 sv（一個動作的事件都是同一個 sv）。同一個 sv 的事件收齊（短暫合併）成一批交給 onBatch 播動畫；
@@ -9,8 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { PrSettings, PrView, Seat } from "@/lib/pickred";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { mjFetch } from "@/lib/account/clientAuth";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { kickEventOf, kickOutcome, type KickEvent, type KickResult } from "@/components/gameLobby/kick";
 
 export interface PrSeatInfo { seat: number; name: string; playerId: string; avatarUrl?: string | null }

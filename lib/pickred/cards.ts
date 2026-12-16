@@ -3,7 +3,7 @@
 // 牌的格式跟十三支一樣（rank 2～14，14＝A），畫面可以直接用十三支的 cardSrc 取圖。
 // 配對時 A 算 1（pairValue），計分另外查 points，兩者不同：例如紅 9 配對算 9、計分算 10。
 
-import { shuffle as shuffleAny } from "../thirteen/cards";
+import { shuffle as shuffleAny } from "../cards/deck";
 
 export type Suit = "S" | "H" | "D" | "C"; // 黑桃、紅心、方塊、梅花
 export interface Card {

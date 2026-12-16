@@ -3,9 +3,9 @@
 // 原則：玩家用遊戲裡的 playerId（座位 id）、申請用 requestId，前端拿不到帳號 id；時間都是伺服器的毫秒數，倒數一律用「伺服器時間差」換算。
 import type { MjClientState, MjHandReveal, MjOpponentHand, MjPlayer, MjWinner } from "@/hooks/useMahjong";
 import type { Tile } from "@/lib/mahjong/tiles";
-import { safeHand } from "./handOrder";
+import { safeHand } from "../mahjong/handOrder";
 import type { Meld } from "@/lib/mahjong/gameState";
-import { mjFetch } from "./clientAuth";
+import { mjFetch } from "../account/clientAuth";
 
 /** 哪一款遊戲的觀戰 API（十三支 2026-12-03、撿紅點、大老二 2026-12-15 起共用這支；格式一樣，只有網址不同）。不給＝麻將 */
 export type SpectateGame = "mahjong" | "thirteen" | "pickred" | "big2";

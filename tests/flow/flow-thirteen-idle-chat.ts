@@ -23,8 +23,8 @@ import { POST as chatRoute } from "../../app/api/thirteen/chat/route";
 import { GET as historyRoute } from "../../app/api/thirteen/chat/history/route";
 import { clock, IDLE_VOTE_MS, NEXT_HAND_MAX_MS } from "../../lib/thirteen/flow";
 import { privateChannel, publicChannel } from "../../lib/thirteen/server";
-import { spectatorChannelName } from "../../lib/mahjong/access";
-import type { Card } from "../../lib/thirteen/cards";
+import { spectatorChannelName } from "../../lib/account/access";
+import type { Card } from "../../lib/cards/deck";
 import { autoArrange } from "../../lib/thirteen/arrange";
 import { ruleOf } from "../support/thirteen-rule";
 

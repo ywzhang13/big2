@@ -8,8 +8,8 @@
 //   點別家名牌＝換人看（試玩不用等同意）
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Card } from "@/lib/constants";
-import { calculateScore } from "@/lib/scoring";
+import type { Card } from "@/lib/big2/constants";
+import { calculateScore } from "@/lib/big2/scoring";
 import type { Big2Final } from "@/lib/big2/match";
 import { receiveSocialChat, PHRASES } from "@/lib/social/chatClient";
 import { receiveSocialFx } from "@/lib/social/fx/transport";

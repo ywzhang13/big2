@@ -18,7 +18,7 @@ import { POST as submitRoute } from "../../app/api/thirteen/submit/route";
 import { POST as nextRoute } from "../../app/api/thirteen/next-game/route";
 import { clock } from "../../lib/thirteen/flow";
 import { autoArrange } from "../../lib/thirteen/arrange";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

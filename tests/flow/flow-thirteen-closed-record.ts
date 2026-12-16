@@ -18,7 +18,7 @@ import { POST as leaveVoteRoute } from "../../app/api/thirteen/leave-vote/route"
 import { requestSpectate, respondSpectate } from "../support/stub-spectate-store";
 import { clock } from "../../lib/thirteen/flow";
 import { autoArrange } from "../../lib/thirteen/arrange";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

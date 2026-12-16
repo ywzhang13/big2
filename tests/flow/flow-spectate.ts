@@ -34,7 +34,7 @@ import { sent } from "../support/stub-broadcast";
 import { tokens } from "../support/stub-auth";
 import { clock, db, failNext } from "../support/stub-spectate-store";
 import { closeMahjongRoom } from "../../lib/records/close";
-import { privateChannelName } from "../../lib/mahjong/access";
+import { privateChannelName } from "../../lib/account/access";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
 import type { Tile, TileSuit } from "../../lib/mahjong/tiles";
 

@@ -1,6 +1,6 @@
 // 測試用（老柯 2026-11-18）：14a83b2 版的 autoArrange（只比牌型強弱、不管牌型加分），原封不動留一份，給新舊判準對照用。
 // 新版見 lib/thirteen/arrange.ts。
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 import type { Arrangement } from "../../lib/thirteen/arrange";
 import { compareValue, evalFive as evalFiveR, evalThree, type HandValue } from "../../lib/thirteen/hand";
 // 2026-11-19 v4 上線後 evalFive 沒指定規則＝v4；這份是舊版，釘回舊牌型

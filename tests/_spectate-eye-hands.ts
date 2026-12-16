@@ -7,7 +7,7 @@
 import { dealTiles, initGame } from "../lib/mahjong/gameLogic";
 import { toSpectatorGameState } from "../lib/mahjong/db";
 import { opponentHands } from "../lib/mahjong/events";
-import { toSpectateView } from "../lib/mahjong/spectateClient";
+import { toSpectateView } from "../lib/spectate/client";
 import type { MahjongGameState } from "../lib/mahjong/gameState";
 
 const results: string[] = [];

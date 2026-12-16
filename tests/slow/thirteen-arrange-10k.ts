@@ -3,7 +3,7 @@
 //   S1 隨機 1 萬局（4 萬手 16 張）：自動排牌都不倒水、都是本人的 13 張、不重複
 //      常規 npm test 裡的 tests/_thirteen-deal16.ts G5 只跑 1,000 局；這裡用同一個種子（20261118）跑完整 1 萬局，前 1,000 局和 G5 相同。
 //   S2 tests/_thirteen-random.ts 跑 1 萬局（常規 npm test 只跑 1,000 局）：倒水、送出檢查、四家總分 0、亮牌順序、壞的送出都擋
-import { deal, type Card } from "../../lib/thirteen/cards";
+import { deal, type Card } from "../../lib/cards/deck";
 import { autoArrange, checkArrangement } from "../../lib/thirteen/arrange";
 
 function rng(seed: number) {

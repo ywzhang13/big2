@@ -38,12 +38,12 @@ import { POST as adminSuspend } from "../../app/api/admin/cards/suspend/route";
 import { POST as adminResume } from "../../app/api/admin/cards/resume/route";
 import { GET as cardsMe } from "../../app/api/cards/me/route";
 import { chargeThirteenHand } from "../../lib/roomCard/charge";
-import { dealAndStart } from "../../lib/deal-and-start";
+import { dealAndStart } from "../../lib/big2/deal-and-start";
 import { big2Rooms } from "../support/stub-records-store";
 import { clock } from "../../lib/thirteen/flow";
 import { autoArrange } from "../../lib/thirteen/arrange";
 import { OWNER_USER_ID } from "../../lib/mahjong/zimoFx/rules";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
 
 const results: string[] = [];

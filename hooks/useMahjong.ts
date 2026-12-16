@@ -8,14 +8,14 @@ import { FlowerTracker, gameKeyOf } from "@/lib/mahjong/flowerTracker";
 import { FlowerAnimGuard } from "@/lib/mahjong/flowerAnimGuard";
 import { safeHand } from "@/lib/mahjong/handOrder"; // 和觀戰畫面共用同一個手牌排序
 import { AutoDrawer, canAutoDraw, classifyDrawError, type DrawOutcome } from "@/lib/mahjong/autoDraw";
-import { EyeDrawGate, StateRequestGate, ownConcealedKongMelds, readyAfterNextGame } from "@/lib/mahjong/stateSync";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { EyeDrawGate, StateRequestGate, ownConcealedKongMelds, readyAfterNextGame } from "@/lib/realtime/stateSync";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
 
 import type { HandStats, Meld, ScoreResult, RoomSettings, RoundInfo, Settlement, WaitTile, WinFx } from "@/lib/mahjong/gameState";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { closedFromEvent, closedFromResponse, type RoomClosedInfo } from "./roomClosed";
-import { authHeaders, mjStorage } from "@/lib/mahjong/clientAuth";
+import { authHeaders, mjStorage } from "@/lib/account/clientAuth";
 import { receiveFx, setFxRoom, type FxEvent } from "@/lib/mahjong/fx/transport";
 import { receiveChat, type ChatMessage } from "@/lib/mahjong/chatClient";
 import { chiKinds, forbidBy } from "@/lib/mahjong/chiForbid";
@@ -1093,7 +1093,7 @@ export function useMahjong(
     if (!privateChannel || !playerName || rtGen === 0) return;
     const rt = getRealtimeClient();
     const ch = rt.channel(privateChannel);
-    // 座位頻道名稱是 mj-<房號>-p-<雜湊>（lib/mahjong/access.ts privateChannelName）
+    // 座位頻道名稱是 mj-<房號>-p-<雜湊>（lib/account/access.ts privateChannelName）
     bindPrivateEvents(ch, myId, /^mj-(.+?)-p-/.exec(privateChannel)?.[1] ?? "");
     const sync = syncRef.current;
     ch.subscribe((status) => {

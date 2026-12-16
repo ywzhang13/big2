@@ -2,7 +2,7 @@
 // 修改前完全沒有擋舊回應——輪到我之前送出的輪詢，在我出牌之後才回來，就會把剛出的牌放回手上、又變回輪到我。
 // 修好後 useGame 和麻將共用 StateRequestGate：出牌、過、收到任何廣播都記一次變更，變更前送出的回應改成重抓。
 // 下面的 Client 照 useGame 的接法模擬（輪詢、樂觀出牌、play_cards 廣播）
-import { StateRequestGate } from "../lib/mahjong/stateSync";
+import { StateRequestGate } from "../lib/realtime/stateSync";
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };

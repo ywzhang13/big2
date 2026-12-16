@@ -4,8 +4,8 @@
 // 上線前就有的房間（座位沒有綁帳號）沒人能操作，上線時用一次性的關房腳本關掉（close-legacy-mahjong-rooms.ts，2026-12-06 清理已刪，要看去 git 歷史找）。
 import { createHmac } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
-import type { MahjongGameState } from "./gameState";
-import { owesAction, touchActive } from "./leave/rules";
+import type { MahjongGameState } from "../mahjong/gameState";
+import { owesAction, touchActive } from "../mahjong/leave/rules";
 
 export const notLoggedIn = () => Response.json({ error: "not_logged_in" }, { status: 401 });
 export const notYourSeat = () => Response.json({ error: "not_your_seat" }, { status: 403 });
@@ -71,7 +71,7 @@ export function spectatorChannelName(roomCode: string, roomId: string, userId: s
 }
 
 /** 每個事件的 payload 加上這次存檔後的牌局版本號 sv（沒給就原樣）。
- *  前端記住看過的最大版本，跳號＝中間漏了事件，立刻補抓一次狀態（lib/mahjong/syncPolicy.ts；老馬 2026-11-01） */
+ *  前端記住看過的最大版本，跳號＝中間漏了事件，立刻補抓一次狀態（lib/realtime/syncPolicy.ts；老馬 2026-11-01） */
 export function withVersion<T extends { event: string; payload: Record<string, unknown> }>(events: T[], sv?: number): T[] {
   return sv === undefined ? events : events.map((e) => ({ ...e, payload: { ...e.payload, sv } }));
 }

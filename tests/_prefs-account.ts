@@ -1,8 +1,8 @@
-// 偏好設定跟著帳號（lib/mahjong/prefs.ts）：審伯 2026-10-20 退回「syncing、accountMode 跨帳號殘留」的回歸測試。
+// 偏好設定跟著帳號（lib/account/prefs.ts）：審伯 2026-10-20 退回「syncing、accountMode 跨帳號殘留」的回歸測試。
 //   ・訪客、沒登入只用這台；LINE 帳號用帳號的（伺服器＋這台的快取）
 //   ・換帳號、登出：立刻換成新主人的設定，不沿用上一個帳號的；上一個帳號晚回來的讀取作廢；還沒送出的修改帶上一個帳號的 id 送出
 // 在 node 裡跑真的 prefs.ts：假的 localStorage、<html> 的 style，伺服器換成可以控制回應時間的假 IO。
-import type { PrefsIO } from "../lib/mahjong/prefs"; // 只拿型別（不會先載入 prefs，假的 localStorage、document 要先裝好）
+import type { PrefsIO } from "../lib/account/prefs"; // 只拿型別（不會先載入 prefs，假的 localStorage、document 要先裝好）
 const store = new Map<string, string>();
 const vars = new Map<string, string>();
 Object.assign(globalThis, {
@@ -11,7 +11,7 @@ Object.assign(globalThis, {
   document: { documentElement: { style: { setProperty: (k: string, v: string) => void vars.set(k, v) } } },
 });
 
-const P = await import("../lib/mahjong/prefs");
+const P = await import("../lib/account/prefs");
 type Res = { account: string; persisted: boolean; prefs: unknown };
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);

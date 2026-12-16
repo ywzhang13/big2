@@ -1,9 +1,9 @@
 "use client";
 // 大老二牌桌預覽（/big2/preview/table）：假資料，不接 API。右家名牌下面幾顆切換情境；可以選牌、出牌、Pass
 import { useState } from "react";
-import type { Card } from "@/lib/constants";
-import { detectCombo, type Combo } from "@/lib/combo";
-import { compareCardsDisplay } from "@/lib/card";
+import type { Card } from "@/lib/big2/constants";
+import { detectCombo, type Combo } from "@/lib/big2/combo";
+import { compareCardsDisplay } from "@/lib/big2/card";
 import Big2Table, { type Big2TableState } from "./Big2Table";
 
 export const PREVIEW_VIEWS = [["mine", "13 張"], ["few", "1／3／8"], ["wait", "等別人"], ["free", "自由"], ["one", "剩 1 張"]] as const;

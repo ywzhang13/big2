@@ -1,7 +1,7 @@
 import { getSupabaseAdmin } from "../supabase-admin";
 import { MahjongGameState, Meld, PlayerState, WinFx } from "./gameState";
 import { Tile } from "./tiles";
-import { cacheGameState, getCachedGameState, invalidateGameState } from "./cache";
+import { cacheGameState, getCachedGameState, invalidateGameState } from "../realtime/cache";
 import { allHands, chiForbiddenBy, chiForbiddenKeys, eyeDiscardOptions, canDeclareTingNow, getAvailableActions, ownTurnActions } from "./gameLogic";
 import { opponentHands } from "./events";
 import { recordZimoWins } from "./donate/record";
@@ -129,7 +129,7 @@ export async function saveGameStateIfUnchanged(
   // 這局結算了：記下自摸的人（斗內卡用）＋寫整局回放（一局只有結算那一次），兩個同時送、失敗都只記 log
   await Promise.all([recordZimoWins(roomId, state), saveReplayAfter(roomId, replay)]);
   void cacheGameState(roomId, state).catch(() => {});
-  return state.stateVersion; // 存好的版本號：廣播時帶 sv，前端看到跳號就立刻補抓（lib/mahjong/syncPolicy.ts）
+  return state.stateVersion; // 存好的版本號：廣播時帶 sv，前端看到跳號就立刻補抓（lib/realtime/syncPolicy.ts）
 }
 
 // 樂觀鎖寫入衝突時最多重做幾次（每次都重新從 Postgres 讀最新狀態）

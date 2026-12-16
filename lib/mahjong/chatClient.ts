@@ -7,8 +7,8 @@
 //   一換就把泡泡、播放佇列、送出中、失敗、冷卻全部清掉，計時器、聲音都停；舊的那一場晚回來的 POST 回應、mj_chat 一律丟掉。
 // 狀態放在這個模組（不放 React state）：畫面用 useChatState 訂閱；node 測試可以用假的 IO 和時鐘直接跑（tests/_chat-client.ts）。
 import { useSyncExternalStore } from "react";
-import { authHeaders, mjFetch } from "./clientAuth";
-import { getPrefs, onPrefsChange, voiceGain } from "./prefs";
+import { authHeaders, mjFetch } from "../account/clientAuth";
+import { getPrefs, onPrefsChange, voiceGain } from "../account/prefs";
 
 /** 快捷短語（老闆 2026-10-22 定案；送 id，伺服器換成文字） */
 export const PHRASES = [

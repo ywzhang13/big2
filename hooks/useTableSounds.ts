@@ -1,13 +1,13 @@
 "use client";
 
-// 牌桌音效（出牌聲、輪到自己 6 秒沒打的提醒聲＋手牌輕抖）接到牌桌狀態上。判斷規則在 lib/mahjong/tableSound.ts，出聲在 fx/engine.ts。
+// 牌桌音效（出牌聲、輪到自己 6 秒沒打的提醒聲＋手牌輕抖）接到牌桌狀態上。判斷規則在 lib/gameTable/tableSound.ts，出聲在 fx/engine.ts。
 // 訪客、觀戰者也聽得到出牌聲；提醒聲只有輪到的那個人自己會響（其他人的畫面上 needsDiscard 不會是 true）。
 import { useEffect, useRef, useState } from "react";
-import { fxAudioState, playTableSound, playVoice, preloadVoice, unlockAudio } from "@/lib/mahjong/fx/engine";
+import { fxAudioState, playTableSound, playVoice, preloadVoice, unlockAudio } from "@/lib/social/fx/engine";
 import { createVoiceQueue, createVoiceTracker, type VoiceSnapshot } from "@/lib/mahjong/tableVoice";
 import { zimoVoiceGate } from "@/lib/mahjong/zimoVoiceGate";
-import { createDiscardWatcher, createTurnReminder, discardKey, remindActive } from "@/lib/mahjong/tableSound";
-import { shakeHandForRemind } from "@/lib/mahjong/remindShake";
+import { createDiscardWatcher, createTurnReminder, discardKey, remindActive } from "@/lib/gameTable/tableSound";
+import { shakeHandForRemind } from "@/lib/gameTable/remindShake";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
 
 // 預覽站：每一聲（哪一種、什麼時候、有沒有真的出聲、當下音訊狀態）和提醒計時的開始、停止都記下來，

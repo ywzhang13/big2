@@ -4,11 +4,11 @@
 // 確認後走同桌四人各自的座位頻道和每位已同意觀戰者自己的觀戰頻道廣播 mj_effect（公開頻道 mj-<房號> 收不到）。不入庫。
 // 觀戰者不在這桌 → 403 not_in_room（看得到、不能丟）。
 import { randomUUID } from "node:crypto";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
-import { fail, resolveMember } from "@/lib/mahjong/effects/members";
-import { EFFECT_GROUP, GROUP_COOLDOWN_MS, isEffect } from "@/lib/mahjong/effects/rules";
-import { takeEffect } from "@/lib/mahjong/effects/store";
-import { approvedSpectators, socialEvents } from "@/lib/mahjong/chat/send";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
+import { fail, resolveMember } from "@/lib/social/effects/members";
+import { EFFECT_GROUP, GROUP_COOLDOWN_MS, isEffect } from "@/lib/social/effects/rules";
+import { takeEffect } from "@/lib/social/effects/store";
+import { approvedSpectators, socialEvents } from "@/lib/social/chat/send";
 
 export async function POST(request: Request) {
   try {

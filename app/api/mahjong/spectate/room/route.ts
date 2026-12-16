@@ -1,9 +1,9 @@
 // 觀戰：用房號查房，列出四位玩家和「我」對每位的申請狀態。GET ?code=1234
 // 只有 LINE 登入、而且不在這桌的人能用。回應不含任何帳號 id。格式見〈觀戰模式-前後端對接格式-2026-10-30.md〉3.1
 import { loadRoom, loadRoomByCode } from "@/lib/mahjong/db";
-import { atTable, fail, spectatorUser, startedState } from "@/lib/mahjong/spectate/server";
-import { spectateStatus, viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate, nowMs } from "@/lib/mahjong/spectate/store";
+import { atTable, fail, spectatorUser, startedState } from "@/lib/spectate/server";
+import { spectateStatus, viewerCounts } from "@/lib/spectate/rules";
+import { loadRoomSpectate, nowMs } from "@/lib/spectate/store";
 
 export async function GET(request: Request) {
   try {

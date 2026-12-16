@@ -5,7 +5,7 @@
 // 狀態放在模組裡（不放 React state）：畫面用 useSocialChat 訂閱；node 測試可以用假的 IO 和時鐘直接跑（tests/_social-chat-client.ts）。
 import { useSyncExternalStore } from "react";
 import type { ChatMessage } from "./events";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 
 /** 快捷短語（和麻將同一組；送 id，伺服器換成文字） */
 export const PHRASES = [

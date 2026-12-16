@@ -12,7 +12,7 @@ import { updateRoomIf } from "@/lib/big2/startConfirmStore";
 import { broadcast } from "@/lib/broadcast";
 import { evaluateLeave, leaveView, type LeaveEval, type PrLeaveRequest } from "@/lib/pickred/leave";
 import { closeBig2Room, endedResponse } from "@/lib/records/close";
-import { big2RoomBaseScore } from "@/lib/scoring";
+import { big2RoomBaseScore } from "@/lib/big2/scoring";
 
 type Room = NonNullable<Awaited<ReturnType<typeof loadRoomState>>>;
 type Players = NonNullable<Awaited<ReturnType<typeof loadRoomPlayers>>>;

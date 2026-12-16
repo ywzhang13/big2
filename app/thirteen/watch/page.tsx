@@ -26,7 +26,7 @@ import { thirteenIsLastHand, useBgm } from "@/lib/bgm";
 import "@/components/thirteen/thRoom.css";
 import "@/components/thirteen/thWatch.css";
 
-/** 伺服器送到觀戰頻道的 payload.playerId（lib/mahjong/access.ts SPECTATORS；那支只在伺服器） */
+/** 伺服器送到觀戰頻道的 payload.playerId（lib/account/access.ts SPECTATORS；那支只在伺服器） */
 const SPECTATOR_ID = "*spectators";
 
 export default function ThirteenWatchPage() {

@@ -2,10 +2,10 @@
 // 大老二整場流程預覽（/big2/preview/flow）：假資料，不接 API，畫面用的都是正式元件。
 // 按得動：建立房間 → 等人 → 牌桌 → 選單「解散房間」→ 確認框 → 等其他人同意 → 中途解散的總結算；最後一局「看整場結算」→ 總結算
 import { useEffect, useState } from "react";
-import { detectCombo, type Combo } from "@/lib/combo";
-import { compareCardsDisplay } from "@/lib/card";
+import { detectCombo, type Combo } from "@/lib/big2/combo";
+import { compareCardsDisplay } from "@/lib/big2/card";
 import { big2Final, big2HandResult } from "@/lib/big2/match";
-import type { Card } from "@/lib/constants";
+import type { Card } from "@/lib/big2/constants";
 import { CreateRoomShell, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import LeaveVote, { LeaveConfirm, type LeaveVoteState } from "@/components/gameLobby/LeaveVote";
 import { AuthBar } from "@/components/mahjong/MjLobbyAuth";

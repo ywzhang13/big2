@@ -4,12 +4,12 @@
 //   ・引擎事件 to="all" 送公開頻道 pr-<房號>；to=座位 只送那位玩家的座位頻道（手牌、切到的牌、重洗原因都走這裡）
 //   ・沒有計時器、不代打（規格 10.3）：伺服器不會自己推進牌局，只回應玩家的動作
 import { getAuthUser } from "@/lib/auth";
-import { withRoomLock } from "@/lib/mahjong/cache";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
-import { approvedSpectators } from "@/lib/mahjong/chat/send";
-import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { withRoomLock } from "@/lib/realtime/cache";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
+import { approvedSpectators } from "@/lib/social/chat/send";
+import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/spectate/store";
 import { chargePickredHand } from "@/lib/roomCard/charge";
-import type { Member } from "@/lib/mahjong/effects/members";
+import type { Member } from "@/lib/social/effects/members";
 import { deleteRoomSocial } from "@/lib/social/roomChat";
 import type { SocialTable } from "@/lib/social/roomRoutes";
 import { lastHandOpen, seatChannel } from "@/lib/social/seats";

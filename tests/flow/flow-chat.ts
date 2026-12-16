@@ -13,7 +13,7 @@ import ffmpegStatic from "ffmpeg-static";
 import { POST as chat } from "../../app/api/mahjong/chat/route";
 import { POST as voice } from "../../app/api/mahjong/voice/route";
 import { closeMahjongRoom, sweepIdleRooms } from "../../lib/records/close";
-import { privateChannelName } from "../../lib/mahjong/access";
+import { privateChannelName } from "../../lib/account/access";
 import { rooms, seats } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
 import { tokens } from "../support/stub-auth";

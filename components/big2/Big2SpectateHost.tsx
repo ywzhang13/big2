@@ -6,7 +6,7 @@
 // 卡片放在牌桌 .b2-root 外面（fixed）才蓋得過聊天室；位置照舞台座標換算，所以外面包一層帶舞台倍率和位置的變數（display: contents）
 import type { CSSProperties } from "react";
 import { SpectateManage, SpectateRequestCard } from "@/components/mahjong/spectate/SpectateHost";
-import type { SpectateManageInfo } from "@/lib/mahjong/spectateClient";
+import type { SpectateManageInfo } from "@/lib/spectate/client";
 import { useStageOnly } from "./useFitStage";
 import "@/components/thirteen/thWatch.css";
 

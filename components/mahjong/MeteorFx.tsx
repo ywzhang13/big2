@@ -13,7 +13,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import MjTile from "@/components/mahjong/MjTile";
 import type { Tile } from "@/lib/mahjong/tiles";
-import { playMeteorSound, preloadMeteorSound } from "@/lib/mahjong/fx/engine";
+import { playMeteorSound, preloadMeteorSound } from "@/lib/social/fx/engine";
 import { holdStage, stepPlay, warmImg, type WarmMode } from "./fxWarmUp";
 import { disposeAnim, isTouchDevice, prefetchArt, runParts, type Part, type Pose } from "./fxParts";
 import "./meteorFx.css";

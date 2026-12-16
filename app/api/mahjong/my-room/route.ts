@@ -2,7 +2,7 @@
 // 只回房號，前端拿房號照常呼叫 join：join 會用帳號認出原本的座位、回傳原本的玩家 id（rejoined: true），
 // 圈數、局數、連莊、已同意下一局都存在牌局狀態裡，不受影響。遊客不提供（遊客每個分頁是不同的人）。
 import { getAuthUser } from "@/lib/auth";
-import { notLoggedIn } from "@/lib/mahjong/access";
+import { notLoggedIn } from "@/lib/account/access";
 import { loadSeatsByUser } from "@/lib/mahjong/db";
 
 export async function GET(request: Request) {

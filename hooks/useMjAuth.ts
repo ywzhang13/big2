@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
-import { LINE_PROVIDER, authHeaders, getGuestClient, isGuestTab, loginReturnUrl } from "@/lib/mahjong/clientAuth";
+import { LINE_PROVIDER, authHeaders, getGuestClient, isGuestTab, loginReturnUrl } from "@/lib/account/clientAuth";
 import { forgetLineToken, rememberLineToken } from "@/lib/linePicture/client";
 import type { Session } from "@supabase/supabase-js";
 

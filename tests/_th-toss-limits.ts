@@ -8,7 +8,7 @@
 import { execFile } from "node:child_process";
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
-import type { FxKind } from "../lib/mahjong/fx/engine";
+import type { FxKind } from "../lib/social/fx/engine";
 import type { EffectEvent } from "../lib/social/events";
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://stub.supabase.co";
@@ -116,7 +116,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, 
     return m === "slow" ? slow(String(u)) : m === "drip" ? drip() : m === "ok" ? Promise.resolve(body()) : m === "fail" ? Promise.reject(new Error("斷線")) : new Promise((go, bad) => { stuck.push({ u: String(u), go: () => go(body()) }); if (m === "hang") o?.signal?.addEventListener("abort", () => bad(new Error("中斷"))); }); } });
 const warn = console.warn; console.warn = () => {};
 
-const E = await import("../lib/mahjong/fx/engine"), F = await import("../lib/social/fx/transport"), Menu = (await import("../components/social/SocialFxMenu")).default, B = await import("../lib/mahjong/fx/block");
+const E = await import("../lib/social/fx/engine"), F = await import("../lib/social/fx/transport"), Menu = (await import("../components/social/SocialFxMenu")).default, B = await import("../lib/social/fx/block");
 const { ASSET_WAIT_MS } = await import("../lib/social/fx/replay");
 
 // 送出：假的 API，一筆一筆手動回

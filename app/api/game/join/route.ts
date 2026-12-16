@@ -9,7 +9,7 @@ import { notLoggedIn } from "@/lib/big2/seatAuth";
 import { broadcast } from "@/lib/broadcast";
 import { endedResponse } from "@/lib/records/close";
 import { suspendedError } from "@/lib/roomCard/guard";
-import { NAME_MESSAGE, normalizeName } from "@/lib/thirteen/playerName";
+import { NAME_MESSAGE, normalizeName } from "@/lib/account/playerName";
 
 const ERRORS: Record<string, [number, object]> = {
   room_not_found: [404, { error: "找不到房間" }], // 剛好在這時關房

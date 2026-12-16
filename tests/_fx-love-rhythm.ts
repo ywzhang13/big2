@@ -5,7 +5,7 @@
 //      chime 晚於最後一聲 pluck；發射聲都在第一聲 pluck 之前，不和到達聲疊在一起
 //   L4 砸錢換新動畫（2026-12-07）後照樣完整播完；L5 播到一半中止，還沒到點的 pluck、chime 都不響
 // 假 DOM、假 AudioContext 沿用 tests/_fx-clap.ts 的寫法，在 node 裡跑真的 engine.ts。
-import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine";
+import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom } from "./support/fake-dom";
 
 // 假的 fetch：音效檔回傳帶檔名的 ArrayBuffer，解碼後的 AudioBuffer 就知道是哪一個音效
@@ -45,7 +45,7 @@ class FakeAC {
 }
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = FakeAC;
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

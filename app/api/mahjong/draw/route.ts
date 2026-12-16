@@ -5,8 +5,8 @@ import {
   findSeatByPlayerId,
   retryOnConflict,
 } from "@/lib/mahjong/db";
-import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/mahjong/access";
-import { mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/mahjong/broadcast";
+import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/account/access";
+import { mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/realtime/roomBroadcast";
 import { drawTile, ownTurnActions } from "@/lib/mahjong/gameLogic";
 import { applySettlement, drawEvents, eyeAutoplay, eyeViewEvents, gameOverEvent } from "@/lib/mahjong/events";
 import { MahjongGameState } from "@/lib/mahjong/gameState";

@@ -27,11 +27,11 @@ const { sent } = await import("../support/stub-broadcast");
 const card = await import("../support/stub-roomcard-store");
 const { fixCrypto } = await import("../support/fixed-crypto");
 const { OWNER_USER_ID } = await import("../../lib/mahjong/zimoFx/rules");
-const { big2RoundScores } = await import("../../lib/scoring");
+const { big2RoundScores } = await import("../../lib/big2/scoring");
 const { big2Final } = await import("../../lib/big2/match");
 const { legacyCreate, legacyJoin } = await import("../support/big2-legacy");
 type Final = import("../../lib/big2/match").Big2Final;
-type Card = import("../../lib/constants").Card;
+type Card = import("../../lib/big2/constants").Card;
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

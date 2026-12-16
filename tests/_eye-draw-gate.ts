@@ -1,7 +1,7 @@
 // 審伯退件（眼牌摸牌）：摸到的牌從「摸牌 API 回應」和「座位頻道 mj_draw_tile」兩個來源到，同一次摸牌只能處理一次；
 // 綁定這一次摸牌，下一次（含下一局同一個牌 id）照常處理。下面的 Client 照 useMahjong 的 drawTileAction／mj_draw_tile 接法模擬，
 // 用假時鐘跑排隊（翻牌 0.8 秒＋停 1 秒）和排隊中的自動打出。
-import { EyeDrawGate } from "../lib/mahjong/stateSync";
+import { EyeDrawGate } from "../lib/realtime/stateSync";
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };

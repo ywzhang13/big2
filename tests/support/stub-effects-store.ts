@@ -1,10 +1,10 @@
-// 測試用：lib/mahjong/effects/store.ts 的記憶體版本。
+// 測試用：lib/social/effects/store.ts 的記憶體版本。
 // 在 PGlite（記憶體 PostgreSQL）跑真的 20261021_mahjong_effects.sql，呼叫真的 mj_effect_take，時間用 clock.now 控制。
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { EFFECT_GROUP, GROUP_COOLDOWN_MS, GROUP_PROTECT_MS, toResult, type EffectKind, type TakeResult } from "../../lib/mahjong/effects/rules";
+import { EFFECT_GROUP, GROUP_COOLDOWN_MS, GROUP_PROTECT_MS, toResult, type EffectKind, type TakeResult } from "../../lib/social/effects/rules";
 
 export const clock = { now: Date.parse("2026-10-21T00:00:00Z") };
 export const calls = { deleteRoomEffects: [] as string[] };

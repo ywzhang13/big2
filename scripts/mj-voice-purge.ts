@@ -9,7 +9,7 @@
 // 會刪掉 mj-voice 裡所有語音檔（全部資料夾、自動翻頁；語音本來就是暫存的，房間關閉就會刪），再刪掉 bucket 本身。
 // 可以重跑：bucket 不在就什麼都不做。任何一步出錯（列出、刪檔、刪 bucket、查 bucket）就停下來、結束碼 1，不會當成已清完。
 import { getSupabaseAdmin } from "../lib/supabase-admin";
-import { inventory, purgeAll, type VoiceBucket } from "../lib/mahjong/chat/storage-ops";
+import { inventory, purgeAll, type VoiceBucket } from "../lib/social/chat/storage-ops";
 
 const BUCKET = "mj-voice";
 const execute = process.argv.includes("--yes");

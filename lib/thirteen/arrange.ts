@@ -1,5 +1,5 @@
 // 排牌：倒水檢查、送出檢查、逾時自動排牌（規則書 2.3、2.4、2.6）。
-import { isGhost, type Card } from "./cards";
+import { isGhost, type Card } from "../cards/deck";
 import { compareValue, evalFive, evalThree, V4_NO_LUCKY, type HandRule, type HandValue } from "./hand";
 import { bonusOf } from "./score";
 

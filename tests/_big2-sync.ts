@@ -84,7 +84,7 @@ g.fetch = (async (url: string) => {
 const React = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useGame } = await import("./../hooks/useGame");
-const { POLL_TICK_MS, SAFETY_POLL_MS, OFFLINE_POLL_MS } = await import("../lib/mahjong/syncPolicy");
+const { POLL_TICK_MS, SAFETY_POLL_MS, OFFLINE_POLL_MS } = await import("../lib/realtime/syncPolicy");
 
 const box: { api?: ReturnType<typeof useGame> } = {};
 function Probe() { const v = useGame("1234", "me", "me"); React.useEffect(() => { box.api = v; }); return null; }
@@ -196,7 +196,7 @@ eq([api.state.status, api.state.myHand.length, api.state.currentTurn], ["playing
 
 // S8 最後一手的兩個事件（同一個 sv）不論先後、重送，結算的四家剩牌都和伺服器一樣
 {
-  const { compareCardsDisplay } = await import("../lib/card");
+  const { compareCardsDisplay } = await import("../lib/big2/card");
   const mine = [...H].sort(compareCardsDisplay);
   let sv = 30;
   const newGame = async () => {

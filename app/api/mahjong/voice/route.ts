@@ -4,10 +4,10 @@
 // 冷卻：轉檔前只檢查不扣（擋洗版、不白跑轉檔），轉檔成功才真的扣；壞檔、太短不扣冷卻。
 // 2026-11-13 起也存進這房的聊天紀錄（存檔案路徑，讀歷史時重新簽發網址）；送給同桌四人和觀戰頻道。關房就刪。
 import { randomUUID } from "node:crypto";
-import { fail, resolveMember } from "@/lib/mahjong/effects/members";
-import { MAX_VOICE_BYTES, MIN_VOICE_MS } from "@/lib/mahjong/chat/rules";
-import { approvedSpectators, broadcastMessage, buildMessage } from "@/lib/mahjong/chat/send";
-import { appendVoice, checkRate, saveVoice } from "@/lib/mahjong/chat/store";
+import { fail, resolveMember } from "@/lib/social/effects/members";
+import { MAX_VOICE_BYTES, MIN_VOICE_MS } from "@/lib/social/chat/rules";
+import { approvedSpectators, broadcastMessage, buildMessage } from "@/lib/social/chat/send";
+import { appendVoice, checkRate, saveVoice } from "@/lib/social/chat/store";
 import { BadAudioError, transcodeToM4a } from "@/lib/mahjong/chat/voice";
 
 export const runtime = "nodejs";

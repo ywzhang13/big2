@@ -1,12 +1,12 @@
 // 一場結束（打完、解散、閒置）→ 在同一個資料庫交易裡寫對局紀錄＋刪房（close_room_with_record）。
 // 寫紀錄失敗：房間和紀錄都維持原狀、不丟錯誤給呼叫端（遊戲不會卡住），之後建房時的清理會再試一次。
 import * as store from "@/lib/records/store";
-import { deleteRoomEffects } from "@/lib/mahjong/effects/store";
-import { deleteRoomChat, sweepVoices } from "@/lib/mahjong/chat/store";
+import { deleteRoomEffects } from "@/lib/social/effects/store";
+import { deleteRoomChat, sweepVoices } from "@/lib/social/chat/store";
 import { deleteRoomSocial } from "@/lib/social/roomChat";
-import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/mahjong/spectate/store";
+import { deleteOldSpectate, deleteRoomSpectate } from "@/lib/spectate/store";
 import type { CloseExpect } from "@/lib/records/store";
-import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
 import { broadcast as big2Broadcast } from "@/lib/broadcast";
 import type { MahjongGameState } from "@/lib/mahjong/gameState";
 import { buildBig2Record, buildMahjongRecord, type Big2PlayerRow, type Big2RoomRow } from "./build";

@@ -20,7 +20,7 @@ import { tokens } from "../support/stub-auth";
 import { requestSpectate, respondSpectate, revokeSpectate } from "../support/stub-spectate-store";
 import { setupThirteenDb } from "../support/thirteen-pg";
 import { clock as thClock } from "../../lib/thirteen/flow";
-import { privateChannelName, spectatorChannelName } from "../../lib/mahjong/access";
+import { privateChannelName, spectatorChannelName } from "../../lib/account/access";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
 import type { Tile, TileSuit } from "../../lib/mahjong/tiles";
 

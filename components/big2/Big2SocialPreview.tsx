@@ -4,11 +4,11 @@
 //   「試」：逐個試聽音效、叫別家說話、叫別家丟自己
 //   發牌、出牌、電腦玩家也給觀戰試玩頁用（Big2WatchDemo）
 import { useEffect, useRef, useState } from "react";
-import { ALL_CARDS, type Card } from "@/lib/constants";
-import { compareCards, compareCardsDisplay, getCardRank } from "@/lib/card";
-import { detectCombo, type Combo } from "@/lib/combo";
-import { beats } from "@/lib/compare";
-import type { GameState } from "@/lib/gameState";
+import { ALL_CARDS, type Card } from "@/lib/big2/constants";
+import { compareCards, compareCardsDisplay, getCardRank } from "@/lib/big2/card";
+import { detectCombo, type Combo } from "@/lib/big2/combo";
+import { beats } from "@/lib/big2/compare";
+import type { GameState } from "@/lib/big2/gameState";
 import type { ChatMessage, EffectEvent } from "@/lib/social/events";
 import { PHRASES, receiveSocialChat } from "@/lib/social/chatClient";
 import { receiveSocialFx } from "@/lib/social/fx/transport";

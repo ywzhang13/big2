@@ -23,7 +23,7 @@
  */
 
 import { Redis } from "@upstash/redis";
-import type { MahjongGameState } from "./gameState";
+import type { MahjongGameState } from "../mahjong/gameState";
 
 // --- Redis client (lazy, memoized) -----------------------------------------
 

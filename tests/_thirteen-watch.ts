@@ -17,7 +17,7 @@ const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "u
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el).replace(/<!-- -->/g, "");
 
 {
-  const S = await import("../lib/mahjong/spectateClient");
+  const S = await import("../lib/spectate/client");
   const seen: string[] = [];
   const g = globalThis as unknown as { fetch: unknown };
   const keep = g.fetch;

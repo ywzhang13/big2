@@ -2,8 +2,8 @@
 //   StateRequestGate：輪詢／回前景的 state 請求，舊的回應不能蓋掉新的；本機狀態變過之後，變更前送出的回應不能蓋掉（改成重抓）；
 //                     回前景事件連發只多送一次（大老二 useGame 也用同一個）
 //   readyAfterNextGame：按「下一局」成功後，要不要先把自己標成已同意
-import { compareGameKey, gameKeyOf, type GameKey } from "./flowerTracker";
-import type { Meld, RoundInfo } from "./gameState";
+import { compareGameKey, gameKeyOf, type GameKey } from "../mahjong/flowerTracker";
+import type { Meld, RoundInfo } from "../mahjong/gameState";
 
 /** 慢慢摸牌的排隊狀態：on＝排隊中，gen＝每次開始排隊就加 1 */
 export type HoldSnapshot = { on: boolean; gen: number };

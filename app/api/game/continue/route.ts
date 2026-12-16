@@ -5,10 +5,10 @@ import { big2Totals, isBig2MatchOver } from "@/lib/big2/match";
 import { roomHistory } from "@/lib/big2/roomStore";
 import { seatDenied } from "@/lib/big2/seatAuth";
 import { updateRoomIf } from "@/lib/big2/startConfirmStore";
-import { big2RoomBaseScore, big2RoundScores } from "@/lib/scoring";
-import { dealAndStart } from "@/lib/deal-and-start";
+import { big2RoomBaseScore, big2RoundScores } from "@/lib/big2/scoring";
+import { dealAndStart } from "@/lib/big2/deal-and-start";
 import { endedResponse } from "@/lib/records/close";
-import type { Card } from "@/lib/constants";
+import type { Card } from "@/lib/big2/constants";
 
 const MAX_ATTEMPTS = 8;
 

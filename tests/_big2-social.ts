@@ -37,10 +37,10 @@ const { fitMenu } = await import("../components/big2/Big2Social");
 const { fabAnchor, fitStage, fillOf, platePos } = await import("../components/big2/layout");
 const { placeBesidePlate } = await import("../lib/social/fx/place");
 const { menuPlacement } = await import("../components/thirteen/ThSocial");
-const { createTurnReminder } = await import("../lib/mahjong/tableSound");
+const { createTurnReminder } = await import("../lib/gameTable/tableSound");
 const { setVibrateOn } = await import("../components/gamePrefs/vibrate");
 const { __testAudio } = await import("../components/thirteen/thAudio");
-const { setPrefs } = await import("../lib/mahjong/prefs");
+const { setPrefs } = await import("../lib/account/prefs");
 type S = Parameters<typeof soundCues>[0];
 
 // ---------- S ----------

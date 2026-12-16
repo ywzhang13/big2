@@ -5,11 +5,11 @@
 //   L4 輕組、重組同時在播時中止：所有並行中的動畫都結束、特效層清空，之後照常能播
 //   L5 圖片池夠用：4 則愛心同時播，每一張圖都是預先解碼好的；播完還回池子，再來 4 則一樣夠
 // 用最小的假 DOM（tests/support/fake-dom.ts）在 node 裡跑真的 engine.ts。
-import type { FxKind, FxRunLog } from "../lib/mahjong/fx/engine"; // 只拿型別（不會先載入 engine，假 DOM 要先裝好）
+import type { FxKind, FxRunLog } from "../lib/social/fx/engine"; // 只拿型別（不會先載入 engine，假 DOM 要先裝好）
 import { el, installFakeDom, liveAnims } from "./support/fake-dom";
 installFakeDom();
 
-const E = await import("../lib/mahjong/fx/engine");
+const E = await import("../lib/social/fx/engine");
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

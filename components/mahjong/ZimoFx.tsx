@@ -15,13 +15,13 @@
 //   零件的方向依視角固定轉一次，之後只做位移、縮放、透明度（碎石、碎片小幅自轉）。
 // 5 種都是完整版（比照隕石）：主擊時牌不在畫面上，主擊後才從落點炸出來、停在那裡；接著畫面中央出現這一種專屬的「自摸」大字＋名字
 //   （components/mahjong/ZimoTitle.tsx），取代金色自摸浮層，播完直接結算。
-// 音效：阿妍的專屬音效（lib/mahjong/fx/engine.ts 的 playZimoFxSound；檔案 0 秒＝特效開始，從頭放就對準）。播放中不能跳過（老闆 2026-12-02，點擊由 hooks/useWinShow.tsx 擋）；onDone 只會呼叫一次。
+// 音效：阿妍的專屬音效（lib/social/fx/engine.ts 的 playZimoFxSound；檔案 0 秒＝特效開始，從頭放就對準）。播放中不能跳過（老闆 2026-12-02，點擊由 hooks/useWinShow.tsx 擋）；onDone 只會呼叫一次。
 // 減少動態：不動、不震、不閃，1.6 秒（暗幕＋殘留、牌、字淡入）。
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import MjTile from "@/components/mahjong/MjTile";
 import type { Tile } from "@/lib/mahjong/tiles";
 import { artUsable, isCanvasFx, type ZimoFxNew } from "@/lib/mahjong/winShow";
-import { playZimoFxSound, preloadZimoFxSound } from "@/lib/mahjong/fx/engine";
+import { playZimoFxSound, preloadZimoFxSound } from "@/lib/social/fx/engine";
 import { runSakura, SAKURA_TL, type SakuraGeo } from "@/lib/mahjong/fx/canvasFx";
 import { RULAI_ART, RULAI_FACES, RULAI_TL, rulaiProject, runRulai, type RulaiArt } from "@/lib/mahjong/fx/rulaiFx";
 import { holdStageForSegment, stepPlay, warmImg, type WarmMode } from "./fxWarmUp";

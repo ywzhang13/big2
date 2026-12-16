@@ -6,7 +6,7 @@
 //   ・成功 → 廣播 mj_effect 到同桌四人各自的座位頻道＋已同意觀戰者各自的觀戰頻道（和聊天一樣，公開頻道收不到）；回 { ok, effect, cooldownMs }。不入庫
 //   ・整場最後一局亮牌就關房：到比牌動畫播完（伺服器的 settleAt＋3 秒）之前照樣能丟，規則、冷卻、頻道都一樣；時間過了、解散等其他關房 → 404 room_not_found
 //   ・「關閉互動」只記在收件人自己的分頁、不通知伺服器（設計如此），由前端收到時不播
-import { approvedSpectators } from "@/lib/mahjong/chat/send";
+import { approvedSpectators } from "@/lib/social/chat/send";
 import { effectPost } from "@/lib/social/roomRoutes";
 import { loadRoom } from "@/lib/thirteen/db";
 import { chatMembers, fail, lastHandMembers } from "@/lib/thirteen/server";

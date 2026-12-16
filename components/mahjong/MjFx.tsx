@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { FX_LABEL, abortFx, enqueueFx, isFxReady, preloadFx, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/mahjong/fx/engine";
-import { bindFxBlockRoom, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/mahjong/fx/block";
-import { fxGain, usePrefs } from "@/lib/mahjong/prefs";
+import { FX_LABEL, abortFx, enqueueFx, isFxReady, preloadFx, setFxLayer, setFxVolume, unlockAudio, type FxKind } from "@/lib/social/fx/engine";
+import { bindFxBlockRoom, setFxBlocked, shouldPlayFx, useFxBlocked } from "@/lib/social/fx/block";
+import { fxGain, usePrefs } from "@/lib/account/prefs";
 import { fxCooldownLeft, sendFx, setFxTable, subscribeFx, type FxMessage } from "@/lib/mahjong/fx/transport";
-import { canUseFx, createFxMenu, isColumn, placeFxMenu, relOf, type FxMenuPlace } from "@/lib/mahjong/fx/menu";
-import { isGuestTab } from "@/lib/mahjong/clientAuth";
+import { canUseFx, createFxMenu, isColumn, placeFxMenu, relOf, type FxMenuPlace } from "@/lib/social/fx/menu";
+import { isGuestTab } from "@/lib/account/clientAuth";
 
 // 選單上的顯示順序（老闆 2026-10-23）：愛心、砸錢、拍手、丟雞蛋、飛拖鞋、拳擊。只排一行（對家橫排、桌機左右家直排）照這個順序；
 // 手機左右家 2 欄×3 列時一欄排一組：第一欄愛心、砸錢、拍手，第二欄丟雞蛋、飛拖鞋、拳擊（直向排滿再換欄，見 globals.css）
@@ -22,11 +22,11 @@ const MIN_HIT = 44; // 手機點擊範圍至少 44px
 const loadFx = (done: (ok: boolean) => void) => { void preloadFx().then(() => done(isFxReady())); };
 
 /** 互動特效（小宜〈互動特效-5種定案規格〉；入口改版 2026-10-21 老闆）：點對方的名牌 → 名牌旁邊跳出 6 種特效 → 點一下就丟給他。
- *  選單貼在名牌旁邊、有箭頭指著名牌，不放進海底（位置規則見 lib/mahjong/fx/menu.ts）。
+ *  選單貼在名牌旁邊、有箭頭指著名牌，不放進海底（位置規則見 lib/social/fx/menu.ts）。
  *  點自己的名牌沒反應；點選單外面或 4 秒沒操作就收起。全螢幕特效層 pointer-events:none，不擋出牌、吃碰胡。
  *  只有 LINE 登入、已入座的人能用；訪客、觀戰者、結算畫面都不行。
  *  suspended＝結算畫面：特效全部收掉。hand＝第幾局：結算、換局、卸載時選單和提示立刻清空、計時器全部取消。
- *  選單最下面「關閉互動」：不播這位玩家丟給自己的特效，只在這一房有效（lib/mahjong/fx/block.ts）。
+ *  選單最下面「關閉互動」：不播這位玩家丟給自己的特效，只在這一房有效（lib/social/fx/block.ts）。
  *  互動音效的音量、靜音跟著設定（usePrefs），改了立刻生效 */
 export default function MjFx({
   players, mySeat, suspended, desk, hand, roomId, viewOnly = false,

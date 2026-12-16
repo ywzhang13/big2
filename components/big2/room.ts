@@ -1,11 +1,11 @@
 // 大老二建房的局數（決策 135）、底分（決策 126）和一局的結算。純函式，畫面和測試共用。
 import type { LobbySection } from "@/components/gameLobby/GameLobby";
-import { compareCardsDisplay, getCardRank } from "@/lib/card";
-import type { Card } from "@/lib/constants";
-import type { GameState } from "@/lib/gameState";
+import { compareCardsDisplay, getCardRank } from "@/lib/big2/card";
+import type { Card } from "@/lib/big2/constants";
+import type { GameState } from "@/lib/big2/gameState";
 import { closedFromEvent, closedFromResponse, type RoomClosedInfo } from "@/hooks/roomClosed";
 import { BIG2_TOTAL_HANDS, BIG2_TOTAL_HANDS_DEFAULT, type Big2Final } from "@/lib/big2/match";
-import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN, calculateScore } from "@/lib/scoring";
+import { BIG2_BASE_SCORE_DEFAULT, BIG2_BASE_SCORE_MAX, BIG2_BASE_SCORE_MIN, calculateScore } from "@/lib/big2/scoring";
 
 export const BIG2_SECTIONS: LobbySection[] = [
   { kind: "single", key: "hands", title: "局數", cols: 3, options: [...BIG2_TOTAL_HANDS], unit: "局", value: BIG2_TOTAL_HANDS_DEFAULT },
@@ -50,7 +50,7 @@ export function roundResults(s: Pick<GameState, "players" | "finishedHands" | "s
   });
 }
 
-// 倍數同 lib/scoring.ts calculateScore（測試逐張數核對最後一行＝calculateScore）
+// 倍數同 lib/big2/scoring.ts calculateScore（測試逐張數核對最後一行＝calculateScore）
 const twosOf = (hand: readonly Card[]) => hand.filter((c) => getCardRank(c) === "2").length;
 const countMark = (n: number): [string, number] | null => (n >= 10 ? ["10 張以上 ×4", 4] : n >= 7 ? ["7 張以上 ×2", 2] : null);
 /** 「剩 N 張」後面的倍數膠囊 */

@@ -16,7 +16,7 @@ import { GET as stateRoute } from "../../app/api/thirteen/state/route";
 import { POST as submitRoute } from "../../app/api/thirteen/submit/route";
 import { clock, dealer } from "../../lib/thirteen/flow";
 import { autoArrange } from "../../lib/thirteen/arrange";
-import { parseCards, sortCards, type Card } from "../../lib/thirteen/cards";
+import { parseCards, sortCards, type Card } from "../../lib/cards/deck";
 import type { HandRule } from "../../lib/thirteen/hand";
 
 const results: string[] = [];

@@ -1,14 +1,14 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { broadcast } from "@/lib/broadcast";
-import { detectCombo } from "@/lib/combo";
-import { beats } from "@/lib/compare";
-import type { Card } from "@/lib/constants";
-import type { Combo } from "@/lib/combo";
+import { detectCombo } from "@/lib/big2/combo";
+import { beats } from "@/lib/big2/compare";
+import type { Card } from "@/lib/big2/constants";
+import type { Combo } from "@/lib/big2/combo";
 import { finishBig2Match } from "@/lib/big2/finish";
 import { big2Final, big2HandResult, type Big2HandResult } from "@/lib/big2/match";
 import { seatDenied } from "@/lib/big2/seatAuth";
 import { endedResponse } from "@/lib/records/close";
-import { big2RoomBaseScore } from "@/lib/scoring";
+import { big2RoomBaseScore } from "@/lib/big2/scoring";
 
 interface RoomRow {
   id: string;

@@ -22,7 +22,7 @@ import { extra as big2Extra } from "../support/stub-big2-leave-store";
 import { dealHooks } from "../support/stub-big2-deal-store";
 import { seatKeyHashes } from "../support/stub-big2-start-confirm-store";
 import { hashSeatKey } from "../../lib/big2/seatAuth";
-import { dealAndStart } from "../../lib/deal-and-start";
+import { dealAndStart } from "../../lib/big2/deal-and-start";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
 
 const results: string[] = [];

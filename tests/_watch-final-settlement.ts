@@ -4,7 +4,7 @@
 // 另外對照 applyGameOverEvent()：伺服器會「先廣播 mj_game_over、才刪房」，所以廣播一定送得到；
 // 這個函式直接用廣播內容蓋出結算畫面，不用等注定會撲空的下一次輪詢。
 import { applyGameOverEvent, ENDED_RETRY_MAX, roomGoneOutcome, shouldExitOnRoomGone, type GameOverPayload } from "../app/mahjong/watch/page";
-import type { SpectateView } from "../lib/mahjong/spectateClient";
+import type { SpectateView } from "../lib/spectate/client";
 
 let failed = 0;
 const check = (ok: boolean, msg: string) => { if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}`); };

@@ -13,7 +13,7 @@
 //   V8 倒水照各自的規則
 //   V9 推薦排法（逾時代排）照新規則：隨機 300 副（彩金牌照真的發牌）都不倒水；有彩金鐵支的手牌會排出彩金鐵支
 //   V10 顯示順序 A、2、3…K
-import { deal, makeCard, sortCards, type Card } from "../lib/thirteen/cards";
+import { deal, makeCard, sortCards, type Card } from "../lib/cards/deck";
 import { CAT, CAT_NAME, compareValue, evalFive, evalThree, type HandRule } from "../lib/thirteen/hand";
 import { autoArrange, checkArrangement } from "../lib/thirteen/arrange";
 import { bonusOf, scoreRound, type ScoreRule } from "../lib/thirteen/score";

@@ -23,7 +23,7 @@ g.localStorage = {
 const vib: unknown[] = [];
 Object.defineProperty(globalThis, "navigator", { value: { vibrate: (p: unknown) => { vib.push(p); return true; } }, configurable: true });
 
-const P = await import("../lib/mahjong/prefs");
+const P = await import("../lib/account/prefs");
 const S = await import("../components/thirteen/sfx");
 type Res = { account: string; persisted: boolean; prefs: unknown } | null;
 

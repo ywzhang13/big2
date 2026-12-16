@@ -21,9 +21,9 @@ import { POST as revokeRoute } from "../../app/api/thirteen/spectate/revoke/rout
 import { GET as manageRoute } from "../../app/api/thirteen/spectate/manage/route";
 import { GET as viewRoute } from "../../app/api/thirteen/spectate/view/route";
 import { privateChannel, publicChannel } from "../../lib/thirteen/server";
-import { spectatorChannelName } from "../../lib/mahjong/access";
+import { spectatorChannelName } from "../../lib/account/access";
 import { spectateRoutes } from "../../lib/spectate/routes";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

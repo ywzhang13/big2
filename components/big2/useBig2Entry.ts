@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hasOldSeat } from "@/hooks/useGame";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
-import { mjFetch, mjStorage } from "@/lib/mahjong/clientAuth";
+import { mjFetch, mjStorage } from "@/lib/account/clientAuth";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 import { refreshMyCards } from "@/components/roomCard/useMyCards";

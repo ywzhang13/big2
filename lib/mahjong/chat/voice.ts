@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import ffmpegStatic from "ffmpeg-static";
-import { MAX_VOICE_SECONDS } from "./rules";
+import { MAX_VOICE_SECONDS } from "../../social/chat/rules";
 
 export class BadAudioError extends Error {}
 

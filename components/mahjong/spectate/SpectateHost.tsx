@@ -4,7 +4,7 @@
 //   ・觀戰管理：牌桌選單「觀戰管理・n 人」打開，可單筆或全部收回，收回前先確認
 // 清單用 useSpectateManage 抓（進牌桌時、收到 mj_spectate_request／mj_spectators 時、分頁回前景時；2026-11-01 起不再每 5 秒輪詢，見 lib/mahjong/spectate/manageSync.ts）
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clockSkew, fetchManage, respondSpectate, revokeSpectate, secondsLeft, type SpectateGame, type SpectateManageInfo } from "@/lib/mahjong/spectateClient";
+import { clockSkew, fetchManage, respondSpectate, revokeSpectate, secondsLeft, type SpectateGame, type SpectateManageInfo } from "@/lib/spectate/client";
 import { browserManageSyncEnv, startManageSync } from "@/lib/mahjong/spectate/manageSync";
 import GameToast from "@/components/gameLobby/GameToast";
 import "./spectate.css";

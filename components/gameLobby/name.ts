@@ -4,8 +4,8 @@
 //   第一次讀而且是空的：搬舊名字——mj_name_source 是 manual 搬 mj_name，否則有 big2_name 搬 big2_name（超過 8 個字取前 8 個，舊 key 不刪）
 //   欄位預設值：game_name → 有登入用 LINE 名稱前 8 個字 → 空白
 
-//   幾個字、合不合法和伺服器入座檢查同一份（lib/thirteen/playerName.ts，三款後端都用它）
-import { NAME_MAX, normalizeName } from "@/lib/thirteen/playerName";
+//   幾個字、合不合法和伺服器入座檢查同一份（lib/account/playerName.ts，三款後端都用它）
+import { NAME_MAX, normalizeName } from "@/lib/account/playerName";
 
 export { NAME_MAX };
 export const GAME_NAME_KEY = "game_name";

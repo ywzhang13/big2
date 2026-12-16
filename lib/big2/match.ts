@@ -1,8 +1,8 @@
 // 大老二整場：局數、每局結果、總結算（決策 135、136、139，老柯 2026-12-14）。純函式，前端也能直接 import。
 //   ・開房選 4／8／16 局，沒帶當 8，開好不能改；存在 big2_rooms.total_hands。舊版程式開的房沒有局數（null）：照舊規則一直打、不扣卡、沒有總結算
 //   ・每局打完記一筆進 big2_rooms.history；總分、名次、統計都從這裡算，中途解散也能用已經打完的局出總結算
-import { big2RoundScores, scoreBreakdown } from "@/lib/scoring";
-import type { Card } from "@/lib/constants";
+import { big2RoundScores, scoreBreakdown } from "@/lib/big2/scoring";
+import type { Card } from "@/lib/big2/constants";
 
 export const BIG2_TOTAL_HANDS = [4, 8, 16] as const;
 export const BIG2_TOTAL_HANDS_DEFAULT = 8;

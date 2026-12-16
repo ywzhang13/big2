@@ -2,9 +2,9 @@
 // 30 秒內沒回應就失效；同一位觀戰者對同一位玩家，30 秒內只能申請一次（資料庫時間，見 20261030_mahjong_spectate.sql）。
 // 成功後只通知被申請者（座位頻道 mj_spectate_request，帶申請者 LINE 本名、頭像，不帶帳號 id）。
 import { loadRoom } from "@/lib/mahjong/db";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
-import { atTable, fail, spectatorUser, startedState } from "@/lib/mahjong/spectate/server";
-import { nowMs, requestSpectate } from "@/lib/mahjong/spectate/store";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
+import { atTable, fail, spectatorUser, startedState } from "@/lib/spectate/server";
+import { nowMs, requestSpectate } from "@/lib/spectate/store";
 
 export async function POST(request: Request) {
   try {

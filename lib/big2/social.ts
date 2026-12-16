@@ -4,7 +4,7 @@
 //   ・送到各自的座位頻道 big2-<房號>-p-…，名稱從通行票 /api/realtime/ticket 的 topics 第二個拿；公開頻道 big2-<房號> 收不到
 //   ・觀戰（決策 167 B4）：已同意的觀戰者各自的觀戰頻道也收一份（每次送都重查，收回後下一則就不送）；觀戰者不在同桌名單，送出一律 403 not_in_room
 import { loadRoomPlayers, loadRoomState } from "@/lib/big2/roomStore";
-import { approvedSpectators } from "@/lib/mahjong/chat/send";
+import { approvedSpectators } from "@/lib/social/chat/send";
 import type { SocialTable } from "@/lib/social/roomRoutes";
 import { findCompletedRoom, lastHandOpen, seatChannel } from "@/lib/social/seats";
 

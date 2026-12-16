@@ -14,7 +14,7 @@ const { nextWait } = await import("../components/pickred/nextWait");
 const { default: Big2Result } = await import("../components/big2/Big2Result");
 const { lossSteps, multiplierMarks, roundResults } = await import("../components/big2/room");
 const { PrRoundResult } = await import("../components/pickred/PrResult");
-const { calculateScore } = await import("../lib/scoring");
+const { calculateScore } = await import("../lib/big2/scoring");
 const { settleHand, parseCards, sumPoints, buildDeck } = await import("../lib/pickred");
 
 const results: string[] = [];

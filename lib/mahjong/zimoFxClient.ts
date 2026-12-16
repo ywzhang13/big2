@@ -1,7 +1,7 @@
 // 自摸特效庫＋斗內後台：前端和伺服器的往來（老馬 2026-10-31）。
 // 格式照老柯〈自摸特效庫與斗內-前後端對接格式-2026-10-31〉第 2 版（worktree .tmp/）。格式有變只改這個檔。
 // 老闆 2026-10-31：畫面文字越少越好——到期時間 API 照樣回，前端不顯示；沒有匿名。
-import { mjFetch } from "./clientAuth";
+import { mjFetch } from "../account/clientAuth";
 
 // 老闆 2026-10-31：烈焰（flame）和隕石太像，移除，只剩 6 種
 export type ZimoFxCode = "meteor" | "thunder" | "storm" | "frost" | "blackhole" | "sakura";

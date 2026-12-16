@@ -2,11 +2,11 @@
 // 等人時同一個帳號重新加入、名字換了 → 座位名字換新，廣播 mj_player_joined（renamed: true）；開局後重新加入名字不變。
 // 入座廣播帶 avatarUrl（LINE 大頭照，沒有是 null），等人畫面直接顯示。
 import { loadRoomByCode, loadSeats, lobbyJoin, renameLobbyPlayer } from "@/lib/mahjong/db";
-import { NAME_MESSAGE, normalizeName } from "@/lib/thirteen/playerName";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
+import { NAME_MESSAGE, normalizeName } from "@/lib/account/playerName";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
 import { endedResponse } from "@/lib/records/close";
 import { getAuthUser, getPictureUrls } from "@/lib/auth";
-import { notLoggedIn, notYourSeat, privateChannelName } from "@/lib/mahjong/access";
+import { notLoggedIn, notYourSeat, privateChannelName } from "@/lib/account/access";
 import { suspendedError } from "@/lib/roomCard/guard";
 
 export async function POST(request: Request) {

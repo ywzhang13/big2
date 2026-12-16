@@ -1,5 +1,5 @@
 "use client";
-// 十三支房間的資料同步（沿用麻將的做法：即時推播為主、輪詢只當保險，見 lib/mahjong/syncPolicy.ts）
+// 十三支房間的資料同步（沿用麻將的做法：即時推播為主、輪詢只當保險，見 lib/realtime/syncPolicy.ts）
 //   - 訂閱房間公開頻道 th-<房號> 和本人的座位頻道（join 回傳的 channel）；收到 th_ 事件就補抓一次完整狀態（短暫合併）
 //   - 例外（Supabase 第 4 批 M4）：th_submitted、th_next_ready 的版本號剛好是畫面的下一號（沒漏事件）就直接改畫面、不重抓；
 //     跳號、舊號、沒帶版本號照舊重抓；完整狀態已涵蓋的不抓。th_spectators 直接套用人數、不重抓
@@ -9,8 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Arrangement, Card, ThirteenMode } from "@/lib/thirteen";
 import { getRealtimeClient } from "@/lib/realtime/client";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
-import { POLL_TICK_MS, SyncPolicy } from "@/lib/mahjong/syncPolicy";
+import { mjFetch } from "@/lib/account/clientAuth";
+import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import type { ThReveal } from "./revealTimeline";
 import type { MatchStat } from "./ThResult";
 import { loadSkew, saveSkew, skewFromDateHeader, skewOnClosed } from "./roomScreen";

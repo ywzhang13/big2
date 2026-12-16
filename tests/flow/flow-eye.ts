@@ -7,7 +7,7 @@ import { POST as action } from "../../app/api/mahjong/action/route";
 import { rooms } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
 import { toPlayerGameState, toPublicGameState } from "../../lib/mahjong/db";
-import { privateChannelName } from "../../lib/mahjong/access";
+import { privateChannelName } from "../../lib/account/access";
 import { startNextGame } from "../../lib/mahjong/gameLogic";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
 import type { Tile, TileSuit } from "../../lib/mahjong/tiles";

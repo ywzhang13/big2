@@ -10,7 +10,7 @@ import { POST as leave } from "../../app/api/game/leave/route";
 import { sent } from "../support/stub-broadcast";
 import * as rs from "../support/stub-records-store";
 import { extra } from "../support/stub-big2-leave-store";
-import { dealAndStart } from "../../lib/deal-and-start";
+import { dealAndStart } from "../../lib/big2/deal-and-start";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

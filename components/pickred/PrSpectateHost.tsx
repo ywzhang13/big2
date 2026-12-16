@@ -5,7 +5,7 @@
 // 牌桌和結算互換時同一張卡只換 class、不重裝：倒數照伺服器時間接著跑，剛按過的不會再跳出來
 // 卡片放在舞台外面（fixed）才蓋得過聊天室；位置照舞台座標換算，所以外面包一層帶舞台倍率和位置的變數（display: contents）
 import { SpectateManage, SpectateRequestCard } from "@/components/mahjong/spectate/SpectateHost";
-import type { SpectateManageInfo } from "@/lib/mahjong/spectateClient";
+import type { SpectateManageInfo } from "@/lib/spectate/client";
 import { stageVars, type PrStage } from "./desk";
 import "@/components/thirteen/thWatch.css";
 

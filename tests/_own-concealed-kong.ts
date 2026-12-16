@@ -1,7 +1,7 @@
 // 審伯退件（自己暗槓，2026-10-29）：公開的 mj_action 只有蓋著的 4 張，自己座位的吃碰槓改用座位頻道 mj_hand_update 帶的 myRevealed。
 // myRevealed 要在開局和用完時清掉，而且要剛好比畫面上自己的吃碰槓多一副才採用。
 // 下面的 Client 照 useMahjong 的 mj_game_start／mj_hand_update／mj_action（concealed_kong）接法模擬（只留跟這件事有關的部分）。
-import { ownConcealedKongMelds } from "../lib/mahjong/stateSync";
+import { ownConcealedKongMelds } from "../lib/realtime/stateSync";
 import type { Meld } from "../lib/mahjong/gameState";
 import type { Tile } from "../lib/mahjong/tiles";
 

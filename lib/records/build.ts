@@ -1,7 +1,7 @@
 // 純函式：從房間現況組出一筆對局紀錄；不該記的情況回 null
 import type { HandStats, MahjongGameState } from "../mahjong/gameState";
-import type { Card } from "../constants";
-import { big2RoomBaseScore, big2RoundScores } from "../scoring";
+import type { Card } from "../big2/constants";
+import { big2RoomBaseScore, big2RoundScores } from "../big2/scoring";
 import { big2Totals, type Big2HandResult } from "../big2/match";
 import type { EndReason, MatchRecordInput } from "./types";
 

@@ -6,8 +6,8 @@ import {
   hideConcealedKongs,
   retryOnConflict,
 } from "@/lib/mahjong/db";
-import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/mahjong/access";
-import { mjBroadcast as mjBroadcastRaw, mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/mahjong/broadcast";
+import { seatOwnerError as seatOwnerErrorRaw } from "@/lib/account/access";
+import { mjBroadcast as mjBroadcastRaw, mjBroadcastBatch as mjBroadcastBatchRaw } from "@/lib/realtime/roomBroadcast";
 import {
   executeAction,
   executeConcealedKong,

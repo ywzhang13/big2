@@ -18,7 +18,7 @@ import Big2Ended from "@/components/big2/Big2Ended";
 import LeaveVote, { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/mahjong/MjLobbyAuth";
 import { deckSrcs } from "@/components/thirteen/cardArt";
-import { buildDeck } from "@/lib/thirteen";
+import { buildDeck } from "@/lib/cards/deck";
 import { warmImages } from "@/lib/perf/tableFirst";
 import { useGamePrefsAccount } from "@/components/gamePrefs/accountBinding";
 import { gameVibrate } from "@/components/gamePrefs/vibrate";

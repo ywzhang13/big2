@@ -1,9 +1,9 @@
-// 測試用：lib/mahjong/chat/store.ts 的記憶體版本。
+// 測試用：lib/social/chat/store.ts 的記憶體版本。
 // 冷卻：跑真的 mj_chat_take（PGlite，見 pg-mj.ts），時間用 clock.now 控制。
 // 聊天紀錄（2026-11-13）：跑真的 mj_chat_post／mj_chat_append／mj_chat_history（20261113_mahjong_chat_history.sql）。
 // 語音檔：存在 voices（key = <roomId>/<voiceId>.m4a，記建立時間）；房間在不在看 stub-db 的 rooms。
-import { CHAT_HISTORY_LIMIT, RATE, VOICE_MAX_AGE_MS, type ChatKind } from "../../lib/mahjong/chat/rules";
-import { fromStored, toStored, voiceKeyOf, type StoredMessage } from "../../lib/mahjong/chat/history";
+import { CHAT_HISTORY_LIMIT, RATE, VOICE_MAX_AGE_MS, type ChatKind } from "../../lib/social/chat/rules";
+import { fromStored, toStored, voiceKeyOf, type StoredMessage } from "../../lib/social/chat/history";
 import type { ChatMessage } from "../../lib/social/events";
 import { db } from "./pg-mj";
 import { rooms } from "./stub-db";

@@ -15,7 +15,7 @@ import { bindSocialFxTable, expireSocialFx, sendSocialFx, socialFxCooldownLeft, 
 import { createFxReplay } from "@/lib/social/fx/replay";
 import { noteUnderPlate, placeBesidePlate, type MenuPlacement, type SocialMenuPlace } from "@/lib/social/fx/place";
 import { rectOf, type Box } from "@/lib/social/anchors";
-import { fxGain, usePrefs } from "@/lib/mahjong/prefs";
+import { fxGain, usePrefs } from "@/lib/account/prefs";
 
 const MIN_HIT = 44;
 const NOTE_MS = 1800;

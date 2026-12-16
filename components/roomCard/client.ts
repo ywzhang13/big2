@@ -1,5 +1,5 @@
 // 房卡前端呼叫（老柯〈給老馬-房卡與斗內下架-API說明-2026-11-20〉）：全部帶登入 token（mjFetch），錯誤一律 { error, message? }
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 import type { Revenue } from "@/lib/roomCard/revenue";
 
 export type Res<T> = { ok: true; data: T } | { ok: false; status: number; error: string };

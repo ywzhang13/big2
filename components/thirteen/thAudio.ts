@@ -1,12 +1,12 @@
 "use client";
 // 十三支的 Web Audio 播放（老闆 2026-11-18 甲案：改成和麻將一樣的播放方式，互動音效音量條同一格兩款一樣大聲）。
 //   每個聲音：AudioBufferSource → 這個聲音自己的音量（例如中彈 0.6）→ 總音量（＝麻將 prefs 的 fxGain：互動音效 ÷ 70，靜音 0）→ 防爆音 → 喇叭。
-//   和麻將 lib/mahjong/fx/engine.ts 同一個結構（總音量 → 保護 → 喇叭），不同的是保護那一段：
+//   和麻將 lib/social/fx/engine.ts 同一個結構（總音量 → 保護 → 喇叭），不同的是保護那一段：
 //   麻將用 DynamicsCompressor（-14dB），實測 Chrome 會自動補增益，十三支的檔案經過它大小聲會變 −5.5～+3.6dB（.tmp/prefs-v1/ev/rms*.raw），
 //   不符合「70 和改之前一樣大」；所以這裡用 WaveShaper 軟限幅：0.9 以下完全不動（70 時檔案峰值都在 0.8 以下，大小聲 0 改變），超過才圓滑壓到 1 以內，
 //   100（1.43 倍）或很多聲音疊在一起時不會爆音。
 // 檔案先 fetch＋decode 成 AudioBuffer 快取；音訊還沒解鎖（手機要點過畫面）時，第一次點擊就叫醒
-import { fxGain, getPrefs, onPrefsChange } from "@/lib/mahjong/prefs";
+import { fxGain, getPrefs, onPrefsChange } from "@/lib/account/prefs";
 import { registerAudioContext } from "@/lib/gameAudioSession";
 
 /** 軟限幅的起點（振幅）：以下原樣通過 */

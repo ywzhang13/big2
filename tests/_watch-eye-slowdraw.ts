@@ -11,7 +11,7 @@ import {
 } from "../app/mahjong/watch/page";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "../lib/mahjong/pace";
 import { planWinShow } from "../lib/mahjong/winShow";
-import type { SpectateView } from "../lib/mahjong/spectateClient";
+import type { SpectateView } from "../lib/spectate/client";
 import type { Tile } from "../lib/mahjong/tiles";
 
 const tile = (id: number, display = `${id}萬`): Tile => ({ id, suit: "m", rank: 1, display } as Tile);

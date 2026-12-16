@@ -4,7 +4,7 @@
 //   「下一局」四家都按才開；最後一局換成「看整場結算」（自己按自己看，不用等人）。上線前開的舊房沒有局數，副標只寫底分、每局都是「下一局」
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { showCardFallback } from "./cardFallback";
-import type { GameState } from "@/lib/gameState";
+import type { GameState } from "@/lib/big2/gameState";
 import type { Big2Final } from "@/lib/big2/match";
 import GameResultFrame from "@/components/gameResult/GameResultFrame";
 import { useTableNotch } from "@/components/mahjong/useNotchSide";

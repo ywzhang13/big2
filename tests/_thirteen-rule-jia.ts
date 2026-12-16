@@ -5,7 +5,7 @@
 //   J3 老闆截圖那一局（2026-11-19）照新規則重算：Ming +7、張育瑋 −3、偉鉅 −4、莊子緣 0（改之前 +8、−6、−4、+2），四家總和 0
 //   J4 左欄明細 handStats：「墩分」只算一般墩、特殊牌型那一行是表上數字（被衝三每家 −2），各項加總＝本局墩數
 // 做法：兩家只有要比的那一墩不同、另外兩墩點數一樣（不比花色＝平手），那一組的分數就是這一墩的墩數。
-import { makeCard, type Card } from "../lib/thirteen/cards";
+import { makeCard, type Card } from "../lib/cards/deck";
 import { scoreRound as scoreRoundR, type ScoreRule } from "../lib/thirteen/score";
 import type { Arrangement } from "../lib/thirteen/arrange";
 import { handStats as handStatsR } from "../lib/thirteen/flow";

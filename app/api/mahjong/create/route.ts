@@ -1,10 +1,10 @@
 import { insertRoom } from "@/lib/mahjong/db";
 import { getAuthUser } from "@/lib/auth";
-import { notLoggedIn } from "@/lib/mahjong/access";
+import { notLoggedIn } from "@/lib/account/access";
 import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
 import { suspendedError } from "@/lib/roomCard/guard";
-import { secureRandomInt } from "@/lib/thirteen/cards";
+import { secureRandomInt } from "@/lib/cards/deck";
 
 function generateCode(): string {
   return String(1000 + secureRandomInt(9000));

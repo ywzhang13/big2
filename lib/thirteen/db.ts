@@ -5,9 +5,9 @@
 import type { StartConfirm } from "@/lib/lobby/startConfirm";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { findCompletedRoom } from "@/lib/social/seats";
-import type { Member } from "@/lib/mahjong/effects/members";
+import type { Member } from "@/lib/social/effects/members";
 import type { MatchRecordInput, EndReason, MatchRecordSummary } from "@/lib/records/types";
-import type { Card, ThirteenMode } from "./cards";
+import type { Card, ThirteenMode } from "../cards/deck";
 import type { Arrangement } from "./arrange";
 import type { RoundResult } from "./score";
 import { baseScoreOf, matchStats, type HandStat } from "./flow";

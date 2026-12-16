@@ -34,8 +34,8 @@ import { GET as spViewRoute } from "../../app/api/thirteen/spectate/view/route";
 import { clock, NEXT_HAND_MAX_MS } from "../../lib/thirteen/flow";
 import { closeIdleRoom, privateChannel, publicChannel, sweepIdleThirteenRooms } from "../../lib/thirteen/server";
 import { listIdleThirteenRooms } from "../../lib/thirteen/db";
-import { spectatorChannelName } from "../../lib/mahjong/access";
-import type { Card } from "../../lib/thirteen/cards";
+import { spectatorChannelName } from "../../lib/account/access";
+import type { Card } from "../../lib/cards/deck";
 import { autoArrange } from "../../lib/thirteen/arrange";
 import { ruleOf } from "../support/thirteen-rule";
 

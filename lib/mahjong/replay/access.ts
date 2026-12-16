@@ -2,7 +2,7 @@
 // 順序：沒登入 401 → 參數錯 400 → 這一場還沒結束（沒有對戰紀錄）：本人在那桌 409、其他人 403 → 不是那場上桌的 4 人 403 → 過期 410。
 // 觀戰者不在 match_record_players 裡，所以一律 403。
 import { getAuthUser } from "@/lib/auth";
-import { notLoggedIn } from "@/lib/mahjong/access";
+import { notLoggedIn } from "@/lib/account/access";
 import { findReplayMatch, type ReplayMatch } from "@/lib/mahjong/replay/store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

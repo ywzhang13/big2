@@ -11,7 +11,7 @@ import {
   isFlower,
   tileDisplay,
 } from "./tiles";
-import { secureRandomInt } from "../thirteen/cards";
+import { secureRandomInt } from "../cards/deck";
 import {
   Meld,
   PlayerState,

@@ -44,7 +44,7 @@ import { POST as revokeRoute } from "../../app/api/pickred/spectate/revoke/route
 import { GET as viewRoute } from "../../app/api/pickred/spectate/view/route";
 import { privateChannel, publicChannel } from "../../lib/pickred/server";
 import { clock } from "../../lib/pickred/startConfirm";
-import { spectatorChannelName } from "../../lib/mahjong/access";
+import { spectatorChannelName } from "../../lib/account/access";
 import type { PickredGameState } from "../../lib/pickred/db";
 import type { Card } from "../../lib/pickred/cards";
 import type { Seat } from "../../lib/pickred/score";

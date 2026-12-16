@@ -1,11 +1,11 @@
 // 觀戰：被觀戰者同意／拒絕。POST { roomId, playerId, requestId, approve }（要是那個座位本人）
 // 成功後在房間公開頻道廣播 mj_spectators（每位玩家的被觀戰人數），觀戰者收到後重新查狀態。
 import { loadRoom } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/mahjong/access";
-import { mjBroadcast } from "@/lib/mahjong/broadcast";
-import { fail, startedState } from "@/lib/mahjong/spectate/server";
-import { isUuid, viewerCounts } from "@/lib/mahjong/spectate/rules";
-import { loadRoomSpectate, nowMs, respondSpectate } from "@/lib/mahjong/spectate/store";
+import { seatOwnerError } from "@/lib/account/access";
+import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
+import { fail, startedState } from "@/lib/spectate/server";
+import { isUuid, viewerCounts } from "@/lib/spectate/rules";
+import { loadRoomSpectate, nowMs, respondSpectate } from "@/lib/spectate/store";
 
 export async function POST(request: Request) {
   try {

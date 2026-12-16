@@ -23,7 +23,7 @@ import { POST as leaveReqRoute } from "../../app/api/thirteen/leave-request/rout
 import { POST as leaveVoteRoute } from "../../app/api/thirteen/leave-vote/route";
 import { clock, dealer, NEXT_HAND_MAX_MS } from "../../lib/thirteen/flow";
 import { publicChannel, privateChannel } from "../../lib/thirteen/server";
-import { parseCards, type Card } from "../../lib/thirteen/cards";
+import { parseCards, type Card } from "../../lib/cards/deck";
 import { autoArrange, type Arrangement } from "../../lib/thirteen/arrange";
 import { revealOrder, scoreRound, type ScoreRule } from "../../lib/thirteen/score";
 import { insertRoom } from "../../lib/thirteen/db";

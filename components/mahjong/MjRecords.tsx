@@ -4,7 +4,7 @@
 // 點一列開明細（老闆 2026-11-02）：每位玩家這場的胡牌、放槍、自摸次數
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 import type { MjAuthUser } from "@/hooks/useMjAuth";
 import { Avatar } from "./MjLobbyAuth";
 import MjReplay from "./replay/MjReplay";

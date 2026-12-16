@@ -23,7 +23,7 @@ import { privateChannel, publicChannel } from "../../lib/thirteen/server";
 import { autoArrange, checkArrangement } from "../../lib/thirteen/arrange";
 import type { HandRule } from "../../lib/thirteen/hand";
 import { ruleOf } from "../support/thirteen-rule";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

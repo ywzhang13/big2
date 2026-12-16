@@ -3,7 +3,7 @@
 //   ④ 房號被別場重用 → 作廢；⑤ 超過 10 分鐘 → 作廢；⑥ 收回後重新整理 → 讀畫面 403 退出。座位用 playerId 對，不寫死（麻將入座座位隨機）
 import { mjResumePlan, roomGoneOutcome } from "../app/mahjong/watch/page";
 import { RESUME_MS, type SavedWatch } from "../components/spectate/watchResume";
-import type { SpectateRoom } from "../lib/mahjong/spectateClient";
+import type { SpectateRoom } from "../lib/spectate/client";
 
 let failed = 0;
 const eq = (a: unknown, e: unknown, msg: string) => { const ok = JSON.stringify(a) === JSON.stringify(e); if (!ok) failed++; console.log(`${ok ? "✅" : "❌"} ${msg}${ok ? "" : `\n   預期=${JSON.stringify(e)}\n   實際=${JSON.stringify(a)}`}`); };

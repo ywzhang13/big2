@@ -4,7 +4,7 @@
 //   成功 → { batchId, amount, rooms: [{ roomId, roomCode, zimo, due }] }；404 not_found＝沒有這批或已經撤回
 import { fail, ok, readBody, requireOwner } from "@/lib/mahjong/zimoFx/admin";
 import { unsettleBatch } from "@/lib/mahjong/zimoFx/store";
-import { isUuid } from "@/lib/mahjong/spectate/rules";
+import { isUuid } from "@/lib/spectate/rules";
 import { unlessDonateDisabled } from "@/lib/mahjong/donate/off";
 
 export const POST = unlessDonateDisabled(async function POST(request: Request) {

@@ -2,7 +2,7 @@
 // 斗內後台：作廢一筆斗內（不能刪除、不能改原值）。POST { id, reason }。只有老闆帳號能用；同時寫操作紀錄
 import { fail, ok, readBody, requireOwner } from "@/lib/mahjong/zimoFx/admin";
 import { voidDonation } from "@/lib/mahjong/zimoFx/store";
-import { isUuid } from "@/lib/mahjong/spectate/rules";
+import { isUuid } from "@/lib/spectate/rules";
 import { unlessDonateDisabled } from "@/lib/mahjong/donate/off";
 
 export const POST = unlessDonateDisabled(async function POST(request: Request) {

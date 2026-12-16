@@ -16,7 +16,7 @@
 //   G15 實際亮牌結算（revealIfReady）：鬼牌房尾墩同花順存進結果是 +1、明細「尾墩同花順」3；彩金 v5 房同一副牌是 +2、明細 6
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { buildDeck, deal, GHOST_COLOR, isGhost, parseCards, shuffle, type Card } from "../lib/thirteen/cards";
+import { buildDeck, deal, GHOST_COLOR, isGhost, parseCards, shuffle, type Card } from "../lib/cards/deck";
 import { autoArrange, autoArrangeByEnumeration, checkArrangement, type Arrangement } from "../lib/thirteen/arrange";
 import { CAT, CAT_NAME, compareValue, evalFive, evalThree, GHOST_CAT, V4_NO_LUCKY } from "../lib/thirteen/hand";
 import { bonusOf, scoreRound } from "../lib/thirteen/score";

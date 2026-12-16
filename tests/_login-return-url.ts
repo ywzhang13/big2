@@ -1,4 +1,4 @@
-// LINE 登入完回到哪裡（審伯對十三支前端的必修 5，2026-11-18）：lib/mahjong/clientAuth.ts 的 loginReturnUrl
+// LINE 登入完回到哪裡（審伯對十三支前端的必修 5，2026-11-18）：lib/account/clientAuth.ts 的 loginReturnUrl
 //   原本寫死回 /mahjong：從十三支（含帶房號的邀請網址）按 LINE 登入，回來變成麻將頁、房號也不見
 //   L1 十三支：從 /thirteen 登入 → 回 /thirteen
 //   L2 帶房號的十三支邀請：/thirteen#room=1234、/thirteen?room=1234 → 回 /thirteen?room=1234（#room 會被登入流程蓋掉，所以改放 query）；
@@ -7,7 +7,7 @@
 //   L4 大老二（2026-12-14 起要登入，決策 139）：同十三支，從 /big2 登入回 /big2，邀請房號放 ?room= 帶回來
 //   L5 只回站內：網址是別的網域、//evil.com、/\\evil.com、/api/…、編碼過的 //，一律回 /mahjong（不會開放式重導）；
 //      含 .. 的路徑會先被網址解析化成站內路徑，結果一定還在本站
-import { loginReturnUrl } from "../lib/mahjong/clientAuth";
+import { loginReturnUrl } from "../lib/account/clientAuth";
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

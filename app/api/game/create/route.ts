@@ -5,8 +5,8 @@ import { suspendedError } from "@/lib/roomCard/guard";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
-import { BIG2_BASE_SCORE_DEFAULT, isBig2BaseScore } from "@/lib/scoring";
-import { secureRandomInt } from "@/lib/thirteen/cards";
+import { BIG2_BASE_SCORE_DEFAULT, isBig2BaseScore } from "@/lib/big2/scoring";
+import { secureRandomInt } from "@/lib/cards/deck";
 
 /** PostgREST 找不到欄位（migration 還沒跑）時的錯誤 */
 function isMissingColumn(error: { code?: string; message?: string }): boolean {

@@ -2,7 +2,7 @@
 //   1 萬局是慢測（npm run test:slow 會設 THIRTEEN_RANDOM_N=10000 再跑這支），改到排牌邏輯時要跑（阿哲 2026-11-18 裁定）。
 //   每局：65 張不重複也不遺漏（4 家各 13＋剩 13）；四家自動排牌都不倒水、都通過送出檢查；四家總分 0；
 //   另外隨機切三道（不一定合法）檢查倒水判斷和送出檢查一致；壞的送出（重複 id、別人的牌、張數錯）一定被擋。
-import { deal } from "../lib/thirteen/cards";
+import { deal } from "../lib/cards/deck";
 import { autoArrange, checkArrangement, validateSubmission } from "../lib/thirteen/arrange";
 import { scoreRound, revealOrder } from "../lib/thirteen/score";
 import { CAT } from "../lib/thirteen/hand";

@@ -6,7 +6,7 @@
 //   R2 同一副牌在新房：甲案 +27／−11／−9／−7（同甲案驗證紀錄）；各項加總一樣對得上；標 scoreRule "jia"
 //   R3 舊房「重新整理」（牌局狀態存進資料庫再讀回來，JSON 來回一次）：亮牌內容、畫面狀態完全一樣
 //   R4 舊局的 stats 是改之前的程式存的（沒有 stats 欄位，要現算）：照舊規則補算，和總分對得上
-import { parseCards } from "../lib/thirteen/cards";
+import { parseCards } from "../lib/cards/deck";
 import type { Arrangement } from "../lib/thirteen/arrange";
 import { newRoomState, type ThirteenGameState, type ThirteenSettings } from "../lib/thirteen/db";
 import { revealIfReady, revealPayload, scoreRuleOf, seatPlayers, startHand, viewFor } from "../lib/thirteen/flow";

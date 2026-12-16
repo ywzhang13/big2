@@ -4,7 +4,7 @@
 //   F2 冷卻：同一個人同一組（輕組 5 秒）馬上再丟 → 429 cooldown（retryAfterMs）；5 秒後可以
 //   F3 保護期：重組丟中的人 10 秒內別人再用重組丟他 → 429 target_protected；輕組不受影響
 //   F4 不能丟的人：不在這桌（含觀戰者）403 not_in_room、沒登入 401、遊客 403 guest_not_allowed；丟自己 400、不在桌的目標 400、不存在的道具 400
-// 「關閉互動」照設計只記在收件人自己的分頁、不通知伺服器（小宜 4-5、麻將 lib/mahjong/fx/block.ts），所以伺服器不擋，前端收到時不播。
+// 「關閉互動」照設計只記在收件人自己的分頁、不通知伺服器（小宜 4-5、麻將 lib/social/fx/block.ts），所以伺服器不擋，前端收到時不播。
 import { setupThirteenDb } from "../support/thirteen-pg";
 import { tokens } from "../support/stub-auth";
 import { sent } from "../support/stub-broadcast";
@@ -17,9 +17,9 @@ import { GET as stateRoute } from "../../app/api/thirteen/state/route";
 import { POST as submitRoute } from "../../app/api/thirteen/submit/route";
 import { clock } from "../../lib/thirteen/flow";
 import { privateChannel } from "../../lib/thirteen/server";
-import { spectatorChannelName } from "../../lib/mahjong/access";
+import { spectatorChannelName } from "../../lib/account/access";
 import { autoArrange } from "../../lib/thirteen/arrange";
-import type { Card } from "../../lib/thirteen/cards";
+import type { Card } from "../../lib/cards/deck";
 import { ruleOf } from "../support/thirteen-rule";
 
 // 新路由：修改前沒有這支，其他項目照樣跑（才看得出修改前是紅的）

@@ -7,12 +7,12 @@
 //   最後一局：打完就關房，寬限內（各款 lastHand 決定）同桌照樣能送，擋人、冷卻、頻道都一樣，只是聊天不存紀錄（房間已經不在）
 import { randomUUID } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
-import { spectatorChannelName } from "@/lib/mahjong/access";
-import { CHAT_HISTORY_LIMIT, cleanText, isPhrase, PHRASES } from "@/lib/mahjong/chat/rules";
-import { buildMessage } from "@/lib/mahjong/chat/send";
-import type { Member } from "@/lib/mahjong/effects/members";
-import { EFFECT_GROUP, GROUP_COOLDOWN_MS, isEffect } from "@/lib/mahjong/effects/rules";
-import { takeEffect } from "@/lib/mahjong/effects/store";
+import { spectatorChannelName } from "@/lib/account/access";
+import { CHAT_HISTORY_LIMIT, cleanText, isPhrase, PHRASES } from "@/lib/social/chat/rules";
+import { buildMessage } from "@/lib/social/chat/send";
+import type { Member } from "@/lib/social/effects/members";
+import { EFFECT_GROUP, GROUP_COOLDOWN_MS, isEffect } from "@/lib/social/effects/rules";
+import { takeEffect } from "@/lib/social/effects/store";
 import { loadRoomChat, postRoomText, ROOM_CLOSED, takeRoomTextRate } from "./roomChat";
 import { sendToSeats, type SocialRoom } from "./seats";
 

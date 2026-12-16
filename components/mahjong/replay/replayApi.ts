@@ -1,5 +1,5 @@
 // 麻將回放：呼叫老柯的兩支 API（lib/mahjong/replay/API.md），把錯誤碼換成畫面狀態（小宜〈分階段設計補充〉第一階段狀態表）
-import { mjFetch } from "@/lib/mahjong/clientAuth";
+import { mjFetch } from "@/lib/account/clientAuth";
 import type { ReplayResult, ReplayView } from "@/lib/mahjong/replay/log";
 
 export interface ReplayHandSummary {

@@ -1,6 +1,6 @@
 // 十三支計分引擎：補測試（審伯 2026-11-13 兩項必修＋小測〈十三支計分引擎-測試覆蓋審查-2026-11-13〉的缺口）。
 // 每一段開頭的【】標出對應的審查項目。四人牌局一律用不重複的合法牌（parseCards 共用 used，同一張牌用超過張數會直接丟錯）。
-import { buildDeck, deal, makeCard, parseCards, shuffle, type Card } from "../lib/thirteen/cards";
+import { buildDeck, deal, makeCard, parseCards, shuffle, type Card } from "../lib/cards/deck";
 import { autoArrange as autoArrangeR, checkArrangement as checkArrangementR, validateSubmission as validateSubmissionR, type Arrangement } from "../lib/thirteen/arrange";
 import { CAT, CAT_NAME, compareValue, evalFive as evalFiveR, evalThree, type HandRule } from "../lib/thirteen/hand";
 import { scoreRound as scoreRoundR, type ScoreRule } from "../lib/thirteen/score";

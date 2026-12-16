@@ -1,6 +1,6 @@
 import { ALL_CARDS, Card } from "./constants";
 import { compareCards } from "./card";
-import { shuffle } from "./thirteen/cards"; // 四款遊戲同一份洗牌：安全亂數，取不到就丟錯（決策 157）
+import { shuffle } from "../cards/deck"; // 四款遊戲同一份洗牌：安全亂數，取不到就丟錯（決策 157）
 
 /**
  * Deal a shuffled deck into 4 hands of 13 cards each, sorted by rank/suit.

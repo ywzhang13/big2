@@ -1,7 +1,7 @@
 // 觀戰：重新整理、重新進頁接回正在看的那一桌（阿妍〈十三支觀戰三個問題〉①-2；B5 抽成共用，每款遊戲用自己的 key）。
 //   十三支：最後一局一亮牌伺服器就刪房，用房號查房只會 404；觀戰畫面 API 用 roomId 查得到紀錄（410＋紀錄），所以開始看時把目標存在這個分頁。
 //   房號會被別場重用：查得到房間但 roomId 不一樣＝新的一場，存的作廢；查不到房間時只接回最近還在看的（RESUME_MS），太舊的不接，免得拿到很久以前那一場的總結算
-import type { SpectateLookupError, SpectateRoom } from "@/lib/mahjong/spectateClient";
+import type { SpectateLookupError, SpectateRoom } from "@/lib/spectate/client";
 
 /** 正在看哪一桌的哪一位 */
 export interface WatchTarget { roomId: string; code: string; playerId: string; seat: number; name: string }

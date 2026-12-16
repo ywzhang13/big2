@@ -28,10 +28,10 @@ const { POST: submitRoute } = await import("../../app/api/thirteen/submit/route"
 const { POST: leaveRoute } = await import("../../app/api/thirteen/leave/route");
 const { POST: effectRoute } = await import("../../app/api/thirteen/effect/route");
 const { closeMahjongRow, endedResponse } = await import("../../lib/records/close");
-const { spectatorChannelName } = await import("../../lib/mahjong/access");
+const { spectatorChannelName } = await import("../../lib/account/access");
 const { autoArrange } = await import("../../lib/thirteen/arrange");
 const { ruleOf } = await import("../support/thirteen-rule");
-type Card = import("../../lib/thirteen/cards").Card;
+type Card = import("../../lib/cards/deck").Card;
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

@@ -35,12 +35,12 @@ const { asUser, uidOf, tokens } = await import("../support/stub-auth");
 const { sent } = await import("../support/stub-broadcast");
 const card = await import("../support/stub-roomcard-store");
 const { clock: spClock, db: spDb } = await import("../support/stub-spectate-store");
-const { compareCards } = await import("../../lib/card");
-const { detectCombo } = await import("../../lib/combo");
-const { beats } = await import("../../lib/compare");
+const { compareCards } = await import("../../lib/big2/card");
+const { detectCombo } = await import("../../lib/big2/combo");
+const { beats } = await import("../../lib/big2/compare");
 const { big2SeatChannel } = await import("../../lib/big2/social");
-const { spectatorChannelName } = await import("../../lib/mahjong/access");
-type Card = import("../../lib/constants").Card;
+const { spectatorChannelName } = await import("../../lib/account/access");
+type Card = import("../../lib/big2/constants").Card;
 
 const results: string[] = [];
 function eq(a: unknown, e: unknown, msg: string) {

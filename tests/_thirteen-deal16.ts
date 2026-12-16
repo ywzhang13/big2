@@ -12,7 +12,7 @@
 //      拿窮舉所有排法的參考答案（tests/support/thirteen-best-ref.ts）對照：
 //      a. 舊做法（每墩只取第一個最大的選法）會漏掉的 3 手：尾道一樣大，但用了「錯的那幾張」，害中道少一個同花
 //      b. 隨機 30 手 16 張：autoArrange 的三墩牌型和窮舉的最佳完全相同
-import { buildDeck, deal, parseCards, shuffle, type Card } from "../lib/thirteen/cards";
+import { buildDeck, deal, parseCards, shuffle, type Card } from "../lib/cards/deck";
 import { autoArrange, checkArrangement, validateSubmission } from "../lib/thirteen/arrange";
 import { compareValue, evalFive, evalThree } from "../lib/thirteen/hand";
 import { bestTripleByBruteForce, cmpBonusTriple } from "./support/thirteen-best-ref";

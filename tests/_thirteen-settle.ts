@@ -7,10 +7,10 @@
 //   U3 每局統計（每家）：墩分＋各特殊加分＋打槍分＋全壘打分＝這局總分；打槍、被打槍、全壘打、被全壘打的次數和結算結果一致
 //   U4 特殊加分的項目名稱照 v5 結算明細：衝三、中墩鐵支、尾墩同花順…；拿到的是正、付的是負
 import * as flow from "../lib/thirteen/flow";
-import { buildDeck, parseCards, shuffle } from "../lib/thirteen/cards";
+import { buildDeck, parseCards, shuffle } from "../lib/cards/deck";
 import { autoArrange as autoArrangeR, type Arrangement } from "../lib/thirteen/arrange";
 import { bonusOf as bonusOfR, ROWS, scoreRound as scoreRoundR, SCORING, type RoundResult, type Row, type ScoreRule } from "../lib/thirteen/score";
-import type { Card } from "../lib/thirteen/cards";
+import type { Card } from "../lib/cards/deck";
 // 2026-11-19 v4 上線後，函式沒指定規則＝v4；這支測試寫的是舊規則，這裡把預設釘回舊規則（v4 另有 _thirteen-rule-v4.ts）
 const autoArrange = (c: Card[]) => autoArrangeR(c, "legacy");
 const scoreRound = (a: Arrangement[], r: ScoreRule = "jia") => scoreRoundR(a, r);

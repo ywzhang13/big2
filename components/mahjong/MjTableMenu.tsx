@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { openPrefs } from "@/lib/mahjong/prefs";
+import { openPrefs } from "@/lib/account/prefs";
 import GameRulesPanel, { RulesIcon } from "@/components/gameRules/GameRulesPanel";
 import { GearIcon } from "./MjIcons";
 
