@@ -32,6 +32,11 @@ const RANK: Record<string, number> = { hand_start: -1, cut_done: 0, redeal: 1, c
 /** 公開頻道上會動到牌桌的事件 */
 const ENGINE = new Set(["cut_done", "redeal", "redeal_wait", "start", "play", "flip", "choose", "turn", "settle", "anomaly"]);
 const SNAP_MS = 1200;
+/** 同一個動作的事件在正式站是一個一個送（伺服器逐一 httpSend），隔超過合併時間就會分成兩批、版本號一樣（例如先到「出牌」，後到「翻牌、換人」）：
+ *  播完一批、view 也是同一版時，先等這麼久再照 view 對齊，讓晚到的後半批還能接著播動畫 */
+const TAIL_WAIT_MS = 500;
+/** 一個動作的事件裡最後送的（換人、結算、異常）：收到了＝這一版的事件都到齊（同一個頻道照順序送），不用等後半批 */
+const LAST_EVENTS = new Set(["turn", "settle", "anomaly"]);
 /** 切完牌要等同一版的 view 補播發牌：最多等這麼久，等不到就不播發牌，播完照 view 畫 */
 const DEAL_WAIT_MS = 1500;
 const SPECTATOR_ID = "*spectators";
@@ -77,6 +82,8 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
   const closedRef = useRef(closed);
   const queue = useRef<PrBatch[]>([]);
   const playedSv = useRef<number | null>(null);
+  /** 剛播完的這一版可能還有後半批沒到（播的是事件、還沒收到換人／結算／異常）：同版本晚到的批次要接著播；照 view 畫過就沒有 */
+  const moreOf = useRef(false);
   const running = useRef(false);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dealWait = useRef<{ sv: number; since: number; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -125,6 +132,7 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
   const snapTo = useCallback((v: PrWatchView) => {
     const h = v.hand;
     playedSv.current = v.sv;
+    moreOf.current = false; // view 已經包含這一版所有事件：同版本晚到的批次不再播
     if (!h) return;
     handNoRef.current = h.handNo;
     dealerRef.current = h.dealer as Seat;
@@ -178,6 +186,7 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
       await sleep(ms(900), tok);
     }
     playedSv.current = b.sv;
+    moreOf.current = !b.events.some((e) => LAST_EVENTS.has(e.type));
     if (settled) {
       const r = settled;
       preloadFx(FX_LATE);
@@ -209,9 +218,11 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
         const v = viewRef.current;
         if (playedSv.current === null) { if (v) snapTo(v); else break; }
         const ps = playedSv.current!;
-        queue.current = queue.current.filter((b) => b.sv > ps).sort((a, b) => a.sv - b.sv);
+        // 同一版晚到的後半批（剛播完的是同一版的前半批）照樣留著接著播；照 view 畫過的同一版就不要了
+        queue.current = queue.current.filter((b) => b.sv > ps || (b.sv === ps && moreOf.current)).sort((a, b) => a.sv - b.sv);
         const b = queue.current[0];
         if (!b) break;
+        if (b.sv === ps) { queue.current.shift(); try { await playBatch(b); } catch (e) { if (e !== ABORT) throw e; playedSv.current = null; } continue; }
         // 跳號（漏了事件）：view 已經追上就照 view 畫，再接著播後面的；還沒追上就等 view（收到事件後 usePickredWatch 會重抓）。
         // 已經關房（最後一步）就不等，照收到的播
         if (b.sv !== ps + 1 && !closedRef.current) {
@@ -236,11 +247,14 @@ export default function PrWatchRoom({ target, view: live, closed, sinkRef, accou
       const v = viewRef.current;
       if (snapTimer.current) { clearTimeout(snapTimer.current); snapTimer.current = null; }
       if (v && playedSv.current !== null && !closedRef.current) {
-        if (v.sv === playedSv.current) snapTo(v);
-        else if (v.sv > playedSv.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current) { snapTo(viewRef.current); } }, SNAP_MS);
+        if (v.sv === playedSv.current) {
+          // 剛播完一批：等一下再對齊，同一版的後半批晚到還能播（到了會叫 pump，計時器到時在播就不對齊，播完再排；等的時候關房了就不對齊，同上面的條件）
+          if (moreOf.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current && !closedRef.current) snapTo(viewRef.current); }, TAIL_WAIT_MS);
+          else snapTo(v);
+        } else if (v.sv > playedSv.current) snapTimer.current = setTimeout(() => { snapTimer.current = null; if (!running.current && queue.current.length === 0 && viewRef.current) { snapTo(viewRef.current); } }, SNAP_MS);
       }
     } finally { running.current = false; }
-    if (!parked && queue.current.some((b) => playedSv.current !== null && b.sv === playedSv.current + 1)) setTimeout(() => void pumpRef.current(), 0);
+    if (!parked && queue.current.some((b) => playedSv.current !== null && (b.sv === playedSv.current + 1 || (b.sv === playedSv.current && moreOf.current)))) setTimeout(() => void pumpRef.current(), 0);
     checkEnd();
   }, [playBatch, snapTo, checkEnd]);
   const pumpRef = useRef(pump);

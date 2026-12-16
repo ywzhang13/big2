@@ -27,6 +27,10 @@ eq([/<ThSocial[^>]*\bwatching\b/.test(desk), /SPECTATOR_ID = "\*spectators"/.tes
   "W10 聊天、互動：ThSocial watching（看得到、不能送不能丟），收自己的觀戰頻道");
 eq(/sinkRef\.current\?\.\(b\)/.test(src) && /GAME_EVENTS\.has\(ev\)/.test(src) && /rt\.channel\(spectator\)/.test(src), true,
   "W11 公開頻道的牌局事件照 sv 收成一批交給牌桌；另外訂閱自己的觀戰頻道（聊天、互動）");
+// 2026-12-16 老闆回報觀戰看不到出牌、吃牌動畫：正式站同一個動作的事件逐一送，晚到的「翻牌、換人」分成同一版的第二批，舊寫法 b.sv > ps 整批丟掉、直接照 view 畫
+eq([/b\.sv > ps \|\| \(b\.sv === ps && moreOf\.current\)/.test(desk), /if \(b\.sv === ps\) \{ queue\.current\.shift\(\); try \{ await playBatch\(b\)/.test(desk),
+  /moreOf\.current = false/.test(desk.slice(desk.indexOf("const snapTo"), desk.indexOf("const playBatch"))), /TAIL_WAIT_MS\)/.test(desk), /moreOf\.current = !b\.events\.some\(\(e\) => LAST_EVENTS\.has/.test(desk)], [true, true, true, true, true],
+  "W11b 同一版分成兩批：剛播完前半批就接著播後半批（照 view 畫過的同一版不重播）；還沒收到換人／結算／異常就先等一下再照 view 對齊");
 
 const { PrRoundResult, PrFinalResult } = await import("../components/pickred/PrResult");
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el).replace(/<!-- -->/g, "");
