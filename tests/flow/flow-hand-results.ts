@@ -10,7 +10,6 @@
 process.env.MJ_DONATE_WRITES = "1"; // 斗內下架（2026-11-20）後寫入預設停用；這支測的是保留下來的舊斗內流程，打開恢復開關照舊跑（停用的行為見 flow-donate-off）
 import { POST as discard } from "../../app/api/mahjong/discard/route";
 import { POST as action } from "../../app/api/mahjong/action/route";
-import { GET as donateGet } from "../../app/api/mahjong/donate/route";
 import { GET as recordsGet } from "../../app/api/mahjong/records/route";
 import { GET as settleGet, POST as settlePost } from "../../app/api/mahjong/admin/settlements/route";
 import { recordZimoWins } from "../../lib/mahjong/donate/record";
@@ -153,14 +152,14 @@ await d.query("insert into mj_zimo_wins (room_id, hand_no, user_id, won_at) valu
 records.push({ game: "mahjong", roomId: OWN, roomCode: "8001", startedAt: null, endedAt: new Date(T("2026-11-03T12:00:00")).toISOString(), endReason: "completed",
   totalRounds: 1, basePoints: 100, fanPoints: 20, settings: {}, handsPlayed: 3,
   players: [[BOSS, "張育瑋"], [U[2], "C"], [U[3], "D"], [null, "遊客"]].map(([u, name], seat) => ({ seat, playerName: name as string, playerId: "p" + seat, userId: u, totalScore: 0 })) });
-const bossCard = await get(donateGet, "/", "boss");
+const bossCard = Number((await d.query<{ count: number }>("select count from public.mj_donate_status($1)", [BOSS])).rows[0].count); // 斗內卡 API 已在 2026-12-16 刪除（老柯），改直接查它用的資料庫函式
 const list = await get(settleGet, "/", "boss");
 const bossSettle = await post(settlePost, { userId: BOSS, roomIds: [OWN] }, "boss");
 const bossRec = (await get(recordsGet, "/?limit=10", "boss")).items.find((x: { roomCode: string }) => x.roomCode === "8001");
 const kept = await d.query("select 1 from mj_zimo_wins where user_id = $1", [BOSS]);
 const cRow = list.players.find((p: { userId: string }) => p.userId === U[2]);
 eq([bossCard, list.players.some((p: { userId: string }) => p.userId === BOSS), [bossSettle.status, bossSettle.body.error], "myDue" in bossRec, bossRec.players[0].selfDraws, kept.rows.length, [cRow?.matches, cRow?.zimo, cRow?.amount]],
-  [{ count: 0, show: false }, false, [409, "nothing_due"], false, 2, 2, [1, 1, 10]],
+  [0, false, [409, "nothing_due"], false, 2, 2, [1, 1, 10]],
   "H7 老闆自摸 2 次：斗內卡 0、後台未結清沒有他、結清他 409 nothing_due、對戰紀錄沒有應給欄位（自摸數照樣顯示 2）、自摸紀錄還在；同場 C 自摸 1 次照樣欠 NT$10");
 
 // ---- H8 一炮三響 ----

@@ -12,8 +12,6 @@ import { forcedRedeal, redealReasons, type ForcedReason, type RedealReason } fro
 import { SEATS, settleHand, type HandResult, type Seat } from "./score";
 
 export const HAND_SIZE = 6;
-export const SEA_SIZE = 4;
-export const PILE_SIZE = 24;
 export const TURNS = 24;
 
 export type Phase = "cut" | "redeal" | "play" | "choose" | "settled" | "anomaly";

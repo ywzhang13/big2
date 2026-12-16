@@ -26,7 +26,6 @@ import type { Tile } from "@/lib/mahjong/tiles";
 import RoomClosed from "@/components/RoomClosed";
 import GameToast from "@/components/gameLobby/GameToast";
 import { closedFromResponse } from "@/hooks/roomClosed";
-import MjGameOver from "@/components/mahjong/MjGameOver";
 import MjFx from "@/components/mahjong/MjFx";
 import { bigWinPlayed } from "@/lib/mahjong/bigWin";
 import { prefetchMeteorFx } from "@/components/mahjong/MeteorFx";
@@ -558,29 +557,6 @@ function MahjongPageInner() {
 }
 
 // ─── Room Component ───
-// Countdown shown after all 4 players agree to next game
-function NextGameCountdown() {
-  const [n, setN] = useState(3);
-  useEffect(() => {
-    if (n <= 0) return;
-    const t = setTimeout(() => setN((x) => x - 1), 1000);
-    return () => clearTimeout(t);
-  }, [n]);
-  return (
-    <div
-      className="py-3 rounded-xl text-center"
-      style={{
-        background: "linear-gradient(90deg, rgba(201,169,110,0.25) 0%, rgba(201,169,110,0.1) 100%)",
-        border: "1px solid rgba(201,169,110,0.35)",
-      }}
-    >
-      <p className="text-[#f0d68a] text-sm font-bold">
-        下一局準備中... {n > 0 ? n : ""}
-      </p>
-    </div>
-  );
-}
-
 function RoomView({
   code,
   playerName,

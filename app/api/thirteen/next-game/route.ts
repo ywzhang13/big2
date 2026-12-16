@@ -1,6 +1,6 @@
 // 十三支下一局：POST { roomId, playerId }。亮牌後按「下一局」；四家都按了就開，沒按的人（例如斷線）等時間到也會自動開
 import { cancelIfDenied, clock, isOver, shouldStartNext, startHand, touch } from "@/lib/thirteen/flow";
-import { advanceAndSave, goneResponse, fail, json, saveAndAnnounce, seatOwnerError, withRoom } from "@/lib/thirteen/server";
+import { advanceAndSave, goneResponse, json, saveAndAnnounce, seatOwnerError, withRoom } from "@/lib/thirteen/server";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { roomId?: unknown; playerId?: unknown } | null;

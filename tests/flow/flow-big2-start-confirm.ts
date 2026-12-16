@@ -1,7 +1,7 @@
 // 大老二開局確認（老柯 2026-11-20，老闆定案，規則同十三支：房主按開始倒數 10 秒、四家都同意才發牌、沒按完不開局、房主要重新按開始）。
 // 沿用大老二原本的「準備確認」API（ready-check 發起、ready 同意），補上倒數、版本檢查（同時按不漏人）、取消、失敗原因。
 //   B1 房主按開始（ready-check）：不發牌；房主自己算同意、倒數 10 秒；狀態帶確認；三家依序同意 → 第四家同意才發牌、只開一次
-//   B1 舊的「開始遊戲」（/api/game/deal）也不再直接發牌，改成發起確認
+//   （舊的「開始遊戲」入口 /api/game/deal 已在 2026-12-16 刪除，老柯；只剩 ready-check 一個發起入口）
 //   B2（v3 2026-11-26）10 秒到還有人沒按：不作廢、繼續等（狀態維持 ready_check、沒有取消廣播）；最後一人在倒數後按同意 → 發牌
 //   B3 倒數後有人取消對戰 → 房主重新按開始：重新倒數 10 秒、失敗紀錄清掉；這次四家都同意 → 發牌
 //   B4（v3b 2026-11-27）倒數中（剩 6 秒）非房主取消對戰 → 回到等人、不發牌、原因 timeout＋誰沒按；之後同意 409；房主倒數中也能取消
@@ -16,7 +16,6 @@ import { GET as state } from "../../app/api/game/state/route";
 import { POST as leave } from "../../app/api/game/leave/route";
 import { POST as readyCheck } from "../../app/api/game/ready-check/route";
 import { POST as ready } from "../../app/api/game/ready/route";
-import { POST as deal } from "../../app/api/game/deal/route";
 import { sent } from "../support/stub-broadcast";
 import * as rs from "../support/stub-records-store";
 import { extra } from "../support/stub-big2-leave-store";
@@ -91,11 +90,6 @@ async function seated(): Promise<{ id: string; code: string; ps: string[] }> {
     "B1 房主按開始：不發牌；房主自己算同意、倒數 10 秒；狀態（別人看）帶確認：誰已同意、截止時間");
   eq([a1.body.allReady, a2.body.allReady, mid, a3.status, a3.body.allReady, status(r.id), events("game_start").length, dealt(r.id)],
     [false, false, "ready_check", 200, true, "playing", 1, 4], "B1 三家依序同意：前兩家還在等，第四家同意才發牌（只開一次、每人一份手牌）");
-  const r2 = await seated();
-  sent.length = 0;
-  const d = await post(deal, "/api/game/deal", { roomId: r2.id, playerId: r2.ps[0], proto: 2, seatKey: seatKeys[r2.ps[0]] });
-  eq([d.status, status(r2.id), events("game_start").length, d.body.confirm?.deadline - NOW], [200, "ready_check", 0, 10_000],
-    "B1 舊的「開始遊戲」（/api/game/deal）也不直接發牌，改成發起確認（倒數 10 秒）");
 }
 // B2、B3（v3）
 {
@@ -298,7 +292,7 @@ for (const [label, offset, wantStart] of [["deadline 前 1 毫秒", -1, true], [
   eq([typeof hostKey, tries.map((t) => t.status), still, ok.status, ok.body.cancelled, status(r.id)], ["string", [403, 403, 403, 403, 403], "ready_check", 200, true, "waiting"],
     "B11 沒有憑證、錯的憑證、別人的憑證、別人的 id 都不能取消（403）；倒數後非房主帶自己的入座憑證可以取消對戰");
 }
-// B12（審伯複審 R4）：發起也要房主本人的入座憑證；只填公開的房主 id 不能發起、拿不到任何憑證（新舊兩個入口都一樣）
+// B12（審伯複審 R4）：發起也要房主本人的入座憑證；只填公開的房主 id 不能發起、拿不到任何憑證
 {
   const r = await seated();
   sent.length = 0;
@@ -307,8 +301,6 @@ for (const [label, offset, wantStart] of [["deadline 前 1 毫秒", -1, true], [
     await startWith(r.id, r.ps[0], "猜的"),                                                     // 錯的憑證
     await startWith(r.id, r.ps[0], seatKeys[r.ps[1]]),                                          // 一般玩家用自己的憑證填房主 id
     await startWith(r.id, r.ps[1], seatKeys[r.ps[1]]),                                          // 一般玩家用自己的身分發起
-    await post(deal, "/api/game/deal", { roomId: r.id, playerId: r.ps[0], proto: 2 }),                    // 舊入口，只填房主 id
-    await post(deal, "/api/game/deal", { roomId: r.id, playerId: r.ps[0], proto: 2, seatKey: "猜的" }),  // 舊入口，錯的憑證
   ];
   const leaked = tries.some((t) => t.body.cancelToken !== undefined || t.body.seatKey !== undefined || t.body.confirm !== undefined);
   const before = [status(r.id), events("ready_check").length];
@@ -316,8 +308,8 @@ for (const [label, offset, wantStart] of [["deadline 前 1 毫秒", -1, true], [
   NOW = ok.body.confirm.deadline; // v3：倒數結束後才能取消
   const c = await cancel(r.id, r.ps[0]);
   eq([tries.map((t) => t.status), leaked, before, ok.status, ok.body.confirm?.readyIds, c.status, c.body.cancelled, status(r.id)],
-    [[403, 403, 403, 403, 403, 403], false, ["waiting", 0], 200, [r.ps[0]], 200, true, "waiting"],
-    "B12 只填公開房主 id、錯的憑證、別人的憑證、不是房主（新舊入口）發起都 403，拿不到任何憑證或確認、房間不動；真房主帶自己的憑證照常發起、取消");
+    [[403, 403, 403, 403], false, ["waiting", 0], 200, [r.ps[0]], 200, true, "waiting"],
+    "B12 只填公開房主 id、錯的憑證、別人的憑證、不是房主發起都 403，拿不到任何憑證或確認、房間不動；真房主帶自己的憑證照常發起、取消");
 }
 // B13：房主退出換人當房主：新房主用自己入座時拿到的憑證就能發起
 {

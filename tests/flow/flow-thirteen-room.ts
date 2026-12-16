@@ -5,7 +5,7 @@
 //   R  找回房間：只認登入身分；斷線重進認回原座位和手牌；外人、遊客、已離開、已關房都拿不到
 //   G  閒置清除（規則同麻將）：等人 2 小時、開局後 12 小時沒寫入才清；選中後有人動過就不清（進行中的房不會被刪）
 //   P  觀戰：申請 → 被申請者同意 → 亮牌前只看得到同意者自己的牌（targetHand，2026-12-06），其他三家一張都看不到、能讀聊天不能發言；沒同意、別人代答、收回、自己這桌都擋下
-//   H  我的對局紀錄：只回自己的十三支場次（分頁、累計），麻將場次不混進來；函式權限只給伺服器；可回滾
+//   H  我的對局紀錄的資料庫函式 th_my_matches：權限只給伺服器；可回滾（呼叫它的 /api/thirteen/records 已在 2026-12-16 刪除，老柯；H1、H2 隨之刪除，紀錄改由 /api/records 提供）
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,6 @@ import { POST as chatRoute } from "../../app/api/thirteen/chat/route";
 import { GET as historyRoute } from "../../app/api/thirteen/chat/history/route";
 import { POST as leaveRoute } from "../../app/api/thirteen/leave/route";
 import { GET as myRoomRoute } from "../../app/api/thirteen/my-room/route";
-import { GET as recordsRoute } from "../../app/api/thirteen/records/route";
 import { GET as spRoomRoute } from "../../app/api/thirteen/spectate/room/route";
 import { POST as spRequestRoute } from "../../app/api/thirteen/spectate/request/route";
 import { POST as spRespondRoute } from "../../app/api/thirteen/spectate/respond/route";
@@ -481,30 +480,6 @@ async function ageRoom(id: string, hours: number) {
   // 麻將場次（p0 也在）不能混進十三支紀錄
   await db.query(`with m as (insert into match_records (game, room_id, room_code, end_reason) values ('mahjong', gen_random_uuid(), '9999', 'completed') returning id)
     insert into match_record_players (match_id, seat, player_name, player_id, total_score, user_id) select id, 0, '麻將', 'mj', 999, $1::uuid from m`, [uid(0)]);
-  const thRows = (await db.query<{ room_id: string; player_id: string; total_score: number }>(
-    `select m.room_id::text, p.player_id, p.total_score from match_records m join match_record_players p on p.match_id = m.id where m.game = 'thirteen' and m.room_id in ($1, $2)`, [done.roomId, diss.roomId])).rows;
-  const score = (room: string, pid: string) => thRows.find((r) => r.room_id === room && r.player_id === pid)!.total_score;
-
-  const r0 = await get(recordsRoute, "", "p0");
-  const items = r0.body.items as { roomCode: string; endReason: string; handsPlayed: number; totalHands: number; arrangeSec: number; myScore: number; players: { isMe: boolean; playerName: string }[] }[];
-  const thirteenTotal = (await db.query<{ s: number; n: number }>(`select coalesce(sum(p.total_score),0)::int s, count(*)::int n from match_records m join match_record_players p on p.match_id = m.id where m.game = 'thirteen' and p.user_id = $1`, [uid(0)])).rows[0];
-  eq([r0.status, items.slice(0, 2).map((x) => [x.roomCode, x.endReason, x.handsPlayed, x.totalHands, x.arrangeSec, x.players.length, x.players.filter((p) => p.isMe).length]),
-    items[0].myScore === score(diss.roomId, "p0") && items[1].myScore === score(done.roomId, "p0"), items.some((x) => x.roomCode === "9999"),
-    r0.body.summary, JSON.stringify(r0.body).includes(uid(1)), JSON.stringify(r0.body).includes("finalHand")],
-    [200, [[diss.code, "dissolved", 1, 3, 30, 4, 1], [done.code, "completed", 1, 1, 30, 4, 1]], true, false, { matches: thirteenTotal.n, totalScore: thirteenTotal.s }, false, false],
-    "H1 我的十三支紀錄：新到舊，打完的記 completed、中途解散記 dissolved，含局數設定、理牌秒數、我的分數和四家；麻將場次不混進來；累計＝全部十三支場次；不含帳號 id 和最後一局的牌");
-
-  const p4 = await get(recordsRoute, "", "p4");
-  const outsider = await get(recordsRoute, "", "watch");
-  const noLogin = await get(recordsRoute, "");
-  const page1 = await get(recordsRoute, "limit=1", "p0");
-  const page2 = await get(recordsRoute, `limit=1&cursor=${encodeURIComponent(page1.body.nextCursor)}`, "p0");
-  const badCursor = await get(recordsRoute, "cursor=x|y", "p0");
-  eq([p4.body.items.map((x: { roomCode: string }) => x.roomCode), outsider.body.items, outsider.body.summary, noLogin.status,
-    page1.body.items.map((x: { roomCode: string }) => x.roomCode), page2.body.items.map((x: { roomCode: string }) => x.roomCode), badCursor.status],
-    [[diss.code], [], { matches: 0, totalScore: 0 }, 401, [diss.code], [done.code], 400],
-    "H2 每個人只看得到自己有座位的場次（p4 只有那場解散的、外人一筆都沒有）；沒登入 401；分頁游標接得上；亂填游標 400");
-
   // 函式只給伺服器；回滾後函式不見、可以再套
   const priv = (await db.query<{ a: boolean; u: boolean; s: boolean; p: boolean }>(`select has_function_privilege('anon', 'th_my_matches(uuid,int,timestamptz,uuid)', 'execute') a,
     has_function_privilege('authenticated', 'th_my_matches(uuid,int,timestamptz,uuid)', 'execute') u,
@@ -515,8 +490,8 @@ async function ageRoom(id: string, hours: number) {
   const afterRollback = (await db.query<{ n: number }>(`select count(*)::int n from pg_proc where proname = 'th_my_matches'`)).rows[0].n;
   const mjStill = (await db.query<{ n: number }>(`select count(*)::int n from match_records where game = 'mahjong'`)).rows[0].n;
   await db.exec(readFileSync(path.join(SUPA, "20261118_thirteen_records.sql"), "utf8"));
-  const again = await get(recordsRoute, "", "p0");
-  eq([priv, afterRollback, mjStill, again.body.items.length === r0.body.items.length], [{ a: false, u: false, s: true, p: false }, 0, 1, true],
+  const again = (await db.query<{ n: number }>(`select count(*)::int n from pg_proc where proname = 'th_my_matches'`)).rows[0].n;
+  eq([priv, afterRollback, mjStill, again], [{ a: false, u: false, s: true, p: false }, 0, 1, 1],
     "H3 紀錄查詢函式只有伺服器（service_role）能執行，anon、authenticated、PUBLIC 都不行；回滾後函式不見、資料不動，可以再套一次");
 }
 

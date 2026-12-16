@@ -1,7 +1,7 @@
 // 測試用：lib/records/store.ts 的記憶體版本（不連資料庫）。
 // closeRoom 模擬 Postgres function close_room_with_record：先等一下（網路），再在不中斷的區段裡
 // 「鎖房 → 檢查有沒有新動作 → 寫紀錄 → 刪房」一次做完；中途失敗時什麼都不改。
-import { rooms as mjRooms, seats as mjSeats } from "./stub-db";
+import { rooms as mjRooms } from "./stub-db";
 import { big2FinalOfRecord } from "../../lib/big2/match";
 import type { MahjongGameState } from "../../lib/mahjong/gameState";
 import { handStatsOfRecord, type Big2PlayerRow, type Big2RoomRow } from "../../lib/records/build";
@@ -112,17 +112,6 @@ export async function summarizeMyMahjong(userId: string) {
   return { matches: mine.length, totalScore: mine.reduce((s, p) => s + p.totalScore, 0) };
 }
 
-// 上線時關舊房：beforeIso 之前建的麻將房（含座位），建房時間舊到新
-export async function listMahjongRoomsCreatedBefore(beforeIso: string) {
-  return Object.values(mjRooms)
-    .filter((r) => mjCreatedAt[r.id] && mjCreatedAt[r.id] < beforeIso)
-    .sort((a, b) => (mjCreatedAt[a.id] < mjCreatedAt[b.id] ? -1 : 1))
-    .map((r) => ({
-      id: r.id, code: r.code, status: r.status ?? "waiting", created_at: mjCreatedAt[r.id], updated_at: mjUpdatedAt[r.id] ?? mjCreatedAt[r.id],
-      row_version: mjRowVersion[r.id] ?? 0, game_state: JSON.parse(JSON.stringify(r.game_state ?? null)) as MahjongGameState | null,
-      mj_players: (mjSeats[r.id] ?? []).map(({ seat, name, user_id }) => ({ seat, name, user_id })),
-    }));
-}
 
 // 輸贏排行榜：模擬 listMahjongScores／lineBoardAccounts（同一份 records；帳號資料用 accounts，provider 不是 LINE、遊客、沒有的都不算）
 export const clock = { now: Date.parse("2026-11-04T12:00:00+08:00") };

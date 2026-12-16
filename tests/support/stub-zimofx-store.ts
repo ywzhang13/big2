@@ -6,7 +6,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AuditRecord, Deduction, DonationRecord, GrantRecord, ZimoCountRow } from "../../lib/mahjong/zimoFx/store";
+import type { AuditRecord, Deduction, DonationRecord, GrantRecord } from "../../lib/mahjong/zimoFx/store";
 import { toSettled, toSettleResult, toUnsettled, toUnsettleResult, type SettledMatch, type SettleResult, type UnsettledMatch, type UnsettleResult } from "../../lib/mahjong/zimoFx/settle";
 
 import { parseFxExpiry } from "../../lib/mahjong/zimoFx/rules";
@@ -81,11 +81,6 @@ export async function zimoFxFor(userIds: string[]): Promise<Map<string, { fx: st
 export async function addDonation(actor: string, d: { userId: string; name: string; avatarUrl: string | null; amount: number; donatedAt: number; note: string }): Promise<{ id: string; deduction: Deduction }> {
   const r = await one<{ id: string } & Deduction>("select mj_donation_record($1, $2, $3, $4, $5, $6, $7, $8) as r", [actor, d.userId, d.name, d.avatarUrl, d.amount, iso(d.donatedAt), d.note, iso(clock.now)]);
   return { id: String(r.id), deduction: { before: r.before, deducted: r.deducted, remaining: r.remaining, tip: r.tip, price: r.price } };
-}
-export async function zimoCounts(): Promise<ZimoCountRow[]> {
-  const r = await (await db()).query<Record<string, unknown>>("select * from mj_zimo_counts()");
-  return r.rows.map((x) => ({ userId: String(x.user_id), count: Number(x.count) || 0, lastResetAt: ms(x.last_reset_at),
-    lastResetSource: x.last_reset_source === "donation" || x.last_reset_source === "clear" || x.last_reset_source === "system" ? x.last_reset_source : null, lastResetCleared: (x.last_reset_cleared as number | null) ?? null }));
 }
 export async function lineProfiles(userIds: string[]) {
   return new Map(userIds.filter((id) => users[id] && !users[id].guest).map((id) => [id, { name: users[id].name, avatarUrl: users[id].avatarUrl }]));

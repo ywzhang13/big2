@@ -1,19 +1,17 @@
-// 斗內給阿瑋：自摸次數（GET /api/mahjong/donate）與按鈕（POST /api/mahjong/donate/ack），2026-10-21
+// 斗內給阿瑋：自摸次數，2026-10-21（玩家端 GET /api/mahjong/donate、POST /api/mahjong/donate/ack 已在 2026-12-16 刪除，老柯；次數改直接查 mj_donate_count）
 // 2026-10-31 老闆改規則：玩家按「斗內給阿瑋」只是確認提示、次數不變；老闆在後台記一筆斗內才歸零（同一個交易）
-//   D1 沒登入、訪客、還沒自摸的 LINE 帳號都是 0
+//   D1 訪客、還沒自摸的 LINE 帳號都是 0
 //   D2 真的自摸（action win，自己摸牌）→ 只有自摸的人 +1
 //   D3 放槍胡：胡的人、放槍的人都不算
 //   D4 同一個結算狀態重複存檔、同一局重送 → 不會多算
-//   D5 玩家按斗內：回目前次數、次數不變、不寫入；老闆記一筆斗內 → 歸零；非老闆呼叫記帳 403、次數不變；作廢不還原
+//   D5 老闆記一筆斗內 → 歸零；非老闆呼叫記帳 403、次數不變；作廢不還原
 //   D6 歸零後再自摸從 1 開始；D7 每個人各自獨立（老闆替 C 記帳只歸零 C）
-//   D8 訪客：自摸不寫入資料庫（伺服器分不出時由資料庫以 auth.users 排除）、按斗內不寫入；沒登入按斗內 401
+//   D8 訪客：自摸不寫入資料庫（伺服器分不出時由資料庫以 auth.users 排除）
 //   D10 帳號刪除：自摸紀錄和歸零點跟著刪（外鍵 on delete cascade）
 //   D9 自摸的判斷和整場統計一致（八仙過海算自摸、七搶一不算）；上線前的舊局、沒綁帳號的座位不記
 process.env.MJ_DONATE_WRITES = "1"; // 斗內下架（2026-11-20）後寫入預設停用；這支測的是保留下來的舊斗內流程，打開恢復開關照舊跑（停用的行為見 flow-donate-off）
 import { POST as discard } from "../../app/api/mahjong/discard/route";
 import { POST as action } from "../../app/api/mahjong/action/route";
-import { GET as donateGet } from "../../app/api/mahjong/donate/route";
-import { POST as donateAck } from "../../app/api/mahjong/donate/ack/route";
 import { POST as adminDonate } from "../../app/api/mahjong/admin/donations/route";
 import { POST as adminVoid } from "../../app/api/mahjong/admin/donations/void/route";
 import { legacyDonationsAdd } from "../support/legacy-donation"; // 以場結清上線前的記一筆（自動抵扣）
@@ -85,9 +83,8 @@ async function post(fn: (r: Request) => Promise<Response>, body: object, tok?: s
   const r = await fn(new Request("http://x", { method: "POST", headers: auth(tok), body: JSON.stringify(body) }));
   return { status: r.status, body: await r.json() };
 }
-const count = async (tok?: string) => (await (await donateGet(new Request("http://x", { headers: auth(tok) }))).json()).count;
+const count = async (tok: string) => Number((await (await db()).query<{ n: number }>("select public.mj_donate_count($1) n", [tokens[tok].id])).rows[0].n);
 const counts = async () => Promise.all(TOK.map((x) => count(x)));
-const ack = (tok?: string) => post(donateAck, {}, tok);
 /** winner 這家自摸 */
 async function zimo(userIds: (string | null)[], winner: number, tok: string, handsCompleted?: number | null) {
   const id = mjRoom(userIds, winner, { selfDraw: true, handsCompleted });
@@ -106,7 +103,7 @@ async function ron(userIds: (string | null)[], winner: number, tok: string, disc
 const seats = [U[0], U[1], U[2], U[3]];
 
 // D1
-eq([await count(), await count("guest"), await counts()], [0, 0, [0, 0, 0, 0]], "D1 沒登入、訪客、還沒自摸的 LINE 帳號：都是 { count: 0 }（不回錯誤）");
+eq([await count("guest"), await counts()], [0, [0, 0, 0, 0]], "D1 訪客、還沒自摸的 LINE 帳號：都是 0");
 
 // D2 A（座位 1）自摸
 clock.now += 1000;
@@ -127,12 +124,8 @@ await recordZimoWins(z1.id, rooms[z1.id].game_state);
 const again = await post(action, { roomId: z1.id, playerId: "p1", actionType: "win" }, "lineA");
 eq([again.status === 200, await count("lineA")], [false, 1], "D4 同一局的結算狀態再存檔兩次、直接重記一次、重送胡牌：A 還是 1");
 
-// D5 玩家按斗內只是確認；老闆記帳才歸零
+// D5 老闆記帳才歸零
 clock.now += 1000;
-const a1 = await ack("lineA"), a2 = await ack("lineA"), a3 = await ack("lineA");
-const acksAfterAck = (await (await db()).query("select * from mj_donate_acks")).rows.length;
-eq([a1, a2, a3, await counts(), acksAfterAck], [{ status: 200, body: { count: 1 } }, { status: 200, body: { count: 1 } }, { status: 200, body: { count: 1 } }, [1, 0, 0, 0], 0],
-  "D5 A 按斗內三次：每次都回 { count: 1 }，次數不變，資料庫沒有寫入歸零點");
 const notOwner = [(await record(0, "lineB")).status, (await record(0, "lineA")).status];
 eq([notOwner, await count("lineA")], [[403, 403], 1], "D5 一般玩家（B、A 自己）呼叫後台記帳：403，A 的次數照樣是 1");
 const rec = await record(0);
@@ -151,20 +144,17 @@ await zimo(seats, 2, "lineC");
 clock.now += 1000;
 await zimo(seats, 2, "lineC", 5); // 另一間房（第 6 局）
 eq(await counts(), [1, 0, 2, 0], "D7 C 自摸兩次：C 是 2，A 還是 1，B、D 是 0");
-const cAck = await ack("lineC");
-eq([cAck.body, await counts()], [{ count: 2 }, [1, 0, 2, 0]], "D7' C 按斗內：回 { count: 2 }，次數不變");
 await record(2);
 eq(await counts(), [1, 0, 0, 0], "D7' 老闆替 C 記帳：只歸零 C 自己，A 不受影響");
 
 // D8 訪客、沒登入
 clock.now += 1000;
 const gz = await zimo([U[0], U[4], U[2], U[3]], 1, "guest");
-const gAck = await ack("guest");
 const acks = (await (await db()).query<{ user_id: string }>("select user_id from mj_donate_acks order by 1")).rows.map((r) => r.user_id);
 const guestRows = (await (await db()).query<{ n: number }>("select count(*)::int n from mj_zimo_wins where user_id = $1", [U[4]])).rows[0].n;
-eq([gz.status, rooms[gz.id].game_state.status, guestRows, await count("guest"), gAck, acks.includes(U[4]), (await ack()).status],
-  [200, "finished", 0, 0, { status: 200, body: { count: 0 } }, false, 401],
-  "D8 訪客真的自摸：資料庫完全沒有寫入訪客的紀錄、查次數是 0；按斗內回 { count: 0 } 不寫入；沒登入按斗內 401");
+eq([gz.status, rooms[gz.id].game_state.status, guestRows, await count("guest"), acks.includes(U[4])],
+  [200, "finished", 0, 0, false],
+  "D8 訪客真的自摸：資料庫完全沒有寫入訪客的紀錄、查次數是 0");
 
 // D9 自摸的判斷（和整場統計共用 isSelfDrawWin）、舊局、沒綁帳號
 const fin = (winners: object[], extra: object = {}) => ({

@@ -338,18 +338,3 @@ export async function findCompletedTable(roomId: string): Promise<{ code: string
   const t = await findCompletedRoom("thirteen", "十三支", roomId);
   return t && { code: t.code, settleAt: (t.settings as { finalHand?: { settleAt?: number | null } } | null)?.finalHand?.settleAt ?? null, members: t.members };
 }
-
-/** 我的十三支對局紀錄（一頁）＋累計（th_my_matches，20261118_thirteen_records.sql）。cursor＝上一頁最後一筆的 endedAt 和 id */
-export interface ThirteenMyMatch {
-  id: string; roomCode: string; endedAt: string; endReason: EndReason; handsPlayed: number | null;
-  arrangeSec: number | null; totalHands: number | null; baseScore: number; myScore: number;
-  players: { seat: number; playerName: string; totalScore: number; isMe: boolean }[];
-}
-export async function listMyThirteenMatches(userId: string, limit: number, cursor: { endedAt: string; id: string } | null):
-  Promise<{ items: ThirteenMyMatch[]; summary: { matches: number; totalScore: number } }> {
-  const { data, error } = await getSupabaseAdmin().rpc("th_my_matches", {
-    p_user_id: userId, p_limit: limit, p_cursor_ended_at: cursor?.endedAt ?? null, p_cursor_id: cursor?.id ?? null,
-  });
-  if (error) throw new Error(`查詢十三支紀錄失敗：${error.message}`);
-  return data as { items: ThirteenMyMatch[]; summary: { matches: number; totalScore: number } };
-}

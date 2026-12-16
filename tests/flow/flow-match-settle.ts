@@ -15,8 +15,6 @@ process.env.MJ_DONATE_WRITES = "1"; // 斗內下架（2026-11-20）後寫入預�
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GET as donateGet } from "../../app/api/mahjong/donate/route";
-import { POST as donateSeen } from "../../app/api/mahjong/donate/seen/route";
 import { GET as settleGet, POST as settlePost } from "../../app/api/mahjong/admin/settlements/route";
 import { POST as revokePost } from "../../app/api/mahjong/admin/settlements/revoke/route";
 import { GET as donationsGet, POST as tipPost } from "../../app/api/mahjong/admin/donations/route";
@@ -54,7 +52,8 @@ const call = async (fn: (r: Request) => Promise<Response>, url: string, body?: o
 };
 const d = await db();
 const n = async (sql: string, args: unknown[] = []) => Number((await d.query<{ n: number }>(sql, args)).rows[0].n);
-const card = async () => (await call(donateGet, "/", undefined, "a")).body as { count: number; show: boolean };
+// 斗內卡、收起卡片的 API 已在 2026-12-16 刪除（老柯）：改直接查它們用的資料庫函式；show＝次數 > 看過（和原本 API 一樣）
+const card = async () => { const r = (await d.query<{ count: number; seen: number }>("select * from public.mj_donate_status($1)", [A])).rows[0]; return { count: Number(r.count), show: Number(r.count) > Number(r.seen) }; };
 /** 後台斗內紀錄裡，每個人有效（沒作廢）的合計，金額多的在前 */
 const board = async () => {
   const by = new Map<string, number>();
@@ -109,7 +108,7 @@ eq([legacyC.deduction.deducted, cBefore, await cnt(C), await validSum() === sumB
   "M1 舊抵扣後又作廢（審伯必修 2）：C 的 NT$10 抵了 1 次後被作廢，舊制度 C 是 0；套用後照樣 0（R6 算已結清），有效斗內金額不變");
 
 // ---- S1 剛好給 ----
-await call(donateSeen, "/", { count: 3 }, "a"); // A 收起卡片（看過 3）
+await d.query("select * from public.mj_donate_seen($1, 3)", [A]); // A 收起卡片（看過 3）
 const s1 = await call(settlePost, "/", { userId: A, roomIds: [rid(1)] });
 const seen1 = await n("select seen_count n from mj_donate_acks where user_id = $1", [A]);
 eq([s1.status, s1.body.due, s1.body.amount, s1.body.tip, s1.body.rooms.map((r: { roomCode: string; zimo: number }) => [r.roomCode, r.zimo]), await card(), seen1, await board()],

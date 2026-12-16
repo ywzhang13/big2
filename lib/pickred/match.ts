@@ -7,7 +7,6 @@ import { newHand, nextSeat, type HandState } from "./hand";
 import type { Seat } from "./score";
 
 export interface PrSettings { rounds: 1 | 2 | 3 | 4; baseScore: number; double130: boolean }
-export const DEFAULT_SETTINGS: PrSettings = { rounds: 1, baseScore: 1, double130: false };
 export const MAX_BASE_SCORE = 100;
 export const HANDS_PER_ROUND = 4;
 

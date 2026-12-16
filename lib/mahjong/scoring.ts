@@ -1,8 +1,8 @@
 // Taiwan 16-tile Mahjong scoring (台數計算)
 
-import { Tile, tileKey, TileSuit, isFlower, isDragon, isWind } from "./tiles";
+import { Tile, tileKey, TileSuit } from "./tiles";
 import { Meld, ScoreResult } from "./gameState";
-import { isWinningHand, findWaitingTiles, isLiguHand } from "./winCheck";
+import { findWaitingTiles, isLiguHand } from "./winCheck";
 
 export interface ScoringContext {
   concealed: Tile[]; // 暗牌 (including winTile if self-draw)
@@ -173,10 +173,6 @@ function meldSuit(m: ParsedMeld): string {
 
 function meldRank(m: ParsedMeld): number {
   return parseInt(m.tileKeys[0].slice(1), 10);
-}
-
-function isKong(m: ParsedMeld): boolean {
-  return m.type === "kong" || m.type === "concealed_kong";
 }
 
 /**

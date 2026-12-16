@@ -1,17 +1,15 @@
 // 自摸次數 11/1 起從 0 開始（老闆 2026-11-01；20261103_mahjong_donate_reset_1101.sql），走真的 migration（PGlite）和真的 API
 //   R1 重置前先完整備份 mj_donate_acks（每一列、每個欄位都一樣）
-//   R2 重置後每人次數＝11/1 00:00（台灣時間）之後的自摸數；還欠的、看過都歸 0；斗內卡 count 0、不顯示
+//   R2 重置後每人次數＝11/1 00:00（台灣時間）之後的自摸數；還欠的、看過都歸 0
 //   R3 mj_zimo_wins、mj_donations、mj_fx_audit 的筆數不變（操作紀錄只多 1 筆 zimo_reset_all，記人數和清掉的總次數）
-//   R4 後台清單：歸零方式是 system（系統重置）、清掉幾次＝重置前的次數；應斗＝次數 × 10
-//   R5 重置後再自摸：次數從 1 開始、斗內卡出現；記一筆的自動抵扣只扣 11/1 之後的
+//   R4 歸零方式是 system（系統重置）、清掉幾次＝重置前的次數（後台自摸次數 API 和斗內卡 API 已在 2026-12-16 刪除，老柯；改直接看 mj_donate_acks）
+//   R5 重置後再自摸：次數從 1 開始；記一筆的自動抵扣只扣 11/1 之後的
 //   R6 再套用一次不會再重置、也不會多寫紀錄；回滾：重置後沒動過的人還原成備份（重置時新增的列刪掉），記過帳的人保留抵扣、只加回清掉的次數
 process.env.MJ_DONATE_WRITES = "1"; // 斗內下架（2026-11-20）後寫入預設停用；這支測的是保留下來的舊斗內流程，打開恢復開關照舊跑（停用的行為見 flow-donate-off）
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { GET as donateGet } from "../../app/api/mahjong/donate/route";
 import { legacyDonationsAdd as donationsAdd } from "../support/legacy-donation"; // 以場結清上線前的記一筆（自動抵扣）
-import { GET as countsGet } from "../../app/api/mahjong/admin/zimo-counts/route";
 import { GET as audit } from "../../app/api/mahjong/admin/audit/route";
 import { tokens } from "../support/stub-auth";
 import { addUser } from "../support/stub-donate-store";
@@ -66,29 +64,26 @@ eq([before, backup === beforeAcks], [{ A: 3, B: 5, C: 2, D: 0 }, true], "R1 重�
 
 const after = { A: await count(A), B: await count(B), C: await count(C), D: await count(D) };
 const st = (await d.query<{ user_id: string; carried: number; seen_count: number; reset_source: string; reset_cleared: number; acked_at: Date }>("select * from mj_donate_acks order by user_id")).rows;
-const card = await get(donateGet, "/", "a");
-eq([after, st.every((r) => r.carried === 0 && r.seen_count === 0 && r.reset_source === "system" && new Date(r.acked_at).getTime() === T("2026-11-01T00:00:00")), st.length, card],
-  [{ A: 0, B: 0, C: 0, D: 0 }, true, 3, { count: 0, show: false }],
-  "R2 重置後每人都是 0（11/1 之後還沒有自摸）；A、B、C 三人的還欠、看過歸 0、歸零點＝11/1 00:00、方式 system；斗內卡 count 0、不顯示");
+eq([after, st.every((r) => r.carried === 0 && r.seen_count === 0 && r.reset_source === "system" && new Date(r.acked_at).getTime() === T("2026-11-01T00:00:00")), st.length],
+  [{ A: 0, B: 0, C: 0, D: 0 }, true, 3],
+  "R2 重置後每人都是 0（11/1 之後還沒有自摸）；A、B、C 三人的還欠、看過歸 0、歸零點＝11/1 00:00、方式 system");
 
 const cnt1 = { wins: await n("select count(*)::int n from mj_zimo_wins"), donations: await n("select count(*)::int n from mj_donations"), audit: await n("select count(*)::int n from mj_fx_audit") };
 const rec = (await d.query<{ actor_id: string; target_user_id: string; detail: { users: number; cleared: number } }>("select actor_id, target_user_id, detail from mj_fx_audit where action = 'zimo_reset_all'")).rows;
 eq([cnt1.wins === cnt0.wins, cnt1.donations === cnt0.donations, cnt1.audit - cnt0.audit, rec.map((r) => [r.actor_id, r.target_user_id, r.detail.users, r.detail.cleared])],
   [true, true, 1, [["system", "all", 3, 10]]], "R3 自摸紀錄、斗內紀錄筆數不變；操作紀錄只多 1 筆 zimo_reset_all（system、all、3 人、共清掉 3＋5＋2＝10 次）");
 
-const list = await get(countsGet, "/", "boss");
-const row = (name: string) => { const p = list.players.find((x: { name: string }) => x.name === name); return p && [p.count, p.owed, p.lastResetSource, p.lastResetCleared, p.lastResetAt === T("2026-11-01T00:00:00")]; };
 const auditList = (await get(audit, "/?limit=5", "boss")).records.map((r: { action: string }) => r.action);
-eq([row("阿明"), row("阿華"), row("小美"), auditList[0]], [[0, 0, "system", 3, true], [0, 0, "system", 5, true], [0, 0, "system", 2, true], "zimo_reset_all"],
-  "R4 後台清單：每人 0 次、應斗 0、歸零方式 system、清掉幾次＝重置前的次數、時間 11/1 00:00；操作紀錄最新一筆是 zimo_reset_all");
+eq([st.map((r) => [r.user_id, r.reset_source, r.reset_cleared]), auditList[0]], [[[A, "system", 3], [B, "system", 5], [C, "system", 2]], "zimo_reset_all"],
+  "R4 阿明、阿華、小美歸零方式 system、清掉幾次＝重置前的次數（3、5、2）；操作紀錄最新一筆是 zimo_reset_all");
 
 // ---- 重置後再自摸、記帳 ----
 clock.now = T("2026-11-01T20:00:00");
 await win(A, "2026-11-01T19:00:00"); await win(A, "2026-11-01T19:30:00"); await win(B, "2026-11-01T19:40:00");
-const a1 = await count(A), cardA = await get(donateGet, "/", "a");
+const a1 = await count(A);
 const ded = (await post(donationsAdd, { userId: A, amount: 100, donatedAt: new Date(clock.now).toISOString() }, "boss")).deduction;
-eq([a1, cardA, await count(B), [ded.before, ded.deducted, ded.remaining, ded.tip], await count(A)], [2, { count: 2, show: true }, 1, [2, 2, 0, 80], 0],
-  "R5 11/1 晚上 A 自摸 2 次 → 斗內卡 2 次出現；B 1 次；記一筆 NT$100 只抵 11/1 之後的 2 次（10 月的不算）、打賞 80、歸 0");
+eq([a1, await count(B), [ded.before, ded.deducted, ded.remaining, ded.tip], await count(A)], [2, 1, [2, 2, 0, 80], 0],
+  "R5 11/1 晚上 A 自摸 2 次；B 1 次；記一筆 NT$100 只抵 11/1 之後的 2 次（10 月的不算）、打賞 80、歸 0");
 
 // ---- 重跑、回滾 ----
 const audit2 = await n("select count(*)::int n from mj_fx_audit");

@@ -25,13 +25,6 @@ export async function zimoFxFor(userIds: string[]): Promise<Map<string, { fx: st
 
 /** 記一筆斗內抵扣的結果：記帳前幾次、抵扣幾次、剩幾次（繼續欠）、打賞多少（超過應斗和零頭）、單價 */
 export interface Deduction { before: number; deducted: number; remaining: number; tip: number; price: number }
-/** 記一筆斗內；同一個交易裡每 NT$10 抵扣這位玩家 1 次自摸（mj_donation_record） */
-export async function addDonation(actor: string, d: { userId: string; name: string; avatarUrl: string | null; amount: number; donatedAt: number; note: string }): Promise<{ id: string; deduction: Deduction }> {
-  const r = await rpc<{ id: string } & Deduction>("mj_donation_record", {
-    p_actor: actor, p_user: d.userId, p_name: d.name, p_avatar: d.avatarUrl, p_amount: d.amount, p_donated_at: iso(d.donatedAt), p_note: d.note,
-  });
-  return { id: String(r.id), deduction: { before: r.before, deducted: r.deducted, remaining: r.remaining, tip: r.tip, price: r.price } };
-}
 /** 記一筆打賞：只記錢，不結清任何場次（以場結清上線後的「記一筆」；mj_donation_tip） */
 export async function addTip(actor: string, d: { userId: string; name: string; avatarUrl: string | null; amount: number; donatedAt: number; note: string }): Promise<string> {
   return String(await rpc<string>("mj_donation_tip", {
@@ -83,13 +76,6 @@ export async function ownerSeatedRooms(roomIds: string[]): Promise<Set<string>> 
   return new Set((data ?? []).map((r) => String((r as { room_id: string }).room_id)));
 }
 
-export interface ZimoCountRow { userId: string; count: number; lastResetAt: number | null; lastResetSource: "donation" | "clear" | "system" | null; lastResetCleared: number | null }
-/** 後台「自摸次數」清單的原始資料：有自摸紀錄、或曾經被歸零過的帳號（含遊客，由路由用 LINE 帳號資料過濾） */
-export async function zimoCounts(): Promise<ZimoCountRow[]> {
-  const rows = await rpc<{ user_id: string; count: number; last_reset_at: string | null; last_reset_source: string | null; last_reset_cleared: number | null }[]>("mj_zimo_counts", {});
-  return (rows ?? []).map((r) => ({ userId: String(r.user_id), count: Number(r.count) || 0, lastResetAt: ms(r.last_reset_at),
-    lastResetSource: r.last_reset_source === "donation" || r.last_reset_source === "clear" || r.last_reset_source === "system" ? r.last_reset_source : null, lastResetCleared: r.last_reset_cleared ?? null }));
-}
 export async function voidDonation(actor: string, id: string, reason: string): Promise<boolean> {
   return (await rpc<boolean>("mj_donation_void", { p_actor: actor, p_id: id, p_reason: reason })) === true;
 }

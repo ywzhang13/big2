@@ -203,26 +203,6 @@ export async function listIdleMahjongRooms(
   return data ?? [];
 }
 
-/** 上線時關舊房用：beforeIso 之前建的麻將房（含座位綁定的帳號），建房時間舊到新 */
-export interface MahjongRoomRow {
-  id: string;
-  code: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  game_state: MahjongGameState | null;
-  mj_players: { seat: number; name: string; user_id: string | null }[];
-}
-export async function listMahjongRoomsCreatedBefore(beforeIso: string): Promise<MahjongRoomRow[]> {
-  const { data, error } = await getSupabaseAdmin()
-    .from("mj_rooms")
-    .select("id, code, status, created_at, updated_at, row_version, game_state, mj_players(seat, name, user_id)")
-    .lt("created_at", beforeIso)
-    .order("created_at", { ascending: true });
-  if (error) throw new Error(`查詢舊麻將房失敗：${error.message}`);
-  return (data ?? []) as MahjongRoomRow[];
-}
 
 export async function listIdleBig2Rooms(
   waitingBefore: string,
