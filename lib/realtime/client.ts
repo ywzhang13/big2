@@ -8,7 +8,7 @@
 //     這裡重新拿票，再呼叫 onResubscribe()，由呼叫端重建自己的頻道（只有呼叫端知道要掛哪些 .on）。
 //   ・一次只持有一間房的票：新票一定要包含所有還在訂閱的頻道，少了的頻道會被伺服器立刻關掉。
 // 用法：頻道一律用 channel(topic) 開、用 removeChannel(ch) 關（不要直接 ch.unsubscribe()，不然會被當成意外 CLOSED）。
-import { createClient, REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
+import { createClient, REALTIME_SUBSCRIBE_STATES, type RealtimeChannel, type RealtimeClient } from "@supabase/supabase-js";
 import { mjFetch } from "@/lib/mahjong/clientAuth";
 
 /** 票請求（老柯〈Realtime通行票API說明〉）：都靠登入 token（getRealtimeClient 的 mjFetch 會帶）；大老二的舊座位（LINE 登入上線前入座）另外帶入座憑證。大老二以外的 roomId 是 uuid */
@@ -57,8 +57,6 @@ export const RENEW_AT = 0.8;
 export const WAKE_RENEW_MS = 60_000;
 /** 換票遇到網路錯誤或 5xx：隔多久再試 */
 export const RETRY_MS = 10_000;
-/** joinRoom 等剛關掉的頻道退訂完最多等多久（等不到也照開，不卡住進房） */
-export const RELEASE_WAIT_MS = 3_000;
 
 const isRevoked = (status: number) => status === 403 || status === 410;
 const isExpiredMsg = (p: unknown) =>
@@ -76,9 +74,6 @@ export function createRealtimeTicketClient(deps: RealtimeDeps) {
   const channels = new Set<RealtimeChannel>();
   let needResub = false; // 目前房間有頻道掉了、還沒通知呼叫端重建（換房、離房就清掉）
   let okAt: number | null = null; // 上次拿到票的時間
-  // 正在退訂的頻道：退訂回覆回來前，realtime-js 的 channel(同名) 會拿回這個關到一半的舊物件，訂閱什麼都不會發生
-  //   （觀戰換人看：關掉公開頻道後馬上開同名的新頻道，2026-12-16 正式站換人後收不到事件、只剩 5 秒輪詢）
-  const releasing = new Set<Promise<unknown>>();
 
   const clearTimer = () => {
     if (timer !== null) deps.clearTimeout(timer);
@@ -177,17 +172,7 @@ export function createRealtimeTicketClient(deps: RealtimeDeps) {
     if (ticket.expiresAt - deps.now() < WAKE_RENEW_MS) void renewInBackground();
   }
 
-  /** 剛關掉的頻道都退訂完（最多等 RELEASE_WAIT_MS）：之後再開同名頻道才會是新的物件 */
-  function released(): Promise<void> {
-    if (releasing.size === 0) return Promise.resolve();
-    return new Promise((done) => {
-      const t = deps.setTimeout(done, RELEASE_WAIT_MS);
-      void Promise.all([...releasing]).then(() => { deps.clearTimeout(t); done(); });
-    });
-  }
-
-  /** 進房（或同一間房再呼叫一次）：回傳這張票能收的 topics。同一間房再呼叫時，票剩不到 minLeftMs 就先換（例如十三支觀戰最後一局要撐到比牌播完）。
-   *  呼叫端在這之後才開頻道，所以這裡也等剛關掉的頻道退訂完（換人看會關掉再開同名的頻道） */
+  /** 進房（或同一間房再呼叫一次）：回傳這張票能收的 topics。同一間房再呼叫時，票剩不到 minLeftMs 就先換（例如十三支觀戰最後一局要撐到比牌播完） */
   async function joinRoom(r: TicketRequest, o: JoinOptions = {}, minLeftMs = WAKE_RENEW_MS): Promise<string[]> {
     const k = JSON.stringify(r);
     opts = o;
@@ -204,13 +189,8 @@ export function createRealtimeTicketClient(deps: RealtimeDeps) {
       req = r;
       if (!offWake) offWake = deps.onWake(onWake);
     }
-    if (ticket && ticket.expiresAt - deps.now() > minLeftMs) {
-      const topics = ticket.topics;
-      await released();
-      return topics;
-    }
-    const [t] = await Promise.all([renew(), released()]);
-    return t.topics;
+    if (ticket && ticket.expiresAt - deps.now() > minLeftMs) return ticket.topics;
+    return (await renew()).topics;
   }
 
   /** 離開房間：清掉計時器、不再換票（頻道請先用 removeChannel 關） */
@@ -253,8 +233,7 @@ export function createRealtimeTicketClient(deps: RealtimeDeps) {
 
   function removeChannel(ch: RealtimeChannel) {
     channels.delete(ch);
-    const p: Promise<unknown> = Promise.resolve(deps.realtime.removeChannel(ch)).catch(() => {}).finally(() => releasing.delete(p));
-    releasing.add(p);
+    void deps.realtime.removeChannel(ch);
   }
 
   /** 目前開著的頻道（ThSocial、useDraftSync 照頻道名找物件、多掛監聽用；票過期掉了的不算） */
@@ -267,6 +246,21 @@ export type RealtimeTicketClient = ReturnType<typeof createRealtimeTicketClient>
 
 let shared: RealtimeTicketClient | null = null;
 
+/** realtime-js 包成 RealtimeLike（2026-12-16 觀戰換人看後收不到事件；審伯 R1）：
+ *  不用 rc.removeChannel：最後一個頻道退訂完它會順手斷線、不重連，換人看時剛開的同名新頻道跟著被斷掉。
+ *  只退訂那一個頻道，連線留著。realtime-js 2.101 的 unsubscribe() 當下就把頻道設成 closed、從清單拿掉，
+ *  所以馬上開同名頻道一定是新物件；退訂回覆晚到、不回、回 error 都只影響舊物件（tests/_realtime-client.ts S 段用真的 SDK 驗） */
+export function sdkRealtime(rc: RealtimeClient): RealtimeLike {
+  return {
+    setAuth: (token) => rc.setAuth(token),
+    channel: (topic, o) => rc.channel(topic, o),
+    removeChannel: (ch) => {
+      if (ch.state === "closed") { ch.teardown(); return; }
+      void ch.unsubscribe().then(() => ch.teardown(), () => ch.teardown());
+    },
+  };
+}
+
 /** 瀏覽器端共用的一個頻道連線 */
 export function getRealtimeClient(): RealtimeTicketClient {
   if (shared) return shared;
@@ -274,16 +268,7 @@ export function getRealtimeClient(): RealtimeTicketClient {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "sb-realtime-ticket" },
   });
   shared = createRealtimeTicketClient({
-    realtime: {
-      setAuth: (token) => sb.realtime.setAuth(token),
-      channel: (topic, o) => sb.realtime.channel(topic, o),
-      // 不用 sb.realtime.removeChannel：最後一個頻道退訂完它會順手斷線，觀戰換人看時新頻道剛加入就被一起斷掉、也不會重連（2026-12-16）。
-      // 只退訂這個頻道（退訂回覆回來 realtime-js 自己會把它從清單拿掉），連線留著給下一個頻道用；已經關掉的不再送退訂
-      removeChannel: async (ch) => {
-        if (ch.state === "closed") { ch.teardown(); return; }
-        if ((await ch.unsubscribe()) === "ok") ch.teardown();
-      },
-    },
+    realtime: sdkRealtime(sb.realtime),
     fetch: (url, init) => mjFetch(url, init), // 帶登入 token（四款的票都要）
     now: () => Date.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),

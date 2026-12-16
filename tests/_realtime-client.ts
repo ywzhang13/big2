@@ -18,10 +18,15 @@
 //   R17 十三支、麻將的請求（玩家、觀戰者）原樣送出
 //   R18 getChannels 只回目前開著的頻道
 //   R19 同一間房再 joinRoom 帶 minLeftMs：票剩不到就先換，夠就不打 API（十三支最後一局用）
-//   R20 關掉頻道後馬上 joinRoom（觀戰換人看）：等退訂回覆回來才 resolve，呼叫端之後開同名頻道才是新的（2026-12-16）
-//   R21 退訂一直沒回覆：最多等 RELEASE_WAIT_MS 就 resolve，不卡住進房
+//   S1–S6 真的 realtime-js（sdkRealtime）接本機假 Realtime 伺服器，觀戰換人看＝關公開頻道後馬上開同名頻道（2026-12-16、審伯 R1）：
+//     S1 退訂回覆晚 3.5 秒、S2 完全不回、S3 回 error：新頻道是新物件、SUBSCRIBED、收得到事件
+//     S4 舊退訂晚到後：重開的公開頻道、觀戰頻道照樣收得到事件，SDK 清單還有新頻道，連線沒斷
+//     S5 快速連續換人 3 次：同名頻道只剩 1 個訂閱，事件只收到 1 次
+//     S6 等待退訂中離房：SDK 清單、伺服器端都沒有留下訂閱
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { createRealtimeTicketClient, RELEASE_WAIT_MS, RETRY_MS, type TicketRequest } from "../lib/realtime/client";
+import { RealtimeClient } from "@supabase/realtime-js";
+import { WebSocketServer, type WebSocket } from "ws";
+import { createRealtimeTicketClient, RETRY_MS, sdkRealtime, type TicketRequest } from "../lib/realtime/client";
 
 const results: string[] = [];
 const ok = (c: boolean, m: string) => results.push(`${c ? "✅" : "❌"} ${m}`);
@@ -120,12 +125,12 @@ function setup() {
 }
 
 async function main() {
-  // 換票的 promise 卡住會讓 main 停在 await、程序安靜結束：5 秒還沒跑完就算失敗
+  // 換票的 promise 卡住會讓 main 停在 await、程序安靜結束：30 秒還沒跑完就算失敗（S 段用真時間，要等退訂回覆 3.5 秒）
   setTimeout(() => {
     for (const r of results) console.log(r);
     console.log("❌ 測試卡住（有 joinRoom／換票一直沒回來）");
     process.exit(1);
-  }, 5000);
+  }, 30000);
   // R1、R12
   {
     const s = setup();
@@ -407,40 +412,110 @@ async function main() {
     ok(before === 1 && s.calls.length === 2 && topics.length === 1, `R19 票剩 8 分鐘：要 5 分鐘、預設都不打 API（${before} 次），要 9 分鐘就換（${s.calls.length} 次）`);
   }
 
-  // R20 換人看：關掉公開頻道 → 換目標 joinRoom；退訂回覆回來前不 resolve
-  {
-    const s = setup();
-    const w1 = { game: "pickred" as const, roomId: "R", as: "spectator" as const, target: "p1" };
-    await s.client.joinRoom(w1);
-    const a = s.client.channel("pr-1234"); a.subscribe();
-    s.holdLeave(true);
-    s.client.removeChannel(a);
-    let done = false;
-    void s.client.joinRoom({ ...w1, target: "p2" }).then(() => { done = true; });
-    await s.advance(0);
-    const early = done;
-    await s.releaseLeave();
-    await s.advance(0);
-    ok(!early && done && s.calls.length === 2, `R20 退訂回覆回來前 joinRoom 不 resolve（之前 ${early}、之後 ${done}、票 ${s.calls.length} 次）`);
-  }
-
-  // R21 退訂一直沒回覆：RELEASE_WAIT_MS 後照樣 resolve；同一張票（同目標重開）也一樣等
-  {
-    const s = setup();
-    await s.client.joinRoom(reqA);
-    const a = s.client.channel("big2-A"); a.subscribe();
-    s.holdLeave(true);
-    s.client.removeChannel(a);
-    let done = false;
-    void s.client.joinRoom(reqA).then(() => { done = true; });
-    await s.advance(RELEASE_WAIT_MS - 1);
-    const early = done;
-    await s.advance(1);
-    ok(!early && done && s.calls.length === 1, `R21 退訂沒回覆：${RELEASE_WAIT_MS} 毫秒前不 resolve（${early}）、到了就 resolve（${done}），不另外拿票（${s.calls.length} 次）`);
-  }
+  await sdkTests();
 
   for (const r of results) console.log(r);
   process.exit(results.some((r) => r.startsWith("❌")) ? 1 : 0);
+}
+
+// ── S 段：真的 realtime-js＋本機假 Realtime 伺服器 ──
+type Leave = "ok" | "late" | "never" | "error";
+async function sdkTests() {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let leaveMode: Leave = "ok";
+  // 伺服器：每個 socket 記著加入中的 (topic, join_ref)；退訂當下就從伺服器端拿掉（伺服器照順序處理），回覆照 leaveMode
+  const joins = new Map<WebSocket, { topic: string; ref: string }[]>();
+  const wss = new WebSocketServer({ port: 0 });
+  wss.on("connection", (ws) => {
+    joins.set(ws, []);
+    ws.on("close", () => joins.delete(ws));
+    ws.on("message", (d) => {
+      const [jref, ref, topic, ev] = JSON.parse(String(d));
+      const reply = (status: string) => ws.send(JSON.stringify([jref, ref, topic, "phx_reply", { status, response: ev === "phx_join" ? { postgres_changes: [] } : {} }]));
+      if (ev === "phx_join") { joins.get(ws)!.push({ topic, ref: jref }); reply("ok"); return; }
+      if (ev === "phx_leave") {
+        joins.set(ws, joins.get(ws)!.filter((j) => !(j.topic === topic && j.ref === jref)));
+        const m = leaveMode;
+        if (m === "ok") reply("ok"); else if (m === "late") setTimeout(() => reply("ok"), 3500); else if (m === "error") reply("error");
+        return;
+      }
+      if (ev === "heartbeat") reply("ok");
+    });
+  });
+  await new Promise((r) => wss.once("listening", r));
+  const port = (wss.address() as { port: number }).port;
+  /** 伺服器送一則廣播（同 Supabase：每個加入帶自己的 join_ref） */
+  const send = (topic: string, event: string) => {
+    for (const [ws, js] of joins) for (const j of js) if (j.topic === `realtime:${topic}`) ws.send(JSON.stringify([j.ref, null, j.topic, "broadcast", { type: "broadcast", event, payload: {} }]));
+  };
+  const serverJoins = (topic: string) => [...joins.values()].flat().filter((j) => j.topic === `realtime:${topic}`).length;
+
+  const rc = new RealtimeClient(`ws://127.0.0.1:${port}/realtime/v1`, { params: { apikey: "anon" }, heartbeatIntervalMs: 60_000 });
+  let n = 0;
+  const client = createRealtimeTicketClient({
+    realtime: sdkRealtime(rc),
+    fetch: (async (_u: string, init: RequestInit) => { n++; const b = JSON.parse(String(init.body)); return { ok: true, status: 200, json: async () => ({ token: `t${n}`, topics: [`pr-1234`, `mj-s-${b.target}`], expiresAt: Date.now() + 600_000 }) } as Response; }) as unknown as typeof fetch,
+    now: () => Date.now(),
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+    onWake: () => () => {},
+  });
+  const spec = (t: string) => ({ game: "pickred" as const, roomId: "00000000-0000-4000-8000-000000000001", as: "spectator" as const, target: t });
+  /** 開頻道、掛事件、等 SUBSCRIBED（最多 2 秒） */
+  const open = async (topic: string) => {
+    const got: string[] = [];
+    let st = "";
+    const ch = client.channel(topic);
+    ch.on("broadcast", { event: "*" }, (m) => got.push(String(m.event)));
+    ch.subscribe((s) => { st = s; });
+    for (let i = 0; i < 40 && st !== "SUBSCRIBED"; i++) await sleep(50);
+    return { ch, got, status: () => st };
+  };
+  const recv = async (o: { got: string[] }, topic: string, ev: string) => { o.got.length = 0; send(topic, ev); await sleep(150); return o.got.filter((e) => e === ev).length; };
+
+  await client.joinRoom(spec("p0"));
+  // 另一個頻道（自己的觀戰頻道 mj-s-me）：換目標時 joinRoom 會一起關掉，呼叫端跟著重開（同 usePickredWatch 的 rtGen）
+  let other = await open("mj-s-me");
+  let cur = await open("pr-1234");
+  ok(cur.status() === "SUBSCRIBED" && (await recv(cur, "pr-1234", "e0")) === 1, "S0 第一次開公開頻道：SUBSCRIBED、收得到事件");
+
+  /** 換人看：呼叫端關掉公開頻道 → 換目標拿票 → 開同名頻道 */
+  const swap = async (target: string) => {
+    const old = cur.ch;
+    client.removeChannel(old);
+    client.removeChannel(other.ch);
+    await client.joinRoom(spec(target));
+    cur = await open("pr-1234");
+    other = await open("mj-s-me");
+    return old;
+  };
+  for (const [name, mode] of [["S1 退訂回覆晚 3.5 秒", "late"], ["S2 退訂完全不回", "never"], ["S3 退訂回 error", "error"]] as const) {
+    leaveMode = mode;
+    const old = await swap(`p-${mode}`);
+    const fresh = cur.ch !== old, r1 = await recv(cur, "pr-1234", `e-${mode}`);
+    await sleep(500); // 退訂回覆（error）或斷線要一點時間才會發生：隔一下再看一次
+    const r2 = await recv(cur, "pr-1234", `e2-${mode}`), st = cur.status();
+    ok(fresh && st === "SUBSCRIBED" && r1 === 1 && r2 === 1 && rc.isConnected(),
+      `${name}：新頻道是新物件（${fresh}）、0.5 秒後還是 ${st}、事件收到 ${r1}／${r2} 次、連線 ${rc.isConnected()}`);
+    if (mode === "late") {
+      await sleep(3600); // 舊退訂回覆到了
+      const a = await recv(cur, "pr-1234", "late-after"), b = await recv(other, "mj-s-me", "o1");
+      ok(a === 1 && b === 1 && rc.getChannels().includes(cur.ch) && rc.isConnected(),
+        `S4 舊退訂（兩個頻道）晚到後：新的公開頻道收到 ${a} 次、新的觀戰頻道收到 ${b} 次，SDK 清單有新頻道（${rc.getChannels().includes(cur.ch)}）、連線沒斷（${rc.isConnected()}）`);
+    }
+  }
+  leaveMode = "late";
+  for (const t of ["q1", "q2", "q3"]) await swap(t);
+  ok(serverJoins("pr-1234") === 1 && rc.getChannels().filter((c) => c.topic === "realtime:pr-1234").length === 1 && (await recv(cur, "pr-1234", "fast")) === 1,
+    `S5 快速換人 3 次：伺服器端訂閱 ${serverJoins("pr-1234")} 個、SDK 清單 ${rc.getChannels().filter((c) => c.topic === "realtime:pr-1234").length} 個，事件收到 1 次`);
+  // S6 退訂回覆還沒回來就離房
+  client.removeChannel(cur.ch);
+  client.removeChannel(other.ch);
+  client.leaveRoom();
+  await sleep(200);
+  ok(rc.getChannels().length === 0 && serverJoins("pr-1234") === 0 && serverJoins("mj-s-me") === 0, `S6 等退訂中離房：SDK 清單 ${rc.getChannels().length} 個、伺服器端訂閱 ${serverJoins("pr-1234") + serverJoins("mj-s-me")} 個`);
+  await rc.disconnect();
+  wss.close();
 }
 
 void main();
