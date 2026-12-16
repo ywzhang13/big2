@@ -1433,7 +1433,6 @@ function logRun(r: FxRunLog) {
   if (fxLog.length > 200) fxLog.shift();
 }
 const listeners = new Set<() => void>();
-export function onFxState(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 const emit = () => listeners.forEach((l) => l());
 export const isFxBusy = () => current != null || queue.length > 0 || lights.size > 0;
 /** 現在同時在播幾則（音量用） */

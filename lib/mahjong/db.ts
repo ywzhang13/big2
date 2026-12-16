@@ -90,33 +90,6 @@ export async function loadRoomByCode(code: string): Promise<MjRoom | null> {
   return data as MjRoom;
 }
 
-export async function saveGameState(
-  roomId: string,
-  state: MahjongGameState,
-  status?: string
-): Promise<void> {
-  const supabase = getSupabaseAdmin();
-  state.stateVersion = (state.stateVersion ?? 0) + 1;
-  const replay = stepReplayBefore(state); // 回放：更新進行中的紀錄（跟著這次存檔寫進去）；這局剛結算就拿到整局紀錄
-  const update: Record<string, unknown> = { game_state: state };
-  if (status) update.status = status;
-
-  const { error } = await supabase
-    .from("mj_rooms")
-    .update(update)
-    .eq("id", roomId);
-
-  if (error) {
-    throw new Error(`Failed to save game state: ${error.message}`);
-  }
-  // 這局結算了：記下自摸的人（斗內卡用）＋寫整局回放（一局只有結算那一次），兩個同時送、失敗都只記 log
-  await Promise.all([recordZimoWins(roomId, state), saveReplayAfter(roomId, replay)]);
-  // Fire-and-forget cache write: Postgres is already authoritative, and we
-  // don't want to add HTTP latency to the critical path of every action.
-  // A dropped cache write just means the next read falls back to Postgres.
-  void cacheGameState(roomId, state).catch(() => {});
-}
-
 /** 條件寫入失敗：讀出後已經有人先寫了，呼叫端要重新讀取再做一次 */
 export class StateConflictError extends Error {
   constructor() {

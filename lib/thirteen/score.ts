@@ -5,7 +5,7 @@
 // 打槍：v4 以前三道全贏；v5（2026-11-20）沒有一道輸給他、至少贏一道（平手不影響）。被打槍的人再付 GUN_PENALTY；
 // 一家打槍另外三家＝全壘打，三家各再付全壘打分（v4 2、舊規則 3；和打槍疊加）。四人總分一定是 0。
 import { checkArrangement, type Arrangement } from "./arrange";
-import { CAT, compareValue, GHOST_CAT, V4_NO_LUCKY, type HandRule, type HandValue } from "./hand";
+import { CAT, compareValue, GHOST_CAT, type HandRule, type HandValue } from "./hand";
 
 export type Row = "front" | "middle" | "back";
 export const ROWS: Row[] = ["front", "middle", "back"];

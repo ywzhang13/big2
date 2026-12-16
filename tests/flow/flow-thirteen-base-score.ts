@@ -3,8 +3,8 @@
 //   F2 9、100001、12.5、字串 "100"、null、0、-100 都 400 bad_base_score，附中文提示
 //   F7 大頭照：等人畫面的 seats 和開局後的 players 每家都帶 avatarUrl（LINE 頭像網址；沒有＝null）
 //   F3 等人畫面（state 的 waiting 回應）帶 baseScore
-//   F4 開 baseScore=200 的房打完 8 局：每局亮牌 scores＝墩數 × 200；打完關房後 410 回應的總分、對局紀錄、
-//      「我的十三支紀錄」都是乘過 200 的累計，紀錄帶 baseScore 200；重新整理（再讀一次）結果一樣
+//   F4 開 baseScore=200 的房打完 8 局：每局亮牌 scores＝墩數 × 200；打完關房後 410 回應的總分、對局紀錄
+//      都是乘過 200 的累計，紀錄帶 baseScore 200；重新整理（再讀一次）結果一樣（/api/thirteen/records 已在 2026-12-16 刪除，老柯）
 //   F5 舊房（上線前開的，設定裡沒有 baseScore）：等人畫面回 baseScore 1，分數＝墩數（和改之前一樣），紀錄記 baseScore 1
 //   F6 migration 20261119 可以退回：跑 rollback 後 th_my_matches 換回 20261118（不回 baseScore、分數照舊）、權限不變、資料筆數不變；
 //      再套一次 20261119 又回來
@@ -16,7 +16,6 @@ import { POST as startRoute } from "../support/thirteen-start-all"; // 開始＝
 import { GET as stateRoute } from "../../app/api/thirteen/state/route";
 import { POST as submitRoute } from "../../app/api/thirteen/submit/route";
 import { POST as nextRoute } from "../../app/api/thirteen/next-game/route";
-import { GET as recordsRoute } from "../../app/api/thirteen/records/route";
 import { clock } from "../../lib/thirteen/flow";
 import { autoArrange } from "../../lib/thirteen/arrange";
 import type { Card } from "../../lib/thirteen/cards";
@@ -103,10 +102,6 @@ async function playHand(roomId: string): Promise<{ totals: number[]; scores: num
     `select (m.settings->>'baseScore')::int base, array_agg(p.total_score order by p.seat) scores
        from match_records m join match_record_players p on p.match_id = m.id where m.game = 'thirteen' and m.room_id = $1 group by m.id`, [c.body.roomId])).rows[0];
   eq([row?.base, row?.scores], [200, expect], "F4 對局紀錄（match_records）存 baseScore 200、四家總分是乘過 200 的值");
-  const rr = await recordsRoute(new Request("http://x/?limit=5", { headers: { authorization: "Bearer tk-p1" } }));
-  const items = (await rr.json()).items as { roomCode: string; baseScore: number; myScore: number; players: { totalScore: number }[] }[];
-  const mine = items.find((x) => x.roomCode === c.body.code);
-  eq([mine?.baseScore, mine?.myScore, mine?.players.map((p) => p.totalScore)], [200, expect[1], expect], "F4「我的十三支紀錄」帶 baseScore 200，我的分數和四家分數都是乘過 200 的值");
 }
 // F5：舊房（設定裡沒有 baseScore）
 {

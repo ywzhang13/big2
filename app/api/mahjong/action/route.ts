@@ -3,7 +3,6 @@ import {
   loadRoom,
   saveGameStateIfUnchanged,
   findSeatByPlayerId,
-  toPublicGameState,
   hideConcealedKongs,
   retryOnConflict,
 } from "@/lib/mahjong/db";
@@ -20,7 +19,6 @@ import {
   declareWin,
   applyWinnerOrderRule,
   advanceTurn,
-  drawTile,
   getAvailableActions,
   AvailableAction,
   isGuoShui,
@@ -42,7 +40,6 @@ import {
   drawEvents,
   eyeAutoplay,
   eyeViewEvents,
-  flowerRobEvents,
   gameOverEvent,
   type MjEvent,
 } from "@/lib/mahjong/events";

@@ -16,9 +16,7 @@ import {
   Meld,
   PlayerState,
   MahjongGameState,
-  ScoreResult,
   RoomSettings,
-  RoundInfo,
   Settlement,
   WaitTile,
   WinnerEntry,
@@ -37,10 +35,6 @@ function cloneState(state: MahjongGameState): MahjongGameState {
 
 function nextSeat(seat: number): number {
   return (seat + 1) % 4;
-}
-
-function prevSeat(seat: number): number {
-  return (seat + 3) % 4;
 }
 
 /** 牌牆剩 16 張（海底）時不能再槓：暗槓、明槓、加槓都不行 */

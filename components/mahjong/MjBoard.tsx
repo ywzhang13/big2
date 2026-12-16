@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import type { Tile } from "@/lib/mahjong/tiles";
-import type { Meld } from "@/lib/mahjong/gameState";
 import type { MjPlayer, MjOpponentHand } from "@/hooks/useMahjong";
 import MjTile, { TileMatchContext } from "./MjTile";
 import MjHand from "./MjHand";

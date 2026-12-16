@@ -54,7 +54,6 @@ const { GET: state } = await import("../../app/api/game/state/route");
 const { POST: readyCheck } = await import("../../app/api/game/ready-check/route");
 const { POST: ready } = await import("../../app/api/game/ready/route");
 const { POST: readyCancel } = await import("../../app/api/game/ready-cancel/route");
-const { POST: deal } = await import("../../app/api/game/deal/route");
 const { POST: play } = await import("../../app/api/game/play/route");
 const { POST: pass } = await import("../../app/api/game/pass/route");
 const { POST: cont } = await import("../../app/api/game/continue/route");
@@ -189,12 +188,11 @@ async function seatedRoom(tag: string) {
 
 // ═══ O 舊分頁跨上線（306ea2f 的請求格式）═══
 {
-  // O1 四家都是舊分頁：房主按開始（ready-check 有憑證、沒有 proto）、舊的「開始遊戲」入口
+  // O1 四家都是舊分頁：房主按開始（ready-check 有憑證、沒有 proto）；舊的「開始遊戲」入口 /api/game/deal 已在 2026-12-16 刪除
   const r = await seatedRoom("old1");
   const a = await post(readyCheck, "/api/game/ready-check", { roomId: r.roomId, playerId: r.ps[0], seatKey: r.keys[r.ps[0]] });
-  const d = await post(deal, "/api/game/deal", { roomId: r.roomId, playerId: r.ps[0], seatKey: r.keys[r.ps[0]] });
-  eq([a.status, a.body.error, d.status, d.body.error, (await room(r.roomId)).status, Object.values(await dbHands(r.roomId)).map((h) => h.length)],
-    [426, "client_outdated", 426, "client_outdated", "waiting", [0, 0, 0, 0]], "O1 舊房主按開始、按舊的「開始遊戲」：426 client_outdated，牌局沒開、沒有發牌");
+  eq([a.status, a.body.error, (await room(r.roomId)).status, Object.values(await dbHands(r.roomId)).map((h) => h.length)],
+    [426, "client_outdated", "waiting", [0, 0, 0, 0]], "O1 舊房主按開始：426 client_outdated，牌局沒開、沒有發牌");
 }
 {
   // O2 新房主＋一個舊分頁：舊分頁按同意（沒有 proto）被擋 → 永遠湊不滿四家，不會發牌；取消後回到等人

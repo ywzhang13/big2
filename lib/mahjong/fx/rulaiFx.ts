@@ -106,7 +106,7 @@ export class RulaiCanvas {
   private art: Partial<Record<RulaiArt, HTMLImageElement>>;
   private baked: HTMLCanvasElement[];
   private fly: HTMLCanvasElement; private spark: HTMLCanvasElement; private gl: HTMLCanvasElement; private wave: HTMLCanvasElement; private shadow: HTMLCanvasElement;
-  private pk = 1; private slant = false; private lx = 0; private ly = 0; private la = Math.PI / 2; private sx = 0; private sy = 0; private rot: number; private base: number; private D: number; private strips: number;
+  private pk = 1; private slant = false; private lx = 0; private ly = 0; private sx = 0; private sy = 0; private rot: number; private base: number; private D: number; private strips: number;
   private gold: { i: number; a: number; sp: number; s: number; ph: number; fx: number; fy: number; sway: number }[];
   private flys: { a: number; r0: number; R: number; up: number; spin: number; rot: number; fl: number; ph: number; big: number; face: boolean }[];
   private rubs: { a: number; R: number; up: number; s: number; spin: number; rot: number; ph: number; k: number }[];
@@ -139,7 +139,7 @@ export class RulaiCanvas {
     const fx = Math.sin(this.rot), fy = -Math.cos(this.rot); // 指尖方向
     this.slant = rel % 2 === 1;
     const hit = (lim: number, p: number, d: number) => (d > 1e-6 ? (lim - p) / d : d < -1e-6 ? -p / d : Infinity), reach = Math.min(hit(W, px, -fx), hit(H, py, -fy));
-    this.lx = px - fx * reach; this.ly = py - fy * reach; this.la = Math.atan2(fy, fx);
+    this.lx = px - fx * reach; this.ly = py - fy * reach;
     // 手開始的位置：手掌中心在漩渦往指尖方向一點點，手腕藏在漩渦中心
     this.sx = this.lx + fx * u * 0.1; this.sy = this.ly + fy * u * 0.1;
     this.base = u * RULAI_HAND_SCALE * D;

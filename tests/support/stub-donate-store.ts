@@ -33,18 +33,6 @@ export async function recordZimo(roomId: string, handNo: number, userIds: string
   return Number(r.rows[0].n);
 }
 async function full(): Promise<PGlite> { return (await import("./stub-zimofx-store")).db(); }
-export async function countZimo(userId: string): Promise<number> {
-  const r = await (await full()).query<{ n: number }>("select public.mj_donate_count($1) as n", [userId]);
-  return Number(r.rows[0].n);
-}
-export async function donateStatus(userId: string): Promise<{ count: number; seen: number }> {
-  const r = await (await full()).query<{ count: number; seen: number }>("select * from public.mj_donate_status($1)", [userId]);
-  return { count: Number(r.rows[0].count), seen: Number(r.rows[0].seen) };
-}
-export async function markSeen(userId: string, count: number): Promise<{ count: number; seen: number }> {
-  const r = await (await full()).query<{ count: number; seen: number }>("select * from public.mj_donate_seen($1, $2)", [userId, count]);
-  return { count: Number(r.rows[0].count), seen: Number(r.rows[0].seen) };
-}
 export const handFail = { on: false }; // true：記每把結果丟錯（測失敗不影響存檔）
 export async function recordHandResults(roomId: string, handNo: number, rows: { winnerSeat: number; fromSeat: number | null; selfDraw: boolean }[]): Promise<void> {
   if (handFail.on) throw new Error("模擬資料庫錯誤");

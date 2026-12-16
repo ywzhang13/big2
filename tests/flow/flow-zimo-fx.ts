@@ -30,8 +30,6 @@ import { clock, db, fail as storeFail, order, users } from "../support/stub-zimo
 import { POST as draw } from "../../app/api/mahjong/draw/route";
 import { POST as nextGame } from "../../app/api/mahjong/next-game/route";
 import { addUser } from "../support/stub-donate-store";
-import { GET as donateGet } from "../../app/api/mahjong/donate/route";
-import { POST as donateAck } from "../../app/api/mahjong/donate/ack/route";
 import { selfDrawWinFx } from "../../lib/mahjong/winFx";
 import type { MahjongGameState, Meld } from "../../lib/mahjong/gameState";
 import type { Tile, TileSuit } from "../../lib/mahjong/tiles";
@@ -267,22 +265,22 @@ let idA = "", idB = "";
   const d = await db();
   clock.now = T("2026-11-04T12:00:00");
   for (const [i, ts] of ["2026-11-04T10:00:00", "2026-11-04T11:00:00"].entries()) await d.query("insert into mj_zimo_wins (room_id, hand_no, user_id, won_at) values ($1, $2, $3, $4)", ["00000000-0000-4000-8000-00000000009" + i, 1, A, new Date(T(ts)).toISOString()]);
-  const cnt = async () => (await (await donateGet(new Request("http://x", { headers: auth("a") }))).json()).count;
+  // 斗內卡、按斗內的 API 已在 2026-12-16 刪除（老柯）：次數改直接查它用的資料庫函式
+  const cntOf = async (u: string) => Number((await d.query<{ count: number }>("select count from public.mj_donate_status($1)", [u])).rows[0].count);
+  const cnt = () => cntOf(A);
   const before = await cnt();
-  const ackR = await post(donateAck, {}, "a");
-  const afterAck = await cnt();
   const byA = await post(donationsAdd, { userId: A, amount: 100, donatedAt: "2026-11-04T11:30:00+08:00" }, "a");
   const byB = await post(donationsAdd, { userId: A, amount: 100, donatedAt: "2026-11-04T11:30:00+08:00" }, "b");
   const afterNonOwner = await cnt();
   clock.now = T("2026-11-04T12:05:00");
   const rec = await post(donationsAdd, { userId: A, amount: 100, donatedAt: "2026-11-04T11:30:00+08:00" }, "boss");
   const afterOwner = await cnt();
-  const bCount = (await (await donateGet(new Request("http://x", { headers: auth("b") }))).json()).count;
+  const bCount = await cntOf(B);
   await post(donationVoid, { id: rec.body.id, reason: "測試" }, "boss");
   const afterVoid = await cnt();
-  eq([before, ackR.body, afterAck, byA.status, byB.status, afterNonOwner, rec.status, afterOwner, bCount, afterVoid],
-    [2, { count: 2 }, 2, 403, 403, 2, 200, 2, 0, 2],
-    "Z9 阿明斗內卡 2 次：自己按斗內回 2、次數不變；阿明、阿華呼叫記帳 403、還是 2；老闆記一筆（以場結清後只算打賞，2026-11-02）次數不變；作廢那筆也不變");
+  eq([before, byA.status, byB.status, afterNonOwner, rec.status, afterOwner, bCount, afterVoid],
+    [2, 403, 403, 2, 200, 2, 0, 2],
+    "Z9 阿明斗內卡 2 次；阿明、阿華呼叫記帳 403、還是 2；老闆記一筆（以場結清後只算打賞，2026-11-02）次數不變；作廢那筆也不變");
 }
 
 // ---- Z10 全部有效合計 ----

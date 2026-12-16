@@ -151,7 +151,6 @@ export function preloadGhostFx(): Promise<boolean> {
 }
 /** 這組圖這台裝置的尺寸已經載好、解碼好 */
 export const fxSetReady = (set: FxSet) => typeof window !== "undefined" && setSrcs(set).every((s) => fxDecoded.has(s));
-export const ghostFxReady = () => fxSetReady("ghostchongsan");
 /** 實際要播哪一種：wulong4／ghostwulong4＝第四版墩上演出；ghostchongsan＝鬼衝三第三版分段彈出（Ghost3Fx）；其他是一張大字圖（PatternWordFx）。掛上去那一刻決定，整段不換 */
 export type FxPlay = Exclude<PatternFx, "ghostwulong"> | "wulong4" | "ghostwulong4";
 export const fxToPlay = (fx: PatternFx): FxPlay =>

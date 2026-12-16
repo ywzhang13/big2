@@ -71,10 +71,3 @@ export function getCardSuit(card: Card): string {
 export function getCardRank(card: Card): string {
   return card.length === 3 ? card.slice(0, 2) : card[0];
 }
-
-/**
- * Get the color for a suit: red for hearts/diamonds, black for spades/clubs.
- */
-export function getSuitColor(suit: string): "red" | "black" {
-  return suit === "H" || suit === "D" ? "red" : "black";
-}

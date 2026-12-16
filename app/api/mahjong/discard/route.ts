@@ -4,7 +4,6 @@ import {
   saveGameStateIfUnchanged,
   findSeatByPlayerId,
   retryOnConflict,
-  toPublicGameState,
 } from "@/lib/mahjong/db";
 import { seatOwnerError } from "@/lib/mahjong/access";
 import { mjBroadcastBatch } from "@/lib/mahjong/broadcast";
