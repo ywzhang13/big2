@@ -39,6 +39,10 @@ const sfxUrl = (theme: BigWin8Theme) => bigWin8Files(theme, device()).sfx;
 /** 先載好、解碼好這一種的圖、牌型名字型、專屬音效（八台約 0.3～0.6MB、16 台約 0.7～1.3MB）。只在這一手真的是這一種時才叫（頁面最多等 1.5 秒），一般牌局不下載 */
 const keep = new Map<BigWin8Theme, HTMLImageElement[]>(); // 留著參考，瀏覽器不會把解碼好的圖丟掉（觸控裝置播完就放掉）
 const ready = new Map<BigWin8Theme, Promise<boolean>>();
+/** 只看圖：全部解碼好＝true、有一張載不到＝false（開播時圖還沒好，等它到了再從頭播一次，見 BigWin8Fx） */
+const artReady = new Map<BigWin8Theme, Promise<boolean>>();
+/** 圖已經解碼好的種類（同步判斷開播那一刻圖好了沒） */
+const artDone = new Set<BigWin8Theme>();
 let fontReady: Promise<boolean> | null = null;
 let font16Ready: Promise<boolean> | null = null; // 16 台多用到的「天胡字」：同一個字型家族，unicode-range 只管這三個字
 let fontLiguReady: Promise<boolean> | null = null; // 嚦咕嚦咕多用到的「嚦咕」兩個字，做法同上
@@ -49,8 +53,11 @@ export function preloadBigWin8(theme: BigWin8Theme): Promise<boolean> {
     const imgs: HTMLImageElement[] = [];
     keep.set(theme, imgs);
     fontReady ??= new FontFace("MjBigWin8", `url(${f.font})`, { weight: "900" }).load().then((ff) => { document.fonts.add(ff); return true; }, () => false);
+    const art = Promise.all(f.art.map((src) => { const i = new Image(); i.src = src; imgs.push(i); return i.decode().then(() => true, () => false); })).then((ok) => ok.every(Boolean));
+    artReady.set(theme, art);
+    void art.then((ok) => { if (ok && artReady.get(theme) === art) artDone.add(theme); });
     ready.set(theme, Promise.all([
-      ...f.art.map((src) => { const i = new Image(); i.src = src; imgs.push(i); return i.decode().then(() => true, () => false); }),
+      art,
       fontReady,
       ...(f.fontLigu ? [fontLiguReady ??= new FontFace("MjBigWin8", `url(${f.fontLigu})`, { weight: "900", unicodeRange: BIG_WIN_LIGU_FONT_RANGE }).load().then((ff) => { document.fonts.add(ff); return true; }, () => false)] : []),
       ...(f.font16 ? [font16Ready ??= new FontFace("MjBigWin8", `url(${f.font16})`, { weight: "900", unicodeRange: BIG_WIN16_FONT_RANGE }).load().then((ff) => { document.fonts.add(ff); return true; }, () => false)] : []),
@@ -145,6 +152,43 @@ const GROUP_GAP: Partial<Record<BigWin8Theme, number[]>> = { xiaosixi: [3, 6, 9]
 const WAK_STARS = [[0.502, 0.158], [0.804, 0.352], [0.654, 0.676], [0.361, 0.673], [0.231, 0.395]];
 const WAK_AT = [300, 420, 540, 660, 760];
 
+/** 開播時圖還沒到：最多等到開播後幾毫秒（超過就照原本結束，不卡住；結算的點擊保護上限 15 秒） */
+const ART_WAIT_MAX_MS = 8000;
+/** 開播後這麼快就到的圖不重播（只是晚出現一點點） */
+const ART_LATE_MS = 250;
+
+type Timer = ReturnType<typeof setTimeout>;
+/**
+ * 一次播放的「圖晚到」流程（見 BigWin8Fx）：原本長度 T 到了圖好了（或確定載不到）就 finish，不然停住等圖；
+ * 圖晚到（開播 ART_LATE_MS 之後）就 restart（從頭重播＋重放聲音）再播滿 T；等圖最多到開播後 ART_WAIT_MAX_MS。
+ * 回傳 dispose：這次播放清掉後，等圖的結果、計時器都不再有任何作用（審伯 R1：離房、換局後圖才到不能重啟舊動畫、呼叫新一輪的 onDone）。
+ * 計時器和時鐘可以換掉，給測試用
+ */
+export function lateArtPlay(o: {
+  T: number; artIn: boolean; art: Promise<boolean>; restart: () => void; finish: () => void;
+  now?: () => number; setTimer?: (fn: () => void, ms: number) => Timer; clearTimer?: (t: Timer | undefined) => void;
+}): () => void {
+  const now = o.now ?? (() => performance.now()), setTimer = o.setTimer ?? setTimeout, clearTimer = o.clearTimer ?? clearTimeout;
+  const t0 = now();
+  let live = true, artIn = o.artIn, artFail = false, holding = false, w: Timer | undefined;
+  const finish = () => { if (!live) return; live = false; clearTimer(t); clearTimer(w); o.finish(); };
+  let t: Timer | undefined = setTimer(() => { if (artIn || artFail) finish(); else holding = true; }, o.T);
+  if (!artIn) {
+    w = setTimer(() => { artFail = true; if (holding) finish(); }, ART_WAIT_MAX_MS);
+    void o.art.then((ok) => {
+      if (!live || artFail) return;
+      if (!ok) { artFail = true; if (holding) finish(); return; }
+      artIn = true;
+      clearTimer(w);
+      if (now() - t0 < ART_LATE_MS) { if (holding) finish(); return; } // 一開播就到了：圖只晚出現一點點，不重播
+      holding = false;
+      clearTimer(t);
+      o.restart();
+      t = setTimer(finish, o.T);
+    });
+  }
+  return () => { live = false; clearTimer(t); clearTimer(w); };
+}
 const RM_Q = "(prefers-reduced-motion: reduce)";
 function useReducedMotion() {
   return useSyncExternalStore(
@@ -650,7 +694,7 @@ export default function BigWin8Fx({ theme, title, fan, seat, mobile, winTile, ha
   const T = BIG_WIN8[theme].ms;
   const rm = useReducedMotion();
   // 觸控裝置播完就放掉解碼好的圖（下次要播再解碼），不佔著記憶體
-  useEffect(() => () => { if (!warm && isTouchDevice()) { keep.delete(theme); ready.delete(theme); } }, [theme, warm]);
+  useEffect(() => () => { if (!warm && isTouchDevice()) { keep.delete(theme); ready.delete(theme); artReady.delete(theme); artDone.delete(theme); } }, [theme, warm]);
   // 預熱（warm）時圖換成同尺寸的內嵌占位圖：開局背景預熱不下載任何素材
   const art = (f: string) => (warm && !realArt ? warmImg(f) : `${ART}/${f}`);
   const ref = useRef<HTMLDivElement>(null);
@@ -726,10 +770,19 @@ export default function BigWin8Fx({ theme, title, fan, seat, mobile, winTile, ha
     const shakes = stage ? spec.shakes.flatMap((s) => shakeStage(stage, s)) : [];
     // 聲音：對準大牌段開頭（動畫真正開始那一刻），重擊點照音效檔
     const clock = anims[0];
-    void clock?.ready.then(() => { if (!ended.current) stopRef.current = playBigWin8Sound(sfxUrl(theme), typeof clock.startTime === "number" ? clock.startTime : null); });
-    t = setTimeout(finish, T);
+    // 這次播放還活著：清理（離房、換局、依賴改變）後，聲音和等圖的非同步回呼都不能再有作用（審伯 R1）
+    let live = true;
+    const sound = () => void clock?.ready.then(() => { if (live && !ended.current) stopRef.current = playBigWin8Sound(sfxUrl(theme), typeof clock.startTime === "number" ? clock.startTime : null); });
+    sound();
+    // 開播時圖還沒到（手機網路慢：頁面最多等 1.5 秒就開播，老闆 2026-10-25 不讓玩家多等）：照樣先播；圖一到就從頭再播一次完整的（老闆 2026-12-17：只播一下下）。
+    // 原本長度到了圖還沒到：停在最後一格（暗幕）等圖，最多等到開播後 ART_WAIT_MAX_MS；圖載不到、等太久就照原本結束，不卡住（lateArtPlay）
+    const disposePlay = lateArtPlay({
+      T, artIn: artDone.has(theme), art: artReady.get(theme) ?? Promise.resolve(false), finish,
+      restart: () => { stopRef.current(); [...anims, ...shakes].forEach((a) => { a.currentTime = 0; a.play(); }); sound(); },
+    });
     return () => {
-      clearTimeout(t);
+      live = false;
+      disposePlay();
       anims.forEach(disposeAnim);
       shakes.forEach(disposeAnim);
       seg?.dispose();
