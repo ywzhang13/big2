@@ -1,11 +1,17 @@
 /* 房卡前端（小宜〈房卡系統 v1.2〉）：新樣式前綴 .rc-；後台沿用 .fxs-*（fxshop.css），視窗沿用 .mjl-detail */
-/* 2-1 右上角房卡張數：高 38、圓角 999、小牌 14×16＋數字 14px 粗體，間隔 6；不能點 */
-.rc-chip { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 10px; border-radius: 999px; box-sizing: border-box;
-  background: rgba(0,0,0,.35); border: 1px solid rgba(201,169,110,.45); color: #f0d68a; font-size: 14px; font-weight: 800;
+/* 2-1 右上角房卡張數（小宜〈房卡張數-重新設計〉方案 A，決策 250、251）：深木底膠囊（同頭像膠囊）＋左邊「房卡」金卡圖（比膠囊高一點、斜 −7°）＋數字 19px；不能點 */
+.rc-chip { position: relative; display: inline-flex; align-items: center; height: 38px; padding: 0 13px 0 37px; border-radius: 999px; box-sizing: border-box;
+  background: rgba(18,10,6,.86); border: 1.5px solid #C9A96E; color: #FFE7A8;
   font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; pointer-events: none; }
-.rc-chip.zero { color: rgba(255,255,255,.7); border-color: rgba(255,255,255,.25); }
-.rc-chip.neg { color: var(--err); border-color: rgba(248,113,113,.55); background: rgba(248,113,113,.12); }
-.rc-ico { flex: none; }
+.rc-chip b { font-size: 19px; font-weight: 900; line-height: 1; letter-spacing: 0; }
+.rc-chip.zero { border-color: rgba(255,244,220,.4); color: rgba(255,246,224,.85); }
+.rc-chip.neg { border-color: #FF8A7A; color: #FF9C8E; background: rgba(48,12,8,.9); }
+.rc-ico { position: absolute; left: -1px; top: 50%; width: 33px; height: 42px; max-width: none; display: block;
+  transform: translateY(-50%) rotate(-7deg); filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+/* 手機橫拿：卡 30×38.2、數字 17、內距縮，不擠名字 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .rc-chip { padding: 0 8px 0 33px; } .rc-ico { width: 30px; height: 38.2px; } .rc-chip b { font-size: 17px; }
+}
 .mjl-authbar .rc-chip { margin-right: 6px; } /* 和頭像膠囊間隔 8（authbar 本身 gap 2） */
 
 /* 2-4、2-5 被擋的視窗：寬 min(360px, 100%) */

@@ -3,7 +3,7 @@
 //   C 右上角房卡張數：負數紅色寫「−12」、0 灰、老闆和遊客（balance null）不顯示
 //   D 被擋的視窗：帳號已暫停＋暫停時間（不寫聯絡誰）；不能開局＋房號＋座位、名字
 //   E 斗內下架：麻將大廳沒有斗內後台入口；自摸特效設定沒有「未開通／全部開通」
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -29,9 +29,14 @@ const html = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el).
 {
   const me = (balance: number | null, isOwner = false) => ({ isOwner, balance, suspended: false, suspendedAt: null });
   const neg = html(createElement(RoomCardChip, { me: me(-12) })), zero = html(createElement(RoomCardChip, { me: me(0) })), pos = html(createElement(RoomCardChip, { me: me(23) }));
-  ok(/class="rc-chip neg" data-rc-chip="-12"/.test(neg) && /−12<\/span>$/.test(neg), "C1 負數：紅色（rc-chip neg）寫「−12」");
+  const img = (h: string) => (h.match(/<img[^>]*src="([^"]+)"/) ?? [])[1];
+  ok(/class="rc-chip neg" data-rc-chip="-12"/.test(neg) && /<b>−12<\/b><\/span>$/.test(neg), "C1 負數：紅色（rc-chip neg）寫「−12」");
   ok(/class="rc-chip zero"/.test(zero) && /class="rc-chip" data-rc-chip="23"/.test(pos), "C2 0 張灰色、有卡金色");
-  ok(!/房卡|張<\/span>/.test(pos.replace(/aria-label="[^"]*"/, "")), "C3 沒有「房卡」「張」這些字（只有圖示和數字）");
+  ok(img(pos) === "/lobby/room-card-gold.v2.webp" && img(zero) === "/lobby/room-card-zero.v2.webp" && img(neg) === "/lobby/room-card-neg.v2.webp",
+    "C2b 圖示（決策 251 兩字「房卡」v2）：有卡金卡、0 張灰卡、負數紅卡");
+  ok([pos, zero, neg].every((h) => /<img[^>]*alt=""/.test(h) && /aria-label="房卡 -?\d+ 張"/.test(h)), "C2c 圖示不念（alt 空），讀屏照舊念「房卡 N 張」");
+  ok(["gold", "zero", "neg"].every((k) => existsSync(`public/lobby/room-card-${k}.v2.webp`)), "C2d 三張 v2 圖都在 public/lobby/");
+  ok(!/房卡|張<\/span>/.test(pos.replace(/aria-label="[^"]*"/, "")), "C3 沒有「房卡」「張」這些字（字在圖上，畫面只多數字）");
   ok(html(createElement(RoomCardChip, { me: me(null, true) })) === "" && html(createElement(RoomCardChip, { me: me(null) })) === "" && html(createElement(RoomCardChip, { me: null })) === "",
     "C4 老闆、遊客（balance null）、還沒讀到：不顯示");
 }
