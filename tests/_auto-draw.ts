@@ -157,7 +157,8 @@ void (async () => {
 { // W 接線（2026-11-27 接到 6df6949 的 useMahjong）：自動摸牌真的由 AutoDrawer 負責，不是舊的「條件成立送一次」
   const { readFileSync } = await import("node:fs");
   const hook = readFileSync("hooks/useMahjong.ts", "utf8");
-  check(/new AutoDrawer</.test(hook) && /if \(shouldAutoDraw\) autoDraw\.start\(\); else autoDraw\.stop\(\);/.test(hook), "W1 該摸牌時 start、不該摸時 stop");
+  // 決策 269 C 起：不該摸時 stop；該摸時 start，剛收到 mj_turn_advance 再 kick（見 tests/_mj-fast-draw.ts）
+  check(/new AutoDrawer</.test(hook) && /if \(!shouldAutoDraw\) \{ autoDraw\.stop\(\); return; \}\s*autoDraw\.start\(\);/.test(hook), "W1 該摸牌時 start、不該摸時 stop");
   check(!/setTimeout\(\(\) => \{\s*drawTileAction\(\);\s*\}, 250\)/.test(hook), "W2 舊的只送一次（setTimeout 250 呼叫 drawTileAction）已拿掉");
   check(/const shouldAutoDraw = canAutoDraw\(\{ needsDraw, mySeat: state\.mySeat, actionCount: state\.availableActions\.length, justDiscarded, closed: closed !== null \}\);/.test(hook), "W3 該摸牌的條件跟原本一樣（有吃碰按鈕、剛打出時不摸），另外房間關了不摸（canAutoDraw）");
   check(["visibilitychange", "pageshow", "online"].every((e) => new RegExp(`addEventListener\\("${e}", kick\\)`).test(hook)) && /autoDrawKickRef\.current\(\); \/\/ 斷線期間該摸的牌/.test(hook), "W4 回前景、網路恢復、即時連線重連都會馬上補摸");

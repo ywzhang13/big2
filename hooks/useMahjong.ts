@@ -86,6 +86,10 @@ const MY_EVENT_REFETCH_MS = 1500;
 const SLOW_DRAW_MS = 800;
 /** 眼牌者摸牌：翻到正面後一律再停 1 秒，才自動打出或進結算 */
 const SLOW_DRAW_PAUSE_MS = 1000;
+/** 別家眼牌摸牌：翻完至少再看這麼久才放行打出（平常 mj_draw 起算的 EYE_PACE_MS 就夠，只有打出事件晚到才會拉長） */
+const OPP_FLIP_LOOK_MS = 200;
+/** 收到「輪到我、沒人能吃碰」（mj_turn_advance）後這麼久內開始該摸牌，就不等 AutoDrawer 的 DRAW_FIRST_MS 直接摸（決策 269） */
+const TURN_ADVANCE_FRESH_MS = 2000;
 /** 牌局節奏：直接拿伺服器 lib/mahjong/pace.ts 的數字，不要在這裡另外寫一份常數（老闆 2026-11-07 調過一次節奏，兩邊曾經對不齊） */
 const EYE_PACE_MS = EYE_DRAW_MS;
 const FLOWER_PACE_MS = FLOWER_FX_MS;
@@ -156,7 +160,8 @@ export interface MjClientState {
   // 牌桌中間那張大牌：最近打出的一張，一直顯示到下一張打出（被吃碰槓走、換局才拿掉）；伺服器的 lastDiscard 在下一家摸牌後就清掉
   focusDiscard: { tile: Tile; from: number } | null;
   // 牌局節奏（老柯 paceUntil）：補花、眼牌摸牌的特效播放中，四家都在等；顯示「X 摸牌中…」「X 補花中…」「等待中…」
-  paceNote: { seat: number; kind: "eye" | "flower" | "wait" } | null;
+  // flip：別家眼牌摸牌時，翻開的那張（決策 269：一般玩家也在那家的摸牌格看到翻牌，牌面＝隨後自動打出／自動胡的那張）
+  paceNote: { seat: number; kind: "eye" | "flower" | "wait"; flip?: { tile: Tile; win: boolean } } | null;
   availableActions: { type: string; tiles?: Tile[] }[];
   // 搶槓窗口：某家加槓中，等其他家決定要不要搶槓胡
   pendingAddKong: { seat: number; tile: Tile } | null;
@@ -439,7 +444,8 @@ export function useMahjong(
   // 保險：兩者都沒到最多排 SLOW_DRAW_WAIT_MS；切到背景、摸牌失敗、卸載都立刻套用；排隊期間不採用輪詢
   // gen：每次開始排隊就加 1。輪詢送出後如果開始過排隊，回應就是過時的，不能套用（見 fetchState）
   // slowTile：已經開始翻的那張（事件和 API 回應都會到，第二個到的不能重新計時）
-  const holdRef = useRef<{ on: boolean; gen: number; queue: (() => void)[]; timer?: ReturnType<typeof setTimeout>; refetch?: () => void; slowTile?: number }>({ on: false, gen: 0, queue: [] });
+  // until：這次排隊預定放行的時間（holdAtLeast 用）
+  const holdRef = useRef<{ on: boolean; gen: number; queue: (() => void)[]; timer?: ReturnType<typeof setTimeout>; refetch?: () => void; slowTile?: number; until?: number }>({ on: false, gen: 0, queue: [] });
   // 眼牌者的同一次摸牌：API 回應和 mj_draw_tile 只處理先到的那個（後到的在動畫播完、打出套用後才來也不能把牌加回去）
   const eyeDrawRef = useRef(new EyeDrawGate());
   // 我眼牌時，別家也眼牌者摸牌後：這家自動摸打在同一個請求裡做完，opponentHands 的快照拿到的已經是打出後
@@ -448,6 +454,13 @@ export function useMahjong(
   // 這裡記下「正在等這家的打出事件」，mj_discard 一到就借用那張牌（打出的＝剛摸到的那張）做一份暫時的揭露
   // 畫面，撐到 mj_opponent_hands 的權威快照套用為止（見下面 mj_draw／mj_discard／mj_opponent_hands）
   const pendingEyeRevealSeatRef = useRef<number | null>(null);
+  // 別家眼牌摸牌（決策 269，節奏同觀戰 95714ea）：一般玩家拿不到摸到的牌，但眼牌的人不能胡就自動打出剛摸到的那張，
+  // 能胡就自動胡（mj_game_over 的 winTile）。記下「正在等這家」，打出／胡牌事件一到就在那家的摸牌格翻開那張，
+  // 排隊照舊從 mj_draw 起算 EYE_PACE_MS 才放行打出，所以不會比本人提早亮牌（本人的私人事件在同一批更前面）
+  const pendingEyeFlipSeatRef = useRef<number | null>(null);
+  // 收到 mj_turn_advance 且輪到我摸牌的時間（決策 269 C）：伺服器只有在沒人能吃碰時才送這個事件，
+  // 所以不用再等 DRAW_FIRST_MS（那 0.25 秒原本是等吃碰按鈕的事件先到），見下面自動摸牌
+  const turnAdvanceAtRef = useRef(0);
   // 自己的吃碰槓（有牌面）：老柯 2026-10-29 起公開的 mj_action 不帶別家暗槓牌面，自己暗槓時改用座位頻道 mj_hand_update.myRevealed
   const myRevealedRef = useRef<Meld[] | null>(null);
   const releaseHold = useCallback(() => {
@@ -462,7 +475,8 @@ export function useMahjong(
     h.refetch = undefined;
     // 保險：等的這家沒有打出（例如自動自摸結束整局），不能把揭露記號留到下一次不相干的摸牌
     pendingEyeRevealSeatRef.current = null;
-    setState((prev) => (prev.slowDraw ? { ...prev, slowDraw: null } : prev));
+    pendingEyeFlipSeatRef.current = null;
+    setState((prev) => (prev.slowDraw || prev.paceNote?.flip ? { ...prev, slowDraw: null, paceNote: prev.paceNote?.flip ? null : prev.paceNote } : prev));
     queue.forEach((fn) => fn());
     refetch?.(); // 排隊期間丟掉的輪詢，停完再抓一次，收斂到伺服器狀態
   }, []);
@@ -471,6 +485,7 @@ export function useMahjong(
     if (!h.on) h.gen++;
     h.on = true;
     clearTimeout(h.timer);
+    h.until = Date.now() + ms;
     h.timer = setTimeout(releaseHold, ms);
   }, [releaseHold]);
   // 元件卸載（離開牌局頁、換房）：自己補花如果還在播，剩下的巢狀計時器要失效，不能在卸載後還寫 state
@@ -484,6 +499,15 @@ export function useMahjong(
     paceTimerRef.current = setTimeout(() => setState((prev) => (prev.paceNote === null ? prev : { ...prev, paceNote: null })), ms);
   }, []);
   useEffect(() => () => clearTimeout(paceTimerRef.current), []);
+  /** 別家眼牌摸牌：打出／胡牌事件到了，在那家的摸牌格翻開這張（排隊已經放行、或在背景就不翻，直接套用） */
+  const startOppFlip = useCallback((seat: number, tile: Tile, win: boolean) => {
+    if (pendingEyeFlipSeatRef.current !== seat) return;
+    pendingEyeFlipSeatRef.current = null;
+    const h = holdRef.current;
+    if (!h.on || document.hidden) return;
+    if ((h.until ?? 0) - Date.now() < SLOW_DRAW_MS + OPP_FLIP_LOOK_MS) holdFor(SLOW_DRAW_MS + OPP_FLIP_LOOK_MS);
+    showPace({ seat, kind: "eye", flip: { tile, win } }, Math.max(0, (h.until ?? 0) - Date.now()));
+  }, [holdFor, showPace]);
   // 「解散被取消」（有人按了不同意）的紅字提示 3 秒後自動收掉（再發起新的投票時 mj_leave_request 也會清掉）
   useEffect(() => {
     if (state.leaveResult !== "denied") return;
@@ -1230,6 +1254,7 @@ export function useMahjong(
     onHeld(channel, "mj_game_start", ({ payload }) => {
       eyeDrawRef.current.reset(); // 上一局沒處理完的摸牌作廢（牌 id 每局重複使用）
       pendingEyeRevealSeatRef.current = null; // 上一局還沒等到打出的揭露記號不能帶到新的一局（牌 id 每局重複使用）
+      pendingEyeFlipSeatRef.current = null;
       myRevealedRef.current = null; // 上一局自己暗槓留下的吃碰槓不能帶到這一局
       dismissedOwnActionsRef.current = null;
       playedFxRef.current.clear();
@@ -1352,8 +1377,10 @@ export function useMahjong(
         showPace({ seat, kind: "eye" }, ms);
         // 我也眼牌、看得到這家的手牌：記下來等這家打出（剛摸到的那張），借那張牌做暫時揭露（見 mj_discard）
         pendingEyeRevealSeatRef.current = cur.eyeSeats.includes(cur.mySeat) ? seat : null;
+        pendingEyeFlipSeatRef.current = seat;
       } else {
         pendingEyeRevealSeatRef.current = null;
+        pendingEyeFlipSeatRef.current = null;
         if (gotFlower && seat !== cur.mySeat) showPace({ seat, kind: "flower" }, flowerPaceMs);
       }
       // 自己補到花交給 mj_draw_tile 處理（那邊才看得到完整手牌，可以把花牌放進手牌最右邊）；
@@ -1429,6 +1456,7 @@ export function useMahjong(
     // 一樣繞過節奏關卡
     channel.on("broadcast", { event: "mj_discard" }, ({ payload }) => {
       const { seat, tile } = payload as { seat: number; tile: Tile };
+      startOppFlip(seat, tile, false);
       if (pendingEyeRevealSeatRef.current !== seat) return;
       pendingEyeRevealSeatRef.current = null;
       setState((prev) => {
@@ -1440,6 +1468,11 @@ export function useMahjong(
           opponentHands: hands.map((h, i) => (i === idx ? { ...h, hand: [...h.hand, tile], drawnTileId: tile.id } : h)),
         };
       });
+    });
+    // 別家眼牌摸到就自動胡（自摸）：沒有打出事件，牌面用這局結束事件的 winTile（結算本身照舊排隊，翻完才出）
+    channel.on("broadcast", { event: "mj_game_over" }, ({ payload }) => {
+      const w = (payload as { winners?: { seat: number; winTile?: Tile; from?: number | null }[] }).winners?.[0];
+      if (w?.winTile && w.from == null) startOppFlip(w.seat, w.winTile, true);
     });
 
     // --- mj_action (chi/pong/kong) ---
@@ -1612,6 +1645,7 @@ export function useMahjong(
         currentTurn: number;
         hasDrawn: boolean;
       };
+      if (currentTurn === stateRef.current.mySeat && !hasDrawn) turnAdvanceAtRef.current = Date.now();
       setState((prev) => ({
         ...prev,
         currentTurn,
@@ -1795,7 +1829,7 @@ export function useMahjong(
       rt.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace, rtGen, endGuards]);
+  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace, startOppFlip, rtGen, endGuards]);
 
   const isHost = state.hostId === myId || (state.hostId === "" && state.mySeat === 0);
 
@@ -2225,7 +2259,11 @@ export function useMahjong(
     clearTimer: (t) => clearTimeout(t),
   }));
   useEffect(() => {
-    if (shouldAutoDraw) autoDraw.start(); else autoDraw.stop();
+    if (!shouldAutoDraw) { autoDraw.stop(); return; }
+    autoDraw.start();
+    // 決策 269 C（老柯 12-18 報告第五節第 3 項）：是 mj_turn_advance 讓我該摸牌的（伺服器確定沒人能吃碰）就馬上摸；
+    // 靠輪詢、mj_pass 等其他路徑發現輪到我時，照舊等 DRAW_FIRST_MS
+    if (Date.now() - turnAdvanceAtRef.current < TURN_ADVANCE_FRESH_MS) { turnAdvanceAtRef.current = 0; autoDraw.kick(); }
   }, [shouldAutoDraw, autoDraw]);
   useEffect(() => {
     autoDrawKickRef.current = () => autoDraw.kick();

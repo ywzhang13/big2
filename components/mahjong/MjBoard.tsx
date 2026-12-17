@@ -51,7 +51,8 @@ export interface MjBoardProps {
   /** 牌桌中間那張大牌：最近打出的一張，一直亮到下一張打出 */
   focusDiscard?: { tile: Tile; from: number } | null;
   /** 牌局節奏：補花、眼牌摸牌的特效播放中（四家都在等） */
-  paceNote?: { seat: number; kind: "eye" | "flower" | "wait" } | null;
+  /** flip：別家眼牌摸牌時正在翻的那張（決策 269；手機／電腦橫拿版 MjBoardMobile 在那家的摸牌格翻牌） */
+  paceNote?: { seat: number; kind: "eye" | "flower" | "wait"; flip?: { tile: Tile; win: boolean } } | null;
   onDraw: () => void;
   onDiscard: (tileId: number, declareEye?: boolean) => void;
   onAction: (type: string, tiles?: Tile[]) => void;

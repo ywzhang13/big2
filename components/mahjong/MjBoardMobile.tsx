@@ -74,19 +74,24 @@ const BACK_TILE: Tile = { id: -1, suit: "z", rank: 7, display: "" };
  *  別家摸到花照舊用補花膠囊（MjFlowerFx）提示，這一格不用另外亮正面（老闆 2026-11-07 第三次更正，拿掉上一輪的 GapFlash）。
  *  上家（left，col 正常順序）摸牌格排在陣列最後＝畫面最下面；下家（right，col 用 column-reverse）同樣排在陣列最後，
  *  CSS 反過來＝畫面最上面，兩家共用同一段邏輯 */
-function SideHand({ count, h, drew: justDrew }: { count: number; h?: MjOpponentHand; drew: boolean }) {
+/** 別家眼牌摸牌時正在翻的那張（決策 269）：摸牌格先是牌背，翻開成這張（跟自己眼牌、觀戰同一個翻牌元件） */
+type OppFlip = { tile: Tile; win: boolean };
+
+function SideHand({ count, h, drew: justDrew, flip }: { count: number; h?: MjOpponentHand; drew: boolean; flip?: OppFlip }) {
   type Cell = { key: string; tile: Tile; drew: boolean; back: boolean };
   let cells: Cell[];
   if (h) {
     const drew = h.drawnTileId != null ? h.hand.find((t) => t.id === h.drawnTileId) : undefined;
     cells = [...h.hand.filter((t) => t !== drew), ...(drew ? [drew] : [])].map((t) => ({ key: String(t.id), tile: t, drew: t === drew, back: false }));
   } else {
-    cells = Array.from({ length: justDrew ? count - 1 : count }, (_, i) => ({ key: `b${i}`, tile: BACK_TILE, drew: false, back: true }));
-    if (justDrew) cells.push({ key: "drew", tile: BACK_TILE, drew: true, back: true });
+    cells = Array.from({ length: justDrew || flip ? count - 1 : count }, (_, i) => ({ key: `b${i}`, tile: BACK_TILE, drew: false, back: true }));
+    if (justDrew || flip) cells.push({ key: "drew", tile: flip?.tile ?? BACK_TILE, drew: true, back: !flip });
   }
   const cell = (c: Cell) => (
     <span key={c.key} className={c.drew ? "cell drew" : "cell"}>
-      <MjTile tile={c.tile} width={12} height={16} faceDown={c.back} />
+      {flip && c.drew && c.tile.id === flip.tile.id
+        ? <SlowDrawTile key={flip.tile.id} tile={flip.tile} win={flip.win} width={12} height={16} />
+        : <MjTile tile={c.tile} width={12} height={16} faceDown={c.back} />}
     </span>
   );
   return (
@@ -188,14 +193,14 @@ export function DeclareFx({ seat, name, migi, desk }: { seat: number; name: stri
 
 /** 我眼牌時：對家取代牌背條，翻開手牌（一列）；摸進的那張跟沒眼牌時的 TopBacks 一樣放在最左端＝對家的右手，
  *  貼緊、摸到的那張空一格，不用金框（老闆 2026-11-08，審伯必修③） */
-function EyeHand({ h, w, ht }: { h: MjOpponentHand; w: number; ht: number }) {
+function EyeHand({ h, w, ht, flip }: { h: MjOpponentHand; w: number; ht: number; flip?: OppFlip }) {
   const drew = h.drawnTileId != null ? h.hand.find((t) => t.id === h.drawnTileId) : undefined;
   const tiles = [...(drew ? [drew] : []), ...h.hand.filter((t) => t !== drew)];
   return (
     <div className="mjm-eyehand">
       {tiles.map((t) => (
         <div key={t.id} className={t === drew ? "drew" : undefined}>
-          <MjTile tile={t} width={w} height={ht} />
+          {flip && t === drew && t.id === flip.tile.id ? <SlowDrawTile tile={t} win={flip.win} width={w} height={ht} /> : <MjTile tile={t} width={w} height={ht} />}
         </div>
       ))}
     </div>
@@ -206,12 +211,12 @@ function EyeHand({ h, w, ht }: { h: MjOpponentHand; w: number; ht: number }) {
  *  這家真的摸進一張牌時（看 drew 這個 prop，不是張數 % 3 猜；老闆 2026-11-08 第二次更正），
  *  摸進來的那張和其他牌隔開一點，放在整排最左端——對家的右手在你畫面的最左邊；
  *  摸到花照舊用補花膠囊提示，不在這格亮正面（老闆 2026-11-07 第三次更正） */
-function TopBacks({ count, drew }: { count: number; drew: boolean }) {
+function TopBacks({ count, drew, flip }: { count: number; drew: boolean; flip?: OppFlip }) {
   const tile = (i: number) => <MjTile key={i} tile={BACK_TILE} width={12} height={16} faceDown />;
   return (
     <div className="mjm-topbacks" data-top-backs={count}>
-      {drew && <span className="drew" data-top-drew>{tile(-1)}</span>}
-      {Array.from({ length: drew ? count - 1 : count }, (_, i) => tile(i))}
+      {(drew || flip) && <span className="drew" data-top-drew>{flip ? <SlowDrawTile key={flip.tile.id} tile={flip.tile} win={flip.win} width={12} height={16} /> : tile(-1)}</span>}
+      {Array.from({ length: drew || flip ? count - 1 : count }, (_, i) => tile(i))}
     </div>
   );
 }
@@ -230,6 +235,7 @@ function SidePanel({
   busy,
   mySeat,
   drew,
+  flip,
 }: {
   side: "left" | "right";
   player: MjPlayer | undefined;
@@ -243,6 +249,7 @@ function SidePanel({
   busy?: boolean;
   mySeat: number;
   drew: boolean;
+  flip?: OppFlip;
 }) {
   if (!player) return <div className={`mjm-side ${side}`} />;
   // 名牌＝共用 GamePlate 88×44（B1；小宜 v1 §2-1：垂直中心對齊海底中線，花牌膠囊在名牌下方 +6、觀戰掛牌在名牌右下角）
@@ -255,7 +262,7 @@ function SidePanel({
         {plate}
         <MjFlowerTag flowers={player.flowers} name={player.name} w={12} h={16} popW={20} popH={27} busy={busy} />
       </div>
-      <SideHand count={player.tileCount} h={opponent} drew={drew} />
+      <SideHand count={player.tileCount} h={opponent} drew={drew} flip={flip} />
       <Melds revealed={opponent?.revealed ?? player.revealed} w={opponent ? 10 : 17} h={opponent ? 14 : 23} reveal={!!opponent} rot seat={player.seat} mySeat={mySeat} />
     </div>
   );
@@ -413,6 +420,7 @@ export default function MjBoardMobile({
   const migiFx = declareFx.find((f) => f.both);
   const eyeFx = declareFx.find((f) => !f.both);
   const oppOf = (seat?: number) => opponentHands?.find((h) => h.seat === seat);
+  const flipOf = (seat?: number) => (paceNote?.flip && paceNote.seat === seat ? paceNote.flip : undefined);
   // 輪到我打牌或有吃碰槓胡按鈕時，花的展開面板收起來，不擋操作
   const flowerBusy = needsDiscard || availableActions.length > 0;
 
@@ -502,12 +510,12 @@ export default function MjBoardMobile({
             {oppOf(top.seat) ? (
               <>
                 {/* 眼牌模式：手牌 16×22 比吃碰槓 12×16 大 */}
-                <EyeHand h={oppOf(top.seat)!} w={16} ht={22} />
+                <EyeHand h={oppOf(top.seat)!} w={16} ht={22} flip={flipOf(top.seat)} />
                 <Melds revealed={oppOf(top.seat)!.revealed} w={12} h={16} reveal seat={top.seat} mySeat={mySeat} />
               </>
             ) : (
               <>
-                <TopBacks count={top.tileCount} drew={top.seat === drawnSeat} />
+                <TopBacks count={top.tileCount} drew={top.seat === drawnSeat} flip={flipOf(top.seat)} />
                 <Melds revealed={top.revealed} w={12} h={16} seat={top.seat} mySeat={mySeat} />
               </>
             )}
@@ -530,6 +538,7 @@ export default function MjBoardMobile({
           opponent={oppOf(left?.seat)}
           busy={flowerBusy}
           drew={left != null && left.seat === drawnSeat}
+          flip={flipOf(left?.seat)}
         />
 
         <div className="mjm-table" data-mj-table>
@@ -596,6 +605,7 @@ export default function MjBoardMobile({
           opponent={oppOf(right?.seat)}
           busy={flowerBusy}
           drew={right != null && right.seat === drawnSeat}
+          flip={flipOf(right?.seat)}
         />
       </div>
 
