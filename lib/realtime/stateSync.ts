@@ -172,3 +172,20 @@ export class EyeDrawGate {
 export function ownConcealedKongMelds(current: Meld[], myRevealed: Meld[] | null): Meld[] | null {
   return myRevealed && myRevealed.length === current.length + 1 ? myRevealed : null;
 }
+
+/** canDiscardNow 要看的牌局欄位（useMahjong 的 state 直接丟進來） */
+export type DiscardGateState = {
+  currentTurn: number; mySeat: number; status: string; hasDrawn: boolean; myHand: readonly unknown[];
+  pendingAddKong: unknown; pendingFlowerRob: unknown; slowDraw: unknown; flowerAnimating: boolean;
+};
+/**
+ * 現在輪到我打牌嗎（「輪到你打牌」提示、出牌鈕、手機聊天的出牌提醒都看這個）。
+ * 老闆 2026-12-18（決策 266）：伺服器摸牌時先送公開的 mj_draw（hasDrawn 就變 true），只給自己的 mj_draw_tile
+ * 走座位頻道、晚一個推播來回才到；只看 hasDrawn 會先跳「輪到你打牌」才看到摸到的牌。所以要手牌張數是 3n+2
+ * （16 張摸成 17、吃碰後 14…）＝摸到的那張真的進手牌了才算。
+ * 其他：搶槓／七搶一窗口不能打（後端會回 409）；眼牌慢慢摸牌中伺服器已經處理完；補花動畫播完前也不能打（老闆 2026-11-08）。
+ */
+export function canDiscardNow(s: DiscardGateState): boolean {
+  return s.currentTurn === s.mySeat && s.hasDrawn && s.myHand.length % 3 === 2 && s.status === "playing" &&
+    !s.pendingAddKong && !s.pendingFlowerRob && !s.slowDraw && !s.flowerAnimating;
+}

@@ -351,7 +351,6 @@ export default function MjBoardMobile({
   opponentHands,
   declareFx,
   wallRemaining,
-  needsDraw,
   needsDiscard,
   isMyTurn,
   playerName,
@@ -480,7 +479,7 @@ export default function MjBoardMobile({
     if (pendingFlowerRob) return { text: `等待 ${nameOf(pendingFlowerRob.robberSeat)}`, me: false };
     if (paceNote) return { text: paceText(paceNote, nameOf(paceNote.seat)), me: false };
     if (lastDiscard != null && lastDiscard.from === mySeat && currentTurn === mySeat) return { text: "等待其他玩家", me: false };
-    if (isMyTurn) return { text: needsDraw ? "輪到你摸牌" : "輪到你打牌", me: true };
+    if (isMyTurn) return { text: needsDiscard ? "輪到你打牌" : "輪到你摸牌", me: true }; // 牌還沒進手牌、慢慢翻牌中都還是「摸牌」
     return { text: `等待 ${nameOf(currentTurn)}`, me: false };
   })();
 

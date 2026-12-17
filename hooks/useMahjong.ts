@@ -8,7 +8,7 @@ import { FlowerTracker, gameKeyOf } from "@/lib/mahjong/flowerTracker";
 import { FlowerAnimGuard } from "@/lib/mahjong/flowerAnimGuard";
 import { safeHand } from "@/lib/mahjong/handOrder"; // 和觀戰畫面共用同一個手牌排序
 import { AutoDrawer, canAutoDraw, classifyDrawError, type DrawOutcome } from "@/lib/mahjong/autoDraw";
-import { EyeDrawGate, StateRequestGate, ownConcealedKongMelds, readyAfterNextGame } from "@/lib/realtime/stateSync";
+import { EyeDrawGate, StateRequestGate, canDiscardNow, ownConcealedKongMelds, readyAfterNextGame } from "@/lib/realtime/stateSync";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
 
@@ -2202,15 +2202,8 @@ export function useMahjong(
 
   const isMyTurn = state.currentTurn === state.mySeat;
   const needsDraw = isMyTurn && !state.hasDrawn && state.status === "playing";
-  // 搶槓／七搶一窗口期間不能打牌（後端會回 409）
-  const needsDiscard =
-    isMyTurn &&
-    state.hasDrawn &&
-    state.status === "playing" &&
-    !state.pendingAddKong &&
-    !state.pendingFlowerRob &&
-    !state.slowDraw && // 慢慢摸牌中：伺服器已經處理完，不能再點牌
-    !state.flowerAnimating; // 補花動畫播完前（老闆 2026-11-08 第三次更正）：花不能被點、不能打出，其他牌也要等動畫播完、節奏跟原本「補花完才可出牌」一樣
+  // 輪到我打牌（lib/realtime/stateSync.ts canDiscardNow）：摸到的牌真的進手牌、沒在翻牌／補花／搶槓窗口
+  const needsDiscard = canDiscardNow(state);
 
   // Auto-draw: when it's my turn and I need to draw, do it automatically
   // BUT NOT if there are pending actions OR I just discarded (pending

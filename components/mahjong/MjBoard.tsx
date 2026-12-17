@@ -605,7 +605,7 @@ export default function MjBoard({
                 const covered = hasActions && !needsDraw;
                 return (
                   <span className={`text-(--gold-l) font-bold text-sm${covered ? " invisible" : " animate-pulse"}`} aria-hidden={covered || undefined}>
-                    {needsDraw ? "輪到你摸牌" : "輪到你打牌"}
+                    {needsDiscard ? "輪到你打牌" : "輪到你摸牌" /* 牌還沒進手牌、慢慢翻牌中都還是「摸牌」 */}
                   </span>
                 );
               }
