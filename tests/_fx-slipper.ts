@@ -4,6 +4,9 @@
 //   S2 被丟的人（第二版）：鞋底從丟的人的名牌（右家、對家、左家）飛出、一路旋轉越飛越大，拍到畫面中間 →「啪」(punch2)、整個畫面輕震 → 鞋印先放在同一位置、鞋底再抬走（不會空一格），鞋印停約 1 秒（0.9～1.2 秒）再淡出
 //      （12-08 第三版）拍到 → 停頓 0.1 秒（鞋底壓扁定住）、螢幕四邊閃一下 → 黏住 → 往下滑掉出畫面（越滑越快、多歪一點），
 //      鞋印只有 1 個：在拍到的原位、在鞋底下面，鞋底開始滑才開始淡，滑完淡掉（老闆 12-08 選慢的 B 版、鞋印只留原位）
+//   （12-17 老闆「拖鞋大一點、鞋印深一點、停留久一點」，決策 258）飛的拖鞋寬 26→36.4（1.4 倍）；被丟時鞋底高 ×1.12，歪著時看得到的部分不超出畫面；
+//      鞋印濃度 0.6→0.85，鞋底滑完後全濃度再留 1.5 秒、0.8 秒淡完；鞋印放最底層，排隊照舊在滑完後 200ms 換下一則（S9）
+//   S9 被拖鞋打完馬上連丟雞蛋：雞蛋開播時間和改前一樣（拍到前 420＋停頓黏住滑 2200＋200＝2820ms），鞋印和雞蛋同時在畫面上
 //   S8 手機短震（跟著互動音效開關、iPhone 沒有 vibrate 不報錯）、其他視角不閃不震
 //   S6 鞋印角度：＝鞋底拍到那一刻的角度；連播 5 次至少 3 種明顯不同的角度、左歪右歪都有（nextPrintTilt 抽 2000 次，每 5 次一窗都成立）
 //   S3 中途取消（飛行中、鞋印停留中）：之後不響、不留圖、震動 class 拿掉
@@ -110,7 +113,10 @@ async function playOne(kind: FxKind, to: number, from = 1) {
 }
 
 ok(await E.preloadFx(), "假 DOM 上預載完成");
-E.setFxLayer(el() as unknown as HTMLElement);
+const mainLayer = el();
+// 假 DOM 沒有 prepend：照瀏覽器的行為放到最前面（最底層）
+mainLayer.prepend = (c: El) => { c.parent?.children.splice(c.parent.children.indexOf(c), 1); c.parent = mainLayer; mainLayer.children.unshift(c); };
+E.setFxLayer(mainLayer as unknown as HTMLElement);
 
 // ---------- S5 素材 ----------
 ok(["slipper-top.webp", "slipper-sole.webp", "slipper-print.webp", "slipper-star.webp"].every((f) => asked.some((u) => u.endsWith("/mahjong-fx/" + f))), "S5 預載拖鞋 4 張（俯視、鞋底、鞋印、星星）");
@@ -132,6 +138,7 @@ for (const [to, from, name] of [[2, 1, "旁觀"], [2, 0, "發送者"]] as const)
   ok(keys() === "slipperTop、star", `S1 ${name}：俯視拖鞋飛過去、名牌上星星（${keys()}）`);
   const top = shown.find((s) => s.k === "slipperTop")!;
   const flyF = top.frames[0], fly = Number(top.opts[0].duration);
+  ok(Math.abs(parseFloat(top.w!) - 26 * 1.4) < 0.01 && E.SLIPPER_TOP_W === 26 * 1.4, `S1 ${name}：飛的拖鞋寬 ${parseFloat(top.w!).toFixed(1)}px（改前 26，放大 1.4 倍）`);
   const end = xy(flyF.at(-1)!), w = parseFloat(top.w!), h = parseFloat(top.h!);
   ok(fly === 480 && Math.abs(end.x + w / 2 - PCX) < 1 && Math.abs(end.y + h / 2 - PCY) < 1, `S1 ${name}：飛 480ms（同雞蛋）落在名牌正中間`);
   const rot = (k: Keyframe) => Number(/rotate\(([-\d.]+)deg\)/.exec(String(k.transform))?.[1]);
@@ -175,7 +182,11 @@ for (const [from, name] of [[1, "右家丟"], [2, "對家丟"], [3, "左家丟"]
   const rs = sf.map(rot), turn = Math.abs(rs.at(-1)! - rs[0]), mono = rs.slice(1).every((v, i) => Math.sign(v - rs[i]) === Math.sign(rs.at(-1)! - rs[0]));
   ok(turn >= 360 && mono, `S2 ${name}：一路旋轉（轉了 ${Math.round(turn)} 度，方向不變）`);
   ok(Math.abs(en.x + sw / 2 - C.x) < 1 && Math.abs(en.y + sh / 2 - C.y) < 1 && Number(sole.opts[0].duration) >= 350 && Number(sole.opts[0].duration) <= 500, `S2 ${name}：${Number(sole.opts[0].duration)}ms 拍到畫面中間`);
-  ok(sh <= innerHeight * 0.85 && Math.abs(sh / sw - 1280 / 690) < 0.01, `S2 ${name}：鞋底不超出畫面高、比例不變形`);
+  {
+    const r = Math.abs(tilt) * Math.PI / 180, visH = sh * (1278 / 1280) * Math.cos(r) + sw * (615 / 690) * Math.sin(r), old = innerHeight * 0.82;
+    ok(visH <= innerHeight * 0.99 + 0.01 && sh >= old * 1.09 && sh <= old * 1.12 + 0.01 && Math.abs(sh / sw - 1280 / 690) < 0.01,
+      `S2 ${name}：鞋底高 ${sh.toFixed(0)}px＝改前 ${old.toFixed(0)} 的 ${(sh / old).toFixed(3)} 倍；歪 ${tilt.toFixed(0)}° 時看得到的部分高 ${visH.toFixed(0)}px，不超出畫面 ${innerHeight}、比例不變形`);
+  }
   const hit = sole.t + Number(sole.opts[0].duration), p2 = played.filter((p) => p.name === "punch2");
   ok(p2.length === 1 && Math.abs(p2[0].when * 1000 + T0 - hit) < 60 && played.length === 1, `S2 ${name}：「啪」一聲（punch2）在拍到那一刻`);
   ok(stage.added.includes("mjfx-shk-s") && stage.now.size === 0 && plateEl.added.length === 0, `S2 ${name}：整個畫面輕震、播完拿掉；名牌不動`);
@@ -196,7 +207,10 @@ for (const [from, name] of [[1, "右家丟"], [2, "對家丟"], [3, "左家丟"]
   ok(sk.length > 0 && Math.abs(rot(sk.at(-1) ?? {}) - (tilt + side * 8)) < 0.01 && Math.sign(endC.x - C.x) === side, `S2 ${name}：滑下時往歪的那邊多歪 8 度、往旁邊飄`);
   // 鞋印 1 個：原位
   const prs = shown.filter((s) => s.k === "slipperPrint");
-  ok(prs.length === 1 && pr.t - hit < 30 && pr.above.includes("slipperSole"), `S2 ${name}：整段只有 1 個鞋印，在拍到那一刻放在鞋底下面`);
+  // 這一則已收尾（鞋底的子層已拿掉），鞋印還留在最底層：特效層第一個子層（之後的特效子層都疊在它上面）
+  const under = mainLayer.children[0];
+  ok(prs.length === 1 && pr.t - hit < 30 && pr.frames.length === 1 && !!under && under.children.some((x) => (x.dataset as Record<string, string>).k === "slipperPrint"),
+    `S2 ${name}：整段只有 1 個鞋印，在拍到那一刻放在最底層（特效層第一個子層，鞋底在它上面），這一則收尾後還留著`);
   // 鞋印大小（老闆 12-08：盡量跟拖鞋一樣大、不超出去）：用圖上看得到的部分比（PIL 量的透明度 > 8 範圍，這裡自己寫一份，不拿引擎的常數）
   const pw = parseFloat(pr.w!), ph = parseFloat(pr.h!);
   const soleVis = { w: sw * 615 / 690, h: sh * 1278 / 1280 }, prVis = { w: pw * 399 / 683, h: ph * 927 / 1024 };
@@ -205,10 +219,11 @@ for (const [from, name] of [[1, "右家丟"], [2, "對家丟"], [3, "左家丟"]
   // 看得到部分的中心＝圖中心＋照角度轉過去的偏移（圖裡往左 8、往下 5.5 px／683×1024）
   const rad = tilt * Math.PI / 180, ox = (333.5 - 341.5) / 683 * pw, oy = (517.5 - 512) / 1024 * ph;
   const vc = (k: Keyframe) => { const q = xy(k); return { x: q.x + pw / 2 + ox * Math.cos(rad) - oy * Math.sin(rad), y: q.y + ph / 2 + ox * Math.sin(rad) + oy * Math.cos(rad) }; };
-  ok(pf.every((k) => { const q = vc(k); return Math.abs(q.x - C.x) < 0.5 && Math.abs(q.y - C.y) < 0.5; }) && Number(pf[0].opacity) >= 0.5 && Number(pf[0].opacity) <= 0.7,
-    `S2 ${name}：鞋印看得到部分的中心一直在拍下的原位（和鞋底中心對齊）、不跟著滑、淡淡的（${pf[0].opacity}）`);
+  ok(pf.every((k) => { const q = vc(k); return Math.abs(q.x - C.x) < 0.5 && Math.abs(q.y - C.y) < 0.5; }) && Number(pf[0].opacity) === E.PRINT_OP && E.PRINT_OP >= 0.8 && E.PRINT_OP <= 0.9,
+    `S2 ${name}：鞋印看得到部分的中心一直在拍下的原位（和鞋底中心對齊）、不跟著滑、濃度 ${pf[0].opacity}（改前 0.6）`);
   const pdur = Number(pr.opts[0].duration), fadeFrom = Number(pf[1]?.offset) * pdur;
-  ok(Math.abs(fadeFrom - t1) < 1 && pdur - total >= 100 && pdur - total <= 400 && lastOp(pr) === 0, `S2 ${name}：鞋印到鞋底開始滑（${Math.round(fadeFrom)}ms）才開始淡，滑完 ${pdur - total}ms 內淡完`);
+  ok(Math.abs(fadeFrom - (total + 1500)) < 1 && Math.abs(pdur - fadeFrom - 800) < 1 && pdur - t1 >= 3000 && lastOp(pr) === 0 && pr.opts[0].easing === "linear",
+    `S2 ${name}：鞋底滑完（${total}ms）後鞋印全濃度再留 ${Math.round(fadeFrom - total)}ms、${Math.round(pdur - fadeFrom)}ms 淡完；從鞋底開始滑到淡完共 ${pdur - t1}ms（≥3 秒）`);
   const fl = shown.find((s) => s.k === "edgeFlash");
   ok(!!fl && Math.abs(fl.t - hit) < 30 && Number(fl.opts[0]?.duration) === E.EDGE_FLASH_MS && !!fl.frames[0]?.some((k) => Number(k.opacity) === 1) && lastOp(fl) === 0, `S2 ${name}：螢幕四邊閃一下（${E.EDGE_FLASH_MS}ms）`);
 }
@@ -226,7 +241,7 @@ seatRects = null;
 }
 
 // ---------- S3 中途取消 ----------
-for (const [to, at, name] of [[2, 250, "飛行中"], [2, 900, "星星繞圈中"], [0, 120, "鞋底拍下來途中"], [0, 800, "鞋印停留中"]] as const) {
+for (const [to, at, name] of [[2, 250, "飛行中"], [2, 900, "星星繞圈中"], [0, 120, "鞋底拍下來途中"], [0, 800, "鞋印停留中"], [0, 3600, "這一則播完、鞋印還留著"]] as const) {
   played = []; shown = []; plateEl.added.length = 0; stage.added.length = 0;
   E.enqueueFx({ kind: "slipper", from: 1, to, mySeat: 0, crack: true, muted: false });
   await sleep(at);
@@ -235,8 +250,28 @@ for (const [to, at, name] of [[2, 250, "飛行中"], [2, 900, "星星繞圈中"]
   await until(() => !E.isFxBusy(), 3000);
   await sleep(700);
   const r = E.fxLog.at(-1)!;
-  ok(r.aborted && r.left === 0 && liveAnims() === 0 && played.length === n && played.every((p) => p.stoppedAt !== null || p.when * 1000 + T0 <= performance.now()) && plateEl.now.size === 0 && stage.now.size === 0,
+  ok((r.aborted || at > 3000) && r.left === 0 && liveAnims() === 0 && mainLayer.children.length === 0 && played.length === n && played.every((p) => p.stoppedAt !== null || p.when * 1000 + T0 <= performance.now()) && plateEl.now.size === 0 && stage.now.size === 0,
     `S3 ${name}取消：圖和動畫都清掉、之後不再響、名牌和畫面的震動拿掉（殘留 ${r.left}、動畫 ${liveAnims()}）`);
+}
+
+// ---------- S9 排隊不被鞋印拖住 ----------
+{
+  played = []; shown = [];
+  const n0 = E.fxLog.length;
+  E.enqueueFx({ kind: "slipper", from: 1, to: 0, mySeat: 0, crack: true, muted: false });
+  E.enqueueFx({ kind: "egg", from: 2, to: 0, mySeat: 0, crack: true, muted: false });
+  let printLive = false;
+  await until(() => { if (E.fxLog.length > n0 && !printLive) printLive = (mainLayer.children[0]?.children.length ?? 0) === 1; return E.fxLog.length >= n0 + 1; }, 8000);
+  await sleep(150); // 雞蛋已經開始播
+  const printDuringEgg = (mainLayer.children[0]?.children.length ?? 0) === 1 && mainLayer.children.length >= 2;
+  await until(() => !E.isFxBusy(), 8000);
+  const [sl, eg] = E.fxLog.slice(n0);
+  const gap = eg && sl ? eg.at - sl.at : NaN, OLD = 420 + 100 + 800 + 1300 + 200; // 改前：拍到前 420＋停頓 100＋黏 800＋滑 1300＋200
+  ok(!!sl && !!eg && sl.kind === "slipper" && eg.kind === "egg" && clean(sl) && clean(eg) && Math.abs(gap - OLD) < 80,
+    `S9 被拖鞋打完馬上連丟雞蛋：雞蛋在拖鞋開始後 ${Math.round(gap)}ms 開播（改前 ${OLD}ms，差 ${Math.round(gap - OLD)}ms），兩則都乾淨收尾`);
+  ok(printLive && printDuringEgg, "S9 雞蛋開播時，上一個鞋印還在最底層（可以同時在畫面上）");
+  await sleep(2600);
+  ok(mainLayer.children.length === 0 && liveAnims() === 0, "S9 鞋印淡完後自己拿掉（最底層也拿掉，特效層回到空的）、沒有留下動畫");
 }
 
 // ---------- S8 短震 ----------

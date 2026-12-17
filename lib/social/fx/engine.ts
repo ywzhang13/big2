@@ -754,7 +754,7 @@ function plate(seat: number): Pt {
   return { x: clamp(r.left + r.width / 2, innerWidth), y: clamp(r.top + r.height / 2, innerHeight), el };
 }
 
-function mk(run: Run, k: ImgKey, w: number, h?: number): HTMLImageElement {
+function mk(run: Run, k: ImgKey, w: number, h?: number, keep = false): HTMLImageElement {
   let i = POOL[k]?.pop();
   if (!i) { i = new Image(); i.src = URL_OF[k] ?? BASE + IMG[k]; } // 池子用完才臨時建（正常不會發生，會被記成 notReady）
   i.style.cssText = "";
@@ -762,8 +762,9 @@ function mk(run: Run, k: ImgKey, w: number, h?: number): HTMLImageElement {
   if (h) i.style.height = h + "px";
   i.style.opacity = "0";
   i.dataset.k = k; // 哪一張素材（量大小、除錯用）
-  run.layer.appendChild(i);
-  if (MASTER[k]?.includes(i)) run.imgs.push([k, i]);
+  // keep：放在最底層（underLayer），不跟這一則收尾，自己播完才還回池子（見 linger）
+  (keep ? under() : run.layer).appendChild(i);
+  if (!keep && MASTER[k]?.includes(i)) run.imgs.push([k, i]);
   // 池子裡的圖會重複使用：上一次留在圖上的動畫（已播完、停在最後一格）要先取消。
   // 圖離開畫面時瀏覽器列不出它的動畫，所以要放回畫面後才清得到
   i.getAnimations().forEach((a) => a.cancel());
@@ -786,6 +787,16 @@ function anim(run: Run, el: HTMLElement, frames: Keyframe[], opt: KeyframeAnimat
   const a = el.animate(frames, { fill: "forwards", ...opt });
   run.stats.anims++;
   return run.track(a.finished.then(() => { el.remove(); run.stats.done++; }, () => el.remove()));
+}
+
+/** 不跟這一則收尾的動畫（放在 underEl 的圖）：播完或被取消（abortFx 清全部時）就拿掉、還回池子 */
+function linger(k: ImgKey, el: HTMLImageElement, frames: Keyframe[], dur: number) {
+  const back = () => {
+    el.remove();
+    if (MASTER[k]?.includes(el) && !POOL[k]!.includes(el)) POOL[k]!.push(el);
+    if (underEl && !underEl.children.length) { underEl.remove(); underEl = null; } // 空了就拿掉，特效層回到沒有東西
+  };
+  el.animate(frames, { duration: dur, easing: "linear", fill: "forwards" }).finished.then(back, back);
 }
 
 function flyPath(run: Run, el: HTMLElement, a: Pt, b: Pt, o: { dur?: number; bend?: number; spin?: number; s0?: number; s1?: number; ease?: string; w: number; h: number }) {
@@ -1161,14 +1172,25 @@ const SLAP_MS = 420, SLAP_SPIN = 720;
 export const SLAP_STICK = 800, SLAP_SLIDE = 1300;
 /** SLIPPER_HITSTOP：拍到那一下的停頓；SLIDE_DRIFT／SLIDE_TILT：滑到底時往旁邊飄幾 px、多歪幾度；BUZZ_MS：手機短震多久 */
 export const SLIPPER_HITSTOP = 100, SLIDE_DRIFT = 30, SLIDE_TILT = 8, BUZZ_MS = 30, EDGE_FLASH_MS = 260;
-/** 鞋印只留拍到原位的一個（老闆 12-08）：PRINT_OP 濃淡；PRINT_TAIL：滑完後再留多久淡完 */
-const PRINT_OP = 0.6, PRINT_TAIL = 200;
+/** 鞋印只留拍到原位的一個（老闆 12-08）。12-17 老闆「鞋印深一點、停留久一點」（決策 258）：
+ *  PRINT_OP 濃淡（0.6→0.85）；鞋底滑完後鞋印先全濃度留 PRINT_HOLD、再 PRINT_FADE 淡完（改前是滑的時候就開始淡、滑完 200ms 淡完）。
+ *  鞋印放最底層、不跟這一則收尾：排隊照舊在鞋底滑完後 SLAP_RUN_TAIL 換下一則（和改前一樣），鞋印可以和下一則同時在畫面上 */
+export const PRINT_OP = 0.85, PRINT_HOLD = 1500, PRINT_FADE = 800, SLAP_RUN_TAIL = 200;
+/** 拖鞋放大（12-17 老闆「拖鞋可以大一點」）：丟別人／旁觀時飛向名牌的俯視拖鞋寬（844×390 下的 px，原本 26）；
+ *  被丟時拍過來的鞋底高＝畫面高 SOLE_H（原本 0.82）×SOLE_GROW，但歪著的鞋底看得到的部分不能超出畫面高的 SOLE_FIT */
+export const SLIPPER_TOP_W = 26 * 1.4, SOLE_H = 0.82, SOLE_GROW = 1.12, SOLE_FIT = 0.99;
 /** 圖上看得到的部分（透明度 > 8 的範圍，PIL 量 slipper-sole.webp 690×1280、slipper-print.webp 683×1024）：
  *  寬、高佔整張圖的比例，和看得到部分的中心相對圖中心偏多少（佔整張圖的比例） */
 export const SOLE_BOX = { w: 615 / 690, h: 1278 / 1280 };
 export const PRINT_BOX = { w: 399 / 683, h: 927 / 1024, dx: (333.5 - 341.5) / 683, dy: (517.5 - 512) / 1024 };
 /** 鞋印看得到的部分＝鞋底看得到部分的幾成（老闆 12-08：盡量跟拖鞋一樣大、不要超出去）；寬高分開算，鞋印圖比較瘦，寬度會稍微拉寬 */
 export const PRINT_FIT = { w: 0.96, h: 0.97 };
+/** 被丟時鞋底的高（px）：放大 SOLE_GROW 倍，但歪 tilt 度時看得到的部分（SOLE_BOX）要放得進畫面高 SOLE_FIT；寬也不超過畫面 0.9 */
+export function soleHeight(tilt: number, w = innerWidth, h = innerHeight) {
+  const r = (Math.abs(tilt) * Math.PI) / 180, ar = 1280 / 690;
+  const tall = SOLE_BOX.h * Math.cos(r) + (SOLE_BOX.w / ar) * Math.sin(r); // 歪著時看得到的部分有多高（鞋底高的幾倍）
+  return Math.min(h * SOLE_H * SOLE_GROW, (h * SOLE_FIT) / tall, w * 0.9 * ar);
+}
 /** 鞋印歪的角度分三段（小、中、大），每段裡再隨機；三段用洗過的一輪抽，所以連續 5 次一定三段都有 */
 const TILT_BANDS: [number, number][] = [[5, 10], [16, 22], [28, 35]]; // 段和段之間至少差 6 度，才看得出不同
 const tiltState = { bag: [] as number[], sides: [] as number[] };
@@ -1189,8 +1211,8 @@ async function slipper(c: Ctx) {
   const { run, A, B } = c;
   if (c.view === "victim") {
     const C = { x: innerWidth / 2, y: innerHeight * 0.5 };
-    const sh = Math.min(innerHeight * 0.82, innerWidth * 0.9 * SLIPPER_SOLE_AR), sw = sh / SLIPPER_SOLE_AR;
     const tilt = nextPrintTilt();
+    const sh = soleHeight(tilt), sw = sh / SLIPPER_SOLE_AR;
     // 起點：丟的人的名牌，大小和名牌上那隻拖鞋差不多；越接近越大（1/距離），一路轉 SLAP_SPIN 度，停在 tilt
     const s0 = Math.min(1, (z(26) * SLIPPER_TOP_AR) / sh), spin = (tilt >= 0 ? 1 : -1) * SLAP_SPIN;
     const so = mk(run, "slipperSole", sw, sh);
@@ -1214,16 +1236,17 @@ async function slipper(c: Ctx) {
       const e = Math.min(1, Math.max(0, (t - t1) / SLAP_SLIDE)) ** 2;
       return { x: C.x + side * z(SLIDE_DRIFT) * e, y: C.y + (yEnd - C.y) * e, r: tilt + side * SLIDE_TILT * e };
     };
-    // 鞋印：拍到的位置一個（被鞋底蓋著），鞋底開始滑才露出來、開始淡，滑完後 PRINT_TAIL 內淡完；放在鞋底下面。
+    // 鞋印：拍到的位置一個（被鞋底蓋著），鞋底開始滑才露出來，滑完後全濃度再留 PRINT_HOLD、PRINT_FADE 淡完；放在最底層（鞋底下面）。
     // 大小：看得到的部分＝鞋底看得到部分的 PRINT_FIT；中心、角度對齊鞋底（圖裡的偏移照角度轉過去扣掉）
     const pw = (sw * SOLE_BOX.w * PRINT_FIT.w) / PRINT_BOX.w, ph = (sh * SOLE_BOX.h * PRINT_FIT.h) / PRINT_BOX.h;
     const rad = (tilt * Math.PI) / 180, ox = PRINT_BOX.dx * pw, oy = PRINT_BOX.dy * ph;
     const pk = T(C.x - (ox * Math.cos(rad) - oy * Math.sin(rad)), C.y - (ox * Math.sin(rad) + oy * Math.cos(rad)), 1, tilt, pw, ph);
-    const pr = mk(run, "slipperPrint", pw, ph);
-    anim(run, pr, [
-      { transform: pk, opacity: PRINT_OP }, { transform: pk, opacity: PRINT_OP, offset: t1 / (total + PRINT_TAIL) }, { transform: pk, opacity: 0 },
-    ], { duration: total + PRINT_TAIL, easing: "linear" });
-    run.layer.appendChild(so); // 鞋底移回最上層
+    const pr = mk(run, "slipperPrint", pw, ph, true), pdur = total + PRINT_HOLD + PRINT_FADE;
+    linger("slipperPrint", pr, [
+      { transform: pk, opacity: PRINT_OP }, { transform: pk, opacity: PRINT_OP, offset: (total + PRINT_HOLD) / pdur }, { transform: pk, opacity: 0 },
+    ], pdur);
+    void run.wait(total + SLAP_RUN_TAIL); // 排隊：和改前一樣在鞋底滑完後 200ms 換下一則（鞋印另外留著）
+    run.layer.appendChild(so); // 鞋底移回最上層（蓋過四邊閃光，和改前一樣）
     // 拍扁：停頓那 0.1 秒壓扁定住（寬一點、矮一點），黏住時彈回原狀，再滑下去
     anim(run, so, sampled(total, (t) => {
       const sq = t < SLIPPER_HITSTOP ? 1 : Math.max(0, 1 - (t - SLIPPER_HITSTOP) / 140), P = at(t);
@@ -1231,7 +1254,7 @@ async function slipper(c: Ctx) {
     }), { duration: total, easing: "linear" });
     return;
   }
-  const dir = B.x >= A.x ? 1 : -1, w = z(26), h = w * SLIPPER_TOP_AR;
+  const dir = B.x >= A.x ? 1 : -1, w = z(SLIPPER_TOP_W), h = w * SLIPPER_TOP_AR;
   const sl = mk(run, "slipperTop", w, h);
   sl.style.opacity = "1";
   sl.style.filter = "drop-shadow(0 6px 8px rgba(0,0,0,.45))";
@@ -1438,7 +1461,19 @@ export const isFxBusy = () => current != null || queue.length > 0 || lights.size
 /** 現在同時在播幾則（音量用） */
 const playing = () => lights.size + (current ? 1 : 0);
 
-export function setFxLayer(el: HTMLElement | null) { layerEl = el; }
+/** 最底層：留得比一則特效久的東西（被拖鞋打的鞋印）放這裡，壓在所有特效下面，排隊換下一則時不會被收掉。
+ *  要用時才建（放在特效層最前面＝最下面），裡面空了就拿掉；平常特效層裡只有各則自己的子圖層 */
+let underEl: HTMLElement | null = null;
+function under(): HTMLElement {
+  if (!underEl) {
+    underEl = document.createElement("div");
+    underEl.style.cssText = "position:absolute;inset:0;pointer-events:none";
+    const l = layerEl as HTMLElement & { prepend?: HTMLElement["prepend"] };
+    if (l.prepend) l.prepend(underEl); else l.appendChild(underEl); // 測試的假 DOM 沒有 prepend
+  }
+  return underEl;
+}
+export function setFxLayer(el: HTMLElement | null) { layerEl = el; underEl = null; }
 
 const GLOW = ["mjfx-glow-love", "mjfx-glow-cash", "mjfx-glow-hit", "mjfx-shk", "mjfx-shk-s"];
 /** 全部清乾淨（只在中止時用）：取消所有動畫、清空特效層、拿掉名牌上的發光和抖動、池子補滿 */
@@ -1447,6 +1482,7 @@ export function clearFx() {
     layerEl.getAnimations({ subtree: true }).forEach((a) => a.cancel());
     layerEl.replaceChildren();
   }
+  underEl = null;
   document.querySelectorAll("." + GLOW.join(",.")).forEach((e) => e.classList.remove(...GLOW));
   for (const k of Object.keys(MASTER) as ImgKey[]) {
     MASTER[k]!.forEach((i) => { i.getAnimations().forEach((a) => a.cancel()); i.remove(); });
