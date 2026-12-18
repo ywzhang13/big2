@@ -1,12 +1,13 @@
 // 觀戰：用房號查房，列出四位玩家和「我」對每位的申請狀態。GET ?code=1234
 // 只有 LINE 登入、而且不在這桌的人能用。回應不含任何帳號 id。格式見〈觀戰模式-前後端對接格式-2026-10-30.md〉3.1
 // 決策 283：多回 status（playing／waiting）和觀戰區 viewers { n, cap, list }；等人中也回 200（lib/spectate/waiting.ts），不再 409 not_started
+// 決策 287：多回 hostSeat、settings、round／totalRounds／roundUnit／handInRound（欄位說明見 lib/spectate/waiting.ts roomScreenFields）
 import { loadRoom, loadRoomByCode } from "@/lib/mahjong/db";
 import { atTable, fail, spectatorUser, startedState } from "@/lib/spectate/server";
 import { spectateStatus, viewerCounts } from "@/lib/spectate/rules";
 import { loadRoomSpectate, nowMs } from "@/lib/spectate/store";
 import { viewersOf } from "@/lib/lobby/spectateCap";
-import { waitingRoomResponse } from "@/lib/spectate/waiting";
+import { playingRoomFields, waitingRoomResponse } from "@/lib/spectate/waiting";
 
 export async function GET(request: Request) {
   try {
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
       code: room!.code,
       serverNow: now,
       status: "playing",
+      ...(await playingRoomFields("mahjong", room!.id)), // 房主座位、設定、第幾圈（決策 287）
       viewers: viewersOf(rows),
       players: [...s.players].sort((a, b) => a.seat - b.seat).map((p) => ({
         playerId: p.id,

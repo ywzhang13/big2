@@ -6,6 +6,7 @@ import { MahjongGameState } from "@/lib/mahjong/gameState";
 import { privateChannelName, seatOwnerError } from "@/lib/account/access";
 import { viewerCounts } from "@/lib/spectate/rules";
 import { loadRoomSpectate } from "@/lib/spectate/store";
+import { roomViewers } from "@/lib/spectate/viewers";
 
 /** 每位玩家的被觀戰人數（名牌旁的眼睛；同桌每個人都看得到）。查不到不擋 state，前端等 mj_spectators 廣播再補 */
 async function spectatorCounts(roomId: string, state: MahjongGameState): Promise<Record<string, number> | undefined> {
@@ -45,6 +46,9 @@ export async function GET(request: Request) {
       // Extract roomSettings if they were saved at room creation
       const savedSettings = (room.game_state as unknown as Record<string, unknown>)?.roomSettings;
       const pics = await getPictureUrls((dbPlayers || []).map((p) => p.user_id ?? null)); // 等人畫面的大頭照：照帳號查（開局後改讀牌局狀態裡存好的）
+      // 觀戰區（決策 288）：等人中這支不驗身分，所以只給「帶自己座位 playerId、登入的是座位本人」的人；其他人沒有這欄（不擋讀狀態）
+      const mine = playerId ? (dbPlayers ?? []).find((p) => p.player_id === playerId) : undefined;
+      const viewers = mine && !(await seatOwnerError(request, null, playerId!, mine.user_id ?? null)) ? await roomViewers("mahjong", room.id) : undefined;
       return Response.json({
         roomId: room.id,
         code: room.code,
@@ -59,6 +63,7 @@ export async function GET(request: Request) {
         roomSettings: savedSettings ?? null,
         startConfirm: confirmView(lobby.startConfirm, now),       // 開局確認：誰已同意、截止時間、這一輪的編號
         lastStartConfirm: lobby.lastStartConfirm ?? null,         // 上一次為什麼沒開成、誰沒按
+        viewers,
         gameState: null,
       });
     }
@@ -71,7 +76,7 @@ export async function GET(request: Request) {
       if (denied) return denied;
       const playerView = toPlayerGameState(state, playerId);
       // 本人的座位頻道（重新整理後重新訂閱）
-      Object.assign(playerView, { myChannel: privateChannelName(room.code, playerId), spectatorCounts: await spectatorCounts(room.id, state) });
+      Object.assign(playerView, { myChannel: privateChannelName(room.code, playerId), spectatorCounts: await spectatorCounts(room.id, state), viewers: await roomViewers("mahjong", room.id) }); // viewers：觀戰區（決策 288）
       return Response.json({
         roomId: room.id,
         code: room.code,

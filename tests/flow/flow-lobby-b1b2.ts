@@ -129,7 +129,7 @@ resetLobbyRoomsCache();
 const lobby = (await get(list, {}, viewer)).body.rooms as { game: string; code: string; settings: object }[];
 
 // ---------- B1 等人中查房 ----------
-const KEYS = "code,players,roomId,serverNow,settings,status,viewers";
+const KEYS = "code,handInRound,hostSeat,players,roomId,round,roundUnit,serverNow,settings,status,totalRounds,viewers";
 const PKEYS = "avatarUrl,canRequest,cooldownUntil,expiresAt,name,playerId,seat,status,viewerCount";
 for (const g of Object.values(GAMES)) {
   const r = await get(g.room, { code: W[g.key].code }, viewer);

@@ -8,6 +8,7 @@ import { endedResponse } from "@/lib/records/close";
 import { confirmView, settleBig2Confirm } from "@/lib/big2/startConfirm";
 import { finishedHandsOf } from "@/lib/big2/spectateView";
 import { spectatorCounts } from "@/lib/spectate/big2";
+import { roomViewers } from "@/lib/spectate/viewers";
 import { big2RoomBaseScore } from "@/lib/big2/scoring";
 import type { Card } from "@/lib/big2/constants";
 
@@ -97,6 +98,7 @@ export async function GET(request: NextRequest) {
       lastStartConfirm: room.status === "waiting" ? (room.last_start_confirm ?? null) : null,         // 上一次為什麼沒開成、誰沒按
       players,
       spectatorCounts: room.status === "playing" || room.status === "finished" ? await spectatorCounts(roomId, allPlayers.map((p) => p.player_id)) : undefined, // 每位玩家被幾人觀戰（名牌眼睛；開局後才有）
+      viewers: seatOk ? await roomViewers("big2", roomId) : undefined, // 觀戰區（決策 288，每個階段都有；格式同觀戰查房）。沒帳號又沒帶入座憑證的不給（觀戰者名字、頭像只給座位本人）
       myHand: seatOk ? (me.hand as Card[]) : [],
       mySeat: me.seat,
       finishedHands, // 只有這局結束時才有

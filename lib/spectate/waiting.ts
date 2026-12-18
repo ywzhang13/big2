@@ -8,11 +8,41 @@
 //   同意記在「玩家編號」上，開打時四款都把座位表的玩家編號原樣帶進牌局，所以開打後同一份同意照樣有效。
 //   等人中有人離開或被踢：收回所有觀戰者對他的同意並廣播觀戰區（revokeDeparted），不再佔 10 人名額。
 //   看手牌（view）照舊只有開打後才行，等人中沒有手牌。
-import { loadWaitingRoom, type LobbyGame, type WaitingSeat } from "@/lib/lobby/list";
+import { loadRoomSummary, loadWaitingRoom, type LobbyGame, type WaitingSeat } from "@/lib/lobby/list";
 import { viewersOf } from "@/lib/lobby/spectateCap";
 import { spectateStatus, viewerCounts } from "@/lib/spectate/rules";
 import { fail } from "@/lib/spectate/server";
 import { loadRoomSpectate, nowMs, revokeSpectate } from "@/lib/spectate/store";
+
+/** 房間畫面要的欄位（決策 287，四款同一組名字；等人中、開打中的查房都帶）：
+ *   hostSeat     房主坐的座位號（0～3；找不到 null）
+ *   settings     設定摘要，和大廳列表同一份
+ *   round／totalRounds  第幾／共幾（等人中 null）；單位看 roundUnit：
+ *                "hand"＝局（十三支、大老二、撿紅點：第 3/8 局）；"wind"＝圈（麻將：第 2/4 圈，連莊會多打，總局數沒有定數）
+ *   handInRound  麻將圈內第幾局（其他款、等人中 null）
+ *  summary 是 null（查不到摘要）時全部給 null，不擋查房 */
+export function roomScreenFields(summary: Awaited<ReturnType<typeof loadRoomSummary>>, game: LobbyGame) {
+  const p = summary?.progress ?? null;
+  const mj = p && "game" in p ? p : null, hand = p && "hand" in p ? p : null;
+  return {
+    hostSeat: summary?.hostSeat ?? null,
+    settings: summary?.settings ?? null,
+    round: mj ? mj.round : hand ? hand.hand : null,
+    totalRounds: mj ? mj.totalRounds : hand ? hand.total : null,
+    roundUnit: game === "mahjong" ? "wind" : "hand",
+    handInRound: mj ? mj.game : null,
+  };
+}
+
+/** 開打中的查房多帶的欄位（同 roomScreenFields）。只是畫面資訊：查失敗記錄、全部給 null，查房照常回（觀戰申請不受影響） */
+export async function playingRoomFields(game: LobbyGame, roomId: string) {
+  try {
+    return roomScreenFields(await loadRoomSummary(game, roomId), game);
+  } catch (err) {
+    console.error(`[spectate-room] ${game} 房 ${roomId} 讀房間摘要失敗（欄位先給 null）：`, err instanceof Error ? err.message : err);
+    return roomScreenFields(null, game);
+  }
+}
 
 /** 等人中 → 查房回應（200，或自己這桌 403）；不是等人中 → null（呼叫端回原本的錯誤）。userId＝已驗過身分的觀戰者 */
 export async function waitingRoomResponse(game: LobbyGame, room: { id: string; code: string }, userId: string): Promise<Response | null> {
@@ -24,7 +54,7 @@ export async function waitingRoomResponse(game: LobbyGame, room: { id: string; c
   const counts = viewerCounts(rows, w.seats.map((p) => p.playerId));
   const mine = rows.filter((r) => r.spectatorId === userId);
   return Response.json({
-    roomId: room.id, code: room.code, serverNow: now, status: "waiting", settings: w.settings, viewers: viewersOf(rows),
+    roomId: room.id, code: room.code, serverNow: now, status: "waiting", ...roomScreenFields(w, game), viewers: viewersOf(rows),
     players: w.seats.map((p) => ({ playerId: p.playerId, name: p.name, avatarUrl: p.avatarUrl, seat: p.seat,
       ...spectateStatus(mine.find((r) => r.targetPlayerId === p.playerId), now), ...(p.userId ? {} : { canRequest: false }), viewerCount: counts[p.playerId] })),
   });

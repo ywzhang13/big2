@@ -131,7 +131,7 @@ const seen = (x: unknown, of: string[]) => { const t = JSON.stringify(x, (k, v) 
   const keys = (o: object) => Object.keys(o).sort().join();
   const look = await get(roomRoute, { code: m.code }, "watch");
   eq([keys(look.body), keys(look.body.players[0]), look.body.roomId === R, look.body.serverNow === spClock.now, look.body.players.map((p: { seat: number }) => p.seat)],
-    ["code,players,roomId,serverNow,status,viewers", "avatarUrl,canRequest,cooldownUntil,expiresAt,name,playerId,seat,status,viewerCount", true, true, [0, 1, 2, 3]], "T2 房號查房的欄位");
+    ["code,handInRound,hostSeat,players,roomId,round,roundUnit,serverNow,settings,status,totalRounds,viewers", "avatarUrl,canRequest,cooldownUntil,expiresAt,name,playerId,seat,status,viewerCount", true, true, [0, 1, 2, 3]], "T2 房號查房的欄位");
   sent.length = 0;
   const rq = await post(requestRoute, { roomId: R, targetPlayerId: "p1" }, "watch"), rq2 = await post(requestRoute, { roomId: R, targetPlayerId: "p1" }, "w2");
   const until = spClock.now + 30_000;
