@@ -2,6 +2,7 @@
 // 只有 LINE 登入、而且不在這桌的人能用。回應不含任何帳號 id。格式見〈觀戰模式-前後端對接格式-2026-10-30.md〉3.1
 // 決策 283：多回 status（playing／waiting）和觀戰區 viewers { n, cap, list }；等人中也回 200（lib/spectate/waiting.ts），不再 409 not_started
 // 決策 287：多回 hostSeat、settings、round／totalRounds／roundUnit／handInRound（欄位說明見 lib/spectate/waiting.ts roomScreenFields）
+// 決策 289：開打中的 hostSeat 改照牌局座位（開局隨機排座位，和入座順序不同）
 import { loadRoom, loadRoomByCode } from "@/lib/mahjong/db";
 import { atTable, fail, spectatorUser, startedState } from "@/lib/spectate/server";
 import { spectateStatus, viewerCounts } from "@/lib/spectate/rules";
@@ -32,6 +33,8 @@ export async function GET(request: Request) {
       serverNow: now,
       status: "playing",
       ...(await playingRoomFields("mahjong", room!.id)), // 房主座位、設定、第幾圈（決策 287）
+      // 決策 289：麻將開局會隨機排座位（lib/mahjong/startGame.ts），mj_players.seat 只是入座順序；開打中的房主座位要照牌局座位找，才和下面 players 對得上
+      hostSeat: s.players.find((p) => p.id === room!.host_id)?.seat ?? null,
       viewers: viewersOf(rows),
       players: [...s.players].sort((a, b) => a.seat - b.seat).map((p) => ({
         playerId: p.id,
