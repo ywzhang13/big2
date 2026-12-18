@@ -445,8 +445,8 @@ async function ageRoom(id: string, hours: number) {
 
   eq([room3.status, room3.body.players.map((p: { playerId: string; avatarUrl: unknown }) => [p.playerId, p.avatarUrl]), Object.keys(room3.body).sort(),
     Object.keys(room3.body.players[0]).sort()],
-    [200, [["p0", PIC], ["p1", null], ["p2", null], ["p3", null]], ["code", "players", "roomId", "serverNow"], ["avatarUrl", "canRequest", "cooldownUntil", "expiresAt", "name", "playerId", "seat", "status", "viewerCount"]],
-    "P9 查房帶每位玩家的大頭照，沒有就是 null；除此之外欄位不變");
+    [200, [["p0", PIC], ["p1", null], ["p2", null], ["p3", null]], ["code", "players", "roomId", "serverNow", "status", "viewers"], ["avatarUrl", "canRequest", "cooldownUntil", "expiresAt", "name", "playerId", "seat", "status", "viewerCount"]],
+    "P9 查房帶每位玩家的大頭照，沒有就是 null；除此之外只多 status、觀戰區 viewers（決策 283）");
 
   const others = (own: number) => hands3.filter((_, i) => i !== own).flat().map((c) => c.id);
   const lucky = own3.body.luckyCard?.id;
@@ -454,8 +454,12 @@ async function ageRoom(id: string, hours: number) {
   const secret = [...PIDS.map((_, i) => uid(i)), tokens["tk-watch"].id, watch2, "觀戰員", "第二位觀戰", WATCH_PIC, a1.id, a2.id];
   const secretIn = (x: unknown) => secret.filter((v) => JSON.stringify(x).includes(v));
   eq([cardsIn(own3.body, others(0)), cardsIn(viewer.body, hands3.flat().map((c) => c.id)), cardsIn(room3.body, hands3.flat().map((c) => c.id)),
-    secretIn(own3.body), secretIn(viewer.body), secretIn(room3.body)], [[], [], [], [], [], []],
-    "P10 亮牌前：玩家的狀態沒有別家的牌和排法，觀戰者的狀態、查房一張牌都沒有；三個回應都沒有帳號 id、觀戰者的名字／頭像／申請編號");
+    secretIn(own3.body), secretIn(viewer.body), secretIn({ ...room3.body, viewers: undefined })], [[], [], [], [], [], []],
+    "P10 亮牌前：玩家的狀態沒有別家的牌和排法，觀戰者的狀態、查房一張牌都沒有；三個回應都沒有帳號 id、觀戰者的名字／頭像／申請編號（查房的觀戰區 viewers 除外，見下一條）");
+  // 決策 283 B2：查房的觀戰區公開已同意觀戰者的名字、頭像（全桌和其他觀戰者都看得到）；帳號 id、申請編號照樣不給
+  eq([room3.body.viewers, secretIn(room3.body.viewers).filter((v) => !["觀戰員", "第二位觀戰", WATCH_PIC].includes(v))],
+    [{ n: 2, cap: 10, list: [{ name: "觀戰員", avatarUrl: WATCH_PIC }, { name: "第二位觀戰", avatarUrl: null }] }, []],
+    "P10 查房的觀戰區 viewers：只有已同意兩位的名字和頭像，沒有帳號 id、申請編號");
 
   // 觀戰資料查不到：牌局照樣讀得到（不帶人數，前端保留原本的數字），不能讓整桌卡住
   failNext.load = true;

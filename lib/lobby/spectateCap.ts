@@ -11,6 +11,19 @@ export function viewerTotal(rows: SpectateRow[]): number {
   return new Set(rows.filter((r) => r.status === "approved").map((r) => r.spectatorId)).size;
 }
 
+/** 觀戰區（B2，決策 283）：{ n, cap, list }，list＝這桌已同意的不同觀戰者，每人一格（先被同意的在前），只有名字和頭像、不放帳號編號。
+ *  n 和 viewerTotal 同一個算法（＝list.length），和 K5 上限、K1 資料庫函式算的人數對得上 */
+export function viewersOf(rows: SpectateRow[]): { n: number; cap: number; list: { name: string; avatarUrl: string | null }[] } {
+  const seen = new Set<string>();
+  const list: { name: string; avatarUrl: string | null }[] = [];
+  for (const r of [...rows].filter((x) => x.status === "approved").sort((a, b) => a.requestedAt - b.requestedAt)) {
+    if (seen.has(r.spectatorId)) continue;
+    seen.add(r.spectatorId);
+    list.push({ name: r.name, avatarUrl: r.avatarUrl ?? null });
+  }
+  return { n: list.length, cap: SPECTATE_CAP, list };
+}
+
 /** 申請時：這桌已滿，而且這個人還沒在看這桌 */
 export function spectateFull(rows: SpectateRow[], spectatorId: string): boolean {
   if (rows.some((r) => r.status === "approved" && r.spectatorId === spectatorId)) return false;

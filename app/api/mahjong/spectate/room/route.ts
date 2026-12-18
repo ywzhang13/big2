@@ -1,9 +1,12 @@
 // 觀戰：用房號查房，列出四位玩家和「我」對每位的申請狀態。GET ?code=1234
 // 只有 LINE 登入、而且不在這桌的人能用。回應不含任何帳號 id。格式見〈觀戰模式-前後端對接格式-2026-10-30.md〉3.1
+// 決策 283：多回 status（playing／waiting）和觀戰區 viewers { n, cap, list }；等人中也回 200（lib/spectate/waiting.ts），不再 409 not_started
 import { loadRoom, loadRoomByCode } from "@/lib/mahjong/db";
 import { atTable, fail, spectatorUser, startedState } from "@/lib/spectate/server";
 import { spectateStatus, viewerCounts } from "@/lib/spectate/rules";
 import { loadRoomSpectate, nowMs } from "@/lib/spectate/store";
+import { viewersOf } from "@/lib/lobby/spectateCap";
+import { waitingRoomResponse } from "@/lib/spectate/waiting";
 
 export async function GET(request: Request) {
   try {
@@ -15,7 +18,7 @@ export async function GET(request: Request) {
     const found = await loadRoomByCode(code);
     const room = found ? await loadRoom(found.id) : null;
     const s = startedState(room);
-    if (s instanceof Response) return s;
+    if (s instanceof Response) return (s.status === 409 && room && (await waitingRoomResponse("mahjong", room, user.id))) || s;
     if (await atTable(room!.id, s, user.id)) return fail(403, "own_table");
 
     const rows = await loadRoomSpectate(room!.id);
@@ -26,6 +29,8 @@ export async function GET(request: Request) {
       roomId: room!.id,
       code: room!.code,
       serverNow: now,
+      status: "playing",
+      viewers: viewersOf(rows),
       players: [...s.players].sort((a, b) => a.seat - b.seat).map((p) => ({
         playerId: p.id,
         name: p.name,

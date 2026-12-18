@@ -1,5 +1,5 @@
 // 麻將觀戰模式（老闆 2026-10-30 定案）：申請、同意、收回、權限與資料安全
-//   V1 查房：沒登入 401、遊客 403、房號格式錯 400、沒這房 404、還沒開局 409、同桌玩家 403；觀戰者看到四位玩家、沒有帳號 id
+//   V1 查房：沒登入 401、遊客 403、房號格式錯 400、沒這房 404、同桌玩家 403；觀戰者看到四位玩家、沒有帳號 id（等人中改 200，見 flow-lobby-b1b2）
 //   V2 申請：通知只送到被申請者的座位頻道（帶 LINE 本名、頭像，不帶帳號 id），公開頻道收不到；重複申請 409、遊客／同桌 403、不是這桌的玩家 400
 //   V3 沒同意的玩家手牌拿不到（view 403，回應裡沒有那位的手牌）
 //   V4 管理與回應只限座位本人；別人的 requestId 回應不了
@@ -96,10 +96,10 @@ const hasId = (text: string, ids: number[]) => ids.filter((id) => text.includes(
     (await get(roomInfo, "/?code=1234", "guest")).body?.error,
     (await get(roomInfo, "/?code=12a4", "spec")).status,
     (await get(roomInfo, "/?code=9999", "spec")).body?.error,
-    (await get(roomInfo, "/?code=5678", "spec")).body?.error,
     (await get(roomInfo, "/?code=1234", "as:p2")).body?.error,
   ];
-  eq(r, [401, "guest_not_allowed", 400, "room_not_found", "not_started", "own_table"], "V1 查房：沒登入 401、遊客 403、房號格式錯 400、沒這房 404、還沒開局 409、同桌玩家 403");
+  // 等人中的房間（5678）決策 283 起改回 200 status waiting，要讀座位表（這裡的麻將 db 是記憶體替身），改在 flow-lobby-b1b2 用真資料庫測
+  eq(r, [401, "guest_not_allowed", 400, "room_not_found", "own_table"], "V1 查房：沒登入 401、遊客 403、房號格式錯 400、沒這房 404、同桌玩家 403");
   const ok = await get(roomInfo, "/?code=1234", "spec");
   eq([ok.status, ok.body.players.map((p: { playerId: string; status: string; canRequest: boolean; viewerCount: number }) => `${p.playerId}:${p.status}:${p.canRequest}:${p.viewerCount}`), leaks(ok.text), /"hand"/.test(ok.text)],
     [200, ["p0:available:true:0", "p1:available:true:0", "p2:available:true:0", "p3:available:true:0"], 0, false],
@@ -151,8 +151,8 @@ let reqId = "";
   archive.push(...sent); sent.length = 0;
   const a = await post(respond, { roomId: "R", playerId: "p0", requestId: reqId, approve: true }, "as:p0");
   const cnt = sent.find((e) => e.event === "mj_spectators");
-  eq([a.status, a.body.status, cnt?.channel, cnt?.payload.counts, Object.keys(cnt?.payload ?? {}).sort()], [200, "approved", "mj-1234", { p0: 1, p1: 0, p2: 0, p3: 0 }, ["counts", "serverNow"]],
-    "V5 p0 同意：公開頻道廣播 mj_spectators，只有每位玩家的人數");
+  eq([a.status, a.body.status, cnt?.channel, cnt?.payload.counts, Object.keys(cnt?.payload ?? {}).sort()], [200, "approved", "mj-1234", { p0: 1, p1: 0, p2: 0, p3: 0 }, ["counts", "serverNow", "viewers"]],
+    "V5 p0 同意：公開頻道廣播 mj_spectators，只有每位玩家的人數和觀戰區 viewers（決策 283；內容在 flow-lobby-b1b2 測）");
   // p0 沒在眼牌：只有 p0 的手牌
   rooms.R.game_state.eyeSeats = []; rooms.R.game_state.tingSeats = [];
   const v = await get(view, "/?roomId=R&target=p0", "spec");

@@ -1,10 +1,10 @@
 // 觀戰六支 API 的共用處理（決策 167，老柯 2026-12-15）：各款的路由檔只給一個 SpectateTable。麻將有自己的一套，沒有走這裡。
 // 規則、資料表、申請時效都沿用 lib/mahjong/spectate（mj_spectate 不分遊戲，房間 id 是 uuid 不會撞）。
-//   room    GET  ?code=                              → 四位玩家和「我」對每位的申請狀態
+//   room    GET  ?code=                              → 四位玩家和「我」對每位的申請狀態、status、觀戰區 viewers；等人中也回（B1，lib/spectate/waiting.ts）
 //   request POST { roomId, targetPlayerId }          → 申請；只通知被申請的人（他的座位頻道 <prefix>_spectate_request）；這桌已滿 10 位 409 spectate_full（K5）
 //   manage  GET  ?roomId=&playerId=                  → 被觀戰者的申請清單和已同意清單
 //   respond POST { roomId, playerId, requestId, approve } → 同意時這桌已滿 409 spectate_full（申請維持 pending）
-//   revoke  POST { roomId, playerId, requestId? }    → 沒帶 requestId＝收回全部。同意、拒絕、收回都廣播 <prefix>_spectators（各家人數）
+//   revoke  POST { roomId, playerId, requestId? }    → 沒帶 requestId＝收回全部。同意、拒絕、收回都廣播 <prefix>_spectators（各家人數＋觀戰區 viewers，B2）
 //   view    GET  ?roomId=&target=[&sync=1]           → 觀戰畫面，同一人同一房每秒最多 10 次
 // 防偷看（這裡統一把關，各款不用再檢查一次）：
 //   ・觀戰者要 LINE 登入、不是遊客、不在這桌；看誰就要那一位同意，每次讀都重查，不留結果
@@ -15,7 +15,8 @@ import { spectatorChannelName } from "@/lib/account/access";
 import { isUuid, SPECTATE_WINDOW_MS, spectateStatus, takeView, viewerCounts } from "@/lib/spectate/rules";
 import { fail, spectatorUser } from "@/lib/spectate/server";
 import { loadRoomSpectate, nowMs, requestSpectate, respondSpectate, revokeSpectate } from "@/lib/spectate/store";
-import { spectateFull } from "@/lib/lobby/spectateCap";
+import { spectateFull, viewersOf } from "@/lib/lobby/spectateCap";
+import { waitingRoomResponse } from "@/lib/spectate/waiting";
 
 export interface SpectateSeat { id: string; name: string; seat: number; userId?: string | null; avatarUrl?: string | null }
 export interface SpectateEvent { event: string; payload: Record<string, unknown>; to?: { playerId: string; userId: string | null } }
@@ -43,6 +44,7 @@ export interface SpectateTable<R extends SpectateRoom, S extends { players: Spec
   syncEvent?: (s: S, target: string) => SpectateEvent | null;
 }
 
+const GAME = { th: "thirteen", pr: "pickred", big2: "big2" } as const;
 const ROOM_ID = /^[0-9a-f-]{36}$/i;
 const isRoomId = (x: unknown): x is string => typeof x === "string" && ROOM_ID.test(x);
 
@@ -72,8 +74,9 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
     return { room: room!, s };
   };
   const sendCounts = async (room: R, s: S) => {
-    const counts = viewerCounts(await loadRoomSpectate(room.id), s.players.map((p) => p.id));
-    await t.send(room, [{ event: `${t.prefix}_spectators`, payload: { counts, serverNow: nowMs() } }]);
+    const rows = await loadRoomSpectate(room.id);
+    const counts = viewerCounts(rows, s.players.map((p) => p.id));
+    await t.send(room, [{ event: `${t.prefix}_spectators`, payload: { counts, viewers: viewersOf(rows), serverNow: nowMs() } }]);
   };
 
   return {
@@ -84,13 +87,13 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
       if (!/^\d{4}$/.test(code)) return fail(400, "bad_request");
       const room = await t.loadRoomByCode(code);
       const s = await t.started(room);
-      if (s instanceof Response) return s;
+      if (s instanceof Response) return (s.status === 409 && room && (await waitingRoomResponse(GAME[t.prefix], room, user.id))) || s;
       if (await t.atTable(room!, s, user.id)) return fail(403, "own_table");
       const rows = await loadRoomSpectate(room!.id);
       const now = nowMs();
       const counts = viewerCounts(rows, s.players.map((p) => p.id));
       const mine = rows.filter((r) => r.spectatorId === user.id);
-      return Response.json({ roomId: room!.id, code: room!.code, serverNow: now,
+      return Response.json({ roomId: room!.id, code: room!.code, serverNow: now, status: "playing", viewers: viewersOf(rows),
         players: s.players.map((p) => ({ playerId: p.id, name: p.name, avatarUrl: p.avatarUrl ?? null, seat: p.seat,
           ...spectateStatus(mine.find((r) => r.targetPlayerId === p.id), now), viewerCount: counts[p.id] })) });
     }),

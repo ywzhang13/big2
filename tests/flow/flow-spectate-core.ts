@@ -70,7 +70,7 @@ const grant = async (roomId: string, p: string, as: string) => {
 const NONE = "00000000-0000-4000-8000-00000000dead", RID = "00000000-0000-4000-8000-00000000beef";
 
 const wait = await lobby();
-const waitRes = [await get(roomRoute, { code: wait.code }, "watch"), await post(requestRoute, { roomId: wait.roomId, targetPlayerId: "p0" }, "watch"), await get(manageRoute, { roomId: wait.roomId, playerId: "p0" }, "p0"),
+const waitRes = [await post(requestRoute, { roomId: wait.roomId, targetPlayerId: "p0" }, "watch"), await get(manageRoute, { roomId: wait.roomId, playerId: "p0" }, "p0"),
   await post(respondRoute, { roomId: wait.roomId, playerId: "p0", requestId: RID, approve: true }, "p0"), await post(revokeRoute, { roomId: wait.roomId, playerId: "p0" }, "p0"), await get(viewRoute, { roomId: wait.roomId, target: "p0" }, "watch")].map(code);
 await drop(wait.roomId);
 const m = await table();
@@ -118,7 +118,7 @@ const R = m.roomId;
   check("view 沒這房", await get(viewRoute, { roomId: NONE, target: "p1" }, "watch"), "404 room_not_found");
   check("view 沒這個人", await get(viewRoute, { roomId: R, target: "nobody" }, "watch"), "403 not_approved");
   eq(bad, [], "T1 六支的錯誤碼和檢查順序都照舊，錯誤回應只有 error 一個欄位");
-  eq(waitRes, Array(6).fill("409 not_started"), "T1 還沒開局：六支都是 409 not_started");
+  eq(waitRes, Array(5).fill("409 not_started"), "T1 還沒開局：申請、管理、同意、收回、看畫面五支都是 409 not_started（查房等人中改回 200，決策 283，見 flow-lobby-b1b2）");
 }
 
 const hands: Record<string, Card[]> = {};
@@ -132,7 +132,7 @@ const seen = (x: unknown, of: string[]) => { const t = JSON.stringify(x, (k, v) 
   const keys = (o: object) => Object.keys(o).sort().join();
   const look = await get(roomRoute, { code: m.code }, "watch");
   eq([keys(look.body), keys(look.body.players[0]), look.body.roomId === R, look.body.serverNow === spClock.now, look.body.players.map((p: { seat: number }) => p.seat)],
-    ["code,players,roomId,serverNow", "avatarUrl,canRequest,cooldownUntil,expiresAt,name,playerId,seat,status,viewerCount", true, true, [0, 1, 2, 3]], "T2 房號查房的欄位");
+    ["code,players,roomId,serverNow,status,viewers", "avatarUrl,canRequest,cooldownUntil,expiresAt,name,playerId,seat,status,viewerCount", true, true, [0, 1, 2, 3]], "T2 房號查房的欄位");
   sent.length = 0;
   const rq = await post(requestRoute, { roomId: R, targetPlayerId: "p1" }, "watch"), rq2 = await post(requestRoute, { roomId: R, targetPlayerId: "p1" }, "w2");
   const until = spClock.now + 30_000;
