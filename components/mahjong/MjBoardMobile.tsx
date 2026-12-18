@@ -74,7 +74,7 @@ const BACK_TILE: Tile = { id: -1, suit: "z", rank: 7, display: "" };
  *  別家摸到花照舊用補花膠囊（MjFlowerFx）提示，這一格不用另外亮正面（老闆 2026-11-07 第三次更正，拿掉上一輪的 GapFlash）。
  *  上家（left，col 正常順序）摸牌格排在陣列最後＝畫面最下面；下家（right，col 用 column-reverse）同樣排在陣列最後，
  *  CSS 反過來＝畫面最上面，兩家共用同一段邏輯 */
-/** 別家眼牌摸牌時正在翻的那張（決策 269）：摸牌格先是牌背，翻開成這張（跟自己眼牌、觀戰同一個翻牌元件） */
+/** 別家眼牌摸牌時正在翻的那張（決策 269；決策 271 起只有自己也眼牌才有）：摸牌格先是牌背，翻開成這張（跟自己眼牌、觀戰同一個翻牌元件） */
 type OppFlip = { tile: Tile; win: boolean };
 
 function SideHand({ count, h, drew: justDrew, flip }: { count: number; h?: MjOpponentHand; drew: boolean; flip?: OppFlip }) {

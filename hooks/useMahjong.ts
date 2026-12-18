@@ -160,7 +160,7 @@ export interface MjClientState {
   // 牌桌中間那張大牌：最近打出的一張，一直顯示到下一張打出（被吃碰槓走、換局才拿掉）；伺服器的 lastDiscard 在下一家摸牌後就清掉
   focusDiscard: { tile: Tile; from: number } | null;
   // 牌局節奏（老柯 paceUntil）：補花、眼牌摸牌的特效播放中，四家都在等；顯示「X 摸牌中…」「X 補花中…」「等待中…」
-  // flip：別家眼牌摸牌時，翻開的那張（決策 269：一般玩家也在那家的摸牌格看到翻牌，牌面＝隨後自動打出／自動胡的那張）
+  // flip：別家眼牌摸牌時，翻開的那張（決策 269／271：自己也眼牌時在那家的摸牌格看到翻牌，牌面＝隨後自動打出／自動胡的那張）
   paceNote: { seat: number; kind: "eye" | "flower" | "wait"; flip?: { tile: Tile; win: boolean } } | null;
   availableActions: { type: string; tiles?: Tile[] }[];
   // 搶槓窗口：某家加槓中，等其他家決定要不要搶槓胡
@@ -454,7 +454,7 @@ export function useMahjong(
   // 這裡記下「正在等這家的打出事件」，mj_discard 一到就借用那張牌（打出的＝剛摸到的那張）做一份暫時的揭露
   // 畫面，撐到 mj_opponent_hands 的權威快照套用為止（見下面 mj_draw／mj_discard／mj_opponent_hands）
   const pendingEyeRevealSeatRef = useRef<number | null>(null);
-  // 別家眼牌摸牌（決策 269，節奏同觀戰 95714ea）：一般玩家拿不到摸到的牌，但眼牌的人不能胡就自動打出剛摸到的那張，
+  // 別家眼牌摸牌（決策 269，決策 271 改成只有自己也眼牌時才翻；節奏同觀戰 95714ea）：一般玩家拿不到摸到的牌，但眼牌的人不能胡就自動打出剛摸到的那張，
   // 能胡就自動胡（mj_game_over 的 winTile）。記下「正在等這家」，打出／胡牌事件一到就在那家的摸牌格翻開那張，
   // 排隊照舊從 mj_draw 起算 EYE_PACE_MS 才放行打出，所以不會比本人提早亮牌（本人的私人事件在同一批更前面）
   const pendingEyeFlipSeatRef = useRef<number | null>(null);
@@ -1377,7 +1377,8 @@ export function useMahjong(
         showPace({ seat, kind: "eye" }, ms);
         // 我也眼牌、看得到這家的手牌：記下來等這家打出（剛摸到的那張），借那張牌做暫時揭露（見 mj_discard）
         pendingEyeRevealSeatRef.current = cur.eyeSeats.includes(cur.mySeat) ? seat : null;
-        pendingEyeFlipSeatRef.current = seat;
+        // 翻牌只給「自己也已經眼牌」的人看（決策 271）；自己沒眼牌照舊只停＋「摸牌中…」
+        pendingEyeFlipSeatRef.current = cur.eyeSeats.includes(cur.mySeat) ? seat : null;
       } else {
         pendingEyeRevealSeatRef.current = null;
         pendingEyeFlipSeatRef.current = null;
