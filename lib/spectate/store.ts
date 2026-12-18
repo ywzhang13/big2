@@ -2,6 +2,7 @@
 // 測試時整個檔案會被換成 tests/support/stub-spectate-store.ts（照樣跑真的 SQL 函式）。
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { SPECTATE_KEEP_MS, SPECTATE_WINDOW_MS, toRequestResult, type RequestResult, type SpectateRow } from "./rules";
+import { SPECTATE_CAP, toRespondResult, type RespondResult } from "@/lib/lobby/spectateCap";
 
 /** 伺服器現在時間（測試換成可控制的時鐘） */
 export const nowMs = () => Date.now();
@@ -14,13 +15,14 @@ export async function requestSpectate(roomId: string, spectatorId: string, targe
   return toRequestResult(data);
 }
 
-/** 同意／拒絕；true＝有改到（還在有效期內的 pending） */
-export async function respondSpectate(roomId: string, targetPlayerId: string, requestId: string, approve: boolean): Promise<boolean> {
-  const { data, error } = await getSupabaseAdmin().rpc("mj_spectate_respond", {
-    p_room_id: roomId, p_target_id: targetPlayerId, p_request_id: requestId, p_approve: approve, p_window_ms: SPECTATE_WINDOW_MS,
+/** 同意／拒絕（K5：四款都走有上限的 mj_spectate_respond_capped，每桌最多 SPECTATE_CAP 位不同的觀戰者）。
+ *  ok＝有改到；gone＝不是有效期內的 pending；full＝同意時這桌已滿（這筆維持 pending） */
+export async function respondSpectate(roomId: string, targetPlayerId: string, requestId: string, approve: boolean): Promise<RespondResult> {
+  const { data, error } = await getSupabaseAdmin().rpc("mj_spectate_respond_capped", {
+    p_room_id: roomId, p_target_id: targetPlayerId, p_request_id: requestId, p_approve: approve, p_window_ms: SPECTATE_WINDOW_MS, p_cap: SPECTATE_CAP,
   });
   if (error) throw new Error(`觀戰回應失敗：${error.message}`);
-  return data === true;
+  return toRespondResult(data);
 }
 
 /** 收回（requestId 為 null＝這位玩家的全部）；回傳收回幾位 */
