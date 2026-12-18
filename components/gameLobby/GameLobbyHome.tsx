@@ -1,12 +1,14 @@
 "use client";
 // 撿紅點、十三支、大老二大廳共用（共用合併 C8）：中式賭坊背景（LobbyStage）＋招牌字＋右上角帳號列，
-//   首頁按鈕：回到房間／建立房間／加入房間／歷史紀錄／返回首頁；建立、加入用共用的 CreateRoomShell、JoinByCode。
-//   被暫停時按鈕上面紅條「帳號已暫停」、建立／加入變灰（房卡 v1.2 2-4）。
-//   大廳列表（決策 266／269／274，小宜〈遊戲大廳設計規格〉v2 第 7 節）：按鈕收到左欄，右邊放只列這一款的房間列表（RoomList game）。
+//   建立、加入用共用的 CreateRoomShell、JoinByCode。
+//   大廳列表（決策 266／269／274）＋v4 版面（決策 281／285，小宜〈遊戲大廳 v4〉第 15、19 節）：左欄拿掉，返回首頁、歷史紀錄、加入、建立、回到房間
+//   併進列表上方那一條（LobbyBar.tsx）；被暫停時紅條「帳號已暫停」取代加入、建立（房卡 v1.2 2-4）；開房、加入的錯誤用 GameToast 放畫面上方。
 // 各款不同的地方用參數：標題牌（brand）、開房選項（sections）、開房畫面上方提示（撿紅點限時免費）、底色、data 標記
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import LobbyStage from "@/components/lobby/LobbyStage";
 import RoomList from "@/components/lobby/RoomList";
+import { LobbyBarActions, LobbyBarHome, lobbyV4Vars } from "@/components/lobby/LobbyBar";
+import GameToast from "@/components/gameLobby/GameToast";
 import { useNotchSide } from "@/components/gameTable/useNotchSide";
 import { CreateRoomShell, JoinByCode, type LobbySection } from "@/components/gameLobby/GameLobby";
 import type { MjAuthUser } from "@/hooks/useAuth";
@@ -74,30 +76,21 @@ export default function GameLobbyHome({ game, brand, rootClass, sections, notice
     return <JoinByCode game={game} className="mjl" brand={brand} top={top} initialName={nameInit} busy={busy} error={error} onJoin={onJoin} onBack={back} />;
   }
   return (
-    // 背景、招牌在 lobby.css 的 .lb-game；左欄按鈕＋右邊列表的版面在 components/lobby/roomList.css 的 .lgr／.lh.lg
-    <div className={`mjl mjl-lobby lb-game lgr ${rootClass}`} {...{ [`data-${m}-lobby`]: "home" }}>
+    // 背景、招牌在 lobby.css 的 .lb-game；列表面板（上方那一條含按鈕）的版面在 components/lobby/roomList.css 的 .lgr.v4／.lh.lg
+    <div className={`mjl mjl-lobby lb-game lgr v4 ${rootClass}`} style={lobbyV4Vars(game)} {...{ [`data-${m}-lobby`]: "home" }}>
       <LobbyStage game={game} />
       {top}
       {brand}
       <div className="lh lg">
-        <div className="lh-side">
-          {resume && (
-            <button onClick={() => onResume(resume.code)} disabled={busy} className="mjl-btn resume" {...(marks.resume ? { [`data-${m}-resume`]: true } : {})}>
-              {resume.waiting ? "你在房間等開局，" : "你有一局還沒打完，"}
-              <b>回到房間 {resume.code}</b>
-            </button>
-          )}
-          {sus && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
-          <button onClick={() => setScreen("create")} disabled={sus} className={`mjl-btn primary${sus ? " rc-lock" : ""}`} {...(marks.go ? { [`data-${m}-go`]: "create" } : {})}>建立房間</button>
-          <button onClick={() => setScreen("join")} disabled={sus} className={`mjl-btn second${sus ? " rc-lock" : ""}`} {...(marks.go ? { [`data-${m}-go`]: "join" } : {})}>加入房間</button>
-          <a href={`/records?game=${game}`} className="mjl-btn ghost text-center" {...{ [`data-${m}-records`]: true }}
-            onClick={(e) => { if (onRecords && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onRecords(); } }}>歷史紀錄</a>
-          <button onClick={onHome} className="mjl-foot" {...(marks.home ? { [`data-${m}-home`]: true } : {})}>返回首頁</button>
-          {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
-        </div>
         {/* 加入：照「加入房間」一樣用暱稱入座；還沒有暱稱（沒存過、也沒有 LINE 名稱）就開「加入房間」畫面填 */}
-        <RoomList game={game} joinOff={busy || sus} onJoin={(r) => listJoin(r.code)} />
+        <RoomList game={game} joinOff={busy || sus} onJoin={(r) => listJoin(r.code)}
+          lead={<LobbyBarHome onHome={onHome} attrs={marks.home ? { [`data-${m}-home`]: true } : undefined} />}
+          tail={<LobbyBarActions suspended={sus} onCreate={() => setScreen("create")} onJoin={() => setScreen("join")}
+            goAttrs={marks.go ? (k) => ({ [`data-${m}-go`]: k }) : undefined}
+            records={{ href: `/records?game=${game}`, attrs: { [`data-${m}-records`]: true }, onClick: (e) => { if (onRecords && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onRecords(); } } }}
+            resume={resume && { code: resume.code, disabled: busy, onClick: () => onResume(resume.code), attrs: marks.resume ? { [`data-${m}-resume`]: true } : undefined }} />} />
       </div>
+      {error && <GameToast tone="error" role="alert">{error}</GameToast>}
     </div>
   );
 }

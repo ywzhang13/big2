@@ -2,7 +2,7 @@
 // 大廳房間列表（決策 266／269／272，小宜〈遊戲大廳設計規格〉v2 橫條）：一間房一條。
 // 首頁（不帶 game）有分頁（全部／四款）和「輸入房號」；各款大廳帶 game，標題「開房中」、只列那一款。
 // 資料來自 GET /api/lobby/rooms（lobbyRooms.ts fetchLobbyRooms）；每 10 秒問一次，畫面在背景時不問。
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EyeIcon } from "@/components/ui/MjIcons";
 import {
@@ -88,7 +88,8 @@ function CodeDialog({ rooms, tab, onClose, onGo }: { rooms: LobbyRoom[]; tab: Lo
   );
 }
 
-/** 列表從沒有房間變成有房間後這段時間內，列表上的按鈕不收點擊（小宜規格第 13 節：手指正要按下去時剛好冒出第一間，會按到別人房間的「加入」） */
+/** 列表從沒有房間變成有房間後這段時間內，列表上的按鈕不收點擊（小宜規格第 13 節：手指正要按下去時剛好冒出第一間，會按到別人房間的「加入」）。
+ *  各款大廳（v4 第 15-5 節）：面板以畫面 62% 為中心，房間數一變上方那一條會上下移動，所以「房間數有變動」後整個面板（含上方那一條）都不收點擊 */
 export const ROOMS_APPEAR_COOL_MS = 500;
 
 /** 沒給 onGo：整頁換過去 */
@@ -96,12 +97,14 @@ const assign = (href: string) => window.location.assign(href);
 
 /** game 有給＝各款大廳（標題「開房中」、沒有分頁）；沒給＝首頁（分頁＋輸入房號）。
  *  onGo：換頁（首頁給 router.push，背景音樂不從頭）；onJoin：各款大廳在同一頁入座（同一頁只改 #room= 不會觸發加入）；
- *  joinOff：入座送出中、帳號暫停時「加入」全部停用 */
-export default function RoomList({ game, rooms: given, onGo = assign, onJoin, joinOff }: {
+ *  joinOff：入座送出中、帳號暫停時「加入」全部停用；
+ *  lead／tail：各款大廳標題列「開房中 N」左邊（返回首頁）、右邊（歷史紀錄……建立房間，見 LobbyBar.tsx），給了標題列就是 .rl-bar */
+export default function RoomList({ game, rooms: given, onGo = assign, onJoin, joinOff, lead, tail }: {
   game?: LobbyGame;
   /** 首頁自己問列表（要用房間數決定版面）時傳進來；沒給就自己問 */
   rooms?: LobbyRoom[] | null;
   onGo?: (href: string) => void; onJoin?: (r: LobbyRoom) => void; joinOff?: boolean;
+  lead?: ReactNode; tail?: ReactNode;
 }) {
   const own = useLobbyRooms(game, given === undefined);
   const all = given === undefined ? own : given;
@@ -111,15 +114,17 @@ export default function RoomList({ game, rooms: given, onGo = assign, onJoin, jo
   const pick = game ?? tab;
   const show = sortRooms(rooms.filter((r) => pick === "all" || r.game === pick));
   const cnt = (g: LobbyGame | "all") => rooms.filter((r) => g === "all" || r.game === g).length;
-  // 沒有房間 → 有房間：記下時間，之後 0.5 秒內按「觀戰」「加入」都不算（畫面一更新就記，比使用者下一次點擊早）
-  const has = show.length > 0, had = useRef(false), coolUntil = useRef(0);
-  useLayoutEffect(() => { if (has && !had.current) coolUntil.current = performance.now() + ROOMS_APPEAR_COOL_MS; had.current = has; }, [has]);
+  // 首頁：沒有房間 → 有房間；各款大廳：房間數有變動。記下時間，之後 0.5 秒內按鈕都不算（畫面一更新就記，比使用者下一次點擊早）
+  const n = show.length, prevN = useRef(0), coolUntil = useRef(0);
+  useLayoutEffect(() => { if (game ? n !== prevN.current : n > 0 && prevN.current === 0) coolUntil.current = performance.now() + ROOMS_APPEAR_COOL_MS; prevN.current = n; }, [n, game]);
   const cool = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (performance.now() >= coolUntil.current) f(...a); };
   const go = cool(onGo), join = onJoin && cool(onJoin);
+  const bar = !!game && (lead !== undefined || tail !== undefined);
   return (
-    <section className="rl" aria-label="開房中" data-rl>
-      <div className="rl-head">
-        {game ? <h2>開房中<i>{show.length}</i></h2> : <>
+    // 各款大廳：上方那一條的按鈕也一起擋（連結要 preventDefault 才不會換頁）
+    <section className="rl" aria-label="開房中" data-rl onClickCapture={bar ? (e) => { if (performance.now() < coolUntil.current) { e.preventDefault(); e.stopPropagation(); } } : undefined}>
+      <div className={`rl-head${bar ? " rl-bar" : ""}`}>
+        {game ? <>{lead}<h2>開房中<i>{n}</i></h2>{bar && <span className="sp" />}{tail}</> : <>
           <div className="tabs" role="tablist">{(["all", ...LOBBY_GAMES] as const).map((g) => (
             <button key={g} type="button" role="tab" aria-selected={g === tab} className={g === tab ? "on" : ""} onClick={() => setTab(g)} data-rl-tab={g}>
               {g === "all" ? "全部" : GAME_NAME[g]}<i>{cnt(g)}</i>

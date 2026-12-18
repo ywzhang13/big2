@@ -45,9 +45,12 @@
 .gpp-preview .cap { font-size: 11px; color: var(--wood-dim); text-align: center; margin-top: 4px; }
 /* 頁尾 */
 .gpp-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-top: 1px solid var(--wood-rule); }
-.gpp-card .gpp-reset { color: var(--wood-dim); font-size: 13px; cursor: pointer; min-height: 44px; }
+.gpp-card .gpp-reset { color: var(--wood-dim); font-size: 14px; cursor: pointer; min-height: 44px; }
 .gpp-card .gpp-reset:hover { color: rgba(255,244,220,.85); }
-.gpp-card .gpp-done { min-height: 40px; padding: 8px 26px; border-radius: var(--btn-r); font-weight: 800; color: var(--gold-ink); background: var(--btn-gold); box-shadow: var(--btn-gold-shadow); cursor: pointer; }
+/* 完成：膠囊，和同一個面板的分頁、靜音鈕同一種形狀（決策 281／285，小宜〈遊戲大廳 v4〉第 17 節）；可點高度用 ::before 補到 44 */
+.gpp-card .gpp-done { position: relative; min-height: 0; height: 36px; min-width: 96px; padding: 0 24px; border-radius: 999px; font-size: 15px; font-weight: 800; letter-spacing: .04em;
+  color: var(--gold-ink); background: var(--btn-gold); box-shadow: inset 0 1px 0 rgba(255,240,200,.6); cursor: pointer; }
+.gpp-card .gpp-done::before { content: ""; position: absolute; inset: -4px 0; }
 .gpp-card .gpp-done:hover { filter: brightness(1.08); } .gpp-card .gpp-done:active { transform: scale(.96); }
 .gpp-card button:focus-visible, .gpp-card input:focus-visible { outline: 2px solid #f0d68a; outline-offset: 2px; }
 /* 聲音頁：一條音量一行（名稱 64、拉霸、百分比 44、靜音鈕 96）；互動音效 70% 刻度＝原本的大小 */
@@ -90,6 +93,7 @@
   .gpp-card .gpp-pick { min-height: 84px; padding: 4px 3px; font-size: 12px; gap: 1px; }
   .gpp-pick .th { width: 47px; height: 33px; border-radius: 6px; } .gpp-pick .st { font-size: 10px; }
   .gpp-vol { margin-top: 2px; }
+  .gpp-card .gpp-done { height: 32px; min-width: 88px; padding: 0 22px; font-size: 14px; } .gpp-card .gpp-done::before { inset: -6px 0; }
 }
 /* 共用的左上 ≡ 選單（GameMenu）：按鈕和下拉沿用麻將的 .mjm-menu、.mjm-menu-pop 樣式，這裡只管位置 */
 .gpm { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 20; }

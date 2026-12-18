@@ -185,7 +185,7 @@ ok(!/剩一張牌扣幾分/.test(JSON.stringify(BIG2_SECTIONS)) && !/\.gl\[data-
     onCreate: noop, onJoin: noop, onResume: noop, onBack: noop, onHome: noop, onRecords: noop }));
   const l = lobby(null);
   ok(["建立房間", "加入房間", "歷史紀錄", "返回首頁"].every((x) => l.includes(`>${x}<`)) && l.includes('href="/records?game=big2"') && /mjl-authbar[^]*阿明/.test(l) && !l.includes("data-big2-resume"), "R3 大廳四顆按鈕、右上角帳號列；沒有進行中的房就沒有「回到房間」");
-  ok(/你有一局還沒打完，<b>回到房間 1234<\/b>/.test(lobby({ code: "1234", waiting: false })) && /你在房間等開局，<b>回到房間 1234<\/b>/.test(lobby({ code: "1234", waiting: true })), "R4 有進行中的房：多一顆「回到房間 1234」，等開局和打到一半的字不同（同撿紅點）");
+  ok([false, true].every((waiting) => { const x = lobby({ code: "1234", waiting }); return /data-big2-resume="true">回到房間 <b>1234<\/b>/.test(x) && !/你有一局還沒打完|你在房間等開局/.test(x); }), "R4 有進行中的房：上方那一條最右多一顆「回到房間 1234」（v4 不放前面那句）");
 }
 
 // ---------- W ----------

@@ -41,6 +41,7 @@ import { useTableSounds, useTableVoice } from "@/hooks/useTableSounds";
 import { mahjongBgm, useBgm } from "@/lib/bgm";
 import LobbyStage from "@/components/lobby/LobbyStage";
 import RoomList from "@/components/lobby/RoomList";
+import { LobbyBarActions, LobbyBarHome, lobbyV4Vars } from "@/components/lobby/LobbyBar";
 import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
@@ -462,8 +463,8 @@ function MahjongPageInner() {
   if (screen !== "room") {
     return (
       // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage（lobby.css 的 .lb-game）；
-      //   左欄按鈕＋右邊只列麻將的房間列表（決策 276 M4，版面同三款大廳 components/lobby/roomList.css 的 .lgr／.lh.lg）
-      <div className="mjl mjl-lobby lb-game lgr flex-1 bg-[#0f2a1a]" data-mj-lobby="home">
+      //   只列麻將的房間列表（決策 276 M4）；v4（決策 281／285）左欄拿掉，按鈕併進列表上方那一條（LobbyBar.tsx，版面同三款大廳 roomList.css 的 .lgr.v4）
+      <div className="mjl mjl-lobby lb-game lgr v4 flex-1 bg-[#0f2a1a]" style={lobbyV4Vars("mahjong")} data-mj-lobby="home">
         <LobbyStage game="mahjong" />
         <PortraitHint label="返回首頁" onClick={goHome} />
         <AuthBar user={auth.user} onSignOut={auth.signOut} />
@@ -473,56 +474,17 @@ function MahjongPageInner() {
         {auth.pairedAs !== null && <PairedNotice name={auth.pairedAs} onOk={auth.dismissPairedAs} onNotMe={auth.signOut} />}
         <Brand />
         <div className="lh lg">
-          {screen === "home" ? (
-            <div className="lh-side">
-              {myRoom && (
-                <button onClick={() => handleResume(myRoom.code)} disabled={isSubmitting} className="mjl-btn resume">
-                  {myRoom.status === "waiting" ? "你在房間等開局，" : "你有一局還沒打完，"}
-                  <b>回到房間 {myRoom.code}</b>
-                </button>
-              )}
-              {suspended && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
-              <button
-                onClick={() => {
-                  setScreen("create");
-                  setError("");
-                }}
-                disabled={suspended}
-                className={`mjl-btn primary${suspended ? " rc-lock" : ""}`}
-              >
-                建立房間
-              </button>
-              <button
-                onClick={() => {
-                  setScreen("join");
-                  setError("");
-                }}
-                disabled={suspended}
-                className={`mjl-btn second${suspended ? " rc-lock" : ""}`}
-              >
-                加入房間
-              </button>
-              <button
-                onClick={() => {
-                  setShowRecords(true);
-                  setError("");
-                }}
-                className="mjl-btn ghost"
-              >
-                歷史紀錄
-              </button>
-              {/* 排行榜（公開）；斗內後台入口拿掉（2026-11-20 斗內下架） */}
-              <div className="flex gap-3">
-                <a href="/mahjong/ranks" className="mjl-btn ghost text-center flex-1" data-lobby-board>排行榜</a>
-              </div>
-              <button onClick={goHome} className="mjl-foot">
-                返回首頁
-              </button>
-              {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
-            </div>
-          ) : null}
-          <RoomList game="mahjong" joinOff={isSubmitting || suspended} onJoin={(r) => listJoin(r.code)} />
+          <RoomList game="mahjong" joinOff={isSubmitting || suspended} onJoin={(r) => listJoin(r.code)}
+            lead={<LobbyBarHome onHome={goHome} />}
+            tail={<LobbyBarActions suspended={suspended}
+              onCreate={() => { setScreen("create"); setError(""); }}
+              onJoin={() => { setScreen("join"); setError(""); }}
+              records={{ onClick: () => { setShowRecords(true); setError(""); } }}
+              /* 排行榜（公開）；斗內後台入口拿掉（2026-11-20 斗內下架） */
+              board={{ href: "/mahjong/ranks", attrs: { "data-lobby-board": true } }}
+              resume={myRoom && { code: myRoom.code, disabled: isSubmitting, onClick: () => handleResume(myRoom.code) }} />} />
         </div>
+        {error && <GameToast tone="error" role="alert">{error}</GameToast>}
         {showRecords && (
           <MjRecords
             user={auth.user}

@@ -95,10 +95,13 @@ ok(/\{mode === "list" && <nav className="lh-games"/.test(home), "有房間才畫
 ok(/\.lh-none \{ --m: min\(100vw \/ 1440, 100dvh \/ 900\);/.test(css) && /\.lh-none \{ --m: min\(100vw \/ 852, 100dvh \/ 393\);/.test(css), "入口卡的大小算法同正式站（--m 同 lobby.css .lb-home）");
 ok(/\.lh-none \.rl \.tabs \{ display: none; \}/.test(css), "沒有房間時底條不放分頁");
 ok(/\.lh-title \{ left: 50%; top: calc\(29px - var\(--th\) \/ 2\); height: var\(--th\); transform: translateX\(-50%\); \}/.test(css) && /\.lh \.rc-home-bar \{ max-width: calc\(50vw - var\(--tw\) \/ 2 - 10px - var\(--pr\)\); \}/.test(css), "手機橫拿標題置中，右上角那一列限寬（小宜 v3-A）");
-ok(/ROOMS_APPEAR_COOL_MS = 500/.test(list) && /if \(has && !had\.current\) coolUntil\.current = performance\.now\(\) \+ ROOMS_APPEAR_COOL_MS;/.test(list) && /onGo=\{go\} onJoin=\{join\}/.test(list), "沒有房間→有房間後 0.5 秒內，列表上的按鈕不收點擊");
+ok(/ROOMS_APPEAR_COOL_MS = 500/.test(list) && /if \(game \? n !== prevN\.current : n > 0 && prevN\.current === 0\) coolUntil\.current = performance\.now\(\) \+ ROOMS_APPEAR_COOL_MS;/.test(list) && /onGo=\{go\} onJoin=\{join\}/.test(list), "首頁：沒有房間→有房間後 0.5 秒內，列表上的按鈕不收點擊");
+ok(/onClickCapture=\{bar \? \(e\) => \{ if \(performance\.now\(\) < coolUntil\.current\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); \} \} : undefined\}/.test(list), "各款大廳（v4 15-5）：房間數一變，0.5 秒內整個面板（含上方那一條、連結）都不收點擊");
 ok(/createPortal\(/.test(list) && /document\.body,/.test(list), "輸入房號視窗放到 body（不被列表面板框住）");
 const glh = src("components/gameLobby/GameLobbyHome.tsx");
-ok(/<RoomList game=\{game\} joinOff=\{busy \|\| sus\} onJoin=\{\(r\) => listJoin\(r\.code\)\} \/>/.test(glh) && /className="lh lg"/.test(glh) && /className="lh-side"/.test(glh) && /useNotchSide\(screen === "home"\)/.test(glh), "十三支、大老二、撿紅點大廳：左欄按鈕＋只列那一款的列表（加入在同一頁入座），內容只躲瀏海那一側");
+ok(/<RoomList game=\{game\} joinOff=\{busy \|\| sus\} onJoin=\{\(r\) => listJoin\(r\.code\)\}\n\s+lead=\{<LobbyBarHome /.test(glh) && /tail=\{<LobbyBarActions /.test(glh) && /className="lh lg"/.test(glh) && !/lh-side/.test(glh) && /useNotchSide\(screen === "home"\)/.test(glh),
+  "十三支、大老二、撿紅點大廳（v4）：沒有左欄，按鈕在列表上方那一條（加入在同一頁入座），內容只躲瀏海那一側");
+ok(/className=\{`mjl mjl-lobby lb-game lgr v4 \$\{rootClass\}`\} style=\{lobbyV4Vars\(game\)\}/.test(glh) && /\{error && <GameToast tone="error" role="alert">\{error\}<\/GameToast>\}/.test(glh), "三款大廳根節點 .v4＋招牌比例變數；開房、加入的錯誤用 GameToast");
 ok(/if \(joinLock\.current \|\| busy \|\| sus\) return;/.test(glh) && /joinLock\.current = true;\n    onJoin\(code, nameInit\.name\)/.test(glh) && /useEffect\(\(\) => \{ if \(!busy\) joinLock\.current = false; \}, \[busy\]\)/.test(glh),
   "列表加入只送一次：按下就鎖、入座結束才解開；送出中、帳號暫停時不送（審伯 R1）");
 ok(!/next\/navigation/.test(list), "列表元件不用 useRouter（大廳在沒有 app router 的測試裡也畫得出來）");
@@ -107,8 +110,9 @@ ok(/\.lh \.lb-bg \{ --cap: \.25 !important; \}/.test(src("components/lobby/roomL
 
 // 麻將大廳（決策 276 M4）：列表＋加入只送一次；網址自動入座被拒（已開打、已滿）不停在空房
 const mj = src("app/mahjong/page.tsx");
-ok(/<RoomList game="mahjong" joinOff=\{isSubmitting \|\| suspended\} onJoin=\{\(r\) => listJoin\(r\.code\)\} \/>/.test(mj) && /className="mjl mjl-lobby lb-game lgr /.test(mj) && /<div className="lh lg">/.test(mj) && /<div className="lh-side">/.test(mj),
-  "麻將大廳：左欄按鈕＋只列麻將的列表，送出中、暫停時加入停用");
+ok(/<RoomList game="mahjong" joinOff=\{isSubmitting \|\| suspended\} onJoin=\{\(r\) => listJoin\(r\.code\)\}\n\s+lead=\{<LobbyBarHome onHome=\{goHome\} \/>\}/.test(mj) && /className="mjl mjl-lobby lb-game lgr v4 [^"]*" style=\{lobbyV4Vars\("mahjong"\)\}/.test(mj) && /<div className="lh lg">/.test(mj) && !/lh-side/.test(mj)
+  && /board=\{\{ href: "\/mahjong\/ranks", attrs: \{ "data-lobby-board": true \} \}\}/.test(mj) && /\{error && <GameToast tone="error" role="alert">\{error\}<\/GameToast>\}/.test(mj),
+  "麻將大廳（v4）：沒有左欄，按鈕（含排行榜）在列表上方那一條；送出中、暫停時加入停用；錯誤用 GameToast");
 ok(/if \(listJoinLock\.current \|\| isSubmitting \|\| suspended\) return;/.test(mj) && /listJoinLock\.current = true;\n    void handleJoin\(code, nm\);/.test(mj) && /useEffect\(\(\) => \{ if \(!isSubmitting\) listJoinLock\.current = false; \}, \[isSubmitting\]\)/.test(mj),
   "麻將列表加入：走 handleJoin（joinRoom），按下就鎖、送完才解開");
 ok(/else if \(!res\.ok\) onJoinRefused\(code, data\);/.test(mj) && /onJoinRefused\]\);/.test(mj), "網址自動入座被拒：交給 onJoinRefused（effect 依賴它）");
@@ -134,6 +138,32 @@ for (const [g, f, page, fn] of [["十三支", "components/thirteen/ThLobby.tsx",
   ok(new RegExp(`prefs=\\{${fn}\\}`).test(src(f)) && new RegExp(`<AuthBar user=\\{auth\\.user!\\} onSignOut=\\{auth\\.signOut\\} prefs=\\{${fn}\\} />`).test(src(page)), `${g}大廳和邀請連結畫面的齒輪接上設定面板`);
 }
 ok(/<MjPrefsPanel \/>/.test(mj) && /<MjPrefsPanel \/>/.test(src("components/roomCard/HomeAccount.tsx")), "麻將大廳、總大廳照舊掛 MjPrefsPanel 接齒輪");
+
+// v4 上方那一條（LobbyBar.tsx）：順序、回到房間、帳號暫停（小宜 v4 15-3、15-4）
+{
+  const { createElement: h } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { LobbyBarActions, lobbyV4Vars } = await import("../components/lobby/LobbyBar");
+  const noop = () => {};
+  const bar = (o: { sus?: boolean; resume?: boolean; board?: boolean }) => renderToStaticMarkup(h(LobbyBarActions, { suspended: !!o.sus, onJoin: noop, onCreate: noop, records: { href: "/records?game=big2" },
+    board: o.board ? { href: "/mahjong/ranks" } : undefined, resume: o.resume ? { code: "8094", disabled: false, onClick: noop } : null }));
+  const words = (x: string) => [...x.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim()).filter(Boolean).join("|");
+  ok(words(bar({})) === "歷史紀錄|加入房間|建立房間" && words(bar({ board: true })) === "歷史紀錄|排行榜|加入房間|建立房間", "那一條：歷史紀錄、（麻將排行榜）、加入房間、建立房間");
+  const r = bar({ resume: true });
+  ok(words(r) === "歷史紀錄|加入房間|建立房間|回到房間|8094" && (r.match(/btn-gold/g) ?? []).length === 1 && /class="btn-line rl-nav"[^>]*>建立房間/.test(r) && /class="btn-gold rl-nav rl-resume"/.test(r),
+    "有未完成的房：最右金色「回到房間 8094」，建立房間退成線框，一條只有一顆金色；不放「你在房間等開局，」");
+  const s = bar({ sus: true, resume: true });
+  ok(words(s) === "歷史紀錄|帳號已暫停|回到房間|8094" && /class="rc-ban" role="status" data-rc-suspended-ban/.test(s), "帳號暫停：紅條取代加入、建立；回到房間照常在最右");
+  const v = lobbyV4Vars("thirteen") as Record<string, number>;
+  ok(Math.abs(v["--ar"] - 1774 / 887) < 1e-9 && Math.abs(v["--sb"] - 95 / 887) < 1e-9, "根節點變數：背景寬高比、招牌內框下緣比例（LOBBY_BG）");
+  const css = src("components/lobby/roomList.css");
+  ok(/\.lgr\.v4 \.rl \{ left: 50%; width: min\(860px, calc\(100vw - 64px\)\); \}/.test(css) && /\.lgr\.v4 \.rl \{ width: min\(680px, calc\(100vw - 40px\), calc\(100vw - 2 \* max\(10px, var\(--sa-l\), var\(--sa-r\)\)\)\); \}/.test(css)
+    && /top: 62dvh;/.test(css) && /--sign-b: calc\(max\(100vw, min\(100dvh \* var\(--ar\), 100vw \/ \.75\)\) \/ var\(--ar\) \* var\(--sb\)\)/.test(css) && !/\.lh-side/.test(css),
+    "收窄：電腦 min(860, 寬−64)、手機 min(680, 寬−40, 寬−2×瀏海)，以整個畫面置中；中心 62%、上緣用招牌下緣算；左欄樣式拿掉");
+  const gpp = src("components/gamePrefs/gamePrefsPanel.css");
+  ok(/\.gpp-card \.gpp-done \{ position: relative; min-height: 0; height: 36px; min-width: 96px; padding: 0 24px; border-radius: 999px;/.test(gpp) && /\.gpp-card \.gpp-done \{ height: 32px; min-width: 88px; padding: 0 22px; font-size: 14px; \}/.test(gpp)
+    && /\.gpp-card \.gpp-done::before \{ content: ""; position: absolute; inset: -4px 0; \}/.test(gpp), "設定「完成」改膠囊：電腦高 36、手機 32，可點高度補到 44（v4 第 17 節）");
+}
 
 if (failed) { console.log(`❌ ${failed} 項不過`); process.exit(1); }
 console.log("✅ 全部通過");
