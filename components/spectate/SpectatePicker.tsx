@@ -22,6 +22,14 @@ const ERRORS: Record<SpectateLookupError, { title: string; body: (code: string) 
   network: { title: "無法取得房間資料", body: () => "請檢查網路後再試一次。", cta: "重試" },
 };
 
+/** 開打中最下面那格（決策 287）：十三支／撿紅點／大老二「開打中 第 3/8 局」、麻將「開打中 第 2/4 圈 第 3 局」；局數欄位缺就只寫「開打中」 */
+export function playingText(room: Pick<SpectateRoom, "round" | "totalRounds" | "roundUnit" | "handInRound">): string {
+  const { round, totalRounds: total, roundUnit, handInRound: inRound } = room;
+  if (round == null || total == null) return "開打中";
+  if (roundUnit === "wind") return `開打中 第 ${round}/${total} 圈${inRound != null ? ` 第 ${inRound} 局` : ""}`;
+  return `開打中 第 ${round}/${total} 局`;
+}
+
 /** 卡片上的狀態文字與樣式（規格 5.3、5.4）：冷卻看 cooldownUntil、能不能申請看伺服器的 canRequest */
 export function statusOf(t: SpectateTarget, skew: number): { text: string; tone: "" | "ok" | "bad" | "muted"; canApply: boolean } {
   // 能不能申請等伺服器說；本機先數完、還沒拿到新資料時停在 1 秒，不寫「0 秒後」
@@ -97,8 +105,8 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
     const v = room.viewers ?? { n: 0, cap: WATCH_CAP, list: [] };
     return (
       <div className="spx" data-spectate-page data-spectate-list data-spectate-status={room.status ?? "playing"}>
-        <SpectateRoomView game={game} code={room.code} summary={roomSummary(game, room.settings)} players={room.players} hostId=""
-          playing={room.status === "waiting" ? null : "開打中"} skew={skew} cap={v.cap}
+        <SpectateRoomView game={game} code={room.code} summary={roomSummary(game, room.settings)} players={room.players} hostId={room.players.find((p) => p.seat === room.hostSeat)?.playerId ?? ""}
+          playing={room.status === "waiting" ? null : playingText(room)} skew={skew} cap={v.cap}
           watchers={v.list.map((w, i) => ({ id: String(i), name: w.name, avatarUrl: w.avatarUrl }))}
           full={v.n >= v.cap && !room.players.some((p) => p.status === "approved")}
           watchLabel={watchLabel} onApply={onApply} onWatch={onWatch} onLeave={onHome} />

@@ -118,6 +118,20 @@ ok([hooks[2], hooks[3]].every((f) => /spectatorViewers: viewersAt && viewersAt\.
 const pages = ["app/thirteen/page.tsx", "app/pickred/page.tsx", "app/big2/page.tsx", "app/mahjong/page.tsx"].map(src);
 ok(pages.every((f) => /watch=\{[^}]*<ViewersZone viewers=\{[\w.]*spectatorViewers\} \/>/.test(f) && /<WaitingSpectateCard game="(thirteen|pickred|big2|mahjong)"/.test(f)), "F4 四款等人畫面都接上觀戰區和申請小卡");
 ok(["components/gameLobby/GameWaiting.tsx", "components/thirteen/ThWaiting.tsx", "components/pickred/PrWaiting.tsx"].map(src).every((f) => /watch\?: ReactNode/.test(f) && /watch=\{watch\}|\{\.\.\.|watch,/.test(f)), "F4 十三支／撿紅點的等人元件把 watch 傳到 WaitingRoom");
+// 決策 287／288（後端 c5d743e）：房主標籤看 hostSeat、開打中最下面寫第幾局／第幾圈、開打中也有設定摘要；欄位缺就只寫「開打中」
+const { playingText } = await import("../components/spectate/SpectatePicker");
+ok(playingText({ round: 3, totalRounds: 8, roundUnit: "hand", handInRound: null }) === "開打中 第 3/8 局", "287 十三支／撿紅點／大老二：開打中 第 3/8 局");
+ok(playingText({ round: 2, totalRounds: 4, roundUnit: "wind", handInRound: 3 }) === "開打中 第 2/4 圈 第 3 局", "287 麻將：開打中 第 2/4 圈 第 3 局");
+ok([{}, { round: null, totalRounds: null, roundUnit: "hand" as const }, { round: 3, totalRounds: null, roundUnit: "hand" as const }, { round: 2, totalRounds: 4, roundUnit: "wind" as const, handInRound: null }]
+  .map(playingText).join("|") === "開打中|開打中|開打中|開打中 第 2/4 圈", "287 欄位缺（舊後端沒給、查不到給 null）：退回只寫「開打中」，麻將沒有圈內局數就只寫圈");
+const hostOf = (s: string) => (s.match(/data-spectate-target="(\d)"[\s\S]*?(?=data-spectate-target=|$)/g) ?? []).filter((x) => x.includes("gl-tag host")).map((x) => x.match(/target="(\d)"/)![1]).join();
+ok(hostOf(pick(room({ status: "waiting", hostSeat: 2, viewers: vw(0) }))) === "2" && hostOf(pick(room({ status: "waiting", hostSeat: 0, viewers: vw(0) }))) === "0",
+  "287 等人中：房主標籤在 hostSeat 那個座位，房主換人（hostSeat 變）標籤跟著換");
+const pl = pick(room({ status: "playing", hostSeat: 3, settings: { mode: "ghost", baseScore: 10, totalHands: 8 }, round: 3, totalRounds: 8, roundUnit: "hand", viewers: vw(1) })).replace(/<!-- -->/g, "");
+ok(hostOf(pl) === "3" && pl.includes(">開打中 第 3/8 局</div>") && pl.includes("<span>底分 10</span><span>鬼牌模式</span><span>8 局</span>"), "287 開打中：房主標籤、第幾局、設定摘要都有");
+const old = pick(room({ status: "playing", viewers: vw(1) })).replace(/<!-- -->/g, "");
+ok(hostOf(old) === "" && old.includes(">開打中</div>") && !old.includes("gl-chips"), "287 沒有新欄位（hostSeat、settings、局數都沒給）：沒有房主標籤、只寫開打中、不報錯");
+ok(hostOf(pick(room({ status: "waiting", hostSeat: null, viewers: vw(0) }))) === "", "287 hostSeat null（房主不在座位表）：不放房主標籤");
 
 // 預覽頁
 ok(!previewAllowed({ NODE_ENV: "production" }) && previewAllowed({ NODE_ENV: "production", THIRTEEN_PREVIEW: "1" }), "預覽頁：正式環境沒設 THIRTEEN_PREVIEW 不開");
