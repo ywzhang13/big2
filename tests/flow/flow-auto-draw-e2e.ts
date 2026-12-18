@@ -31,6 +31,24 @@ function eq(a: unknown, e: unknown, msg: string) {
 }
 const st = () => rooms.R.game_state as MahjongGameState;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// 等條件成立（最多 maxMs）。不用固定秒數判定（老柯 2026-12-18）：整套平行跑、CPU 吃緊時，新行程第一次打摸牌路由要冷啟動
+// （JS 第一次編譯，平常 0.6 秒、滿載實測 5.3 秒），固定等 4 秒會在請求還沒回來時就判定，晚到的回應再寫進下一案的新房間
+// 逾時一律算失敗（審伯 R1）：記一筆 ❌（整支 exit 1），不會因為之後的額外等待才完成而通過
+const until = async (cond: () => boolean, maxMs: number, what: string) => {
+  const end = Date.now() + maxMs;
+  while (!cond() && Date.now() < end) await wait(20);
+  if (!cond()) results.push(`❌ ${what}：等了 ${maxMs}ms 還沒成立`);
+};
+/** 停掉後等路上的請求回來，不讓晚到的回應寫進下一案 */
+// 等不到就整支中止（exit 1），不進下一案（審伯 R1）
+const drain = async (c: { stop: () => void; stats: { inFlight: number } }, name: string) => {
+  c.stop();
+  const end = Date.now() + 30000;
+  while (c.stats.inFlight !== 0 && Date.now() < end) await wait(20);
+  if (c.stats.inFlight === 0) return;
+  console.log([...results, `❌ ${name}：停下後 30 秒還有請求在路上，中止，不進下一案`].join("\n"));
+  process.exit(1);
+};
 
 function setup(opts: { wallFront?: string[]; hand?: string; eye?: boolean } = {}) {
   const wall = [...(opts.wallFront ?? []).map(t), ...tiles(Array(40).fill("s9").join(" "))];
@@ -94,21 +112,21 @@ const myHand = () => st().players[ME].hand.length;
   // E1 第一次 500
   {
     setup(); const w0 = st().wall.length, h0 = myHand();
-    const c = client(["500"]); await wait(4000); c.stop();
+    const c = client(["500"]); await until(() => c.stats.ok200 >= 1, 10000, "E1 補摸成功"); await wait(1500); await drain(c, "E1"); // 成功後再等 1.5 秒：確認沒有多送
     eq([c.stats.reqs, c.stats.ok200, st().hasDrawn, myHand() - h0, w0 - st().wall.length, c.stats.drawnAt > 0 && c.stats.drawnAt < 10000], [2, 1, true, 1, 1, true],
       `E1 第一次摸牌 500：${c.stats.drawnAt}ms 自動補摸成功，只摸一張（請求 2 次、成功 1 次）`);
   }
   // E2 斷網兩次
   {
     setup(); const w0 = st().wall.length;
-    const c = client(["net", "net"]); await wait(5500); c.stop();
+    const c = client(["net", "net"]); await until(() => c.stats.ok200 >= 1, 10000, "E2 補摸成功"); await wait(1500); await drain(c, "E2");
     eq([c.stats.reqs, c.stats.ok200, st().hasDrawn, w0 - st().wall.length, c.stats.drawnAt >= 3000 && c.stats.drawnAt < 10000], [3, 1, true, 1, true],
       `E2 斷網兩次：退避 1、2 秒後 ${c.stats.drawnAt}ms 補摸成功（3～10 秒內）`);
   }
   // E3 回應遺失
   {
     setup(); const w0 = st().wall.length, h0 = myHand();
-    const c = client(["lost"]); await wait(4500); c.stop();
+    const c = client(["lost"]); await until(() => c.stats.reqs >= 2 && c.stats.inFlight === 0 && c.stats.syncs >= 1, 10000, "E3 重送、重抓完成"); await wait(1500); await drain(c, "E3");
     eq([c.stats.ok200, myHand() - h0, w0 - st().wall.length, c.stats.syncs >= 1, c.stats.reqs], [1, 1, 1, true, 2],
       "E3 回應遺失：重送回「已經摸過牌了」→ 重抓狀態 → 停；伺服器只發一張");
   }
@@ -118,14 +136,14 @@ const myHand = () => st().players[ME].hand.length;
     const c = client(["500"]); c.stats.hidden = true;
     await wait(4000);
     const reqsHidden = c.stats.reqs, drawnHidden = st().hasDrawn;
-    c.stats.hidden = false; const back = c.elapsed(); c.kick(); await wait(800); c.stop();
+    c.stats.hidden = false; const back = c.elapsed(); c.kick(); await until(() => c.stats.ok200 >= 1, 5000, "E4 回前景補摸成功"); await drain(c, "E4");
     eq([reqsHidden, drawnHidden, st().hasDrawn, w0 - st().wall.length, c.stats.drawnAt - back < 800], [1, false, true, 1, true],
       `E4 在背景失敗：背景 4 秒只送 1 次、不重送；回前景 kick 後 ${c.stats.drawnAt - back}ms 補摸成功`);
   }
   // E5 補花
   {
     setup({ wallFront: ["f1"] }); const w0 = st().wall.length, h0 = myHand();
-    const c = client(); await wait(5500); c.stop();
+    const c = client(); await wait(5500); await drain(c, "E5");
     const p = st().players[ME];
     eq([c.stats.reqs, c.stats.ok200, p.flowers.map((x) => x.display), myHand() - h0, w0 - st().wall.length, st().hasDrawn], [1, 1, ["f1"], 1, 2, true],
       "E5 補花：一次請求就補到真牌（花進花牌、手牌多 1、牌牆少 2），沒有多摸");
@@ -133,7 +151,7 @@ const myHand = () => st().players[ME].hand.length;
   // E6 眼牌
   {
     setup({ eye: true }); const w0 = st().wall.length;
-    const c = client(["500"]); await wait(8000); c.stop();
+    const c = client(["500"]); await wait(8000); await drain(c, "E6");
     const discards = st().players[ME].discards.length;
     eq([c.stats.ok200, w0 - st().wall.length, c.stats.maxConcurrent], [1, 1, 1],
       `E6 眼牌：第一次 500，補摸成功一次、牌牆只少 1（之後伺服器自動打出，打出 ${discards - 1} 張）`);
@@ -149,7 +167,7 @@ const myHand = () => st().players[ME].hand.length;
     // 碰的事件還沒到：畫面停在「輪到我、還沒摸」→ 自動摸牌啟動
     const c2 = client();
     const s2 = st(); const realDrawn = s2.hasDrawn; s2.hasDrawn = false; c2.sync(); s2.hasDrawn = realDrawn;
-    await wait(1500); c2.stop();
+    await wait(1500); await drain(c2, "E7");
     eq([pong.status, c2.stats.ok200, myHand() - h0, w0 - st().wall.length, c2.stats.syncs >= 1], [200, 0, 0, 0, true],
       "E7 碰完、畫面還沒更新：送出的摸牌回「已經摸過牌了」→ 重抓狀態 → 停；手牌、牌牆都沒變");
   }
