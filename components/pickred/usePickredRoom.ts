@@ -5,6 +5,8 @@
 //   - 開局後：牌局事件帶 sv（一個動作的事件都是同一個 sv）。同一個 sv 的事件收齊（短暫合併）成一批交給 onBatch 播動畫；
 //     另外照樣補抓 state，畫面播完一批後拿它對齊（漏事件、跳號時直接照 state 畫）
 //   - 狀態一律以 GET /api/pickred/state 為準；後送先回的舊回應不套用；房間關了（410）帶最終紀錄
+import { viewersFrom } from "@/components/spectate/useSpectateRoomFeed";
+import type { SpectateViewers } from "@/lib/spectate/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { PrSettings, PrView, Seat } from "@/lib/pickred";
@@ -79,6 +81,9 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
   /** 收到觀戰事件就 +1（被觀戰者的觀戰清單照這個重抓，同十三支） */
   const [spectateTick, setSpectateTick] = useState(0);
   const [spectatorCounts, setSpectatorCounts] = useState<Record<string, number>>({});
+  /** 觀戰區（決策 287 F4）：pr_spectators 帶的 viewers（等人畫面的 WatchZone 用）；換房清掉 */
+  const [spectatorViewers, setSpectatorViewers] = useState<SpectateViewers | null>(null);
+  const vwSeqRef = useRef(0); // pr_spectators 廣播收過幾次
   const syncRef = useRef(new SyncPolicy());
   const seqRef = useRef(0);
   const appliedSeqRef = useRef(0);
@@ -103,6 +108,7 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
     const j = joinRef.current;
     if (!j) return;
     const seq = ++seqRef.current;
+    const vwAt = vwSeqRef.current;
     syncRef.current.markSent(Date.now());
     const sentAt = Date.now();
     try {
@@ -116,6 +122,9 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
       if (r.status === 403) { setForbiddenJoin(j); return; }
       if (r.status !== 200) return;
       appliedSeqRef.current = seq;
+      // 觀戰區（決策 288）：讀狀態帶的 viewers 是第一次／重連／回前景的完整名單；請求途中收到過廣播就不用這份（廣播比較新）
+      const vw = viewersFrom(r.body);
+      if (vw && vwAt === vwSeqRef.current) setSpectatorViewers(vw);
       if (r.body.status === "waiting") {
         viewRef.current = r.body;
         const now = r.body.startConfirm?.serverNow;
@@ -158,6 +167,7 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
     viewRef.current = null;
     setView(null);
     setSpectatorCounts({});
+    setSpectatorViewers(null);
     const onEvent = (ev: string, payload: Record<string, unknown>) => {
       if (ev === "pr_player_left") {
         const seats = (viewRef.current as { seats?: PrSeatInfo[] } | null)?.seats ?? [];
@@ -172,6 +182,8 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
         setSpectateTick((n) => n + 1);
         const counts = (payload as { counts?: Record<string, number> }).counts;
         if (counts) setSpectatorCounts(counts);
+        const vw = ev === "pr_spectators" ? viewersFrom(payload) : null;
+        if (vw) { vwSeqRef.current++; setSpectatorViewers(vw); }
         return;
       }
       const sv = payload.sv;
@@ -343,5 +355,5 @@ export function usePickredRoom(join: PrJoin | null, onBatch: (b: PrBatch) => voi
   }, [kick]);
 
   const closed = closedRoom && join && closedRoom.roomId === join.roomId ? closedRoom : null;
-  return { view, closed, forbidden: !!join && forbiddenJoin === join, kickEvent, clockSkew, spectateTick, spectatorCounts, refetch: kick, start, confirmStart, cancelStart, leave, kickPlayer, act, next, leaveRequest, leaveVote };
+  return { view, closed, forbidden: !!join && forbiddenJoin === join, kickEvent, clockSkew, spectateTick, spectatorCounts, spectatorViewers, refetch: kick, start, confirmStart, cancelStart, leave, kickPlayer, act, next, leaveRequest, leaveVote };
 }

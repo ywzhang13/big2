@@ -32,6 +32,7 @@ import { InviteNamePrompt, KickedNotice, KickNote, WaitingRoom } from "@/compone
 import EnteringRoom from "@/components/gameLobby/EnteringRoom";
 import BlockedDialog from "@/components/roomCard/BlockedDialog";
 import { blockedFrom, type Blocked } from "@/components/roomCard/client";
+import { ViewersZone, WaitingSpectateCard } from "@/components/spectate/WaitingSpectate";
 
 export default function Big2Page() {
   return (
@@ -112,7 +113,7 @@ function RoomView({ join, account, guest, onGoHome, onLeft, onKicked, onForbidde
   onForbidden: () => void;
 }) {
   const { code, roomId, name: playerName } = join;
-  const { kickEvent, kickPlayer, state, stateLoaded, seatChannel, spectateTick, spectatorCounts, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting, leaveVote, requestLeave, voteLeave, loadFinal } = useGame(code, playerName, join.playerId);
+  const { kickEvent, kickPlayer, state, stateLoaded, seatChannel, spectateTick, spectatorCounts, spectatorViewers, forbidden, isHost, startGame, confirmReady, cancelReady, refreshState, confirm, dealAndStart, continueGame, playCards, pass, isMyTurn, setRoomId, closed, leaveWaiting, leaveVote, requestLeave, voteLeave, loadFinal } = useGame(code, playerName, join.playerId);
   const [blocked, setBlocked] = useState<Blocked | null>(null);
   const [finalSeen, setFinalSeen] = useState(false); // 最後一局按過「看整場結算」
   const [askLeave, setAskLeave] = useState(false);
@@ -214,7 +215,10 @@ function RoomView({ join, account, guest, onGoHome, onLeft, onKicked, onForbidde
         <WaitingRoom game="big2" className="mjl" code={code} inviteUrl={inviteUrl} summary={stateLoaded ? waitingSummary(state) : []} isHost={isHost} onStart={() => orBlocked(startGame())} onLeave={leave}
           // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
           onKick={isHost && !state.readyCheck && !confirm.startConfirm ? kickPlayer : undefined}
-          seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
+          seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))}
+          watch={<ViewersZone viewers={spectatorViewers} />} />
+        {/* 等人中也收觀戰申請（決策 287 F4）：同牌桌，要有座位頻道、LINE 登入；開打後換回牌桌上的小卡 */}
+        {!!seatChannel && !!account && <WaitingSpectateCard game="big2" roomId={roomId} playerId={state.myId} tick={spectateTick} />}
         {/* 上一次開局沒開成（誰沒按同意、房主取消…）：畫面上方一條提示（同十三支、麻將） */}
         {waitNote && <GameToast role="status" data-big2-start-note={confirm.lastStartConfirm?.reason}>{waitNote}</GameToast>}
         <KickNote ev={kickEvent} />

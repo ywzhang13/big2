@@ -92,6 +92,33 @@ ok([flow, mj].every((f) => /useSpectateRoomFeed\(/.test(f) && /roomPollMs\(listS
 ok([[flow, "skewOf"], [mj, "clockSkew"]].every(([f, fn]) => f.includes(`const serverNow = room?.serverNow;\n  const skew = useMemo(() => ${fn}(serverNow), [serverNow]);`) && !/useMemo\(\(\) => \w+\(room\?\.serverNow\), \[room\]\)/.test(f)),
   "F2-R1 時差只跟查房的 serverNow 走：觀戰區廣播換 viewers 不重算（瀏覽器四款 × 時鐘快慢另見 .tmp/f2/skew.mjs）");
 
+// F4（決策 287）：玩家等人畫面左欄加同一條觀戰區＋等人中的觀戰申請小卡；複製邀請連結、開始、退出都還在
+const { WaitingRoom } = await import("../components/gameLobby/GameLobby");
+const { ViewersZone } = await import("../components/spectate/WaitingSpectate");
+const act = async () => ({ ok: true });
+const wSeats = [{ id: "h", seat: 0, name: "房主", me: true, host: true }, { id: "a", seat: 1, name: "阿三", me: false, host: false }, { id: "b", seat: 2, name: "小美", me: false, host: false }, { id: "c", seat: 3, name: "老闆", me: false, host: false }];
+const wr = (watch?: ReturnType<typeof h>) => renderToStaticMarkup(h(WaitingRoom, { game: "thirteen", code: "4303", inviteUrl: "x", summary: ["底分 10"], seats: wSeats, isHost: true, watch, onStart: act, onLeave: act, onKick: act }));
+const wz = wr(h(ViewersZone, { viewers: vw(2) })).replace(/<!-- -->/g, "");
+ok(/class="gl wait gl-st gl-spx /.test(wz) && /gl-chips[\s\S]*<\/svg>2\/10<\/span>[\s\S]*data-gl-leave/.test(wz) && (wz.match(/class="av"/g) ?? []).length >= 2,
+  "F4 等人畫面有觀戰區：套觀戰者那套 .gl-spx 左欄、放在設定摘要和退出之間、n/10＋頭像");
+ok(/data-gl-copy/.test(wz) && /data-gl-leave/.test(wz) && /data-gl-start[^>]*>開始遊戲</.test(wz) && (wz.match(/data-gl-kick=/g) ?? []).length === 3, "F4 複製邀請連結、開始、退出、踢人都還在");
+const plainW = wr();
+ok(!/gl-spx/.test(plainW) && !/\/10<\/span>/.test(plainW.replace(/<!-- -->/g, "")), "F4 沒給 watch（麻將客滿畫面）：跟原本一樣，沒有觀戰區");
+const unk = renderToStaticMarkup(h(ViewersZone, { viewers: null })).replace(/<!-- -->/g, "");
+ok(unk.includes("</svg>–/10</span>") && !unk.includes("0/10") && /data-gl-watch=""[^>]*disabled|disabled=""[^>]*data-gl-watch=""/.test(unk), "F4-R1 還沒拿到名單（讀狀態、廣播都還沒有）：寫「–/10」不能點，不當成 0 人");
+ok(renderToStaticMarkup(h(ViewersZone, { viewers: vw(0) })).replace(/<!-- -->/g, "").includes("</svg>0/10</span>"), "F4-R1 拿到名單而且真的沒人：0/10");
+const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const hooks = ["components/thirteen/useThirteenRoom.ts", "components/pickred/usePickredRoom.ts", "hooks/useGame.ts", "hooks/useMahjong.ts"].map(src);
+ok(hooks.every((f) => /viewersFrom\((msg\.)?payload\)/.test(f) && /if \(vw\) \{ vwSeqRef\.current\+\+; (setSpectatorViewers\(vw\)|setViewersAt\(\{ rid: roomIdRef\.current, v: vw \}\)); \}/.test(f) && /spectatorViewers[,:]/.test(f)), "F4 四款房間 hook 都從 <遊戲>_spectators 廣播收觀戰區名單、交給畫面");
+ok(hooks.every((f) => /const vwAt = vwSeqRef\.current;/.test(f) && /if \(vw && vwAt === vwSeqRef\.current\)/.test(f) && /vwSeqRef\.current\+\+;/.test(f)),
+  "F4-R1 四款讀狀態都拿 viewers（第一次、重連、回前景都會讀狀態）；請求途中收過廣播就不用這份舊的");
+ok(/viewersFrom\(data\.gameState \?\? data\)/.test(hooks[3]), "F4-R1 麻將：等人中 viewers 在最上層、開打中在 gameState 裡");
+ok([hooks[2], hooks[3]].every((f) => /spectatorViewers: viewersAt && viewersAt\.rid === roomId \? viewersAt\.v : null/.test(f)) && [hooks[0], hooks[1]].every((f) => /setSpectatorViewers\(null\);/.test(f)),
+  "F4-R1 換房不沿用上一房的名單（大老二、麻將認房號；十三支、撿紅點換房清空）");
+const pages = ["app/thirteen/page.tsx", "app/pickred/page.tsx", "app/big2/page.tsx", "app/mahjong/page.tsx"].map(src);
+ok(pages.every((f) => /watch=\{[^}]*<ViewersZone viewers=\{[\w.]*spectatorViewers\} \/>/.test(f) && /<WaitingSpectateCard game="(thirteen|pickred|big2|mahjong)"/.test(f)), "F4 四款等人畫面都接上觀戰區和申請小卡");
+ok(["components/gameLobby/GameWaiting.tsx", "components/thirteen/ThWaiting.tsx", "components/pickred/PrWaiting.tsx"].map(src).every((f) => /watch\?: ReactNode/.test(f) && /watch=\{watch\}|\{\.\.\.|watch,/.test(f)), "F4 十三支／撿紅點的等人元件把 watch 傳到 WaitingRoom");
+
 // 預覽頁
 ok(!previewAllowed({ NODE_ENV: "production" }) && previewAllowed({ NODE_ENV: "production", THIRTEEN_PREVIEW: "1" }), "預覽頁：正式環境沒設 THIRTEEN_PREVIEW 不開");
 ok(readFileSync(new URL("../app/preview/spectate-room/page.tsx", import.meta.url), "utf8").includes("if (!previewAllowed()) notFound();"), "預覽頁有擋正式站");

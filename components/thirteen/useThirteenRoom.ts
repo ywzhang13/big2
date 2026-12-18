@@ -5,6 +5,8 @@
 //     跳號、舊號、沒帶版本號照舊重抓；完整狀態已涵蓋的不抓。th_spectators 直接套用人數、不重抓
 //   - 頻道訂閱上、斷線重連、回前景、網路恢復：都補抓一次；保險輪詢：連線正常 25 秒、斷線 5 秒
 //   - 狀態一律以 GET /api/thirteen/state 的完整快照為準（手牌、截止時間都來自伺服器）；後送先回的舊回應不套用
+import { viewersFrom } from "@/components/spectate/useSpectateRoomFeed";
+import type { SpectateViewers } from "@/lib/spectate/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { Arrangement, Card, ThirteenMode } from "@/lib/thirteen";
@@ -121,6 +123,9 @@ export function useThirteenRoom(join: ThJoin | null) {
   // 觀戰：有人申請、同意、收回就 +1（觀戰管理清單重抓）；四家各有幾個人在看（狀態 API 和 th_spectators 都帶；狀態偶爾沒帶＝查不到，留著原本的）
   const [spectateTick, setSpectateTick] = useState(0);
   const [spectatorCounts, setSpectatorCounts] = useState<Record<string, number>>({});
+  // 觀戰區（決策 287 F4）：th_spectators 帶的 viewers（等人畫面的 WatchZone 用）；換房清掉
+  const [spectatorViewers, setSpectatorViewers] = useState<SpectateViewers | null>(null);
+  const vwSeqRef = useRef(0); // th_spectators 廣播收過幾次
   // 房間關閉的訊息跟著房間 id：離開這間房（join 換掉或清空）之後就不再算「關閉」，畫面才回得了大廳
   // （老闆 2026-11-18：整場結束按「回十三支大廳」沒反應——原本關閉狀態不會清，頁面一直停在結束畫面）
   const [closedRoom, setClosedRoom] = useState<ThClosed | null>(null);
@@ -144,6 +149,7 @@ export function useThirteenRoom(join: ThJoin | null) {
     const j = joinRef.current;
     if (!j) return;
     const seq = ++seqRef.current;
+    const vwAt = vwSeqRef.current;
     syncRef.current.markSent(Date.now());
     const sentAt = Date.now();
     try {
@@ -177,6 +183,9 @@ export function useThirteenRoom(join: ThJoin | null) {
       }
       setView(r.body as ThView);
       if (r.body.status !== "waiting" && r.body.spectatorCounts) setSpectatorCounts(r.body.spectatorCounts);
+      // 觀戰區（決策 288）：讀狀態帶的 viewers 是第一次／重連／回前景的完整名單；請求途中收到過廣播就不用這份（廣播比較新）
+      const vw = viewersFrom(r.body);
+      if (vw && vwAt === vwSeqRef.current) setSpectatorViewers(vw);
     } catch {
       // 網路錯誤：保險輪詢會再試
     }
@@ -203,6 +212,7 @@ export function useThirteenRoom(join: ThJoin | null) {
     viewSvRef.current = stateSvRef.current = null;
     setView(null);
     setSpectatorCounts({});
+    setSpectatorViewers(null);
     const subscribe = (name: string, key: "room" | "private") => {
       const ch = rt.channel(name);
       for (const ev of EVENTS) {
@@ -216,6 +226,8 @@ export function useThirteenRoom(join: ThJoin | null) {
             setSpectateTick((n) => n + 1);
             const counts = (msg.payload as { counts?: Record<string, number> } | undefined)?.counts;
             if (counts) setSpectatorCounts(counts);
+            const vw = ev === "th_spectators" ? viewersFrom(msg.payload) : null;
+            if (vw) { vwSeqRef.current++; setSpectatorViewers(vw); }
           }
           if ((ev === "th_leave_vote" && msg.payload?.result === "granted") || (ev === "th_room_closed" && msg.payload?.endReason === "dissolved")) dissolvedRef.current = join.roomId;
           const sv = (msg.payload as Record<string, unknown> | undefined)?.sv;
@@ -407,5 +419,5 @@ export function useThirteenRoom(join: ThJoin | null) {
     } catch (e) { kick(); throw e; }
   }, [kick]);
 
-  return { kickEvent, kickPlayer, spectateTick, spectatorCounts, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next, requestLeave, voteLeave };
+  return { kickEvent, kickPlayer, spectateTick, spectatorCounts, spectatorViewers, view, closed: closedFor(closedRoom, join), forbidden: !!join && forbiddenJoin === join, clockSkew, refetch: kick, start, confirmStart, cancelStart, submit, tick, leave, next, requestLeave, voteLeave };
 }

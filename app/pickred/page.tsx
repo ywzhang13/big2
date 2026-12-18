@@ -21,6 +21,7 @@ import PrLobby, { PrBrand, prPrefs } from "@/components/pickred/PrLobby";
 import PrWaiting from "@/components/pickred/PrWaiting";
 import PrRoom from "@/components/pickred/PrRoom";
 import { prApi, usePickredRoom, type PrBatch } from "@/components/pickred/usePickredRoom";
+import { ViewersZone, WaitingSpectateCard } from "@/components/spectate/WaitingSpectate";
 
 /** 這個分頁上次入座的房間（重新整理直接用房間 id 讀 state：最後一局關房後也讀得到 410 紀錄） */
 const LAST_KEY = "pr_last_join";
@@ -125,5 +126,8 @@ function PickredScreens() {
     return r;
   };
   return <><PrWaiting view={view} myPlayerId={join.playerId} clockSkew={room.clockSkew} onStart={start} onLeave={leaveRoom}
-    onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => room.refetch()} onKick={room.kickPlayer} kickEvent={room.kickEvent} />{blockedDialog}</>;
+    onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => room.refetch()} onKick={room.kickPlayer} kickEvent={room.kickEvent}
+    watch={<ViewersZone viewers={room.spectatorViewers} />} />{blockedDialog}
+    {/* 等人中也收觀戰申請（決策 287 F4）；開打後換回牌桌上的小卡 */}
+    <WaitingSpectateCard game="pickred" roomId={join.roomId} playerId={join.playerId} tick={room.spectateTick} /></>;
 }

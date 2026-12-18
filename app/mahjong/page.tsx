@@ -53,6 +53,7 @@ import { blockedFrom, type Blocked } from "@/components/roomCard/client";
 import { refreshMyCards, useMyCards } from "@/components/roomCard/useMyCards";
 import { preload } from "react-dom";
 import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
+import { ViewersZone, WaitingSpectateCard } from "@/components/spectate/WaitingSpectate";
 
 // 手機橫向（小宜規格）：高度 ≤ 500px 的橫向畫面改用手機版牌桌
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
@@ -615,6 +616,7 @@ function RoomView({
     markClosed,
     leaveWaiting,
     roomId,
+    spectatorViewers,
   } = useMahjong(code, nameReady ? playerName : "", onAuthError);
   const [startBlocked, setStartBlocked] = useState<Blocked | null>(null);
 
@@ -777,7 +779,10 @@ function RoomView({
           isHost={isHost} full={roomFull} onStart={start} onLeave={() => leaveWaitingRoom(roomFull)}
           // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
           onKick={isHost && !startConfirm.startConfirm ? kickPlayer : undefined}
-          seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))} />
+          seats={state.players.map((p) => ({ id: p.id, seat: p.seat, name: p.name, avatarUrl: p.avatarUrl ?? null, me: p.id === state.myId, host: p.id === state.hostId }))}
+          watch={roomFull ? undefined : <ViewersZone viewers={spectatorViewers} />} />
+        {/* 等人中也收觀戰申請（決策 287 F4）：我有座位才收；開打後換回牌桌上的小卡 */}
+        {!roomFull && !!roomId && state.mySeat >= 0 && <WaitingSpectateCard game="mahjong" roomId={roomId} playerId={state.myId} tick={state.spectateTick} />}
         <KickNote ev={kickEvent} />
         <BlockedDialog blocked={startBlocked} onClose={() => setStartBlocked(null)} />
         {/* 開局確認（老闆 2026-11-20）：房主按開始後蓋共用的 StartConfirm（四家小牌子、10 秒倒數、同意／房主取消）；

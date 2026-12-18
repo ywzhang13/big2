@@ -41,6 +41,7 @@ import { blockedFrom } from "@/components/roomCard/client";
 import { RoomGone } from "@/components/RoomClosed";
 import { preload } from "react-dom";
 import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
+import { ViewersZone, WaitingSpectateCard } from "@/components/spectate/WaitingSpectate";
 
 /** 本機送出要比伺服器截止早一點：倒數到 0 的自動送出才不會晚到被拒（伺服器到點也會自己代排） */
 const SUBMIT_EARLY_MS = 1000;
@@ -327,7 +328,10 @@ function ThirteenScreens() {
       return r;
     };
     return <><ThWaiting view={view} myPlayerId={join.playerId} clockSkew={room.clockSkew} onStart={start} onLeave={leaveRoom}
-      onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => void room.tick()} onKick={room.kickPlayer} kickEvent={room.kickEvent} />{blockedDialog}</>;
+      onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => void room.tick()} onKick={room.kickPlayer} kickEvent={room.kickEvent}
+      watch={<ViewersZone viewers={room.spectatorViewers} />} />{blockedDialog}
+      {/* 等人中也收觀戰申請（決策 287 F4）；開打後換回牌桌上的小卡 */}
+      <WaitingSpectateCard game="thirteen" roomId={join.roomId} playerId={join.playerId} tick={room.spectateTick} /></>;
   }
 
   const me = view.me;

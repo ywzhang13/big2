@@ -274,7 +274,7 @@ export function KickConfirm({ name, onCancel, onKick }: { name: string; onCancel
   );
 }
 
-export function WaitingRoom({ game, className = "", code, inviteUrl, summary, seats, isHost, full = false, onStart, onLeave, onKick }: {
+export function WaitingRoom({ game, className = "", code, inviteUrl, summary, seats, isHost, full = false, watch, onStart, onLeave, onKick }: {
   game?: LobbyGame;
   className?: string;
   code: string;
@@ -286,6 +286,8 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
   isHost: boolean;
   /** 進來時房間已滿、自己不在裡面 */
   full?: boolean;
+  /** 觀戰區（決策 287 F4，components/spectate/WaitingSpectate 的 ViewersZone）：給了就放在摘要下面，版面照觀戰者畫面（.gl-spx） */
+  watch?: ReactNode;
   onStart: Act;
   onLeave: Act;
   /** 房主踢人（給了才出現「踢出」）：各遊戲只在「我是房主、等人中、還沒進開局確認」時給 */
@@ -306,7 +308,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
   // 等確認的時候對方走了、換人（認 playerId，同名的人坐同一個位子也算換人）或不能踢了：關掉並清掉，之後不會再冒出來
   if (kicking && !(canKick && seats.some((s) => s.id === kicking.id))) setKicking(null);
   return (
-    <div className={`gl wait${game ? " gl-st" : ""} ${className}`} data-gl="wait">
+    <div className={`gl wait${game ? " gl-st" : ""}${watch ? " gl-spx" : ""} ${className}`} data-gl="wait">
       <Stage game={game} />
       <div className="gl-pn" data-gl-pn>
       <div className="gl-col a">
@@ -317,6 +319,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
         <button type="button" className={`gl-btn line gl-copy${copied ? " ok" : ""}`} data-gl-copy
           onClick={() => { void navigator.clipboard?.writeText(inviteUrl).then(() => setCopied(true), () => {}); }}>{copied ? "已複製" : "複製邀請連結"}</button>
         {summary.length > 0 && <div className="gl-chips">{summary.map((s) => <span key={s}>{s}</span>)}</div>}
+        {watch}
         <div className="gl-leave">
           <button type="button" className="gl-btn line quiet" data-gl-leave disabled={leaving} onClick={() => run(onLeave, setLeaving, "現在不能退出")}>
             {full ? "返回" : leaving ? "退出中…" : "退出房間"}
