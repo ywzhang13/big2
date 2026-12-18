@@ -1,9 +1,9 @@
 // 觀戰六支 API 的共用處理（決策 167，老柯 2026-12-15）：各款的路由檔只給一個 SpectateTable。麻將有自己的一套，沒有走這裡。
 // 規則、資料表、申請時效都沿用 lib/mahjong/spectate（mj_spectate 不分遊戲，房間 id 是 uuid 不會撞）。
 //   room    GET  ?code=                              → 四位玩家和「我」對每位的申請狀態
-//   request POST { roomId, targetPlayerId }          → 申請；只通知被申請的人（他的座位頻道 <prefix>_spectate_request）
+//   request POST { roomId, targetPlayerId }          → 申請；只通知被申請的人（他的座位頻道 <prefix>_spectate_request）；這桌已滿 10 位 409 spectate_full（K5）
 //   manage  GET  ?roomId=&playerId=                  → 被觀戰者的申請清單和已同意清單
-//   respond POST { roomId, playerId, requestId, approve }
+//   respond POST { roomId, playerId, requestId, approve } → 同意時這桌已滿 409 spectate_full（申請維持 pending）
 //   revoke  POST { roomId, playerId, requestId? }    → 沒帶 requestId＝收回全部。同意、拒絕、收回都廣播 <prefix>_spectators（各家人數）
 //   view    GET  ?roomId=&target=[&sync=1]           → 觀戰畫面，同一人同一房每秒最多 10 次
 // 防偷看（這裡統一把關，各款不用再檢查一次）：
@@ -15,6 +15,7 @@ import { spectatorChannelName } from "@/lib/account/access";
 import { isUuid, SPECTATE_WINDOW_MS, spectateStatus, takeView, viewerCounts } from "@/lib/spectate/rules";
 import { fail, spectatorUser } from "@/lib/spectate/server";
 import { loadRoomSpectate, nowMs, requestSpectate, respondSpectate, revokeSpectate } from "@/lib/spectate/store";
+import { spectateFull } from "@/lib/lobby/spectateCap";
 
 export interface SpectateSeat { id: string; name: string; seat: number; userId?: string | null; avatarUrl?: string | null }
 export interface SpectateEvent { event: string; payload: Record<string, unknown>; to?: { playerId: string; userId: string | null } }
@@ -106,6 +107,8 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
       if (await t.atTable(room!, s, user.id)) return fail(403, "own_table");
       const target = s.players.find((p) => p.id === targetPlayerId);
       if (!target) return fail(400, "bad_target");
+      const rows = await loadRoomSpectate(roomId);
+      if (spectateFull(rows, user.id)) return fail(409, "spectate_full");
       const name = user.displayName ?? "LINE 使用者";
       const avatarUrl = user.pictureUrl?.startsWith("https://") ? user.pictureUrl : null;
       const r = await requestSpectate(roomId, user.id, targetPlayerId, name, avatarUrl);
@@ -141,7 +144,10 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
       if (!isRoomId(roomId) || typeof playerId !== "string" || typeof approve !== "boolean") return fail(400, "bad_request");
       const own = await ownSeat(request, roomId, playerId);
       if (own instanceof Response) return own;
-      if (!isUuid(requestId) || !(await respondSpectate(roomId, playerId, requestId, approve))) return fail(409, "not_pending");
+      if (!isUuid(requestId)) return fail(409, "not_pending");
+      const r = await respondSpectate(roomId, playerId, requestId, approve);
+      if (r === "full") return fail(409, "spectate_full");
+      if (r !== "ok") return fail(409, "not_pending");
       await sendCounts(own.room, own.s);
       return Response.json({ status: approve ? "approved" : "rejected" });
     }),

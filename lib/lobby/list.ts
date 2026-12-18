@@ -11,7 +11,8 @@ import type { ThirteenSettings } from "@/lib/thirteen/db";
 
 export const LOBBY_GAMES = ["mahjong", "thirteen", "big2", "pickred"] as const;
 export type LobbyGame = (typeof LOBBY_GAMES)[number];
-export const SPECTATE_CAP = 10;
+export { SPECTATE_CAP } from "./spectateCap";
+import { SPECTATE_CAP } from "./spectateCap";
 
 export type LobbySeatView = { name: string; avatarUrl: string | null } | null;
 export interface LobbyRoomView {
