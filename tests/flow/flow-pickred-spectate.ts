@@ -5,7 +5,7 @@
 //   S3 一路打完一局（每一步都讀觀戰畫面）：觀戰畫面和公開頻道、觀戰頻道、觀戰 API 的全部廣播原文，
 //      找不到另外三家的牌、牌堆、切到的牌，也沒有帳號編號、重洗原因、解散投票
 //   S4 申請流程和事件：只通知被申請者（座位頻道 pr_spectate_request）、人數走公開頻道 pr_spectators；錯誤碼同十三支
-//   S5 還沒開局 409、整場打完 410／關房後 404
+//   S5 還沒開局 409（查房除外，決策 283）、整場打完 410／關房後 404
 // B2（決策 167）：
 //   S6 通行票：被同意的觀戰者拿到「公開頻道＋自己的觀戰頻道」（3 分鐘）；沒同意、申請中、被拒、遊客、同桌、沒登入換不到；收回後下一次換票就被擋
 //   S7 讀狀態帶每位玩家的觀戰人數；聊天、互動同時送已同意觀戰者的觀戰頻道（不帶帳號、不帶牌），收回後下一則就不送；
@@ -131,8 +131,8 @@ async function step(R: string) {
 // ---------- S5 還沒開局 ----------
 {
   const w = await openRoom(false);
-  eq([code(await post(requestRoute, { roomId: w.roomId, targetPlayerId: "pb" }, "watch")), code(await see(w.roomId, "b", "watch")), code(await get(roomRoute, { code: w.code }, "watch"))],
-    Array(3).fill("409 not_started"), "S5 還沒開局：申請、看畫面、查房都 409 not_started");
+  eq([code(await see(w.roomId, "b", "watch"))],
+    ["409 not_started"], "S5 還沒開局：看畫面 409 not_started（等人中的查房、申請、同意改走座位表，決策 283，在 flow-lobby-b1b2／flow-lobby-b3 用有 K1 的資料庫測）");
   await db.query(`delete from pr_rooms where id = $1`, [w.roomId]);
 }
 

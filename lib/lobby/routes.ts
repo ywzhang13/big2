@@ -4,8 +4,8 @@
 // 判斷和寫入都在各款自己的資料庫函式（pr_lobby_*／th_lobby_*），這裡不合、不改。
 // 開局確認（發起、同意、取消）交給各款的 beginConfirm／agree／cancelByPlayer（lib/{pickred,thirteen}/startConfirm.ts，C3 才合）：
 // 開局後做的事和扣房卡都在那裡面，兩款時機不同（十三支開局就扣；撿紅點切牌、重洗都過、正式開打才扣），這裡不碰。
-//   kick         POST { roomId, targetPlayerId } → { ok, hostId, playerCount }，廣播 <prefix>_player_left（kicked: true）
-//   leave        POST { roomId }                 → { ok, hostId, closed }，廣播 <prefix>_player_left（開局確認中再加 <prefix>_start_cancelled）
+//   kick         POST { roomId, targetPlayerId } → { ok, hostId, playerCount }，廣播 <prefix>_player_left（kicked: true）；收回觀戰者對他的同意（B3）
+//   leave        POST { roomId }                 → { ok, hostId, closed }，廣播 <prefix>_player_left（開局確認中再加 <prefix>_start_cancelled）；收回觀戰者對他的同意（B3）
 //   my-room      GET                             → { room: { roomId, code, status, seat, playerId } | null }（遊客 null）
 //   start-cancel POST { roomId, playerId, confirmId } → 交給 cancelByPlayer
 //   join         POST { code, playerId, name }   → { roomId, seat, playerId, channel[, rejoined] }，廣播 <prefix>_player_joined；
@@ -17,6 +17,7 @@ import { getAuthUser, type AuthUser } from "@/lib/auth";
 import { startBlockedError, suspendedError } from "@/lib/roomCard/guard";
 import { NAME_MESSAGE, normalizeName } from "@/lib/account/playerName";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { revokeDeparted } from "@/lib/spectate/waiting";
 
 // 大廳（K2、K3，老柯 2026-12-18）：開房的公開／私人、座位的頭像。欄位見 supabase/migrations/20261218_lobby_k1.sql。
 // 兩個都是「建房／入座成功之後另外寫一筆」：寫失敗只記錯誤，不擋開房、不擋坐下（欄位還沒加的資料庫照常能開房，房間留在私人）
@@ -111,6 +112,14 @@ const KICK_ERRORS: Record<string, [number, string]> = {
 
 export function lobbyRoutes<R extends LobbyRoom, W extends R & LobbyLoaded, P extends LobbySeat>(t: LobbyTable<R, W, P>) {
   const p = t.prefix;
+  /** 等人中有人離開或被踢（已成立）：收回所有觀戰者對他的同意、廣播觀戰區 <prefix>_spectators（B3，決策 283／285）。失敗只記錄 */
+  const revokeSpectators = async (room: R, roomId: string, playerId: string) => {
+    try {
+      await revokeDeparted(p === "th" ? "thirteen" : "pickred", roomId, playerId, (payload) => t.send(room, [{ event: `${p}_spectators`, payload }]));
+    } catch (err) {
+      console.error(`[${p}-lobby] 房 ${roomId} 收回對 ${playerId} 的觀戰同意失敗（離開已成立）：`, err instanceof Error ? err.message : err);
+    }
+  };
   const joinMessages: Record<string, [number, string?]> = {
     room_not_found: [404], started: [400, "牌局已經開始，不能加入"], full: [400, "房間已滿"],
     player_taken: [409], host_reserved: [403, "這是房主的座位"], kicked: [403, t.kickedMessage],
@@ -133,6 +142,7 @@ export function lobbyRoutes<R extends LobbyRoom, W extends R & LobbyLoaded, P ex
       } catch (err) {
         console.error(`[${p}-kick] 房 ${roomId} 踢人後廣播失敗（踢人已成立）：`, err instanceof Error ? err.message : err);
       }
+      await revokeSpectators(room, roomId, r.player_id);
       return json({ ok: true, hostId: r.host_id, playerCount: r.player_count });
     } catch (err) {
       return fail(500, "server_error", err instanceof Error ? err.message : "伺服器錯誤");
@@ -162,6 +172,7 @@ export function lobbyRoutes<R extends LobbyRoom, W extends R & LobbyLoaded, P ex
       } catch (err) {
         console.error(`[${p}-leave] 房 ${roomId} 離開後清資料／廣播失敗（離開已成立）：`, err instanceof Error ? err.message : err);
       }
+      if (!r.closed) await revokeSpectators(room, roomId, r.player_id); // 最後一人離開：關房已清觀戰資料
       return json({ ok: true, hostId: r.host_id, closed: r.closed });
     } catch (err) {
       return fail(500, "server_error", err instanceof Error ? err.message : "伺服器錯誤");

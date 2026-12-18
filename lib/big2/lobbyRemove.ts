@@ -5,6 +5,8 @@
 import { lobbyRemove } from "@/lib/big2/leaveStore";
 import { broadcast } from "@/lib/broadcast";
 import { clearBig2Social } from "@/lib/records/close";
+import { mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
+import { revokeDeparted } from "@/lib/spectate/waiting";
 
 const ERRORS: Record<string, [number, string?]> = {
   not_in_room: [404],
@@ -34,6 +36,12 @@ export async function removeWaitingPlayer(roomId: string, actorId: string, kickI
         readyCheckCancelled: r.confirm_cancelled,
         ...(kick ? { kicked: true } : {}),
       });
+      // 收回所有觀戰者對他的同意、廣播觀戰區 big2_spectators（B3，決策 283／285；頻道同 lib/spectate/big2.ts）。失敗只記錄，離開已成立
+      try {
+        await revokeDeparted("big2", roomId, r.player_id, (payload) => mjBroadcastBatch(r.code, [{ event: "big2_spectators", payload, channel: `big2-${r.code}` }]));
+      } catch (e) {
+        console.error(`[big2-leave] 房 ${roomId} 收回對 ${r.player_id} 的觀戰同意失敗（已成立）：`, e instanceof Error ? e.message : e);
+      }
     }
     return Response.json(kick ? { ok: true, hostId: r.host_id, playerCount: r.closed ? 0 : r.player_count } : { ok: true, hostId: r.host_id, closed: r.closed });
   } catch {

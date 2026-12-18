@@ -1,7 +1,6 @@
 // 觀戰：被觀戰者的管理清單（還沒回應的申請、已同意的人）。GET ?roomId=…&playerId=…（要是那個座位本人）
 import { loadRoom } from "@/lib/mahjong/db";
-import { seatOwnerError } from "@/lib/account/access";
-import { fail, startedState } from "@/lib/spectate/server";
+import { fail, mjSpectateTable } from "@/lib/spectate/server";
 import { SPECTATE_WINDOW_MS } from "@/lib/spectate/rules";
 import { loadRoomSpectate, nowMs } from "@/lib/spectate/store";
 
@@ -11,9 +10,9 @@ export async function GET(request: Request) {
     const roomId = q.get("roomId"), playerId = q.get("playerId");
     if (!roomId || !playerId) return fail(400, "bad_request");
     const room = await loadRoom(roomId);
-    const s = startedState(room);
-    if (s instanceof Response) return s;
-    const denied = await seatOwnerError(request, s, playerId);
+    const tb = await mjSpectateTable(room); // 開打後或等人中（B3）
+    if (tb instanceof Response) return tb;
+    const denied = await tb.ownerError(request, playerId);
     if (denied) return denied;
     const now = nowMs();
     const mine = (await loadRoomSpectate(roomId)).filter((r) => r.targetPlayerId === playerId).sort((a, b) => a.requestedAt - b.requestedAt);

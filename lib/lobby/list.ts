@@ -155,6 +155,26 @@ export async function loadLobbyRooms(): Promise<LobbyRoomView[]> {
     .map((x) => x.room);
 }
 
+/** 等人中房間的一位（觀戰查房用；伺服器內部才有 playerId、userId） */
+export interface WaitingSeat { playerId: string; userId: string | null; seat: number; name: string; avatarUrl: string | null }
+/** 觀戰查房（B1，決策 283）：這間房「等人中」時回設定摘要和座位（含 K3 頭像），不是等人中（開打、打完、不在）回 null。
+ *  公開、私人都查（有房號就能看）；設定摘要和等人中的判斷都和列表同一份（TABLES），畫面上兩邊對得上 */
+export async function loadWaitingRoom(game: LobbyGame, roomId: string): Promise<{ settings: LobbyRoomView["settings"]; seats: WaitingSeat[] } | null> {
+  const t = TABLES[game];
+  const db = getSupabaseAdmin();
+  const { data, error } = await db.from(t.rooms).select(t.select).eq("id", roomId).in("status", t.statuses).maybeSingle();
+  if (error) throw new Error(`${t.rooms}：${error.message}`);
+  const row = data ? t.toRow(data as unknown as Raw) : null;
+  if (!row || row.view.status !== "waiting") return null;
+  const { data: seats, error: e2 } = await db.from(t.players).select("player_id, user_id, seat, name, avatar_url").eq("room_id", roomId).order("seat", { ascending: true });
+  if (e2) throw new Error(`${t.players}：${e2.message}`);
+  return {
+    settings: row.view.settings,
+    seats: ((seats ?? []) as { player_id: string; user_id: string | null; seat: number; name: string; avatar_url: string | null }[])
+      .map((p) => ({ playerId: p.player_id, userId: p.user_id ?? null, seat: p.seat, name: p.name, avatarUrl: p.avatar_url ?? null })),
+  };
+}
+
 // 每台伺服器暫存 3 秒（內容和誰在問無關）（審伯 R3）：
 //   查詢還沒完成 → 不論等多久，後來的請求都共用同一個查詢；完成後才開始算 3 秒；查失敗立刻清掉，下一個請求重查
 const CACHE_MS = 3000;
