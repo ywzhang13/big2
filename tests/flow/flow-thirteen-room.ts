@@ -387,13 +387,13 @@ async function ageRoom(id: string, hours: number) {
   const own = await post(spRequestRoute, { roomId: m.roomId, targetPlayerId: "p0" }, "p1");
   const guest = await post(spRequestRoute, { roomId: m.roomId, targetPlayerId: "p0" }, "guest");
   const w = await lobby(["p0"]);
-  const notStarted = await post(spRequestRoute, { roomId: w.roomId, targetPlayerId: "p0" }, "watch");
+  const notStarted = await get(spViewRoute, `roomId=${w.roomId}&target=p0`, "watch"); // 等人中的申請改走座位表（決策 283 B3，見 flow-lobby-b3），看畫面照舊要開局
   const badTarget = await post(spRequestRoute, { roomId: m.roomId, targetPlayerId: "nobody" }, "watch");
   const revoke = await post(spRevokeRoute, { roomId: m.roomId, playerId: "p1" }, "p1");
   const afterRevoke = [await get(spViewRoute, `roomId=${m.roomId}&target=p1`, "watch"), await state(m.roomId, "watch", null), await get(historyRoute, `roomId=${m.roomId}`, "watch")];
   eq([own.status, own.body.error, guest.status, notStarted.status, notStarted.body.error, badTarget.body.error, revoke.body.revoked, afterRevoke.map((r) => r.status)],
     [403, "own_table", 403, 409, "not_started", "bad_target", 1, [403, 403, 403]],
-    "P6 自己這桌 403 own_table、遊客 403、還沒開局 409；收回同意後觀戰畫面、狀態、聊天紀錄立刻都 403");
+    "P6 自己這桌 403 own_table、遊客 403、還沒開局看畫面 409；收回同意後觀戰畫面、狀態、聊天紀錄立刻都 403");
 
   // 關房：這房的觀戰資料一起刪
   const m2 = await newMatch();

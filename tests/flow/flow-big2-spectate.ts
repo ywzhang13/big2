@@ -140,11 +140,11 @@ async function playOut(t: T) { for (let i = 0; i < 400; i++) if (await step(t)) 
 // ═══ V5 還沒開局 ═══
 const t = await seated();
 {
-  const tries = async () => [code(await post(sp.request, { roomId: t.roomId, targetPlayerId: t.ps[1] }, W("watch"))), code(await see(t, t.ps[1], W("watch"))), code(await get(sp.room, { code: t.code }, W("watch")))];
+  const tries = async () => [code(await post(sp.request, { roomId: t.roomId, targetPlayerId: t.ps[1] }, W("w3"))), code(await see(t, t.ps[1], W("watch"))), code(await get(sp.room, { code: t.code }, W("watch")))];
   const waiting = await tries();
   await post(readyCheck, { roomId: t.roomId, playerId: t.ps[0], proto: 2 }, t.ps[0]);
   const confirming = await tries();
-  eq([waiting, confirming], [["409 not_started", "409 not_started", 200], ["409 not_started", "409 not_started", 200]], "V5 等人、開局確認中：申請、看畫面 409 not_started；查房 200（決策 283 等人中也能查房，內容見 flow-lobby-b1b2）");
+  eq([waiting, confirming], [[200, "409 not_started", 200], [200, "409 not_started", 200]], "V5 等人、開局確認中：看畫面 409 not_started；申請、查房 200（決策 283 B1／B3 等人中也能查房、申請，內容見 flow-lobby-b1b2／flow-lobby-b3）");
   await post((await route("game/ready-cancel")).POST, { roomId: t.roomId, playerId: t.ps[0] }, t.ps[0]);
   await start(t);
 }

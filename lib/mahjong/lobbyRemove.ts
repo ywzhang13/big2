@@ -6,6 +6,7 @@
 import { lobbyRemove, StateConflictError } from "@/lib/mahjong/db";
 import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
 import { mahjongLobbyEmptied } from "@/lib/records/close";
+import { revokeDeparted } from "@/lib/spectate/waiting";
 
 const ERRORS: Record<string, [number, string?]> = {
   not_in_room: [404],
@@ -35,6 +36,14 @@ export async function removeLobbySeat(roomId: string, actorUserId: string, kickP
         }
       } catch (e) {
         console.error(`[mj-leave] 房 ${roomId} ${kick ? "踢人" : "退出"}後清資料／廣播失敗（已成立）：`, e instanceof Error ? e.message : e);
+      }
+      // 收回所有觀戰者對他的同意、廣播觀戰區（B3，決策 283／285）；最後一人離開時關房已清觀戰資料
+      if (!r.closed) {
+        try {
+          await revokeDeparted("mahjong", roomId, r.player_id, (payload) => mjBroadcast(r.code, "mj_spectators", payload));
+        } catch (e) {
+          console.error(`[mj-leave] 房 ${roomId} 收回對 ${r.player_id} 的觀戰同意失敗（已成立）：`, e instanceof Error ? e.message : e);
+        }
       }
       return Response.json(kick ? { ok: true, hostId: r.host_id, playerCount: r.closed ? 0 : r.player_count } : { ok: true, hostId: r.host_id, closed: r.closed });
     } catch (e) {

@@ -70,8 +70,7 @@ const grant = async (roomId: string, p: string, as: string) => {
 const NONE = "00000000-0000-4000-8000-00000000dead", RID = "00000000-0000-4000-8000-00000000beef";
 
 const wait = await lobby();
-const waitRes = [await post(requestRoute, { roomId: wait.roomId, targetPlayerId: "p0" }, "watch"), await get(manageRoute, { roomId: wait.roomId, playerId: "p0" }, "p0"),
-  await post(respondRoute, { roomId: wait.roomId, playerId: "p0", requestId: RID, approve: true }, "p0"), await post(revokeRoute, { roomId: wait.roomId, playerId: "p0" }, "p0"), await get(viewRoute, { roomId: wait.roomId, target: "p0" }, "watch")].map(code);
+const waitRes = [await get(viewRoute, { roomId: wait.roomId, target: "p0" }, "watch")].map(code);
 await drop(wait.roomId);
 const m = await table();
 const R = m.roomId;
@@ -118,7 +117,7 @@ const R = m.roomId;
   check("view 沒這房", await get(viewRoute, { roomId: NONE, target: "p1" }, "watch"), "404 room_not_found");
   check("view 沒這個人", await get(viewRoute, { roomId: R, target: "nobody" }, "watch"), "403 not_approved");
   eq(bad, [], "T1 六支的錯誤碼和檢查順序都照舊，錯誤回應只有 error 一個欄位");
-  eq(waitRes, Array(5).fill("409 not_started"), "T1 還沒開局：申請、管理、同意、收回、看畫面五支都是 409 not_started（查房等人中改回 200，決策 283，見 flow-lobby-b1b2）");
+  eq(waitRes, ["409 not_started"], "T1 還沒開局：看畫面 409 not_started（這個資料庫沒有 K1，等人中走座位表的查房、申請、管理、同意、收回在 flow-lobby-b1b2／flow-lobby-b3 用真資料庫測）");
 }
 
 const hands: Record<string, Card[]> = {};

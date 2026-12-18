@@ -1,6 +1,6 @@
 // 觀戰改在房間畫面申請（決策 283 方案 A）後端 B1＋B2（老柯 2026-12-18）
 //   B1 等人中也能查房：四款 room 路由等人中回 200、status "waiting"、座位（含 K3 頭像）、設定摘要（和大廳列表同一份）；
-//      同桌 403 own_table；私人房有房號也查得到；大老二開局確認中算等人中；canRequest 先 false（等人中申請是 B3）；沒有帳號編號
+//      同桌 403 own_table；私人房有房號也查得到；大老二開局確認中算等人中；canRequest 照實際狀態（B3 起 true）；沒有帳號編號
 //   B2 觀戰區 viewers { n, cap, list:[{ name, avatarUrl }] }：查房（等人中、開打中）都帶；同意／收回後 <遊戲>_spectators 廣播也帶（四款）
 //      算法同 K5：只算已同意的不同觀戰者（同一人看兩家算 1，等回應、拒絕、收回不算）
 // 四款的開房、入座、觀戰路由和 db 層都是真程式碼，打進記憶體 PostgreSQL（同 flow-lobby-rooms：setupThirteenDb＋麻將、大老二、觀戰、K1 migration）；
@@ -137,8 +137,8 @@ for (const g of Object.values(GAMES)) {
   eq([r.status, Object.keys(r.body).sort().join(","), r.body.status, r.body.roomId, r.body.code, ps.map((p) => Object.keys(p).sort().join(",")).every((k) => k === PKEYS),
     ps.map((p) => [p.seat, p.name, p.avatarUrl, p.playerId === W[g.key].pids[p.seat], p.status, p.canRequest, p.viewerCount]), r.body.viewers, noIds(r.text)],
   [200, KEYS, "waiting", W[g.key].id, W[g.key].code, true,
-    [[0, `${g.key.slice(0, 2)}0`, PIC, true, "available", false, 0], [1, `${g.key.slice(0, 2)}1`, null, true, "available", false, 0]], { n: 0, cap: 10, list: [] }, true],
-  `B1 ${g.key} 等人中查房：200 status waiting；座位照座位號（名字、K3 頭像、玩家編號）；canRequest 先 false（B3 才開放申請）；viewers 0/10；沒有帳號編號`);
+    [[0, `${g.key.slice(0, 2)}0`, PIC, true, "available", true, 0], [1, `${g.key.slice(0, 2)}1`, null, true, "available", true, 0]], { n: 0, cap: 10, list: [] }, true],
+  `B1 ${g.key} 等人中查房：200 status waiting；座位照座位號（名字、K3 頭像、玩家編號）；canRequest true（B3 起等人中可以申請）；viewers 0/10；沒有帳號編號`);
   eq(r.body.settings, lobby.find((x) => x.game === g.key && x.code === W[g.key].code)?.settings ?? "列表沒有這間",
     `B1 ${g.key} 等人中查房的設定摘要和大廳列表同一份：${JSON.stringify(r.body.settings)}`);
   eq(code(await get(g.room, { code: W[g.key].code }, W[g.key].tks[1])), "403 own_table", `B1 ${g.key} 等人中：同桌的人查房 403 own_table`);

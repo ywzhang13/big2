@@ -131,8 +131,8 @@ async function step(R: string) {
 // ---------- S5 還沒開局 ----------
 {
   const w = await openRoom(false);
-  eq([code(await post(requestRoute, { roomId: w.roomId, targetPlayerId: "pb" }, "watch")), code(await see(w.roomId, "b", "watch"))],
-    Array(2).fill("409 not_started"), "S5 還沒開局：申請、看畫面都 409 not_started（查房等人中改回 200，決策 283，見 flow-lobby-b1b2）");
+  eq([code(await see(w.roomId, "b", "watch"))],
+    ["409 not_started"], "S5 還沒開局：看畫面 409 not_started（等人中的查房、申請、同意改走座位表，決策 283，在 flow-lobby-b1b2／flow-lobby-b3 用有 K1 的資料庫測）");
   await db.query(`delete from pr_rooms where id = $1`, [w.roomId]);
 }
 

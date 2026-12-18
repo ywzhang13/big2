@@ -3,9 +3,10 @@
 //   room    GET  ?code=                              → 四位玩家和「我」對每位的申請狀態、status、觀戰區 viewers；等人中也回（B1，lib/spectate/waiting.ts）
 //   request POST { roomId, targetPlayerId }          → 申請；只通知被申請的人（他的座位頻道 <prefix>_spectate_request）；這桌已滿 10 位 409 spectate_full（K5）
 //   manage  GET  ?roomId=&playerId=                  → 被觀戰者的申請清單和已同意清單
-//   respond POST { roomId, playerId, requestId, approve } → 同意時這桌已滿 409 spectate_full（申請維持 pending）
+//   respond POST { roomId, playerId, requestId, approve } → 同意時這桌已滿 409 spectate_full（申請維持 pending）；同意寫入後他已離座 → 收回、403 not_your_seat
 //   revoke  POST { roomId, playerId, requestId? }    → 沒帶 requestId＝收回全部。同意、拒絕、收回都廣播 <prefix>_spectators（各家人數＋觀戰區 viewers，B2）
-//   view    GET  ?roomId=&target=[&sync=1]           → 觀戰畫面，同一人同一房每秒最多 10 次
+//   view    GET  ?roomId=&target=[&sync=1]           → 觀戰畫面，同一人同一房每秒最多 10 次（只有開打後）
+//   request／manage／respond／revoke 等人中也可以（B3，決策 283／285）：被申請的人從座位表找（tableOf），同意開打後照樣有效
 // 防偷看（這裡統一把關，各款不用再檢查一次）：
 //   ・觀戰者要 LINE 登入、不是遊客、不在這桌；看誰就要那一位同意，每次讀都重查，不留結果
 //   ・檢查全過才會呼叫 view()；view() 只給同意的那一位的手牌，其他家只給張數
@@ -16,7 +17,7 @@ import { isUuid, SPECTATE_WINDOW_MS, spectateStatus, takeView, viewerCounts } fr
 import { fail, spectatorUser } from "@/lib/spectate/server";
 import { loadRoomSpectate, nowMs, requestSpectate, respondSpectate, revokeSpectate } from "@/lib/spectate/store";
 import { spectateFull, viewersOf } from "@/lib/lobby/spectateCap";
-import { waitingRoomResponse } from "@/lib/spectate/waiting";
+import { waitingRoomResponse, waitingSeats } from "@/lib/spectate/waiting";
 
 export interface SpectateSeat { id: string; name: string; seat: number; userId?: string | null; avatarUrl?: string | null }
 export interface SpectateEvent { event: string; payload: Record<string, unknown>; to?: { playerId: string; userId: string | null } }
@@ -62,20 +63,30 @@ const guarded = (tag: string, fn: (request: Request) => Promise<Response>) => as
 export function spectateRoutes<R extends SpectateRoom, S extends { players: SpectateSeat[] }>(t: SpectateTable<R, S>) {
   const route = (name: string, fn: (request: Request) => Promise<Response>) => guarded(`[${t.prefix}-spectate] ${name}`, fn);
 
-  /** 被觀戰者那幾支：房間可以觀戰，而且登入的人是這個座位的主人（沒綁帳號的舊座位一律不是） */
-  const ownSeat = async (request: Request, roomId: string, playerId: string): Promise<{ room: R; s: S } | Response> => {
-    const room = await t.loadRoom(roomId);
+  /** 申請、同意、收回時的座位：開打後用牌局（照舊）；本來要回 409 not_started、而且房間在等人中 → 用座位表（B3）。
+   *  atTable：這個帳號在不在這桌（等人中＝座位表任一個是他） */
+  const tableOf = async (room: R | null): Promise<{ room: R; players: SpectateSeat[]; atTable: (userId: string) => Promise<boolean> } | Response> => {
     const s = await t.started(room);
-    if (s instanceof Response) return s;
+    if (!(s instanceof Response)) return { room: room!, players: s.players, atTable: (u) => t.atTable(room!, s, u) };
+    const seats = s.status === 409 && room ? await waitingSeats(GAME[t.prefix], room.id) : null;
+    if (!seats) return s;
+    // 沒綁帳號的座位沒人能同意：不列（申請 400 bad_target），同大老二開打後
+    return { room: room!, players: seats.filter((p) => p.userId).map((p) => ({ id: p.playerId, name: p.name, seat: p.seat, userId: p.userId, avatarUrl: p.avatarUrl })),
+      atTable: async (u) => seats.some((p) => p.userId === u) };
+  };
+  /** 被觀戰者那幾支：房間可以觀戰（開打後或等人中），而且登入的人是這個座位的主人（沒綁帳號的舊座位一律不是） */
+  const ownSeat = async (request: Request, roomId: string, playerId: string): Promise<{ room: R; players: SpectateSeat[] } | Response> => {
+    const tb = await tableOf(await t.loadRoom(roomId));
+    if (tb instanceof Response) return tb;
     const user = await getAuthUser(request);
     if (!user) return fail(401, "not_logged_in");
-    const owner = s.players.find((p) => p.id === playerId)?.userId;
+    const owner = tb.players.find((p) => p.id === playerId)?.userId;
     if (!owner || owner !== user.id) return fail(403, "not_your_seat");
-    return { room: room!, s };
+    return tb;
   };
-  const sendCounts = async (room: R, s: S) => {
+  const sendCounts = async (room: R, players: SpectateSeat[]) => {
     const rows = await loadRoomSpectate(room.id);
-    const counts = viewerCounts(rows, s.players.map((p) => p.id));
+    const counts = viewerCounts(rows, players.map((p) => p.id));
     await t.send(room, [{ event: `${t.prefix}_spectators`, payload: { counts, viewers: viewersOf(rows), serverNow: nowMs() } }]);
   };
 
@@ -104,11 +115,11 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
       if (!isRoomId(roomId) || typeof targetPlayerId !== "string") return fail(400, "bad_request");
       const user = await spectatorUser(request);
       if (user instanceof Response) return user;
-      const room = await t.loadRoom(roomId);
-      const s = await t.started(room);
-      if (s instanceof Response) return s;
-      if (await t.atTable(room!, s, user.id)) return fail(403, "own_table");
-      const target = s.players.find((p) => p.id === targetPlayerId);
+      const tb = await tableOf(await t.loadRoom(roomId));
+      if (tb instanceof Response) return tb;
+      const room = tb.room;
+      if (await tb.atTable(user.id)) return fail(403, "own_table");
+      const target = tb.players.find((p) => p.id === targetPlayerId);
       if (!target) return fail(400, "bad_target");
       const rows = await loadRoomSpectate(roomId);
       if (spectateFull(rows, user.id)) return fail(409, "spectate_full");
@@ -121,7 +132,7 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
         if (r.reason === "already_pending") return fail(409, "already_pending", { expiresAt: r.until, serverNow });
         return fail(429, "cooldown", { cooldownUntil: r.until, serverNow });
       }
-      await t.send(room!, [{ event: `${t.prefix}_spectate_request`, payload: { playerId: targetPlayerId, requestId: r.requestId, name, avatarUrl, expiresAt: r.expiresAt, serverNow },
+      await t.send(room, [{ event: `${t.prefix}_spectate_request`, payload: { playerId: targetPlayerId, requestId: r.requestId, name, avatarUrl, expiresAt: r.expiresAt, serverNow },
         to: { playerId: target.id, userId: target.userId ?? null } }]);
       return Response.json({ status: "pending", expiresAt: r.expiresAt, serverNow });
     }),
@@ -151,7 +162,16 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
       const r = await respondSpectate(roomId, playerId, requestId, approve);
       if (r === "full") return fail(409, "spectate_full");
       if (r !== "ok") return fail(409, "not_pending");
-      await sendCounts(own.room, own.s);
+      // 審伯 B3 R1：同意寫進去之後再查一次座位。座位檢查通過後、寫入之前這個人離開（或被踢）的話，離開那邊的收回已經跑完、
+      // 收不到這筆；這裡一定看得到他已不在（座位先刪才收回），自己把剛寫的同意收回，不留下佔名額的同意
+      if (approve) {
+        const seated = await tableOf(await t.loadRoom(roomId));
+        if (seated instanceof Response || !seated.players.some((p) => p.id === playerId)) {
+          await revokeSpectate(roomId, playerId, requestId);
+          return fail(403, "not_your_seat");
+        }
+      }
+      await sendCounts(own.room, own.players);
       return Response.json({ status: approve ? "approved" : "rejected" });
     }),
 
@@ -162,7 +182,7 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
       const own = await ownSeat(request, roomId, playerId);
       if (own instanceof Response) return own;
       const revoked = await revokeSpectate(roomId, playerId, requestId ?? null);
-      await sendCounts(own.room, own.s);
+      await sendCounts(own.room, own.players);
       return Response.json({ revoked });
     }),
 
