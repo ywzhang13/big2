@@ -34,10 +34,10 @@ export function useLobbyRooms(game?: LobbyGame): LobbyRoom[] | null {
 }
 
 /** 一間房一條：左＝遊戲、房號、狀態、設定；中＝四個座位；右＝觀戰、加入 */
-export function RoomRow({ r, onGo, onJoin }: { r: LobbyRoom; onGo: (href: string) => void; onJoin?: (r: LobbyRoom) => void }) {
-  const join = canJoin(r), watch = canWatch(r), set = settingsParts(r);
+export function RoomRow({ r, onGo, onJoin, joinOff = false }: { r: LobbyRoom; onGo: (href: string) => void; onJoin?: (r: LobbyRoom) => void; joinOff?: boolean }) {
+  const join = canJoin(r) && !joinOff, watch = canWatch(r), set = settingsParts(r);
   return (
-    <article className={`rl-row${join ? " open" : ""}`} data-rl-room={`${r.game}-${r.code}`}>
+    <article className={`rl-row${canJoin(r) ? " open" : ""}`} data-rl-room={`${r.game}-${r.code}`}>
       <div className="rl-info">
         <div className="rl-id"><span className={`rl-g ${r.game}`}>{GAME_NAME[r.game]}</span><b className="rl-no">{r.code}</b></div>
         <div className="rl-st">{statusText(r)}</div>
@@ -88,8 +88,9 @@ function CodeDialog({ rooms, tab, onClose, onGo }: { rooms: LobbyRoom[]; tab: Lo
 const assign = (href: string) => window.location.assign(href);
 
 /** game 有給＝各款大廳（標題「開房中」、沒有分頁）；沒給＝首頁（分頁＋輸入房號）。
- *  onGo：換頁（首頁給 router.push，背景音樂不從頭）；onJoin：各款大廳在同一頁入座（同一頁只改 #room= 不會觸發加入） */
-export default function RoomList({ game, onGo = assign, onJoin }: { game?: LobbyGame; onGo?: (href: string) => void; onJoin?: (r: LobbyRoom) => void }) {
+ *  onGo：換頁（首頁給 router.push，背景音樂不從頭）；onJoin：各款大廳在同一頁入座（同一頁只改 #room= 不會觸發加入）；
+ *  joinOff：入座送出中、帳號暫停時「加入」全部停用 */
+export default function RoomList({ game, onGo = assign, onJoin, joinOff }: { game?: LobbyGame; onGo?: (href: string) => void; onJoin?: (r: LobbyRoom) => void; joinOff?: boolean }) {
   const all = useLobbyRooms(game);
   const [tab, setTab] = useState<LobbyGame | "all">("all");
   const [dlg, setDlg] = useState(false);
@@ -108,7 +109,7 @@ export default function RoomList({ game, onGo = assign, onJoin }: { game?: Lobby
           <button type="button" className="btn-line rl-code" onClick={() => setDlg(true)} data-rl-code>輸入房號</button>
         </>}
       </div>
-      {all && <div className="rl-list">{show.length ? show.map((r) => <RoomRow key={`${r.game}-${r.code}`} r={r} onGo={onGo} onJoin={onJoin} />) : <div className="rl-none">目前沒有房間</div>}</div>}
+      {all && <div className="rl-list">{show.length ? show.map((r) => <RoomRow key={`${r.game}-${r.code}`} r={r} onGo={onGo} onJoin={onJoin} joinOff={joinOff} />) : <div className="rl-none">目前沒有房間</div>}</div>}
       {dlg && <CodeDialog rooms={rooms} tab={pick} onClose={() => setDlg(false)} onGo={onGo} />}
     </section>
   );

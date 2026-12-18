@@ -4,7 +4,7 @@
 //   被暫停時按鈕上面紅條「帳號已暫停」、建立／加入變灰（房卡 v1.2 2-4）。
 //   大廳列表（決策 266／269／274，小宜〈遊戲大廳設計規格〉v2 第 7 節）：按鈕收到左欄，右邊放只列這一款的房間列表（RoomList game）。
 // 各款不同的地方用參數：標題牌（brand）、開房選項（sections）、開房畫面上方提示（撿紅點限時免費）、底色、data 標記
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import LobbyStage from "@/components/lobby/LobbyStage";
 import RoomList from "@/components/lobby/RoomList";
 import { useNotchSide } from "@/components/gameTable/useNotchSide";
@@ -55,6 +55,15 @@ export default function GameLobbyHome({ game, brand, rootClass, sections, notice
   const sus = !!useMyCards(user)?.suspended;
   const m = MARK[game];
   const back = () => { setScreen("home"); onBack?.(); };
+  // 列表「加入」只送一次（審伯 R1）：按下就鎖，入座結束（busy 由 true 變回 false）才解開；送出中、帳號暫停時列表的加入都停用
+  const joinLock = useRef(false);
+  useEffect(() => { if (!busy) joinLock.current = false; }, [busy]);
+  const listJoin = (code: string) => {
+    if (joinLock.current || busy || sus) return;
+    if (!nameInit.name) { setScreen("join"); return; }
+    joinLock.current = true;
+    onJoin(code, nameInit.name);
+  };
   if (screen === "create") {
     return <CreateRoomShell game={game} className="mjl" attrs={{ [`data-${m}-lobby`]: "create" }} brand={brand} top={top} sections={sections} initialName={nameInit} busy={busy} error={error} notice={notice}
       onCreate={onCreate} onBack={back} />;
@@ -85,7 +94,7 @@ export default function GameLobbyHome({ game, brand, rootClass, sections, notice
           {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
         </div>
         {/* 加入：照「加入房間」一樣用暱稱入座；還沒有暱稱（沒存過、也沒有 LINE 名稱）就開「加入房間」畫面填 */}
-        <RoomList game={game} onJoin={(r) => (nameInit.name ? onJoin(r.code, nameInit.name) : setScreen("join"))} />
+        <RoomList game={game} joinOff={busy || sus} onJoin={(r) => listJoin(r.code)} />
       </div>
     </div>
   );

@@ -75,7 +75,7 @@ ok(FAKE_ROOMS.every((r) => r.seats.length === 4 && r.viewers.cap === 10 && (r.st
 
 // 畫面：按鈕的變灰條件、資料來源只有 fetchLobbyRooms 一處
 const list = src("components/lobby/RoomList.tsx"), data = src("components/lobby/lobbyRooms.ts");
-ok(/disabled=\{!watch\}/.test(list) && /disabled=\{!join\}/.test(list) && /const join = canJoin\(r\), watch = canWatch\(r\)/.test(list), "畫面：觀戰、加入的變灰就是 canWatch／canJoin");
+ok(/disabled=\{!watch\}/.test(list) && /disabled=\{!join\}/.test(list) && /const join = canJoin\(r\) && !joinOff, watch = canWatch\(r\)/.test(list), "畫面：觀戰、加入的變灰就是 canWatch／canJoin");
 ok(/sortRooms\(rooms\.filter/.test(list), "畫面：先篩分頁再排序");
 ok((list.match(/fetchLobbyRooms\(/g) ?? []).length === 1 && !/FAKE_ROOMS/.test(list), "畫面只呼叫 fetchLobbyRooms，不用假資料");
 ok(/mjFetch\(`\/api\/lobby\/rooms\$\{game \? `\?game=\$\{game\}` : ""\}`/.test(data) && /if \(!res\.ok\) throw/.test(data), "fetchLobbyRooms 帶登入問 /api/lobby/rooms（各款帶 ?game=），401／500 丟錯");
@@ -86,7 +86,9 @@ ok(/export async function fetchLobbyRooms\(game\?: LobbyGame\)/.test(data), "資
 ok(/document\.hidden/.test(list) && /POLL_MS = 10_000/.test(list), "每 10 秒問一次，背景時不問");
 ok(/<RoomList onGo=\{\(href\) => router\.push\(href\)\} \/>/.test(src("components/lobby/WuxiaHome.tsx")), "首頁放上列表（換頁用 router.push）");
 const glh = src("components/gameLobby/GameLobbyHome.tsx");
-ok(/<RoomList game=\{game\} onJoin=\{\(r\) => \(nameInit\.name \? onJoin\(r\.code, nameInit\.name\) : setScreen\("join"\)\)\} \/>/.test(glh) && /className="lh lg"/.test(glh) && /className="lh-side"/.test(glh) && /useNotchSide\(screen === "home"\)/.test(glh), "十三支、大老二、撿紅點大廳：左欄按鈕＋只列那一款的列表（加入在同一頁入座），內容只躲瀏海那一側");
+ok(/<RoomList game=\{game\} joinOff=\{busy \|\| sus\} onJoin=\{\(r\) => listJoin\(r\.code\)\} \/>/.test(glh) && /className="lh lg"/.test(glh) && /className="lh-side"/.test(glh) && /useNotchSide\(screen === "home"\)/.test(glh), "十三支、大老二、撿紅點大廳：左欄按鈕＋只列那一款的列表（加入在同一頁入座），內容只躲瀏海那一側");
+ok(/if \(joinLock\.current \|\| busy \|\| sus\) return;/.test(glh) && /joinLock\.current = true;\n    onJoin\(code, nameInit\.name\)/.test(glh) && /useEffect\(\(\) => \{ if \(!busy\) joinLock\.current = false; \}, \[busy\]\)/.test(glh),
+  "列表加入只送一次：按下就鎖、入座結束才解開；送出中、帳號暫停時不送（審伯 R1）");
 ok(!/next\/navigation/.test(list), "列表元件不用 useRouter（大廳在沒有 app router 的測試裡也畫得出來）");
 ok(/\.lgr \.lb-bg \{ --cap: \.25 !important; \}/.test(src("components/lobby/roomList.css")), "各款大廳背景 --cap 也調成 .25");
 ok(/\.lh \.lb-bg \{ --cap: \.25 !important; \}/.test(src("components/lobby/roomList.css")), "首頁背景 --cap 調成 .25（列表變矮後不露黑底）");
