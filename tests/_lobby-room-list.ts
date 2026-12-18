@@ -93,5 +93,16 @@ ok(!/next\/navigation/.test(list), "列表元件不用 useRouter（大廳在沒�
 ok(/\.lgr \.lb-bg \{ --cap: \.25 !important; \}/.test(src("components/lobby/roomList.css")), "各款大廳背景 --cap 也調成 .25");
 ok(/\.lh \.lb-bg \{ --cap: \.25 !important; \}/.test(src("components/lobby/roomList.css")), "首頁背景 --cap 調成 .25（列表變矮後不露黑底）");
 
+// 麻將大廳（決策 276 M4）：列表＋加入只送一次；網址自動入座被拒（已開打、已滿）不停在空房
+const mj = src("app/mahjong/page.tsx");
+ok(/<RoomList game="mahjong" joinOff=\{isSubmitting \|\| suspended\} onJoin=\{\(r\) => listJoin\(r\.code\)\} \/>/.test(mj) && /className="mjl mjl-lobby lb-game lgr /.test(mj) && /<div className="lh lg">/.test(mj) && /<div className="lh-side">/.test(mj),
+  "麻將大廳：左欄按鈕＋只列麻將的列表，送出中、暫停時加入停用");
+ok(/if \(listJoinLock\.current \|\| isSubmitting \|\| suspended\) return;/.test(mj) && /listJoinLock\.current = true;\n    void handleJoin\(code, nm\);/.test(mj) && /useEffect\(\(\) => \{ if \(!isSubmitting\) listJoinLock\.current = false; \}, \[isSubmitting\]\)/.test(mj),
+  "麻將列表加入：走 handleJoin（joinRoom），按下就鎖、送完才解開");
+ok(/else if \(!res\.ok\) onJoinRefused\(code, data\);/.test(mj) && /onJoinRefused\]\);/.test(mj), "網址自動入座被拒：交給 onJoinRefused（effect 依賴它）");
+ok(/const handleJoinRefused = useCallback\(/.test(mj) && /window\.location\.href = `\/mahjong\/watch\?code=\$\{encodeURIComponent\(code\)\}`/.test(mj) && /\}, \[isGuest\]\);/.test(mj),
+  "已開打轉觀戰頁、其他回大廳顯示伺服器的話；useCallback 穩定（不會重送入座）");
+ok(/useNotchSide\(screen === "home" && auth\.status === "in"\)/.test(mj), "麻將大廳：內容只躲瀏海那一側");
+
 if (failed) { console.log(`❌ ${failed} 項不過`); process.exit(1); }
 console.log("✅ 全部通過");

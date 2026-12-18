@@ -40,6 +40,7 @@ import MjChatLogBox, { useMjChatFeed } from "@/components/mahjong/MjChatLog";
 import { useTableSounds, useTableVoice } from "@/hooks/useTableSounds";
 import { mahjongBgm, useBgm } from "@/lib/bgm";
 import LobbyStage from "@/components/lobby/LobbyStage";
+import RoomList from "@/components/lobby/RoomList";
 import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
 import MjPrefsPanel from "@/components/mahjong/MjPrefsPanel";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
@@ -366,6 +367,34 @@ function MahjongPageInner() {
     }
   }
 
+  // 大廳列表「加入」（決策 276 M4）：照「輸入房號」一樣用暱稱入座；按下就鎖，送完（isSubmitting 回 false）才解開（同三款 GameLobbyHome）
+  const listJoinLock = useRef(false);
+  useEffect(() => { if (!isSubmitting) listJoinLock.current = false; }, [isSubmitting]);
+  function listJoin(code: string) {
+    if (listJoinLock.current || isSubmitting || suspended) return;
+    const nm = nameInit().name;
+    if (!nm) { setScreen("join"); setError(""); return; }
+    listJoinLock.current = true;
+    void handleJoin(code, nm);
+  }
+
+  /** 網址自動入座被拒（RoomView 的 join 回 400）：和 joinRoom 一樣——已開打轉觀戰頁，其他（房間已滿…）回大廳顯示伺服器的話。
+   *  useCallback：RoomView 的自動入座 effect 依賴它，每次重繪都換新會重送入座 */
+  const isGuest = !!auth.user?.isGuest;
+  const handleJoinRefused = useCallback((code: string, data: JoinRefused) => {
+    if (data.started && data.error !== "guest_room") {
+      if (!isGuest) {
+        window.location.href = `/mahjong/watch?code=${encodeURIComponent(code)}`;
+        return;
+      }
+      setError("需要 LINE 登入才能觀戰");
+    } else {
+      setError((data.error === "bad_name" && data.message) || data.error || "加入房間失敗");
+    }
+    setJoined(null);
+    window.location.hash = "";
+  }, [isGuest]);
+
   function goHome() {
     window.location.href = "/";
   }
@@ -374,6 +403,8 @@ function MahjongPageInner() {
   const inRoom = screen === "room" && !!roomCode;
   // 背景音樂（lib/bgm.ts）：牌桌那層（RoomView）掛著時交給它，其他畫面（登入、大廳、開房、加入）播大廳 A
   useBgm(screen === "room" && auth.status === "in" && !!auth.user && auth.pairedAs === null ? null : "lobby");
+  // 大廳首頁手機橫拿：內容只躲有瀏海那一側（同其他三款大廳；牌桌那層 RoomView 自己掛）
+  useNotchSide(screen === "home" && auth.status === "in");
   if (auth.status !== "in" || !auth.user) {
     return (
       <div className="mjl mjl-lobby flex-1 bg-[#0f2a1a]">
@@ -430,8 +461,9 @@ function MahjongPageInner() {
   // --- Home screen ---
   if (screen !== "room") {
     return (
-      // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage，按鈕區位置和樣式在 lobby.css 的 .lb-game
-      <div className="mjl mjl-lobby lb-game flex-1 bg-[#0f2a1a]" data-mj-lobby="home">
+      // 中式賭坊大廳（2026-12-01，components/lobby）：背景和招牌字在 LobbyStage（lobby.css 的 .lb-game）；
+      //   左欄按鈕＋右邊只列麻將的房間列表（決策 276 M4，版面同三款大廳 components/lobby/roomList.css 的 .lgr／.lh.lg）
+      <div className="mjl mjl-lobby lb-game lgr flex-1 bg-[#0f2a1a]" data-mj-lobby="home">
         <LobbyStage game="mahjong" />
         <PortraitHint label="返回首頁" onClick={goHome} />
         <AuthBar user={auth.user} onSignOut={auth.signOut} />
@@ -440,9 +472,9 @@ function MahjongPageInner() {
         {kickedFrom && <KickedNotice code={kickedFrom} onClose={() => setKickedFrom("")} />}
         {auth.pairedAs !== null && <PairedNotice name={auth.pairedAs} onOk={auth.dismissPairedAs} onNotMe={auth.signOut} />}
         <Brand />
-        <div className="mjl-col">
+        <div className="lh lg">
           {screen === "home" ? (
-            <div className="mjl-col fade-in">
+            <div className="lh-side">
               {myRoom && (
                 <button onClick={() => handleResume(myRoom.code)} disabled={isSubmitting} className="mjl-btn resume">
                   {myRoom.status === "waiting" ? "你在房間等開局，" : "你有一局還沒打完，"}
@@ -486,10 +518,10 @@ function MahjongPageInner() {
               <button onClick={goHome} className="mjl-foot">
                 返回首頁
               </button>
+              {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
             </div>
           ) : null}
-
-          {error && <p className="text-red-400 text-sm text-center fade-in">{error}</p>}
+          <RoomList game="mahjong" joinOff={isSubmitting || suspended} onJoin={(r) => listJoin(r.code)} />
         </div>
         {showRecords && (
           <MjRecords
@@ -538,6 +570,7 @@ function MahjongPageInner() {
         saveGameName(mjStorage(), n);
       }}
       onAuthError={handleAuthError}
+      onJoinRefused={handleJoinRefused}
       onGoHome={goHome}
       onLeft={() => {
         // 等人時退出房間成功：清掉網址的房號、忘記剛才的房間，回麻將大廳（重新整理也不會再進去）
@@ -556,6 +589,9 @@ function MahjongPageInner() {
   );
 }
 
+/** 入座被拒的回應（400：started＝已開打；error 是伺服器的話，例如「房間已滿」） */
+type JoinRefused = { started?: boolean; error?: string; message?: string };
+
 // ─── Room Component ───
 function RoomView({
   code,
@@ -565,6 +601,7 @@ function RoomView({
   initialJoin,
   onSetName,
   onAuthError,
+  onJoinRefused,
   onGoHome,
   onLeft,
   onKicked,
@@ -582,6 +619,8 @@ function RoomView({
   initialJoin: MjJoinInfo | null;
   onSetName: (n: string) => void;
   onAuthError: (status: 401 | 403, code?: string, body?: unknown) => void;
+  /** 網址自動入座被拒（400：已開打、房間已滿…） */
+  onJoinRefused: (code: string, data: JoinRefused) => void;
   onGoHome: () => void;
   /** 等人時退出房間成功（回麻將大廳） */
   onLeft: () => void;
@@ -689,10 +728,12 @@ function RoomView({
           if (res.status === 410) markClosed(closedFromResponse(data));
           else if (res.status === 401 || res.status === 403) onAuthError(res.status, data.error, data);
           else if (data.roomId) applyJoin(data as MjJoinInfo);
+          // 已開打轉觀戰、房間已滿回大廳顯示提示（原本什麼都不做，畫面停在空房，大廳-探路第二節）
+          else if (!res.ok) onJoinRefused(code, data);
         })
         .catch((err) => console.error("[mj] auto-join failed:", err));
     }
-  }, [nameReady, playerName, code, initialJoin, applyJoin, markClosed, onAuthError]);
+  }, [nameReady, playerName, code, initialJoin, applyJoin, markClosed, onAuthError, onJoinRefused]);
 
   // Vibrate on my turn
   const prevIsMyTurn = useRef(false);
