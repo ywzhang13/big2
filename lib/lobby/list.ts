@@ -27,13 +27,13 @@ export interface LobbyRoomView {
 }
 
 /** 一間房在轉成回應前的樣子（id 只在伺服器用來對座位、觀戰；createdAt 排序用） */
-interface Row { id: string; createdAt: string; view: Omit<LobbyRoomView, "seats" | "viewers"> }
+interface Row { id: string; createdAt: string; hostId: string | null; view: Omit<LobbyRoomView, "seats" | "viewers"> }
 type Raw = Record<string, unknown>;
 
 const TABLES: Record<LobbyGame, { rooms: string; players: string; select: string; statuses: string[]; toRow: (r: Raw) => Row | null }> = {
   mahjong: {
     rooms: "mj_rooms", players: "mj_players", statuses: ["waiting", "playing", "finished"],
-    select: "id, code, status, created_at, rs:game_state->roomSettings, ri:game_state->roundInfo, over:game_state->gameOver",
+    select: "id, code, status, created_at, host_id, rs:game_state->roomSettings, ri:game_state->roundInfo, over:game_state->gameOver",
     toRow: (r) => {
       if (r.over === true) return null; // 整場打完（局與局之間的 finished 照列）
       const rs = r.rs as { totalRounds: number; basePoints: number; fanPoints: number } | null;
@@ -45,7 +45,7 @@ const TABLES: Record<LobbyGame, { rooms: string; players: string; select: string
   },
   thirteen: {
     rooms: "th_rooms", players: "th_players", statuses: ["waiting", "playing"],
-    select: "id, code, status, created_at, st:game_state->settings, hand:game_state->handNo",
+    select: "id, code, status, created_at, host_id, st:game_state->settings, hand:game_state->handNo",
     toRow: (r) => {
       const st = r.st as ThirteenSettings;
       const playing = r.status === "playing";
@@ -55,7 +55,7 @@ const TABLES: Record<LobbyGame, { rooms: string; players: string; select: string
   },
   big2: {
     rooms: "big2_rooms", players: "big2_players", statuses: ["waiting", "ready_check", "playing", "finished"],
-    select: "id, code, status, created_at, total_hands, hand_no, base_score",
+    select: "id, code, status, created_at, host_id, total_hands, hand_no, base_score",
     toRow: (r) => {
       const total = r.total_hands as number | null, hand = r.hand_no as number;
       if (r.status === "finished" && total != null && hand >= total) return null; // 最後一局打完（同 isBig2MatchOver）
@@ -65,7 +65,7 @@ const TABLES: Record<LobbyGame, { rooms: string; players: string; select: string
   },
   pickred: {
     rooms: "pr_rooms", players: "pr_players", statuses: ["waiting", "playing"],
-    select: "id, code, status, created_at, st:game_state->settings, cur:game_state->hand->handNo, hand:game_state->match->handNo, total:game_state->match->totalHands, over:game_state->match->finished",
+    select: "id, code, status, created_at, host_id, st:game_state->settings, cur:game_state->hand->handNo, hand:game_state->match->handNo, total:game_state->match->totalHands, over:game_state->match->finished",
     toRow: (r) => {
       if (r.over === true) return null;
       const st = r.st as { rounds: number; baseScore: number; double130?: boolean };
@@ -79,7 +79,7 @@ const TABLES: Record<LobbyGame, { rooms: string; players: string; select: string
 };
 
 function row(r: Raw, game: LobbyGame, playing: boolean, settings: LobbyRoomView["settings"], progress: LobbyRoomView["progress"]): Row {
-  return { id: r.id as string, createdAt: r.created_at as string, view: { game, code: String(r.code), status: playing ? "playing" : "waiting", settings, progress } };
+  return { id: r.id as string, createdAt: r.created_at as string, hostId: (r.host_id as string | null) ?? null, view: { game, code: String(r.code), status: playing ? "playing" : "waiting", settings, progress } };
 }
 
 async function loadRooms(game: LobbyGame): Promise<Row[]> {
@@ -157,22 +157,30 @@ export async function loadLobbyRooms(): Promise<LobbyRoomView[]> {
 
 /** 等人中房間的一位（觀戰查房用；伺服器內部才有 playerId、userId） */
 export interface WaitingSeat { playerId: string; userId: string | null; seat: number; name: string; avatarUrl: string | null }
-/** 觀戰查房（B1，決策 283）：這間房「等人中」時回設定摘要和座位（含 K3 頭像），不是等人中（開打、打完、不在）回 null。
- *  公開、私人都查（有房號就能看）；設定摘要和等人中的判斷都和列表同一份（TABLES），畫面上兩邊對得上 */
-export async function loadWaitingRoom(game: LobbyGame, roomId: string): Promise<{ settings: LobbyRoomView["settings"]; seats: WaitingSeat[] } | null> {
+/** 單一房間的摘要（觀戰查房用，公開、私人都查；有房號就能看）：狀態、設定摘要、進度和列表同一份（TABLES），畫面上兩邊對得上；
+ *  hostSeat＝房主坐哪個座位（座位表裡找不到房主＝null）；seats＝座位表（含 K3 頭像；伺服器內部才有 playerId、userId）。
+ *  整場打完、不在、不是列表認得的狀態 → null */
+export async function loadRoomSummary(game: LobbyGame, roomId: string): Promise<{
+  status: LobbyRoomView["status"]; settings: LobbyRoomView["settings"]; progress: LobbyRoomView["progress"]; hostSeat: number | null; seats: WaitingSeat[];
+} | null> {
   const t = TABLES[game];
   const db = getSupabaseAdmin();
   const { data, error } = await db.from(t.rooms).select(t.select).eq("id", roomId).in("status", t.statuses).maybeSingle();
   if (error) throw new Error(`${t.rooms}：${error.message}`);
   const row = data ? t.toRow(data as unknown as Raw) : null;
-  if (!row || row.view.status !== "waiting") return null;
-  const { data: seats, error: e2 } = await db.from(t.players).select("player_id, user_id, seat, name, avatar_url").eq("room_id", roomId).order("seat", { ascending: true });
+  if (!row) return null;
+  const { data: rows, error: e2 } = await db.from(t.players).select("player_id, user_id, seat, name, avatar_url").eq("room_id", roomId).order("seat", { ascending: true });
   if (e2) throw new Error(`${t.players}：${e2.message}`);
-  return {
-    settings: row.view.settings,
-    seats: ((seats ?? []) as { player_id: string; user_id: string | null; seat: number; name: string; avatar_url: string | null }[])
-      .map((p) => ({ playerId: p.player_id, userId: p.user_id ?? null, seat: p.seat, name: p.name, avatarUrl: p.avatar_url ?? null })),
-  };
+  const seats = ((rows ?? []) as { player_id: string; user_id: string | null; seat: number; name: string; avatar_url: string | null }[])
+    .map((p) => ({ playerId: p.player_id, userId: p.user_id ?? null, seat: p.seat, name: p.name, avatarUrl: p.avatar_url ?? null }));
+  return { status: row.view.status, settings: row.view.settings, progress: row.view.progress,
+    hostSeat: seats.find((p) => p.playerId === row.hostId)?.seat ?? null, seats };
+}
+
+/** 觀戰查房（B1，決策 283）：這間房「等人中」時回摘要（同 loadRoomSummary），不是等人中（開打、打完、不在）回 null */
+export async function loadWaitingRoom(game: LobbyGame, roomId: string) {
+  const r = await loadRoomSummary(game, roomId);
+  return r && r.status === "waiting" ? r : null;
 }
 
 // 每台伺服器暫存 3 秒（內容和誰在問無關）（審伯 R3）：

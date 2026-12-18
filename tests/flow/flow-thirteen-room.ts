@@ -445,8 +445,8 @@ async function ageRoom(id: string, hours: number) {
 
   eq([room3.status, room3.body.players.map((p: { playerId: string; avatarUrl: unknown }) => [p.playerId, p.avatarUrl]), Object.keys(room3.body).sort(),
     Object.keys(room3.body.players[0]).sort()],
-    [200, [["p0", PIC], ["p1", null], ["p2", null], ["p3", null]], ["code", "players", "roomId", "serverNow", "status", "viewers"], ["avatarUrl", "canRequest", "cooldownUntil", "expiresAt", "name", "playerId", "seat", "status", "viewerCount"]],
-    "P9 查房帶每位玩家的大頭照，沒有就是 null；除此之外只多 status、觀戰區 viewers（決策 283）");
+    [200, [["p0", PIC], ["p1", null], ["p2", null], ["p3", null]], ["code", "handInRound", "hostSeat", "players", "roomId", "round", "roundUnit", "serverNow", "settings", "status", "totalRounds", "viewers"], ["avatarUrl", "canRequest", "cooldownUntil", "expiresAt", "name", "playerId", "seat", "status", "viewerCount"]],
+    "P9 查房帶每位玩家的大頭照，沒有就是 null；除此之外只多 status、觀戰區 viewers（決策 283）和房間畫面欄位（決策 287）");
 
   const others = (own: number) => hands3.filter((_, i) => i !== own).flat().map((c) => c.id);
   const lucky = own3.body.luckyCard?.id;

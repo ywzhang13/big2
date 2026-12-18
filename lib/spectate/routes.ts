@@ -1,6 +1,7 @@
 // 觀戰六支 API 的共用處理（決策 167，老柯 2026-12-15）：各款的路由檔只給一個 SpectateTable。麻將有自己的一套，沒有走這裡。
 // 規則、資料表、申請時效都沿用 lib/mahjong/spectate（mj_spectate 不分遊戲，房間 id 是 uuid 不會撞）。
 //   room    GET  ?code=                              → 四位玩家和「我」對每位的申請狀態、status、觀戰區 viewers；等人中也回（B1，lib/spectate/waiting.ts）
+//                                                     房主座位、設定、第幾局（決策 287，欄位見 waiting.ts roomScreenFields）
 //   request POST { roomId, targetPlayerId }          → 申請；只通知被申請的人（他的座位頻道 <prefix>_spectate_request）；這桌已滿 10 位 409 spectate_full（K5）
 //   manage  GET  ?roomId=&playerId=                  → 被觀戰者的申請清單和已同意清單
 //   respond POST { roomId, playerId, requestId, approve } → 同意時這桌已滿 409 spectate_full（申請維持 pending）；同意寫入後他已離座 → 收回、403 not_your_seat
@@ -17,7 +18,7 @@ import { isUuid, SPECTATE_WINDOW_MS, spectateStatus, takeView, viewerCounts } fr
 import { fail, spectatorUser } from "@/lib/spectate/server";
 import { loadRoomSpectate, nowMs, requestSpectate, respondSpectate, revokeSpectate } from "@/lib/spectate/store";
 import { spectateFull, viewersOf } from "@/lib/lobby/spectateCap";
-import { waitingRoomResponse, waitingSeats } from "@/lib/spectate/waiting";
+import { playingRoomFields, waitingRoomResponse, waitingSeats } from "@/lib/spectate/waiting";
 
 export interface SpectateSeat { id: string; name: string; seat: number; userId?: string | null; avatarUrl?: string | null }
 export interface SpectateEvent { event: string; payload: Record<string, unknown>; to?: { playerId: string; userId: string | null } }
@@ -104,7 +105,7 @@ export function spectateRoutes<R extends SpectateRoom, S extends { players: Spec
       const now = nowMs();
       const counts = viewerCounts(rows, s.players.map((p) => p.id));
       const mine = rows.filter((r) => r.spectatorId === user.id);
-      return Response.json({ roomId: room!.id, code: room!.code, serverNow: now, status: "playing", viewers: viewersOf(rows),
+      return Response.json({ roomId: room!.id, code: room!.code, serverNow: now, status: "playing", ...(await playingRoomFields(GAME[t.prefix], room!.id)), viewers: viewersOf(rows),
         players: s.players.map((p) => ({ playerId: p.id, name: p.name, avatarUrl: p.avatarUrl ?? null, seat: p.seat,
           ...spectateStatus(mine.find((r) => r.targetPlayerId === p.id), now), viewerCount: counts[p.id] })) });
     }),
