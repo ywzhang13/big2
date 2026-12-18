@@ -1,0 +1,98 @@
+/* 開房列表 v2 橫條（小宜〈遊戲大廳設計規格〉2026-12-18 參考樣式 roomList.v2.css，決策 269／272）：首頁大廳 .lh；前綴 .rl- 房間列表、.lh- 版面。
+   各款大廳（.lh.lg、.lh-side）和開房「公開／私人」下一輪才做，這裡先不放
+   尺寸＝電腦；手機橫拿在最下面的 @media 覆寫。金色、木色、頁籤、按鈕都引用 globals.css 的共用變數 */
+.lh {
+  --pl: 32px; --pr: 32px; --top: 100px; --rail: 252px; --gap: 16px;
+  position: fixed; inset: 0; isolation: isolate; box-sizing: border-box; color: var(--wood-ink);
+  display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--rail) minmax(0, 1fr); gap: var(--gap);
+  padding: var(--top) var(--pr) 24px var(--pl);
+}
+.lh-title { position: absolute; left: 50%; top: 14px; height: 76px; width: auto; transform: translateX(-50%); }
+/* 名牌、設定：深木底（同 .lb-home） */
+.lh .mjl-who, .lh .mjl-gear { background: rgba(18,10,6,.78); border-color: rgba(201,169,110,.5); }
+/* 列表變矮後背景會露到底：左右多裁一點，把 16:9 的畫面填滿，底下不補黑 */
+.lh .lb-bg { --cap: .25 !important; }
+/* 左欄：四款入口（沿用 .lb-card 的木框雙線） */
+.lh-games { display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 12px; min-height: 0; }
+.lh-game { position: relative; padding: 3px; border: 1px solid var(--gold); border-radius: 10px; background: #1A0F09; box-shadow: 0 10px 20px rgba(0,0,0,.5); cursor: pointer; min-width: 0; min-height: 0; transition: transform .15s, filter .15s; }
+.lh-game:hover { transform: translateY(-2px); filter: brightness(1.08); } .lh-game:active { transform: translateY(1px); filter: brightness(.96); }
+.lh-game:focus-visible, .rl button:focus-visible { outline: 2px solid #FFE18A; outline-offset: 2px; }
+.lh-game > span { position: absolute; inset: 3px; overflow: hidden; border: 1px solid rgba(201,169,110,.55); border-radius: 7px; }
+.lh-game .art { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+.lh-game > span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(21,11,6,0) 30%, rgba(21,11,6,.88) 100%); }
+.lh-game .ttl { position: absolute; z-index: 1; left: 50%; bottom: 4px; height: 40px; width: auto; max-width: none; transform: translateX(-50%); }
+/* 右邊：列表面板（同 .lb-game 按鈕區的深木底） */
+/* 面板跟著房間數變高（1～3 間時下面露出背景），超過才在裡面捲動 */
+.rl { align-self: start; max-height: 100%; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; border-radius: 16px; overflow: hidden;
+  background: rgba(20,11,6,.74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(201,169,110,.45); box-shadow: 0 14px 30px rgba(0,0,0,.55); }
+.rl-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--wood-rule); }
+.rl-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: var(--gold-l); letter-spacing: .04em; }
+.rl-head h2 i, .rl .tabs i { font-style: normal; font-variant-numeric: tabular-nums; margin-left: 5px; font-size: .86em; opacity: .75; }
+.rl-code { flex: none; height: 38px; padding: 0 18px; font-size: 15px; cursor: pointer; }
+.rl-code { position: relative; } .rl-code::after { content: ""; position: absolute; inset: -6px 0; } /* 可點高度 44 以上 */
+.rl-list { --row: 108px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* 沒有房間：一條虛線的空條，和「空位」同一種畫法 */
+.rl-none { flex: none; height: var(--row); box-sizing: border-box; display: grid; place-items: center; border: 1px dashed rgba(201,169,110,.45); border-radius: 14px; font-size: 16px; color: rgba(255,244,220,.78); }
+/* 一間房一條 */
+.rl-row { flex: none; box-sizing: border-box; min-height: var(--row); display: grid; grid-template-columns: 196px minmax(0, 1fr) auto; align-items: center; column-gap: 18px; padding: 12px 16px; border-radius: 14px; background: rgba(24,14,8,.88); border: 1px solid rgba(201,169,110,.28); }
+.rl-row.open { border-color: rgba(201,169,110,.7); background: linear-gradient(180deg, rgba(58,36,18,.92), rgba(32,19,10,.92)); }
+.rl-info { min-width: 0; display: grid; gap: 4px; white-space: nowrap; }
+.rl-id { display: flex; align-items: center; gap: 8px; }
+.rl-g { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 14px; font-weight: 700; line-height: 22px; }
+.rl-g.mahjong { background: rgba(98,214,165,.18); color: #8DF0B4; } .rl-g.thirteen { background: rgba(125,170,255,.22); color: #B4CCFF; }
+.rl-g.big2 { background: rgba(255,140,140,.18); color: #FFB0A8; } .rl-g.pickred { background: rgba(190,150,255,.22); color: #D9C4FF; }
+.rl-no { font-size: 22px; font-weight: 800; color: var(--gold-l); letter-spacing: .06em; font-variant-numeric: tabular-nums; line-height: 24px; }
+.rl-st { font-size: 15px; line-height: 20px; font-weight: 700; color: var(--wood-dim); font-variant-numeric: tabular-nums; }
+.rl-row.open .rl-st { color: #8DF0B4; }
+.rl-set { font-size: 14px; line-height: 20px; color: rgba(255,244,220,.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rl-set.long { font-size: 12px; letter-spacing: -.03em; } /* 自訂底分 5、6 位數 */
+.rl-set span + span::before { content: "・"; color: rgba(255,244,220,.4); }
+.rl-seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+.rl-seat { --av: 28px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px; border-radius: 10px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,244,220,.08); min-width: 0; }
+.rl-seat .av { position: relative; flex: none; width: var(--av); height: var(--av); box-sizing: border-box; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(255,244,220,.1); border: 1px solid rgba(201,169,110,.45); color: rgba(255,244,220,.85); }
+.rl-seat .av img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.rl-seat .nm { min-width: 0; font-size: 15px; font-weight: 600; color: rgba(255,244,220,.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-seat.me { background: rgba(201,169,110,.16); border-color: rgba(201,169,110,.6); } .rl-seat.me .nm { color: var(--gold-l); }
+.rl-seat.empty { background: none; border: 1px dashed rgba(201,169,110,.4); justify-content: center; padding: 0; font-size: 14px; color: var(--wood-dim); }
+.rl-act { display: grid; grid-template-columns: 76px 84px; gap: 8px; }
+.rl-btn { height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; font-size: 15px; line-height: 19px; white-space: nowrap; cursor: pointer; transition: filter .15s, transform .15s; }
+.rl-btn.btn-gold { font-size: 17px; line-height: 20px; }
+.rl-btn:hover:not(:disabled) { filter: brightness(1.08); } .rl-btn:active:not(:disabled) { transform: scale(.96); }
+.rl-btn i { display: flex; align-items: center; gap: 4px; font-style: normal; font-variant-numeric: tabular-nums; font-size: 14px; }
+.rl-btn:disabled { background: rgba(255,244,220,.07); border: 1px solid rgba(255,244,220,.1); color: rgba(255,244,220,.42); box-shadow: none; cursor: default; }
+/* 輸入房號視窗：.gl-dlg＋.gl-in.code */
+.rl-dlg .gl-in { --fs: 18px; height: 56px; }
+.rl-bad { margin: 0; font-size: 14px; color: #FF9C8F; text-align: center; }
+
+/* ---- 手機橫拿：背景鋪滿，內容只躲瀏海那一側（另一側 --sa-r／--sa-l 收到 10） ---- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .lh { --pl: max(10px, var(--sa-l)); --pr: max(10px, var(--sa-r)); --top: 58px; --rail: 132px; --gap: 10px; padding-bottom: 0; }
+  .lh-title { left: calc(var(--pl) + 116px); top: 6px; height: 46px; transform: none; }
+  .lh-games { gap: 6px; padding-bottom: max(8px, calc(var(--sa-b) - 7px)); } .lh-game .ttl { height: 27px; bottom: 1px; } .lh-game { padding: 2px; } .lh-game > span { inset: 2px; }
+  .rl { border-radius: 14px; max-height: calc(100% + 14px); } /* 房間多時底邊圓角藏到畫面外，看起來貼底 */
+  .rl-head { padding: 7px 10px; } .rl-head h2 { font-size: 16px; line-height: 32px; }
+  .rl-code { height: 34px; padding: 0 14px; font-size: 14px; }
+  .rl-list { --row: 76px; gap: 6px; padding: 8px; } .rl-list:has(> :nth-child(4)) { padding-bottom: calc(14px + max(10px, var(--sa-b))); }
+  .rl-row { grid-template-columns: 168px minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px 6px 10px; border-radius: 12px; } .rl-none { border-radius: 12px; font-size: 15px; }
+  .rl-info { gap: 2px; } .rl-id { gap: 7px; } .rl-no { font-size: 18px; line-height: 22px; } .rl-g { line-height: 20px; font-size: 13px; } .rl-st { font-size: 13px; line-height: 18px; } .rl-set:not(.long) { font-size: 13px; } .rl-set { line-height: 18px; }
+  .rl-seats { gap: 4px; } .rl-seat { --av: 20px; height: 29px; gap: 4px; padding: 0 3px; border-radius: 8px; } .rl-seat .nm { font-size: 13px; } .rl-seat .nm.long { font-size: 12px; letter-spacing: -.05em; } /* 7、8 個字（上限 8） */ .rl-seat .av { font-size: 11px; } .rl-seat.empty { font-size: 13px; }
+  .rl-act { grid-template-columns: 60px 62px; gap: 6px; } .rl-btn { height: 48px; font-size: 13px; line-height: 17px; gap: 1px; } .rl-btn i { font-size: 13px; gap: 3px; } .rl-btn svg { width: 14px; height: 14px; } .rl-btn.btn-gold { font-size: 15px; line-height: 18px; }
+  .lh .rc-home-bar, .lh .mjl-authbar, .gl .mjl-authbar { right: max(10px, var(--sa-r)); } .lh .grp-entry { left: var(--pl); }
+}
+/* 小手機（寬 760 以下）：左欄收窄；遊戲、房號、狀態、設定排成一行，座位放第二行，名字才放得下 */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  .lh { --rail: 112px; }
+  .rl-head { padding: 6px 10px; } .rl-list { --row: 79px; gap: 4px; padding: 4px 6px 6px; }
+  .rl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 3px 6px 4px 7px; align-content: center; } .rl-act { grid-area: 1 / 2 / 3 / 3; grid-template-columns: 54px 54px; gap: 4px; } .rl-btn i { font-size: 12px; gap: 2px; }
+  .rl-info { display: flex; align-items: center; gap: 7px; } .rl-id { gap: 5px; } .rl-g { padding: 0 6px; font-size: 12px; } .rl-no { letter-spacing: .02em; font-size: 16px; line-height: 20px; } .rl-st, .rl-set:not(.long) { font-size: 12px; } .rl-set { margin-left: auto; } .rl-set.long { letter-spacing: -.06em; }
+  .rl-seats { gap: 3px 4px; } .rl-seat { --av: 18px; height: 22px; }
+}
+/* ---- 手機直拿：整頁捲動，入口 2×2，卡片一欄 ---- */
+@media (orientation: portrait) and (max-width: 700px) {
+  .lh { --pl: 12px; --pr: 12px; --top: 172px; overflow-y: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; }
+  .lh-title { top: 106px; height: 56px; }
+  .lh-games { grid-template-columns: 1fr 1fr; grid-template-rows: 84px 84px; min-height: auto; }
+  .rl { max-height: none; } .rl-list { overflow: visible; } .rl-head { flex-wrap: wrap; } .rl .tabs button { padding: 0 8px; } .rl-code { flex: 1; }
+  .rl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; } .rl-seats { grid-area: 2 / 1 / 3 / 3; } .rl-act { grid-template-columns: 62px 66px; }
+  .rl-set:not(.long) { font-size: 13px; } .rl-seat { --av: 24px; gap: 6px; } .rl-seat .nm.long { font-size: 13px; letter-spacing: -.05em; }
+}
