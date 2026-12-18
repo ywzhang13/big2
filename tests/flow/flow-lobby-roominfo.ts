@@ -4,6 +4,8 @@
 //   R1 等人中：四款 hostSeat 正確（房主換到 1 號位也對）、round 系列 null、settings 同列表
 //   R2 開打中第 3 局：十三支、大老二、撿紅點 round=3、totalRounds 正確；麻將第 2 圈第 3 局 round=2、totalRounds=4（圈）、handInRound=3；settings 同列表
 //   R3 回應裡沒有帳號編號；原有欄位照舊
+//   R4 麻將開打中（決策 289）：開局隨機排座位，房主坐牌局 0／1／2／3 號位各一次，hostSeat 照牌局座位、和 players 對得上
+//   R5 開打中房主換人：麻將照新房主的牌局座位；其他三款照座位表
 // 測試環境同 flow-lobby-b1b2。
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -137,6 +139,31 @@ for (const g of Object.values(GAMES)) {
     [200, "playing", want, listSettings(g, P[g.key]), 4, 10, true],
     g.key === "mahjong" ? "R2 mahjong 開打中第 2 圈第 3 局：round=2、totalRounds=4（圈）、handInRound=3、hostSeat 0；settings 和列表同一份；原有欄位照舊、沒有帳號編號"
       : `R2 ${g.key} 開打中第 3 局：round=3、totalRounds=${want[2]}、hostSeat 0；settings 和列表同一份；原有欄位照舊、沒有帳號編號`);
+}
+
+// ── R4 麻將開打中：開局隨機排座位，牌局座位和入座順序（mj_players.seat）不同；hostSeat 要照牌局座位（決策 289） ──
+// PERM[k][牌局座位] = 入座順序；房主（入座 0 號）排在牌局 k 號位，其他三家也打亂（不是單純照入座順序）
+const PERM = [[0, 3, 1, 2], [2, 0, 3, 1], [3, 1, 0, 2], [1, 2, 3, 0]];
+for (let k = 0; k < 4; k++) {
+  const r = await room(GAMES.mahjong, 4);
+  const seats = (await db.query<{ player_id: string; name: string; user_id: string }>(`select player_id, name, user_id from mj_players where room_id = $1 order by seat`, [r.id])).rows;
+  const players = PERM[k].map((j, gs) => ({ id: seats[j].player_id, seat: gs, name: seats[j].name, hand: [], userId: seats[j].user_id, revealed: [], flowers: [], discards: [] }));
+  await db.query(`update mj_rooms set status = 'playing', game_state = game_state || $2::jsonb where id = $1`, [r.id, JSON.stringify({ status: "playing", players, wall: [], dealerSeat: 0,
+    roundInfo: { currentRound: 1, currentGame: 1, dealerConsecutive: 0, initialDealerSeat: 0 } })]);
+  const seatOf = (b: { players?: { playerId: string; seat: number }[] }, pid: string) => b.players?.find((p) => p.playerId === pid)?.seat;
+  const a = await get(GAMES.mahjong.room, { code: r.code }, viewer);
+  eq([code(a), a.body.hostSeat, seatOf(a.body, r.pids[0])], [200, k, k], `R4 mahjong 開打中房主坐牌局 ${k} 號位（入座是 0 號）：hostSeat=${k}，和 players 裡房主的 seat 一致`);
+  // ── R5 開打中房主換人：換成入座 1 號那位，hostSeat 照他的牌局座位 ──
+  await db.query(`update mj_rooms set host_id = $2 where id = $1`, [r.id, r.pids[1]]);
+  const b = await get(GAMES.mahjong.room, { code: r.code }, viewer);
+  const want = PERM[k].indexOf(1);
+  eq([code(b), b.body.hostSeat, seatOf(b.body, r.pids[1])], [200, want, want], `R5 mahjong 開打中房主換成入座 1 號（牌局 ${want} 號位）：hostSeat=${want}`);
+}
+// ── R5 其他三款開打中房主換人：hostSeat 跟著換（三款開局不換座位，照座位表） ──
+for (const g of [GAMES.thirteen, GAMES.big2, GAMES.pickred]) {
+  await db.query(`update ${g.rooms} set host_id = $2 where id = $1`, [P[g.key].id, P[g.key].pids[2]]);
+  const p = await get(g.room, { code: P[g.key].code }, viewer);
+  eq([code(p), p.body.hostSeat], [200, 2], `R5 ${g.key} 開打中房主換成 2 號位：hostSeat=2`);
 }
 
 eq(errs.filter((e) => !e.startsWith("[lobby]")), [], "過程中沒有伺服器錯誤紀錄（房間摘要都有讀到，不是退回 null）");
