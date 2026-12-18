@@ -27,20 +27,26 @@ export interface LobbyRoomView {
 }
 
 /** 一間房在轉成回應前的樣子（id 只在伺服器用來對座位、觀戰；createdAt 排序用） */
-interface Row { id: string; createdAt: string; hostId: string | null; view: Omit<LobbyRoomView, "seats" | "viewers"> }
+interface Row { id: string; createdAt: string; hostId: string | null; view: Omit<LobbyRoomView, "seats" | "viewers">;
+  /** 麻將開打中：牌局座位 0～3 各是哪位玩家編號（開局隨機排座位，和入座順序 mj_players.seat 不同；決策 290）。沒有＝照座位表的 seat 放 */
+  seatOrder?: string[] }
 type Raw = Record<string, unknown>;
 
 const TABLES: Record<LobbyGame, { rooms: string; players: string; select: string; statuses: string[]; toRow: (r: Raw) => Row | null }> = {
   mahjong: {
     rooms: "mj_rooms", players: "mj_players", statuses: ["waiting", "playing", "finished"],
-    select: "id, code, status, created_at, host_id, rs:game_state->roomSettings, ri:game_state->roundInfo, over:game_state->gameOver",
+    // p0～p3：牌局座位上的玩家編號（只取 id，不讀手牌；決策 290）
+    select: "id, code, status, created_at, host_id, rs:game_state->roomSettings, ri:game_state->roundInfo, over:game_state->gameOver, p0:game_state->players->0->>id, p1:game_state->players->1->>id, p2:game_state->players->2->>id, p3:game_state->players->3->>id",
     toRow: (r) => {
       if (r.over === true) return null; // 整場打完（局與局之間的 finished 照列）
       const rs = r.rs as { totalRounds: number; basePoints: number; fanPoints: number } | null;
       const ri = r.ri as { currentRound: number; currentGame: number } | null;
       const playing = r.status !== "waiting";
-      return row(r, "mahjong", playing, rs ? { totalRounds: rs.totalRounds, basePoints: rs.basePoints, fanPoints: rs.fanPoints } : null,
+      const out = row(r, "mahjong", playing, rs ? { totalRounds: rs.totalRounds, basePoints: rs.basePoints, fanPoints: rs.fanPoints } : null,
         playing && ri && rs ? { round: ri.currentRound, game: ri.currentGame, totalRounds: rs.totalRounds } : null);
+      const order = [r.p0, r.p1, r.p2, r.p3];
+      if (playing && order.every((x) => typeof x === "string")) out.seatOrder = order as string[];
+      return out;
     },
   },
   thirteen: {
@@ -89,16 +95,19 @@ async function loadRooms(game: LobbyGame): Promise<Row[]> {
   return ((data ?? []) as unknown as Raw[]).map(t.toRow).filter((x): x is Row => x !== null);
 }
 
-/** 座位：固定 4 格，依座位號放，空位 null */
+/** 座位：固定 4 格，依座位號放，空位 null（麻將開打中依牌局座位放，和觀戰查房 players[].seat 一致；決策 290） */
 async function loadSeats(game: LobbyGame, rows: Row[]): Promise<Map<string, LobbySeatView[]>> {
   const seats = new Map<string, LobbySeatView[]>(rows.map((x) => [x.id, [null, null, null, null]]));
   if (rows.length === 0) return seats;
   const t = TABLES[game];
-  const { data, error } = await getSupabaseAdmin().from(t.players).select("room_id, seat, name, avatar_url").in("room_id", rows.map((x) => x.id));
+  const { data, error } = await getSupabaseAdmin().from(t.players).select("room_id, player_id, seat, name, avatar_url").in("room_id", rows.map((x) => x.id));
   if (error) throw new Error(`${t.players}：${error.message}`);
-  for (const s of (data ?? []) as { room_id: string; seat: number; name: string; avatar_url: string | null }[]) {
+  const order = new Map(rows.flatMap((x) => (x.seatOrder ? [[x.id, x.seatOrder] as const] : [])));
+  for (const s of (data ?? []) as { room_id: string; player_id: string; seat: number; name: string; avatar_url: string | null }[]) {
     const list = seats.get(s.room_id);
-    if (list && s.seat >= 0 && s.seat < 4) list[s.seat] = { name: s.name, avatarUrl: s.avatar_url ?? null };
+    const o = order.get(s.room_id);
+    const at = o ? o.indexOf(s.player_id) : s.seat; // 牌局裡找不到這位（不該發生）＝不放，免得蓋掉別人的格子
+    if (list && at >= 0 && at < 4) list[at] = { name: s.name, avatarUrl: s.avatar_url ?? null };
   }
   return seats;
 }

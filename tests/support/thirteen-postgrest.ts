@@ -6,11 +6,11 @@
 import type { PGlite } from "@electric-sql/pglite";
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
-/** 欄位寫法 → SQL：id、game_state->>stateVersion、game_state->stateVersion */
+/** 欄位寫法 → SQL：id、game_state->>stateVersion、game_state->stateVersion；純數字＝陣列第幾個（同 PostgREST：game_state->players->0->>id） */
 function col(expr: string): string {
   const m = expr.match(/^([a-z_][a-z0-9_]*)((?:->>?[A-Za-z0-9_]+)*)$/);
   if (!m) throw new Error(`假 PostgREST：看不懂的欄位 ${expr}`);
-  const path = [...m[2].matchAll(/(->>?)([A-Za-z0-9_]+)/g)].map(([, op, k]) => `${op}'${k}'`).join("");
+  const path = [...m[2].matchAll(/(->>?)([A-Za-z0-9_]+)/g)].map(([, op, k]) => (/^\d+$/.test(k) ? `${op}${k}` : `${op}'${k}'`)).join("");
   return `"${m[1]}"${path}`;
 }
 /** select 的一項：一般欄位、別名:欄位，或對局紀錄帶四家 match_record_players(seat,player_name,…)（只支援這一個巢狀查詢） */
