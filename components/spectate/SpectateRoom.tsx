@@ -84,7 +84,7 @@ export function seatStatus(t: SpectateTarget, skew: number): { text: string; ton
   return { text: t.status === "available" && s.canApply ? "" : s.text, tone, canApply: s.canApply };
 }
 
-export default function SpectateRoom({ game, code, summary, players, hostId, playing, skew = 0, watchers, cap = WATCH_CAP, watchLabel = "進入觀戰", onApply, onWatch, onLeave }: {
+export default function SpectateRoom({ game, code, summary, players, hostId, playing, skew = 0, watchers, cap = WATCH_CAP, full = false, watchLabel = "進入觀戰", onApply, onWatch, onLeave }: {
   game: LobbyGame;
   code: string;
   /** 設定摘要（同 WaitingRoom） */
@@ -92,13 +92,15 @@ export default function SpectateRoom({ game, code, summary, players, hostId, pla
   /** 座位上的玩家和我對他的申請狀態（spectateStatus 算的） */
   players: SpectateTarget[];
   hostId: string;
-  /** 開打中：最下面那一格寫的字（例「開打中 第 3/8 局」）；等人中給 null */
+  /** 開打中：最下面那一格寫的字（例「開打中 第 3/8 局」）；等人中給 null（已同意那家的「進入觀戰」先灰著，開局後才有牌桌可看，F2 會自動進） */
   playing: string | null;
   /** 伺服器時間差（倒數用） */
   skew?: number;
   /** 進到這個房間畫面的觀戰者（含自己） */
   watchers: Watcher[];
   cap?: number;
+  /** 觀戰區已滿、我又還沒被任何一家同意（K5）：能申請的座位改寫「觀戰已滿」、申請鈕變灰（等待回應中的照舊倒數） */
+  full?: boolean;
   /** 已同意那位的按鈕（麻將「觀看視角」） */
   watchLabel?: string;
   onApply: (t: SpectateTarget) => void;
@@ -128,9 +130,9 @@ export default function SpectateRoom({ game, code, summary, players, hostId, pla
           <div className="gl-seats">{[0, 1, 2, 3].map((i) => {
             const p = players.find((s) => s.seat === i);
             if (!p) return <div key={i} className="gl-seat empty" data-gl-seat="" />;
-            const st = seatStatus(p, skew);
+            const st = full && p.status !== "approved" && p.status !== "pending" ? { text: "觀戰已滿", tone: "muted" as const, canApply: false } : seatStatus(p, skew);
             return (
-              <div key={i} className="gl-seat" data-gl-seat={p.seat} data-status={p.status}>
+              <div key={i} className="gl-seat" data-gl-seat={p.seat} data-spectate-target={p.seat} data-status={p.status}>
                 <Av name={p.name} url={p.avatarUrl} />
                 <span className="who">
                   <span className="nm">{p.name}</span>
@@ -138,7 +140,7 @@ export default function SpectateRoom({ game, code, summary, players, hostId, pla
                 </span>
                 {p.playerId === hostId && <span className="gl-tag host">房主</span>}
                 {p.status === "approved"
-                  ? <button type="button" className="gl-ask go" onClick={() => onWatch(p.seat)} data-spectate-watch={p.seat}>{watchLabel}</button>
+                  ? <button type="button" className="gl-ask go" disabled={!playing} onClick={() => onWatch(p.seat)} data-spectate-watch={p.seat}>{watchLabel}</button>
                   : <button type="button" className="gl-ask" disabled={!st.canApply} onClick={() => onApply(p)} data-spectate-apply={p.seat}>申請觀戰</button>}
               </div>
             );

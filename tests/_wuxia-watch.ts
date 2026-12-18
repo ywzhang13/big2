@@ -10,11 +10,14 @@ const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "u
 const page = read("components/spectate/SpectatePicker.tsx"), watch = read("app/mahjong/watch/page.tsx"), host = read("components/spectate/SpectateHost.tsx");
 const css = read("components/spectate/spectate.css"), sw = read("components/mahjong/spectate/seatSwitch.css");
 
-ok(/<div className="spx gl gl-st" data-spectate-page>\s*<LobbyStage game=\{game\} shade="task" \/>/.test(page) && /<SpectatePicker\s+game="mahjong"/.test(watch) && /className="gl-pn spx-entry"/.test(page) && /className="gl-pn spx-list"/.test(page),
-  "E1 入口、選玩家：麻將大廳背景（表單頁遮罩）＋同建立房間的面板");
+ok(/<div className="spx gl gl-st" data-spectate-page>\s*<LobbyStage game=\{game\} shade="task" \/>/.test(page) && /<SpectatePicker\s+game="mahjong"/.test(watch) && /className="gl-pn spx-entry"/.test(page)
+  && /<div className="spx" data-spectate-page data-spectate-list[^>]*>\s*<SpectateRoomView game=\{game\}/.test(page),
+  "E1 入口：麻將大廳背景（表單頁遮罩）＋同建立房間的面板；選玩家改成房間畫面 SpectateRoom（決策 283 F2）");
 ok(/\{!err && lede && <p className="lede">/.test(page) && !/className="foot"/.test(page), "E2 有錯誤時，錯誤框取代說明；沒有說明就不留空行；底部小字拿掉（決策 157）");
 ok(/\.spx-revoked-mask \{[^}]*pointer-events: none/.test(css), "E3 被收回提示：後面壓暗不擋點擊，照舊可以直接選別人或返回");
-ok(["spectate-lookup", "spectate-error", "spectate-target", "spectate-watch", "spectate-apply", "spectate-revoked", "spectate-exit"].every((a) => page.includes(`data-${a}`)), "E4 原本的 data-spectate-* 都還在");
+const roomView = read("components/spectate/SpectateRoom.tsx");
+ok(["spectate-lookup", "spectate-error", "spectate-list", "spectate-revoked", "spectate-exit"].every((a) => page.includes(`data-${a}`))
+  && ["spectate-target", "spectate-watch", "spectate-apply"].every((a) => roomView.includes(`data-${a}`)), "E4 原本的 data-spectate-* 都還在（座位的三個搬到 SpectateRoom）");
 
 ok(/同意後對方會即時看到你的手牌，可以隨時收回/.test(host) && !/className="sub"/.test(host) && /<em>\{req\.name\}<\/em>想觀戰你的視角/.test(host), "C1 申請卡：兩行提醒併成一行，名字金色");
 ok(/<div className="list">\{viewers\.map/.test(host) && /\.spx-manage \.list \{[^}]*overflow-y: auto/.test(css) && /\.spx-manage \{ max-height: 250px; \}/.test(css), "C2 觀戰管理：手機限高 250（不蓋手牌），人多只捲名單");
