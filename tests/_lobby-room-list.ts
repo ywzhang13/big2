@@ -80,11 +80,23 @@ ok(/sortRooms\(rooms\.filter/.test(list), "畫面：先篩分頁再排序");
 ok((list.match(/fetchLobbyRooms\(/g) ?? []).length === 1 && !/FAKE_ROOMS/.test(list), "畫面只呼叫 fetchLobbyRooms，不用假資料");
 ok(/mjFetch\(`\/api\/lobby\/rooms\$\{game \? `\?game=\$\{game\}` : ""\}`/.test(data) && /if \(!res\.ok\) throw/.test(data), "fetchLobbyRooms 帶登入問 /api/lobby/rooms（各款帶 ?game=），401／500 丟錯");
 ok(/catch \{ if \(alive\) setRooms\(\(prev\) => prev \?\? \[\]\); \}/.test(list), "問失敗：留上一次的；一次都沒拿到就顯示「目前沒有房間」，不出錯誤字");
-ok(/useLobbyRooms\(game\)/.test(list) && /fetchLobbyRooms\(game\)/.test(list), "各款大廳只問那一款");
+ok(/useLobbyRooms\(game, /.test(list) && /fetchLobbyRooms\(game\)/.test(list), "各款大廳只問那一款");
 ok(/aria-label="房號（4 位數字）"/.test(list), "輸入房號框有讀屏名稱（審伯建議）");
 ok(/export async function fetchLobbyRooms\(game\?: LobbyGame\)/.test(data), "資料來源 fetchLobbyRooms 在 lobbyRooms.ts");
 ok(/document\.hidden/.test(list) && /POLL_MS = 10_000/.test(list), "每 10 秒問一次，背景時不問");
-ok(/<RoomList onGo=\{\(href\) => router\.push\(href\)\} \/>/.test(src("components/lobby/WuxiaHome.tsx")), "首頁放上列表（換頁用 router.push）");
+const home = src("components/lobby/WuxiaHome.tsx"), css = src("components/lobby/roomList.css");
+ok(/\{rooms && <RoomList rooms=\{rooms\} onGo=\{\(href\) => router\.push\(href\)\} \/>\}/.test(home) && /const rooms = useLobbyRooms\(\);/.test(home), "首頁放上列表（首頁自己問、傳給列表；換頁用 router.push）");
+ok(/useLobbyRooms\(game, given === undefined\)/.test(list) && /if \(!on\) return;/.test(list), "列表有收到首頁給的房間就不自己問（不會問兩次）");
+
+// 首頁標題置中＋沒有房間時入口排一排（決策 278）
+ok(/const mode = rooms === null \? "ld" : rooms\.length \? "list" : "none";/.test(home) && /className=\{`lh lh-\$\{mode\}`\}/.test(home), "首頁三種版面：還沒拿到列表／沒有房間／有房間");
+ok(/\{mode === "none" && \(/.test(home) && /<nav className="lb-cards n4 lh-cards"/.test(home) && /className=\{`lb-card \$\{g\.key\}`\}/.test(home) && /className="lb-art"/.test(home) && /className="lb-name"/.test(home), "沒有房間：用正式站首頁的入口卡（.lb-cards／.lb-card）");
+ok(/\{mode === "list" && <nav className="lh-games"/.test(home), "有房間才畫左欄入口；還沒拿到列表時不畫入口");
+ok(/\.lh-none \{ --m: min\(100vw \/ 1440, 100dvh \/ 900\);/.test(css) && /\.lh-none \{ --m: min\(100vw \/ 852, 100dvh \/ 393\);/.test(css), "入口卡的大小算法同正式站（--m 同 lobby.css .lb-home）");
+ok(/\.lh-none \.rl \.tabs \{ display: none; \}/.test(css), "沒有房間時底條不放分頁");
+ok(/\.lh-title \{ left: 50%; top: calc\(29px - var\(--th\) \/ 2\); height: var\(--th\); transform: translateX\(-50%\); \}/.test(css) && /\.lh \.rc-home-bar \{ max-width: calc\(50vw - var\(--tw\) \/ 2 - 10px - var\(--pr\)\); \}/.test(css), "手機橫拿標題置中，右上角那一列限寬（小宜 v3-A）");
+ok(/ROOMS_APPEAR_COOL_MS = 500/.test(list) && /if \(has && !had\.current\) coolUntil\.current = performance\.now\(\) \+ ROOMS_APPEAR_COOL_MS;/.test(list) && /onGo=\{go\} onJoin=\{join\}/.test(list), "沒有房間→有房間後 0.5 秒內，列表上的按鈕不收點擊");
+ok(/createPortal\(/.test(list) && /document\.body,/.test(list), "輸入房號視窗放到 body（不被列表面板框住）");
 const glh = src("components/gameLobby/GameLobbyHome.tsx");
 ok(/<RoomList game=\{game\} joinOff=\{busy \|\| sus\} onJoin=\{\(r\) => listJoin\(r\.code\)\} \/>/.test(glh) && /className="lh lg"/.test(glh) && /className="lh-side"/.test(glh) && /useNotchSide\(screen === "home"\)/.test(glh), "十三支、大老二、撿紅點大廳：左欄按鈕＋只列那一款的列表（加入在同一頁入座），內容只躲瀏海那一側");
 ok(/if \(joinLock\.current \|\| busy \|\| sus\) return;/.test(glh) && /joinLock\.current = true;\n    onJoin\(code, nameInit\.name\)/.test(glh) && /useEffect\(\(\) => \{ if \(!busy\) joinLock\.current = false; \}, \[busy\]\)/.test(glh),

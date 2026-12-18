@@ -76,10 +76,28 @@
 .rl-dlg .gl-in { --fs: 18px; height: 56px; }
 .rl-bad { margin: 0; font-size: 14px; color: #FF9C8F; text-align: center; }
 
+/* ---- 首頁沒有房間（決策 278，小宜規格第 13 節方案二；老闆：入口卡跟正式站一樣、圖完整不裁）：
+   正式站的 .lb-cards／.lb-card 排一排置中（--m 同 lobby.css .lb-home，卡的大小就一樣），底下一條「目前沒有房間」＋輸入房號；
+   .lh-ld＝還沒拿到列表，只畫背景、標題、右上角。換版面時入口和列表淡入（.lb-card 本身有 lb-up） */
+.lh-none { --m: min(100vw / 1440, 100dvh / 900); grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.lh-none .lh-cards { margin: 0; align-self: center; justify-self: center; }
+.lh-none .rl { flex-direction: row-reverse; align-items: center; height: 64px; max-height: none; animation: lh-in-a .2s ease-out; }
+.lh-none .rl .tabs { display: none; }
+.lh-none .rl-head { flex: none; border: 0; padding: 0 13px 0 0; }
+.lh-none .rl-list { flex: 1; padding: 0 0 0 20px; overflow: hidden; }
+.lh-none .rl-none { height: auto; border: 0; place-items: center start; }
+.lh-list .rl, .lh-list .lh-games { animation: lh-in-b .2s ease-out; }
+@keyframes lh-in-a { from { opacity: 0; } } @keyframes lh-in-b { from { opacity: 0; } } /* 兩個名字：class 換了動畫才會重播 */
+
 /* ---- 手機橫拿：背景鋪滿，內容只躲瀏海那一側（另一側 --sa-r／--sa-l 收到 10） ---- */
 @media (orientation: landscape) and (max-height: 500px) {
   .lh { --pl: max(10px, var(--sa-l)); --pr: max(10px, var(--sa-r)); --top: 58px; --rail: 132px; --gap: 10px; padding-bottom: 0; }
-  .lh-title { left: calc(var(--pl) + 116px); top: 6px; height: 46px; transform: none; }
+  /* 標題置中（小宜規格第 12 節 v3-A）：以整個畫面為準；右上角那一列最寬到標題右邊 10px，放不下只縮名字 */
+  .lh { --th: 46px; --tw: calc(var(--th) * 3.25); } /* 標題圖 884×272 */
+  .lh-title { left: 50%; top: calc(29px - var(--th) / 2); height: var(--th); transform: translateX(-50%); }
+  .lh .rc-home-bar { max-width: calc(50vw - var(--tw) / 2 - 10px - var(--pr)); }
+  .lh .rc-home-bar > * { flex: none; } .lh .rc-home-bar > .rc-menu-anchor { flex: 0 1 auto; min-width: 0; }
+  .lh .rc-home-bar .mjl-who { max-width: 100%; } .lh .rc-home-bar .mjl-who .nm { min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
   .lh-games { gap: 6px; padding-bottom: max(8px, calc(var(--sa-b) - 7px)); } .lh-game .ttl { height: 27px; bottom: 1px; } .lh-game { padding: 2px; } .lh-game > span { inset: 2px; }
   .rl { border-radius: 14px; max-height: calc(100% + 14px); } /* 房間多時底邊圓角藏到畫面外，看起來貼底 */
   .rl-head { padding: 7px 10px; } .rl-head h2 { font-size: 16px; line-height: 32px; }
@@ -94,10 +112,12 @@
   .lh.lg { --top: 62px; --rail: 138px; }
   .lh-side { gap: 8px; padding: 10px; } .lh.lg .lh-side .mjl-btn { height: 44px; font-size: 15px; } .lh.lg .lh-side .mjl-btn.ghost { height: 38px; font-size: 14px; }
   .lh.lg .lh-side .mjl-btn.resume { font-size: 13px; padding: 4px 2px; }
+  .lh-none { --m: min(100vw / 852, 100dvh / 393); padding-bottom: max(8px, calc(var(--sa-b) - 9px)); }
+  .lh-none .rl { height: 46px; } .lh-none .rl-list { padding-left: 14px; }
 }
 /* 小手機（寬 760 以下）：左欄收窄；遊戲、房號、狀態、設定排成一行，座位放第二行，名字才放得下 */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
-  .lh { --rail: 112px; } .lh.lg { --rail: 124px; --gap: 8px; }
+  .lh { --rail: 112px; --th: 38px; } .lh.lg { --rail: 124px; --gap: 8px; }
   .lgr .lb-box { margin-left: -40px; } /* 招牌往左讓開房卡 */
   .lh.lg .lh-side .mjl-btn.resume { font-size: 12px; padding: 4px 0; letter-spacing: -.02em; } /* 「你在房間等開局，」8 個字放一行 */
   .rl-head { padding: 6px 10px; } .rl-list { --row: 79px; gap: 4px; padding: 4px 6px 6px; }

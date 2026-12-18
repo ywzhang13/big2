@@ -8,7 +8,7 @@ import HomeAccount from "@/components/roomCard/HomeAccount";
 import GameRulesPanel, { RulesIcon } from "@/components/gameRules/GameRulesPanel";
 import LobbyBackdrop from "./LobbyBackdrop";
 import LobbyPreviewTweak from "./LobbyPreviewTweak";
-import RoomList from "./RoomList";
+import RoomList, { useLobbyRooms } from "./RoomList";
 import { LOBBY_BG, TITLE } from "./lobbyArt";
 
 // 順序照小宜〈遊戲大廳〉v2：左欄由上到下 麻將、十三支、大老二、撿紅點
@@ -93,8 +93,12 @@ export default function WuxiaHome() {
   const onOpen = (key: string, href: string) => { pre.current?.go(isNext(key) ? key : null); router.push(href); };
   // 手機橫拿：內容只躲有瀏海那一側，另一側最多 10px（globals.css html[data-mj-notch]）
   useNotchSide(true);
+  // 版面看有沒有房間（決策 278，小宜規格第 13 節方案二）：還沒拿到列表＝只畫背景、標題、右上角；
+  //   沒有房間＝正式站那四張入口卡排一排＋底下一條「目前沒有房間／輸入房號」；有房間＝左欄入口＋列表
+  const rooms = useLobbyRooms();
+  const mode = rooms === null ? "ld" : rooms.length ? "list" : "none";
   return (
-    <div className="lh" data-lb-home>
+    <div className={`lh lh-${mode}`} data-lb-home data-lh-mode={mode}>
       <LobbyBackdrop bg={LOBBY_BG.casino} shade="casino" />
       <LobbyPreviewTweak />
       {/* 右上角：房卡、頭像選單、設定（照舊）；沒登入不放 */}
@@ -105,7 +109,25 @@ export default function WuxiaHome() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="lh-title" src={TITLE.casino.gold} alt="" width={884} height={272} />
       <h1 className="lb-sr">阿瑋娛樂城</h1>
-      <nav className="lh-games" aria-label="選擇遊戲">
+      {mode === "none" && (
+        // 正式站首頁的入口卡（lobby.css .lb-cards／.lb-card，樣式、比例、大小不變，圖完整不裁）
+        <nav className="lb-cards n4 lh-cards" aria-label="選擇遊戲">
+          {GAMES.map((g) => (
+            <button key={g.key} type="button" className={`lb-card ${g.key}`} onPointerDown={() => onPress(g.key)} onClick={() => onOpen(g.key, g.href)} data-lb-card={g.key}>
+              <span className="lb-card-in">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="lb-art" src={g.art} alt={g.artAlt} width={760} height={570} />
+                <span className="lb-name">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={g.title.gold} alt={g.title.alt} />
+                </span>
+              </span>
+              {"badge" in g && <span className="lb-new">{g.badge}</span>}
+            </button>
+          ))}
+        </nav>
+      )}
+      {mode === "list" && <nav className="lh-games" aria-label="選擇遊戲">
         {GAMES.map((g) => (
           <button key={g.key} type="button" className={`lh-game ${g.key}`} onPointerDown={() => onPress(g.key)} onClick={() => onOpen(g.key, g.href)} data-lb-card={g.key}>
             <span>
@@ -118,8 +140,8 @@ export default function WuxiaHome() {
             {"badge" in g && <em className="lb-new" style={{ fontStyle: "normal" }}>{g.badge}</em>}
           </button>
         ))}
-      </nav>
-      <RoomList onGo={(href) => router.push(href)} />
+      </nav>}
+      {rooms && <RoomList rooms={rooms} onGo={(href) => router.push(href)} />}
     </div>
   );
 }
