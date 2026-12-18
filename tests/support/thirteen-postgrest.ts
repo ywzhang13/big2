@@ -13,8 +13,10 @@ function col(expr: string): string {
   const path = [...m[2].matchAll(/(->>?)([A-Za-z0-9_]+)/g)].map(([, op, k]) => `${op}'${k}'`).join("");
   return `"${m[1]}"${path}`;
 }
-/** select 的一項：一般欄位，或對局紀錄帶四家 match_record_players(seat,player_name,…)（只支援這一個巢狀查詢） */
+/** select 的一項：一般欄位、別名:欄位，或對局紀錄帶四家 match_record_players(seat,player_name,…)（只支援這一個巢狀查詢） */
 function selectItem(c: string): string {
+  const alias = c.match(/^([A-Za-z_][A-Za-z0-9_]*):([^:].*)$/); // 別名 rs:game_state->roomSettings（大廳列表用，2026-12-18）
+  if (alias) return `${col(alias[2])} as "${alias[1]}"`;
   const m = c.match(/^match_record_players\(([^()]+)\)$/);
   if (!m) return col(c);
   return `(select coalesce(jsonb_agg(jsonb_build_object(${m[1].split(",").map((x) => { const k = x.trim(); return `'${k}', p.${col(k)}`; }).join(", ")})), '[]'::jsonb) from public.match_record_players p where p.match_id = match_records.id) as match_record_players`;
@@ -73,7 +75,7 @@ async function handle(db: PGlite, url: URL, init: RequestInit, log: PostgrestLog
       else {
         const m = v.match(/^(eq|neq|lt|gte|is|in)\.([\s\S]*)$/);
         if (!m) throw new Error(`假 PostgREST：不支援的篩選 ${k}=${v}`);
-        if (m[1] === "eq") where.push(`${col(k)} = ${p(m[2])}`);
+        if (m[1] === "eq") where.push(`${col(k)} = ${p(m[2] === "true" ? true : m[2] === "false" ? false : m[2])}`); // 布林（is_public=eq.true）PGlite 要真的 true／false
         else if (m[1] === "neq") where.push(`${col(k)} <> ${p(m[2])}`);
         else if (m[1] === "lt") where.push(`${col(k)} < ${p(m[2])}`);
         else if (m[1] === "gte") where.push(`${col(k)} >= ${p(m[2])}`);
