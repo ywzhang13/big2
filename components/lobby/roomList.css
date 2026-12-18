@@ -1,5 +1,5 @@
 /* 開房列表 v2 橫條（小宜〈遊戲大廳設計規格〉2026-12-18 參考樣式 roomList.v2.css，決策 269／272）：首頁大廳 .lh；前綴 .rl- 房間列表、.lh- 版面。
-   各款大廳（.lh.lg、.lh-side）和開房「公開／私人」下一輪才做，這裡先不放
+   各款大廳（十三支、大老二、撿紅點）：根節點 .lgr＋.lh.lg 版面、左欄 .lh-side（決策 274）；開房「公開／私人」下一輪
    尺寸＝電腦；手機橫拿在最下面的 @media 覆寫。金色、木色、頁籤、按鈕都引用 globals.css 的共用變數 */
 .lh {
   --pl: 32px; --pr: 32px; --top: 100px; --rail: 252px; --gap: 16px;
@@ -60,6 +60,18 @@
 .rl-btn:hover:not(:disabled) { filter: brightness(1.08); } .rl-btn:active:not(:disabled) { transform: scale(.96); }
 .rl-btn i { display: flex; align-items: center; gap: 4px; font-style: normal; font-variant-numeric: tabular-nums; font-size: 14px; }
 .rl-btn:disabled { background: rgba(255,244,220,.07); border: 1px solid rgba(255,244,220,.1); color: rgba(255,244,220,.42); box-shadow: none; cursor: default; }
+/* ---- 各款大廳：左欄換成原本的按鈕（.mjl-btn），右邊列表只列這一款 ----
+   背景、招牌、帳號列在 .lgr（.lb-game）裡、.lh.lg 外面：.lh.lg 鋪滿整個畫面，本身不擋點擊，只有左欄和列表可以點 */
+.lgr .lb-bg { --cap: .25 !important; }
+.lh.lg { --top: 114px; pointer-events: none; }
+.lh.lg > * { pointer-events: auto; }
+.lh-side { align-self: start; display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(20,11,6,.74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(201,169,110,.45); box-shadow: 0 14px 30px rgba(0,0,0,.55); max-height: 100%; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; }
+.lh.lg .lh-side .mjl-btn { width: 100%; height: 48px; min-height: 0; display: flex; align-items: center; justify-content: center; } .lh.lg .lh-side .mjl-btn.ghost { height: 42px; }
+/* 回到房間：字較長，排成兩行 */
+.lh.lg .lh-side .mjl-btn.resume { height: auto; min-height: 48px; flex-direction: column; padding: 6px 4px; line-height: 1.3; white-space: normal; text-align: center; }
+.lh-side .ghost, .lh-side .mjl-foot { position: relative; } .lh-side .ghost::after, .lh-side .mjl-foot::after { content: ""; position: absolute; inset: -4px 0; } .lh-side .mjl-foot::after { inset: -8px 0; }
+.lh.lg .lh-side .mjl-foot { font-size: 14px; color: rgba(255,255,255,.6); padding: 4px 0; background: none; border: 0; }
+
 /* 輸入房號視窗：.gl-dlg＋.gl-in.code */
 .rl-dlg .gl-in { --fs: 18px; height: 56px; }
 .rl-bad { margin: 0; font-size: 14px; color: #FF9C8F; text-align: center; }
@@ -78,10 +90,16 @@
   .rl-seats { gap: 4px; } .rl-seat { --av: 20px; height: 29px; gap: 4px; padding: 0 3px; border-radius: 8px; } .rl-seat .nm { font-size: 13px; } .rl-seat .nm.long { font-size: 12px; letter-spacing: -.05em; } /* 7、8 個字（上限 8） */ .rl-seat .av { font-size: 11px; } .rl-seat.empty { font-size: 13px; }
   .rl-act { grid-template-columns: 60px 62px; gap: 6px; } .rl-btn { height: 48px; font-size: 13px; line-height: 17px; gap: 1px; } .rl-btn i { font-size: 13px; gap: 3px; } .rl-btn svg { width: 14px; height: 14px; } .rl-btn.btn-gold { font-size: 15px; line-height: 18px; }
   .lh .rc-home-bar, .lh .mjl-authbar, .gl .mjl-authbar { right: max(10px, var(--sa-r)); } .lh .grp-entry { left: var(--pl); }
+  .lgr .mjl-authbar { right: max(10px, var(--sa-r)); } .lgr .grp-entry { left: max(10px, var(--sa-l)); }
+  .lh.lg { --top: 62px; --rail: 138px; }
+  .lh-side { gap: 8px; padding: 10px; } .lh.lg .lh-side .mjl-btn { height: 44px; font-size: 15px; } .lh.lg .lh-side .mjl-btn.ghost { height: 38px; font-size: 14px; }
+  .lh.lg .lh-side .mjl-btn.resume { font-size: 13px; padding: 4px 2px; }
 }
 /* 小手機（寬 760 以下）：左欄收窄；遊戲、房號、狀態、設定排成一行，座位放第二行，名字才放得下 */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
-  .lh { --rail: 112px; }
+  .lh { --rail: 112px; } .lh.lg { --rail: 124px; --gap: 8px; }
+  .lgr .lb-box { margin-left: -40px; } /* 招牌往左讓開房卡 */
+  .lh.lg .lh-side .mjl-btn.resume { font-size: 12px; padding: 4px 0; letter-spacing: -.02em; } /* 「你在房間等開局，」8 個字放一行 */
   .rl-head { padding: 6px 10px; } .rl-list { --row: 79px; gap: 4px; padding: 4px 6px 6px; }
   .rl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 3px 6px 4px 7px; align-content: center; } .rl-act { grid-area: 1 / 2 / 3 / 3; grid-template-columns: 54px 54px; gap: 4px; } .rl-btn i { font-size: 12px; gap: 2px; }
   .rl-info { display: flex; align-items: center; gap: 7px; } .rl-id { gap: 5px; } .rl-g { padding: 0 6px; font-size: 12px; } .rl-no { letter-spacing: .02em; font-size: 16px; line-height: 20px; } .rl-st, .rl-set:not(.long) { font-size: 12px; } .rl-set { margin-left: auto; } .rl-set.long { letter-spacing: -.06em; }
@@ -90,7 +108,7 @@
 /* ---- 手機直拿：整頁捲動，入口 2×2，卡片一欄 ---- */
 @media (orientation: portrait) and (max-width: 700px) {
   .lh { --pl: 12px; --pr: 12px; --top: 172px; overflow-y: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; }
-  .lh-title { top: 106px; height: 56px; }
+  .lh-title { top: 106px; height: 56px; } .lh.lg { --top: 116px; pointer-events: auto; }
   .lh-games { grid-template-columns: 1fr 1fr; grid-template-rows: 84px 84px; min-height: auto; }
   .rl { max-height: none; } .rl-list { overflow: visible; } .rl-head { flex-wrap: wrap; } .rl .tabs button { padding: 0 8px; } .rl-code { flex: 1; }
   .rl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; } .rl-seats { grid-area: 2 / 1 / 3 / 3; } .rl-act { grid-template-columns: 62px 66px; }

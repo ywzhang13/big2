@@ -119,7 +119,7 @@ export default function WuxiaHome() {
           </button>
         ))}
       </nav>
-      <RoomList />
+      <RoomList onGo={(href) => router.push(href)} />
     </div>
   );
 }

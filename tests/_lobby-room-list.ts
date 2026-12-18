@@ -1,7 +1,7 @@
-// 大廳房間列表（決策 266／269／272）：排序、加入／觀戰能不能按、狀態和設定字、連結、假資料切換、資料來源只有一處
+// 大廳房間列表（決策 266／269／272／274）：排序、加入／觀戰能不能按、狀態和設定字、連結、真 API 回應轉換、資料來源只有一處、三款大廳放列表
 import { readFileSync } from "node:fs";
 import {
-  FAKE_ROOMS, canJoin, canWatch, fakeRooms, joinHref, settingsParts, sortRooms, statusText, watchHref, type LobbyRoom,
+  FAKE_ROOMS, canJoin, canWatch, joinHref, toLobbyRooms, settingsParts, sortRooms, statusText, watchHref, type LobbyRoom,
 } from "../components/lobby/lobbyRooms";
 
 let failed = 0;
@@ -28,8 +28,8 @@ ok(canWatch(room("a", "waiting", 2, 0)), "等人中也能觀戰");
 // 狀態字
 ok(statusText(room("a", "waiting", 2)) === "等人中 2/4" && statusText(room("a", "waiting", 4)) === "滿房 4/4", "狀態：等人中 n/4、滿房 4/4");
 const by = (code: string) => FAKE_ROOMS.find((r) => r.code === code)!;
-ok(statusText(by("2417")) === "開打中 第 11/16 局" && statusText(by("4402")) === "開打中 第 2/8 圈" && statusText(by("8130")) === "開打中 第 1/4 輪",
-  "狀態：開打中 第 n/m 局（麻將圈、撿紅點輪）");
+ok(statusText(by("2417")) === "開打中 第 11/16 局" && statusText(by("4402")) === "開打中 第 2/8 圈" && statusText(by("8130")) === "開打中 第 1/16 局",
+  "狀態：開打中 第 n/m 局（麻將圈；撿紅點也算局，總局數＝輪×4）");
 // 分數設定（小宜規格第 6 節）
 ok(settingsParts(by("6244")).join("・") === "底 100・台 20・4 圈", "設定：麻將 底・台・圈");
 ok(settingsParts(by("7079")).join("・") === "底分 100・鬼牌模式・16 局" && settingsParts(by("5508")).join("・") === "底分 50・彩金模式・8 局", "設定：十三支 底分・模式・局");
@@ -39,19 +39,56 @@ ok(settingsParts(by("9026")).join("・") === "底分 10・2 輪・130 加倍" &&
 // 連結（這輪只連網址）
 ok(joinHref(by("6244")) === "/mahjong#room=6244" && watchHref(by("5508")) === "/thirteen/watch?code=5508", "加入連 /<遊戲>#room=房號、觀戰連 /<遊戲>/watch?code=房號");
 
-// 假資料：?rooms= 切換間數、names=long 換 8 個字
-ok([0, 1, 3, 10].every((n) => fakeRooms(`?rooms=${n}`).length === n) && fakeRooms("").length === 3, "?rooms=0／1／3／10 切換間數，沒帶＝3 間");
-ok(fakeRooms("?rooms=10&names=long").flatMap((r) => r.seats).filter(Boolean).every((s) => Array.from(s!.name).length === 8), "?names=long：名字都是 8 個字");
+// 真 API 回應轉換（老柯 K4 lib/lobby/list.ts 的 LobbyRoomView）
+const api = {
+  rooms: [
+    { game: "mahjong", code: "1001", status: "waiting", seats: [{ name: "阿瑋", avatarUrl: "https://x/a.png" }, null, null, null], settings: null, progress: null, viewers: { n: 0, cap: 10 } },
+    { game: "mahjong", code: "1002", status: "playing", seats: [{ name: "甲", avatarUrl: null }, { name: "乙", avatarUrl: null }, { name: "丙", avatarUrl: null }, { name: "丁", avatarUrl: null }],
+      settings: { totalRounds: 4, basePoints: 100, fanPoints: 20 }, progress: { round: 2, game: 3, totalRounds: 4 }, viewers: { n: 10, cap: 10 } },
+    { game: "pickred", code: "2001", status: "playing", seats: [{ name: "a", avatarUrl: null }, { name: "b", avatarUrl: null }, { name: "c", avatarUrl: null }, { name: "d", avatarUrl: null }],
+      settings: { rounds: 2, baseScore: 10, double130: false }, progress: { hand: 5, total: 8 }, viewers: { n: 1, cap: 10 } },
+    { game: "big2", code: "3001", status: "playing", seats: [{ name: "a", avatarUrl: null }, { name: "b", avatarUrl: null }, { name: "c", avatarUrl: null }, { name: "d", avatarUrl: null }],
+      settings: { baseScore: 5, totalHands: null }, progress: { hand: 3, total: null }, viewers: { n: 0, cap: 10 } },
+    { game: "thirteen", code: "4001", status: "waiting", seats: [null, { name: "小美", avatarUrl: "" }], settings: { baseScore: 100, mode: "ghost", totalHands: 16 }, progress: null, viewers: { n: 2, cap: 10 } },
+    { game: "uno", code: "9", status: "waiting", seats: [], settings: {}, progress: null, viewers: { n: 0, cap: 10 } }, // 不認得的遊戲：略過
+    { game: "big2", code: 5001, status: "waiting", seats: [], settings: {}, progress: null }, // 房號不是字串：略過
+    { game: "thirteen", code: "5002", status: "waiting", seats: [], settings: null, progress: null }, // 只有麻將能沒有設定：略過
+  ],
+  serverNow: 1,
+};
+const conv = toLobbyRooms(api);
+const c = (code: string) => conv.find((r) => r.code === code)!;
+ok(conv.map((r) => r.code).join(",") === "1001,1002,2001,3001,4001", `轉換：格式不對的房間略過、其餘照 API 順序（${conv.map((r) => r.code).join(",")}）`);
+ok(conv.every((r) => r.seats.length === 4), "轉換：座位補滿 4 格");
+ok(c("4001").seats[0] === null && c("4001").seats[1]!.avatarUrl === null && c("1001").seats[0]!.avatarUrl === "https://x/a.png", "轉換：空位 null、空字串頭像當沒有頭像");
+ok(settingsParts(c("1001")).length === 0 && statusText(c("1001")) === "等人中 1/4", "麻將 settings 是 null：不寫設定、狀態照常");
+ok(statusText(c("1002")) === "開打中 第 2/4 圈" && !canWatch(c("1002")) && !canJoin(c("1002")), "麻將 progress {round, game, totalRounds}：第 2/4 圈；觀戰 10/10、開打中都變灰");
+ok(statusText(c("2001")) === "開打中 第 5/8 局" && settingsParts(c("2001")).join("・") === "底分 10・2 輪", "撿紅點：進度用局（2 輪＝8 局）");
+ok(statusText(c("3001")) === "開打中 第 3 局" && settingsParts(c("3001")).join("・") === "底分 5", "大老二沒有總局數：只寫第幾局、設定不寫局數");
+ok(sortRooms(conv).map((r) => r.code).slice(0, 2).join(",") === "1001,4001", "轉換後排序：等人中排前面");
+let threw = 0;
+for (const bad of [null, {}, { rooms: "x" }, "<!doctype html>"]) { try { toLobbyRooms(bad); } catch { threw++; } }
+ok(threw === 4, "轉換：外層格式不對就丟錯（畫面留上一次的資料）");
+ok(toLobbyRooms({ rooms: [] }).length === 0, "轉換：沒有房間＝空列表");
+
 ok(FAKE_ROOMS.every((r) => r.seats.length === 4 && r.viewers.cap === 10 && (r.status === "waiting") === (r.progress === null)), "假資料照 API 約定：座位固定 4 格、cap 10、等人中 progress＝null");
 
 // 畫面：按鈕的變灰條件、資料來源只有 fetchLobbyRooms 一處
 const list = src("components/lobby/RoomList.tsx"), data = src("components/lobby/lobbyRooms.ts");
 ok(/disabled=\{!watch\}/.test(list) && /disabled=\{!join\}/.test(list) && /const join = canJoin\(r\), watch = canWatch\(r\)/.test(list), "畫面：觀戰、加入的變灰就是 canWatch／canJoin");
 ok(/sortRooms\(rooms\.filter/.test(list), "畫面：先篩分頁再排序");
-ok((list.match(/fetchLobbyRooms\(/g) ?? []).length === 1 && !/fakeRooms|FAKE_ROOMS/.test(list), "畫面只呼叫 fetchLobbyRooms，不直接用假資料（換真 API 只改一處）");
-ok(/export async function fetchLobbyRooms\(\)/.test(data), "資料來源 fetchLobbyRooms 在 lobbyRooms.ts");
+ok((list.match(/fetchLobbyRooms\(/g) ?? []).length === 1 && !/FAKE_ROOMS/.test(list), "畫面只呼叫 fetchLobbyRooms，不用假資料");
+ok(/mjFetch\(`\/api\/lobby\/rooms\$\{game \? `\?game=\$\{game\}` : ""\}`/.test(data) && /if \(!res\.ok\) throw/.test(data), "fetchLobbyRooms 帶登入問 /api/lobby/rooms（各款帶 ?game=），401／500 丟錯");
+ok(/catch \{ if \(alive\) setRooms\(\(prev\) => prev \?\? \[\]\); \}/.test(list), "問失敗：留上一次的；一次都沒拿到就顯示「目前沒有房間」，不出錯誤字");
+ok(/useLobbyRooms\(game\)/.test(list) && /fetchLobbyRooms\(game\)/.test(list), "各款大廳只問那一款");
+ok(/aria-label="房號（4 位數字）"/.test(list), "輸入房號框有讀屏名稱（審伯建議）");
+ok(/export async function fetchLobbyRooms\(game\?: LobbyGame\)/.test(data), "資料來源 fetchLobbyRooms 在 lobbyRooms.ts");
 ok(/document\.hidden/.test(list) && /POLL_MS = 10_000/.test(list), "每 10 秒問一次，背景時不問");
-ok(/<RoomList \/>/.test(src("components/lobby/WuxiaHome.tsx")), "首頁放上列表");
+ok(/<RoomList onGo=\{\(href\) => router\.push\(href\)\} \/>/.test(src("components/lobby/WuxiaHome.tsx")), "首頁放上列表（換頁用 router.push）");
+const glh = src("components/gameLobby/GameLobbyHome.tsx");
+ok(/<RoomList game=\{game\} onJoin=\{\(r\) => \(nameInit\.name \? onJoin\(r\.code, nameInit\.name\) : setScreen\("join"\)\)\} \/>/.test(glh) && /className="lh lg"/.test(glh) && /className="lh-side"/.test(glh) && /useNotchSide\(screen === "home"\)/.test(glh), "十三支、大老二、撿紅點大廳：左欄按鈕＋只列那一款的列表（加入在同一頁入座），內容只躲瀏海那一側");
+ok(!/next\/navigation/.test(list), "列表元件不用 useRouter（大廳在沒有 app router 的測試裡也畫得出來）");
+ok(/\.lgr \.lb-bg \{ --cap: \.25 !important; \}/.test(src("components/lobby/roomList.css")), "各款大廳背景 --cap 也調成 .25");
 ok(/\.lh \.lb-bg \{ --cap: \.25 !important; \}/.test(src("components/lobby/roomList.css")), "首頁背景 --cap 調成 .25（列表變矮後不露黑底）");
 
 if (failed) { console.log(`❌ ${failed} 項不過`); process.exit(1); }
