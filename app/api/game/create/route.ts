@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
 import { BIG2_BASE_SCORE_DEFAULT, isBig2BaseScore } from "@/lib/big2/scoring";
 import { secureRandomInt } from "@/lib/cards/deck";
+import { BAD_IS_PUBLIC, markRoomPublic, parseIsPublic } from "@/lib/lobby/routes";
 
 /** PostgREST 找不到欄位（migration 還沒跑）時的錯誤 */
 function isMissingColumn(error: { code?: string; message?: string }): boolean {
@@ -25,6 +26,7 @@ function generateCode(): string {
  * 建房，要 LINE 登入（沒登入 401 not_logged_in、被停權 403 suspended）。POST { hostId, totalHands?, baseScore? }：
  * totalHands＝這場共幾局，4／8／16，沒帶＝8，其他值 400 bad_total_hands；房間建好後不能改。
  * baseScore＝底分（剩一張牌扣幾分），1～100 的整數，沒帶＝5；房間建好後不能改。
+ * isPublic＝大廳列不列出（true／false，沒帶＝公開；其他值 400 bad_is_public），寫進 big2_rooms.is_public。
  * → { code, roomId }；底分不合規定 400 bad_base_score；資料庫還不能存 5 以外的底分 503 base_score_unavailable（不會默默當成 5）
  */
 export async function POST(request: Request) {
@@ -47,6 +49,8 @@ export async function POST(request: Request) {
     if (!isBig2TotalHands(totalHands)) {
       return Response.json({ error: "bad_total_hands", message: "局數只能選 4、8、16 局" }, { status: 400 });
     }
+    const isPublic = parseIsPublic(body); // 大廳：沒帶＝公開
+    if (isPublic === null) return Response.json(BAD_IS_PUBLIC, { status: 400 });
     const suspended = await suspendedError(user.id);
     if (suspended) return suspended;
 
@@ -99,6 +103,8 @@ export async function POST(request: Request) {
     if (!roomId) {
       return Response.json({ error: "無法產生房間代碼，請重試" }, { status: 500 });
     }
+
+    await markRoomPublic("big2_rooms", roomId, isPublic);
 
     // 建房時順便清閒置太久的房間（打過牌的先記成中途解散）；回應送出後才跑，不拖慢建房
     after(() => sweepIdleRooms().then(() => undefined));

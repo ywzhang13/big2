@@ -8,13 +8,51 @@
 //   leave        POST { roomId }                 → { ok, hostId, closed }，廣播 <prefix>_player_left（開局確認中再加 <prefix>_start_cancelled）
 //   my-room      GET                             → { room: { roomId, code, status, seat, playerId } | null }（遊客 null）
 //   start-cancel POST { roomId, playerId, confirmId } → 交給 cancelByPlayer
-//   join         POST { code, playerId, name }   → { roomId, seat, playerId, channel[, rejoined] }，廣播 <prefix>_player_joined
+//   join         POST { code, playerId, name }   → { roomId, seat, playerId, channel[, rejoined] }，廣播 <prefix>_player_joined；
+//                坐下（含重新坐下）後把頭像寫進 <prefix>_players.avatar_url（saveSeatAvatar，失敗不擋）
 //   start        POST { roomId, playerId }（房主）→ 交給 beginConfirm
 //   start-confirm POST { roomId, playerId, confirmId } → 交給 agree；已經開局 → { ok, started: true, handNo }
 // 只有十三支有的「暫停開新局」：paused 有給才擋 start、start-confirm（503 paused）
-import { getAuthUser } from "@/lib/auth";
+import { getAuthUser, type AuthUser } from "@/lib/auth";
 import { startBlockedError, suspendedError } from "@/lib/roomCard/guard";
 import { NAME_MESSAGE, normalizeName } from "@/lib/account/playerName";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+
+// 大廳（K2、K3，老柯 2026-12-18）：開房的公開／私人、座位的頭像。欄位見 supabase/migrations/20261218_lobby_k1.sql。
+// 兩個都是「建房／入座成功之後另外寫一筆」：寫失敗只記錯誤，不擋開房、不擋坐下（欄位還沒加的資料庫照常能開房，房間留在私人）
+
+/** 開房的 isPublic：沒帶＝公開（舊版前端照舊）；true／false 照用；其他型別 null（呼叫端回 400 bad_is_public） */
+export function parseIsPublic(body: unknown): boolean | null {
+  if (!body || typeof body !== "object" || !("isPublic" in body)) return true;
+  const v = (body as { isPublic?: unknown }).isPublic;
+  return typeof v === "boolean" ? v : null;
+}
+export const BAD_IS_PUBLIC = { error: "bad_is_public", message: "公開設定只能是 true 或 false" };
+
+/** 房間設成公開（is_public 預設 false，私人房不用寫）；失敗只記錯誤 */
+export async function markRoomPublic(table: "mj_rooms" | "th_rooms" | "pr_rooms" | "big2_rooms", roomId: string, isPublic: boolean): Promise<void> {
+  if (!isPublic) return;
+  try {
+    const { error } = await getSupabaseAdmin().from(table).update({ is_public: true }).eq("id", roomId);
+    if (error) throw new Error(error.message);
+  } catch (err) {
+    console.error(`[lobby] ${table} ${roomId} 設成公開失敗（房間已建好，留在私人）：`, err instanceof Error ? err.message : err);
+  }
+}
+
+/** 座位的頭像＝LINE 大頭照（https 開頭、不是遊客，同大老二 app/api/game/join），其他 null */
+export const seatAvatarUrl = (user: AuthUser): string | null => (!user.isGuest && user.pictureUrl?.startsWith("https://") ? user.pictureUrl : null);
+
+/** 入座（含重新入座）後把頭像寫進座位；失敗只記錯誤，不擋坐下 */
+export async function saveSeatAvatar(table: "mj_players" | "th_players" | "pr_players", roomId: string, playerId: string, user: AuthUser): Promise<void> {
+  try {
+    const { error } = await getSupabaseAdmin().from(table).update({ avatar_url: seatAvatarUrl(user) })
+      .eq("room_id", roomId).eq("player_id", playerId).eq("user_id", user.id);
+    if (error) throw new Error(error.message);
+  } catch (err) {
+    console.error(`[lobby] ${table} 房 ${roomId} 座位 ${playerId} 寫頭像失敗（坐下照常）：`, err instanceof Error ? err.message : err);
+  }
+}
 
 interface LobbyRoom { id: string; code: string; status: string }
 interface LobbySeat { player_id: string; user_id: string | null; name: string; seat: number }
@@ -175,6 +213,7 @@ export function lobbyRoutes<R extends LobbyRoom, W extends R & LobbyLoaded, P ex
       const r = await t.lobbyJoin(room.id, playerId, name, user.id);
       if ("error" in r) { const [status, message] = joinMessages[r.error] ?? [500]; return fail(status, r.error, message); }
       const channel = t.privateChannel(room.id, room.code, r.player_id, user.id);
+      await saveSeatAvatar(`${p}_players`, room.id, r.player_id, user);
       if (r.rejoined) {
         if (r.renamed) await t.send(room, [{ event: `${p}_player_joined`, payload: { seat: r.seat, name, renamed: true } }], r.state_version);
         return json({ roomId: room.id, seat: r.seat, playerId: r.player_id, rejoined: true, channel });
