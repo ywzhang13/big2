@@ -114,18 +114,19 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
   initialName: { name: string; fromLine: boolean };
   busy: boolean;
   error: string;
-  /** 「代號 → 值」和送出的名字（去掉前後空白），遊戲自己送 API */
-  onCreate: (values: Record<string, number>, name: string) => void;
+  /** 「代號 → 值」、送出的名字（去掉前後空白）、公開房（列在首頁和大廳；私人＝只能輸入房號進），遊戲自己送 API */
+  onCreate: (values: Record<string, number>, name: string, isPublic: boolean) => void;
   onBack: () => void;
   attrs?: Record<string, string>;
   /** 「建立房間」正上方的一行提示（撿紅點「限時免費開房」）；不給＝沒有這一行 */
   notice?: ReactNode;
 }) {
   const nm = useNameInput(initialName);
+  const [pub, setPub] = useState(true); // 決策 266／279：預設公開
   const [st, setSt] = useState<Record<string, SectionState>>(() => Object.fromEntries(sections.map((s) => [s.key, { value: s.value, custom: false, text: String(s.value) }])));
   const values = Object.fromEntries(sections.map((s) => [s.key, sectionValue(s, st[s.key])]));
   const ok = !!nm.valid && Object.values(values).every((v) => v !== null);
-  const go = () => { if (ok && !busy) onCreate(values as Record<string, number>, nm.valid!); };
+  const go = () => { if (ok && !busy) onCreate(values as Record<string, number>, nm.valid!, pub); };
   const has = sections.length > 0;
   return (
     <div className={`gl${has ? " has-set" : ""}${game ? " gl-st" : ""} ${className}`} data-gl="create" {...attrs}>
@@ -137,6 +138,11 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
         {has && <i className="gl-vr" aria-hidden />}
         <div className="gl-col">
           <NameField value={nm.name} fromLine={nm.fromLine} onChange={nm.onChange} onEnter={go} />
+          <div className="gl-opts gl-pub" role="group" aria-label="房間公開設定">
+            {([[true, "公開"], [false, "私人"]] as const).map(([v, t]) => (
+              <button type="button" key={t} className={`gl-opt${pub === v ? " on" : ""}`} data-gl-pub={v ? "public" : "private"} aria-pressed={pub === v} onClick={() => setPub(v)}>{t}</button>
+            ))}
+          </div>
           {notice && <div className="gl-notice" data-gl-notice>{notice}</div>}
           <button type="button" className="gl-btn gl-go" data-gl-go="create" disabled={!ok || busy} onClick={go}>{busy ? "建立中…" : "建立房間"}</button>
           {error && <p className="gl-err" role="alert">{error}</p>}

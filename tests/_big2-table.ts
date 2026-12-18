@@ -190,7 +190,7 @@ ok(!/剩一張牌扣幾分/.test(JSON.stringify(BIG2_SECTIONS)) && !/\.gl\[data-
 
 // ---------- W ----------
 const page = src("app/big2/page.tsx"), entry = src("components/big2/useBig2Entry.ts"), hook = src("hooks/useGame.ts");
-ok(/"\/api\/game\/create", createBody\(getMyId\(\), values\)/.test(entry) && /setError\(createError\(r\.body\)\)/.test(entry), "W1 建房送 createBody、失敗用 createError");
+ok(/"\/api\/game\/create", \{ \.\.\.createBody\(getMyId\(\), values\), isPublic \}/.test(entry) && /setError\(createError\(r\.body\)\)/.test(entry), "W1 建房送 createBody、失敗用 createError");
 ok(/baseScore: data\.baseScore \?\? prev\.baseScore/.test(hook) && /<Big2Result state=\{state\} baseScore=\{state\.baseScore\}/.test(page) && /summary=\{stateLoaded \? waitingSummary\(state\)/.test(page), "W2 底分從 GET state 來，等待室、牌桌、結算都用它");
 ok(/<PortraitHint label="返回首頁"/.test(page), "W3 手機直拿提示轉橫（共用 PortraitHint，同撿紅點）");
 const felt = src("components/gamePrefs/FeltMenu.tsx");

@@ -17,7 +17,7 @@ import { blockedFrom } from "@/components/roomCard/client";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
 import { useBgm } from "@/lib/bgm";
 import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
-import PrLobby, { PrBrand } from "@/components/pickred/PrLobby";
+import PrLobby, { PrBrand, prPrefs } from "@/components/pickred/PrLobby";
 import PrWaiting from "@/components/pickred/PrWaiting";
 import PrRoom from "@/components/pickred/PrRoom";
 import { prApi, usePickredRoom, type PrBatch } from "@/components/pickred/usePickredRoom";
@@ -96,7 +96,7 @@ function PickredScreens() {
     return <PrRoom key={join.roomId} join={join} room={room} sinkRef={sinkRef} account={auth.user!.id} guest={!!auth.user!.isGuest} fast={fast} onLobby={backToLobby} />;
   }
   if (!join && invite) {
-    return <><InviteNamePrompt game="pickred" className="mjl" brand={<PrBrand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} />} code={invite}
+    return <><InviteNamePrompt game="pickred" className="mjl" brand={<PrBrand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} prefs={prPrefs} />} code={invite}
       initialName={initialName(storedName(), lineName)} busy={busy} error={error} onJoin={(name) => void doJoin(invite, name, true)} onBack={backToLobby} />{blockedDialog}</>;
   }
   if (!join || !view) {

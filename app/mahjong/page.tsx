@@ -302,7 +302,7 @@ function MahjongPageInner() {
   }
 
   /** 建立房間：設定卡回傳「代號 → 值」（rounds／base／fan），名字是暱稱欄去掉前後空白後的 */
-  async function handleCreate(values: Record<string, number>, nm: string) {
+  async function handleCreate(values: Record<string, number>, nm: string, isPublic: boolean) {
     if (isSubmitting) return; // prevent double-click
     setIsSubmitting(true);
     setError("");
@@ -311,7 +311,7 @@ function MahjongPageInner() {
       const myId = getMjId();
       const res = await mjFetch("/api/mahjong/create", {
         method: "POST",
-        body: JSON.stringify({ hostId: myId, totalRounds: values.rounds, basePoints: values.base, fanPoints: values.fan }),
+        body: JSON.stringify({ hostId: myId, totalRounds: values.rounds, basePoints: values.base, fanPoints: values.fan, isPublic }),
       });
       const data = await res.json();
       if (res.status === 401) {
@@ -447,7 +447,7 @@ function MahjongPageInner() {
         <PortraitHint label="返回首頁" onClick={goHome} />
         {screen === "create" ? (
           <CreateRoomShell game="mahjong" className="mjl" attrs={{ "data-mj-lobby": "create" }} brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
-            sections={MJ_SECTIONS} initialName={nameInit()} busy={isSubmitting} error={error} onCreate={(v, nm) => void handleCreate(v, nm)} onBack={back} />
+            sections={MJ_SECTIONS} initialName={nameInit()} busy={isSubmitting} error={error} onCreate={(v, nm, pub) => void handleCreate(v, nm, pub)} onBack={back} />
         ) : (
           <JoinByCode game="mahjong" className="mjl" brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
             initialName={nameInit()} busy={isSubmitting} error={error} onJoin={(code, nm) => void handleJoin(code, nm)} onBack={back} />

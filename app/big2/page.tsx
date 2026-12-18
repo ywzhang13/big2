@@ -9,7 +9,7 @@ import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm
 import { big2ConfirmNote, big2ConfirmSeats } from "@/hooks/big2StartConfirmView";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
 import { big2RoomSafe, useAutoUpdate } from "@/lib/autoUpdate";
-import Big2Lobby, { Big2Brand } from "@/components/big2/Big2Lobby";
+import Big2Lobby, { Big2Brand, big2Prefs } from "@/components/big2/Big2Lobby";
 import Big2Table from "@/components/big2/Big2Table";
 import { closedView, isLastHand, waitingSummary } from "@/components/big2/room";
 import { useBig2Entry, type Big2Join } from "@/components/big2/useBig2Entry";
@@ -85,7 +85,7 @@ function Home() {
   const blockedDialog = <BlockedDialog blocked={blocked} onClose={entry.clearBlocked} />;
   // 點邀請連結進來、這台還沒有名字（三款共用的取名畫面）
   if (invite) {
-    return <><InviteNamePrompt game="big2" className="mjl" brand={<Big2Brand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} />} code={invite}
+    return <><InviteNamePrompt game="big2" className="mjl" brand={<Big2Brand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} prefs={big2Prefs} />} code={invite}
       initialName={entry.nameInit()} busy={busy} error={error} onJoin={(name) => entry.joinRoom(invite, name)} onBack={backToLobby} />{blockedDialog}</>;
   }
   return (

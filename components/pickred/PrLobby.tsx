@@ -7,10 +7,11 @@ import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
 import { makeCard } from "@/lib/cards/deck";
 import type { MjAuthUser } from "@/hooks/useAuth";
 import { cardSrc } from "@/components/gameTable/cardArt";
+import { PrFeltPrefs } from "./PrFeltMenu";
 import { MAX_BASE_SCORE } from "@/lib/pickred";
 import { PICKRED_FREE_PROMO } from "@/lib/roomCard/rules";
 
-export interface PrCreate { rounds: number; baseScore: number; double130: boolean }
+export interface PrCreate { rounds: number; baseScore: number; double130: boolean; isPublic?: boolean }
 export const PR_SECTIONS: LobbySection[] = [
   { kind: "single", key: "rounds", title: "輪數", cols: 4, options: [1, 2, 3, 4], unit: "輪", value: 1 },
   { kind: "custom", key: "base", title: "底分", cols: 4, options: [1, 5, 10], value: 1, min: 1, max: MAX_BASE_SCORE },
@@ -39,6 +40,9 @@ export function PrBrand() {
   );
 }
 
+/** 右上齒輪：和牌桌 ≡ →「設定」同一個面板（決策 281）；邀請連結的暱稱畫面也用 */
+export const prPrefs = (onClose: () => void) => <PrFeltPrefs onClose={onClose} />;
+
 export default function PrLobby({ resume, onCreate, ...rest }: {
   user: MjAuthUser;
   onSignOut: () => void;
@@ -54,5 +58,5 @@ export default function PrLobby({ resume, onCreate, ...rest }: {
 }) {
   // 三款共用大廳（components/gameLobby/GameLobbyHome.tsx，共用合併 C8）
   return <GameLobbyHome game="pickred" brand={<PrBrand />} rootClass="lb-pr flex-1 bg-[#1b1614]" sections={PR_SECTIONS} notice={promoNotice(PICKRED_FREE_PROMO)} marks={{ resume: true, go: true }}
-    resume={resume && { code: resume.code, waiting: resume.status === "waiting" }} onCreate={(v, name) => onCreate(toCreate(v), name)} {...rest} />;
+    resume={resume && { code: resume.code, waiting: resume.status === "waiting" }} onCreate={(v, name, isPublic) => onCreate({ ...toCreate(v), isPublic }, name)} prefs={prPrefs} {...rest} />;
 }

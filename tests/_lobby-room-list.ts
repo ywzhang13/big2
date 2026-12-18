@@ -116,5 +116,24 @@ ok(/const handleJoinRefused = useCallback\(/.test(mj) && /window\.location\.href
   "已開打轉觀戰頁、其他回大廳顯示伺服器的話；useCallback 穩定（不會重送入座）");
 ok(/useNotchSide\(screen === "home" && auth\.status === "in"\)/.test(mj), "麻將大廳：內容只躲瀏海那一側");
 
+// 開房視窗「公開／私人」（決策 279 M1）：預設公開，四款開房都把 isPublic 帶給伺服器
+const gl = src("components/gameLobby/GameLobby.tsx");
+ok(/const \[pub, setPub\] = useState\(true\);/.test(gl) && /onCreate\(values as Record<string, number>, nm\.valid!, pub\)/.test(gl) && /data-gl-pub=\{v \? "public" : "private"\}/.test(gl),
+  "開房視窗有公開／私人，預設公開，按建立把選的值交出去");
+ok(/onCreate=\{\(v, name, isPublic\) => onCreate\(v\.sec, v\.hands, v\.base, name, modeOf\(v\.mode\), isPublic\)\}/.test(src("components/thirteen/ThLobby.tsx")) && /\.\.\.\(mode === "ghost" \? \{ mode \} : \{\}\), isPublic \}, name\)/.test(src("app/thirteen/page.tsx")),
+  "十三支：isPublic 送進開房");
+ok(/onCreate\(\{ \.\.\.toCreate\(v\), isPublic \}, name\)/.test(src("components/pickred/PrLobby.tsx")), "撿紅點：isPublic 併進開房內容");
+ok(/\{ \.\.\.createBody\(getMyId\(\), values\), isPublic \}/.test(src("components/big2/useBig2Entry.ts")), "大老二：isPublic 併進開房內容");
+ok(/fanPoints: values\.fan, isPublic \}/.test(mj) && /onCreate=\{\(v, nm, pub\) => void handleCreate\(v, nm, pub\)\}/.test(mj), "麻將：isPublic 送進開房");
+
+// 大廳右上齒輪（決策 281）：十三支、撿紅點、大老二開自己那款的設定面板（和牌桌 ≡ 同一個）；麻將、總大廳照舊發 openPrefs 給 MjPrefsPanel
+const auth = src("components/gameLobby/MjLobbyAuth.tsx");
+ok(/onClick=\{\(\) => \(prefs \? setPrefsOpen\(true\) : openPrefs\(\)\)\}/.test(auth) && /\{prefs && prefsOpen && prefs\(\(\) => setPrefsOpen\(false\)\)\}/.test(auth), "齒輪：有這款的面板就開它，沒有才發 openPrefs");
+ok(/<AuthBar user=\{user\} onSignOut=\{onSignOut\} prefs=\{prefs\} \/>/.test(glh), "共用大廳把面板交給帳號列（首頁、建立、加入三個畫面都有）");
+for (const [g, f, page, fn] of [["十三支", "components/thirteen/ThLobby.tsx", "app/thirteen/page.tsx", "thPrefs"], ["撿紅點", "components/pickred/PrLobby.tsx", "app/pickred/page.tsx", "prPrefs"], ["大老二", "components/big2/Big2Lobby.tsx", "app/big2/page.tsx", "big2Prefs"]]) {
+  ok(new RegExp(`prefs=\\{${fn}\\}`).test(src(f)) && new RegExp(`<AuthBar user=\\{auth\\.user!\\} onSignOut=\\{auth\\.signOut\\} prefs=\\{${fn}\\} />`).test(src(page)), `${g}大廳和邀請連結畫面的齒輪接上設定面板`);
+}
+ok(/<MjPrefsPanel \/>/.test(mj) && /<MjPrefsPanel \/>/.test(src("components/roomCard/HomeAccount.tsx")), "麻將大廳、總大廳照舊掛 MjPrefsPanel 接齒輪");
+
 if (failed) { console.log(`❌ ${failed} 項不過`); process.exit(1); }
 console.log("✅ 全部通過");

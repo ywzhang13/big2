@@ -5,6 +5,7 @@ import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
 import type { MjAuthUser } from "@/hooks/useAuth";
 import { big2CardSrc } from "../gameTable/layout";
 import { BIG2_SECTIONS } from "./room";
+import { Big2FeltPrefs } from "./Big2FeltMenu";
 
 export function Big2Brand() {
   return (
@@ -24,6 +25,9 @@ export function Big2Brand() {
   );
 }
 
+/** 右上齒輪：和牌桌 ≡ →「設定」同一個面板（決策 281）；邀請連結的暱稱畫面也用 */
+export const big2Prefs = (onClose: () => void) => <Big2FeltPrefs onClose={onClose} />;
+
 export default function Big2Lobby(props: {
   user: MjAuthUser;
   onSignOut: () => void;
@@ -32,7 +36,7 @@ export default function Big2Lobby(props: {
   /** 進行中的房；waiting＝還在等開局 */
   resume: { code: string; waiting: boolean } | null;
   nameInit: { name: string; fromLine: boolean };
-  onCreate: (values: Record<string, number>, name: string) => void;
+  onCreate: (values: Record<string, number>, name: string, isPublic: boolean) => void;
   onJoin: (code: string, name: string) => void;
   onResume: (code: string) => void;
   /** 從建立、加入退回首頁：送出中的開房、加入不算了 */
@@ -41,5 +45,5 @@ export default function Big2Lobby(props: {
   onRecords: () => void;
 }) {
   // 三款共用大廳（components/gameLobby/GameLobbyHome.tsx，共用合併 C8）
-  return <GameLobbyHome game="big2" brand={<Big2Brand />} rootClass="flex-1" sections={BIG2_SECTIONS} marks={{ resume: true, home: true }} {...props} />;
+  return <GameLobbyHome game="big2" brand={<Big2Brand />} rootClass="flex-1" sections={BIG2_SECTIONS} marks={{ resume: true, home: true }} prefs={big2Prefs} {...props} />;
 }

@@ -9,6 +9,7 @@ import GameLobbyHome from "@/components/gameLobby/GameLobbyHome";
 import { makeCard, type ThirteenMode } from "@/lib/thirteen";
 import type { MjAuthUser } from "@/hooks/useAuth";
 import { cardSrc } from "../gameTable/cardArt";
+import { ThFeltPrefs } from "./ThFeltMenu";
 import { ARRANGE_DEFAULT, ARRANGE_MAX, ARRANGE_MIN, ARRANGE_STEP, normalizeArrangeSec } from "./arrangeTime";
 
 export const HAND_OPTIONS = [8, 16, 32]; // 老闆 2026-11-18：開房局數只能選 8／16／32（伺服器其他值回 400）
@@ -48,6 +49,9 @@ export function ThBrand() {
   );
 }
 
+/** 右上齒輪：和牌桌 ≡ →「設定」同一個面板（決策 281）；邀請連結的暱稱畫面也用 */
+export const thPrefs = (onClose: () => void) => <ThFeltPrefs onClose={onClose} />;
+
 export default function ThLobby({ resume, onCreate, ...rest }: {
   user: MjAuthUser;
   onSignOut: () => void;
@@ -56,7 +60,7 @@ export default function ThLobby({ resume, onCreate, ...rest }: {
   resume: { code: string; status: string } | null;
   /** 暱稱欄預設值（game_name → LINE 名稱前 8 個字） */
   nameInit: { name: string; fromLine: boolean };
-  onCreate: (arrangeSec: number, totalHands: number, baseScore: number, name: string, mode: ThirteenMode) => void;
+  onCreate: (arrangeSec: number, totalHands: number, baseScore: number, name: string, mode: ThirteenMode, isPublic: boolean) => void;
   onJoin: (code: string, name: string) => void;
   onResume: (code: string) => void;
   onHome: () => void;
@@ -65,5 +69,5 @@ export default function ThLobby({ resume, onCreate, ...rest }: {
 }) {
   // 三款共用大廳（components/gameLobby/GameLobbyHome.tsx，共用合併 C8）
   return <GameLobbyHome game="thirteen" brand={<ThBrand />} rootClass="lb-th flex-1 bg-[#0f2a1a]" sections={TH_SECTIONS}
-    resume={resume && { code: resume.code, waiting: resume.status === "waiting" }} onCreate={(v, name) => onCreate(v.sec, v.hands, v.base, name, modeOf(v.mode))} {...rest} />;
+    resume={resume && { code: resume.code, waiting: resume.status === "waiting" }} onCreate={(v, name, isPublic) => onCreate(v.sec, v.hands, v.base, name, modeOf(v.mode), isPublic)} prefs={thPrefs} {...rest} />;
 }

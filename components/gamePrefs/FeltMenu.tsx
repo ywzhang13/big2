@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { applyFelt, FELTS, isFelt, loadFelt, type FeltKey } from "@/components/gameTable/feltTheme";
 import { CARD_BACK_SRC } from "@/components/gameTable/cardArt";
 import GameMenu from "./GameMenu";
-import type { PrefsTab } from "./GamePrefsPanel";
+import GamePrefsPanel, { type PrefsTab } from "./GamePrefsPanel";
 
 /** 色塊和預覽底色從中心色（feltTheme 的 swatch）漸層到 mid、edge（同 thRoom.css 的 --th-c1～c3，從四神獸圖取的）；
  *  圖用手機版小圖（牌桌上已經載過，不多下載）：table＝十三支牌桌底圖、mat＝出牌階段的桌墊 */
@@ -19,17 +19,8 @@ const LOOK: Record<FeltKey, { mid: string; edge: string; table: string; mat: str
 
 export type FeltMenuItem = { label: string; onClick: () => void; attr?: string };
 
-export default function FeltMenu({ game, className, preview, cards, items, spectate }: {
-  game: string; className: string;
-  /** 預覽框的底圖 */
-  preview: "table" | "mat";
-  /** 預覽框裡牌背後面的兩張牌 */
-  cards: ReactNode;
-  /** 這款自己的選單列（例：「解散房間」） */
-  items?: FeltMenuItem[];
-  /** 觀戰管理（被觀戰的玩家） */
-  spectate?: { count: number; onOpen: () => void };
-}) {
+/** 「外觀」頁（換桌布）：牌桌 ≡ 選單和大廳齒輪（FeltPrefsPanel）開的是同一頁 */
+function useLookTab(preview: "table" | "mat", cards: ReactNode): PrefsTab {
   const [felt, setFelt] = useState<FeltKey>(() => (typeof window === "undefined" ? "green" : loadFelt()));
   const pick = (k: string) => { if (isFelt(k)) { setFelt(k); applyFelt(k); } };
   const now = FELTS.find((f) => f.key === felt)!, { mid, edge } = LOOK[felt];
@@ -52,5 +43,24 @@ export default function FeltMenu({ game, className, preview, cards, items, spect
     previewCap: now.name,
     onReset: () => pick("green"),
   };
-  return <GameMenu game={game} className={className} tabs={[look]} items={items} spectate={spectate} />;
+  return look;
+}
+
+export default function FeltMenu({ game, className, preview, cards, items, spectate }: {
+  game: string; className: string;
+  /** 預覽框的底圖 */
+  preview: "table" | "mat";
+  /** 預覽框裡牌背後面的兩張牌 */
+  cards: ReactNode;
+  /** 這款自己的選單列（例：「解散房間」） */
+  items?: FeltMenuItem[];
+  /** 觀戰管理（被觀戰的玩家） */
+  spectate?: { count: number; onOpen: () => void };
+}) {
+  return <GameMenu game={game} className={className} tabs={[useLookTab(preview, cards)]} items={items} spectate={spectate} />;
+}
+
+/** 大廳右上齒輪開的設定面板（決策 281）：和牌桌 ≡ →「設定」同一個面板（外觀＋聲音） */
+export function FeltPrefsPanel({ game, preview, cards, onClose }: { game: string; preview: "table" | "mat"; cards: ReactNode; onClose: () => void }) {
+  return <GamePrefsPanel game={game} open onClose={onClose} tabs={[useLookTab(preview, cards)]} />;
 }

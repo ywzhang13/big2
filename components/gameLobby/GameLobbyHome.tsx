@@ -18,7 +18,7 @@ export type LobbyHomeGame = "pickred" | "thirteen" | "big2";
 /** data 標記的字首（data-pr-lobby、data-th-records、data-big2-resume…） */
 const MARK: Record<LobbyHomeGame, string> = { pickred: "pr", thirteen: "th", big2: "big2" };
 
-export default function GameLobbyHome({ game, brand, rootClass, sections, notice, marks = {}, user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onBack, onHome, onRecords }: {
+export default function GameLobbyHome({ game, brand, rootClass, sections, notice, marks = {}, user, onSignOut, busy, error, resume, nameInit, onCreate, onJoin, onResume, onBack, onHome, onRecords, prefs }: {
   game: LobbyHomeGame;
   /** 標題牌（三張牌＋遊戲名） */
   brand: ReactNode;
@@ -37,7 +37,7 @@ export default function GameLobbyHome({ game, brand, rootClass, sections, notice
   resume: { code: string; waiting: boolean } | null;
   /** 暱稱欄預設值（game_name → LINE 名稱前 8 個字） */
   nameInit: { name: string; fromLine: boolean };
-  onCreate: (values: Record<string, number>, name: string) => void;
+  onCreate: (values: Record<string, number>, name: string, isPublic: boolean) => void;
   onJoin: (code: string, name: string) => void;
   onResume: (code: string) => void;
   /** 從建立、加入退回首頁時另外要做的（大老二：送出中的開房、加入不算了） */
@@ -45,13 +45,15 @@ export default function GameLobbyHome({ game, brand, rootClass, sections, notice
   onHome: () => void;
   /** 歷史紀錄：頁內換頁（router.push），背景音樂不從頭；沒給就照舊整頁換 */
   onRecords?: () => void;
+  /** 右上齒輪開的設定面板（決策 281，見 AuthBar） */
+  prefs?: (onClose: () => void) => ReactNode;
 }) {
   const [screen, setScreen] = useState<"home" | "create" | "join">("home");
   // 自動換新版（lib/autoUpdate.ts，審伯 R1）：建立、加入房間的表單開著時不能重新整理（會清掉填到一半的暱稱、房號、開房設定）
   useAutoUpdate(screen === "home" ? null : false);
   // 手機橫拿：大廳首頁內容只躲有瀏海那一側，另一側最多 10px（同首頁大廳）
   useNotchSide(screen === "home");
-  const top = <AuthBar user={user} onSignOut={onSignOut} />;
+  const top = <AuthBar user={user} onSignOut={onSignOut} prefs={prefs} />;
   const sus = !!useMyCards(user)?.suspended;
   const m = MARK[game];
   const back = () => { setScreen("home"); onBack?.(); };
