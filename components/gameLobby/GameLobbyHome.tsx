@@ -1,8 +1,8 @@
 "use client";
 // 撿紅點、十三支、大老二大廳共用（共用合併 C8）：中式賭坊背景（LobbyStage）＋招牌字＋右上角帳號列，
 //   建立、加入用共用的 CreateRoomShell、JoinByCode。
-//   大廳列表（決策 266／269／274）＋v4 版面（決策 281／285，小宜〈遊戲大廳 v4〉第 15、19 節）：左欄拿掉，返回首頁、歷史紀錄、加入、建立、回到房間
-//   併進列表上方那一條（LobbyBar.tsx）；被暫停時紅條「帳號已暫停」取代加入、建立（房卡 v1.2 2-4）；開房、加入的錯誤用 GameToast 放畫面上方。
+//   大廳列表（決策 266／269／274）＋v4 版面（決策 281／285，小宜〈遊戲大廳 v4〉第 15、19 節）：左欄拿掉，玩法說明、歷史紀錄、加入、建立、回到房間
+//   併進列表上方那一條（LobbyBar.tsx）；返回首頁在左上角（v5，決策 306）；被暫停時紅條「帳號已暫停」取代加入、建立（房卡 v1.2 2-4）；開房、加入的錯誤用 GameToast 放畫面上方。
 // 各款不同的地方用參數：標題牌（brand）、開房選項（sections）、開房畫面上方提示（撿紅點限時免費）、底色、data 標記
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import LobbyStage from "@/components/lobby/LobbyStage";
@@ -79,13 +79,13 @@ export default function GameLobbyHome({ game, brand, rootClass, sections, notice
     // 背景、招牌在 lobby.css 的 .lb-game；列表面板（上方那一條含按鈕）的版面在 components/lobby/roomList.css 的 .lgr.v4／.lh.lg
     <div className={`mjl mjl-lobby lb-game lgr v4 ${rootClass}`} style={lobbyV4Vars(game)} {...{ [`data-${m}-lobby`]: "home" }}>
       <LobbyStage game={game} />
+      <LobbyBarHome onHome={onHome} attrs={marks.home ? { [`data-${m}-home`]: true } : undefined} />
       {top}
       {brand}
       <div className="lh lg">
         {/* 加入：照「加入房間」一樣用暱稱入座；還沒有暱稱（沒存過、也沒有 LINE 名稱）就開「加入房間」畫面填 */}
         <RoomList game={game} joinOff={busy || sus} onJoin={(r) => listJoin(r.code)}
-          lead={<LobbyBarHome onHome={onHome} attrs={marks.home ? { [`data-${m}-home`]: true } : undefined} />}
-          tail={<LobbyBarActions suspended={sus} onCreate={() => setScreen("create")} onJoin={() => setScreen("join")}
+          tail={<LobbyBarActions rules={game} suspended={sus} onCreate={() => setScreen("create")} onJoin={() => setScreen("join")}
             goAttrs={marks.go ? (k) => ({ [`data-${m}-go`]: k }) : undefined}
             records={{ href: `/records?game=${game}`, attrs: { [`data-${m}-records`]: true }, onClick: (e) => { if (onRecords && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onRecords(); } } }}
             resume={resume && { code: resume.code, disabled: busy, onClick: () => onResume(resume.code), attrs: marks.resume ? { [`data-${m}-resume`]: true } : undefined }} />} />

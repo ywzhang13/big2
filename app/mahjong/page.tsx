@@ -468,6 +468,7 @@ function MahjongPageInner() {
       <div className="mjl mjl-lobby lb-game lgr v4 flex-1 bg-[#0f2a1a]" style={lobbyV4Vars("mahjong")} data-mj-lobby="home">
         <LobbyStage game="mahjong" />
         <PortraitHint label="返回首頁" onClick={goHome} />
+        <LobbyBarHome onHome={goHome} />
         <AuthBar user={auth.user} onSignOut={auth.signOut} />
         <MjPrefsPanel />
         <BlockedDialog blocked={blocked} onClose={() => setBlocked(null)} />
@@ -476,8 +477,7 @@ function MahjongPageInner() {
         <Brand />
         <div className="lh lg">
           <RoomList game="mahjong" joinOff={isSubmitting || suspended} onJoin={(r) => listJoin(r.code)}
-            lead={<LobbyBarHome onHome={goHome} />}
-            tail={<LobbyBarActions suspended={suspended}
+            tail={<LobbyBarActions rules="mahjong" suspended={suspended}
               onCreate={() => { setScreen("create"); setError(""); }}
               onJoin={() => { setScreen("join"); setError(""); }}
               records={{ onClick: () => { setShowRecords(true); setError(""); } }}

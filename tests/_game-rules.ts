@@ -132,11 +132,14 @@ ok(/const rulesGame: RulesGame \| null = rulesShown\(game\) \? game : null;/.tes
 // ── L 遊戲大廳入口 ──
 const { default: LobbyStage } = await import("../components/lobby/LobbyStage");
 const stage = (game: "mahjong" | "thirteen" | "big2" | "pickred", shade?: "game" | "task") => renderToStaticMarkup(createElement(LobbyStage, { game, ...(shade ? { shade } : {}) }));
-const entry = (h: string) => [...h.matchAll(/<button type="button" class="grp-entry" aria-label="玩法說明" data-lobby-rules="(\w+)">/g)].map((m) => m[1]).join();
-const sMj = stage("mahjong"), sTh = stage("thirteen"), sB2 = stage("big2");
-ok(entry(sMj) === "mahjong" && entry(sTh) === "thirteen" && sMj.includes("<span>玩法說明</span>"), "L 麻將、十三支大廳首頁各有一個玩法說明入口（和總大廳同一個 .grp-entry 書本按鈕）");
-ok(entry(sB2) === "big2", "L 大老二大廳首頁也有玩法說明入口，打開停在大老二");
-ok((["mahjong", "thirteen", "big2"] as const).every((g) => !stage(g, "task").includes("grp-entry")), "L 建立／加入／等人畫面（shade=task）不放入口");
+// v5（決策 306）：入口從左上角浮動鈕搬進列表上方那一條（LobbyBarActions 第一顆），樣式同歷史紀錄
+const { LobbyBarActions } = await import("../components/lobby/LobbyBar");
+const barOf = (rules: "mahjong" | "thirteen" | "big2" | "pickred") => renderToStaticMarkup(createElement(LobbyBarActions, { rules, suspended: false, onJoin: () => {}, onCreate: () => {}, records: { href: "/records" } }));
+const entry = (h: string) => [...h.matchAll(/<button type="button" class="btn-line rl-nav quiet" aria-label="玩法說明" data-lobby-rules="(\w+)">玩法說明<\/button>/g)].map((m) => m[1]).join();
+const sMj = barOf("mahjong"), sTh = barOf("thirteen"), sB2 = barOf("big2");
+ok(entry(sMj) === "mahjong" && entry(sTh) === "thirteen" && /^<button[^>]*data-lobby-rules="mahjong">玩法說明<\/button><a [^>]*>歷史紀錄<\/a>/.test(sMj), "L 麻將、十三支大廳：玩法說明是上方那一條第一顆（歷史紀錄前面、同款淡色按鈕）");
+ok(entry(sB2) === "big2", "L 大老二大廳也有玩法說明入口，打開停在大老二");
+ok((["mahjong", "thirteen", "big2", "pickred"] as const).every((g) => !stage(g).includes("grp-entry") && !stage(g, "task").includes("grp-entry")), "L 大廳背景（LobbyStage）不再掛左上角浮動入口");
 const entrySrc = readFileSync(new URL("../components/gameRules/LobbyRulesEntry.tsx", import.meta.url), "utf8");
 ok(/if \(!rulesShown\(game\)\) return null;/.test(entrySrc) && /<GameRulesPanel open=\{open\} onClose=\{\(\) => setOpen\(false\)\} game=\{game\} \/>/.test(entrySrc), "L 入口打開的面板帶這一款的 game");
 const lMj = renderToStaticMarkup(createElement(GameRulesCard, { onClose: () => {}, game: "mahjong" }));
@@ -148,8 +151,7 @@ const { PR, PR_POINTS } = await import("../components/gameRules/rulesData");
 const { points, makeCard } = await import("../lib/pickred/cards");
 const pr = draw("pickred");
 ok(tabOn(pr, "pickred") && !tabOn(pr, "mahjong") && tabOrder(pr) === "big2,mahjong,thirteen,pickred", "R 撿紅點牌桌選單打開：停在撿紅點分頁，分頁「大老二｜麻將｜十三支｜撿紅點」");
-const sPr = stage("pickred");
-ok(entry(sPr) === "pickred" && !stage("pickred", "task").includes("grp-entry"), "R 撿紅點大廳首頁有玩法說明入口、建立／加入／等人畫面沒有");
+ok(entry(barOf("pickred")) === "pickred", "R 撿紅點大廳上方那一條有玩法說明入口");
 const prLobbySrc = readFileSync(new URL("../components/pickred/PrLobby.tsx", import.meta.url), "utf8");
 const prMenuSrc = readFileSync(new URL("../components/pickred/PrFeltMenu.tsx", import.meta.url), "utf8");
 // 共用合併 C8：撿紅點大廳交給共用 GameLobbyHome（game="pickred"），背景在那裡用 LobbyStage game={game}

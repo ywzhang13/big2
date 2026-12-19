@@ -23,7 +23,7 @@ ok(/min-width: 0/.test(rule(".mjl-rec[data-rc-history] .mjl-who")) && /min-width
 // ---------- B ----------
 
 const bar = (o: { sus?: boolean; resume?: boolean; busy?: boolean }) => renderToStaticMarkup(createElement(LobbyBarActions, {
-  suspended: !!o.sus, onJoin: noop, onCreate: noop, records: { href: "/records" }, goAttrs: (k) => ({ [`data-x-go`]: k }),
+  rules: "thirteen", suspended: !!o.sus, onJoin: noop, onCreate: noop, records: { href: "/records" }, goAttrs: (k) => ({ [`data-x-go`]: k }),
   resume: o.resume ? { code: "5311", disabled: !!o.busy, onClick: noop, attrs: { "data-x-resume": true } } : null,
 })).replace(/<!-- -->/g, "");
 const count = (x: string, re: RegExp) => (x.match(re) ?? []).length;

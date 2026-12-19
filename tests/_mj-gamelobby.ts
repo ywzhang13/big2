@@ -29,7 +29,7 @@ const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"}
   ok(!/等待玩家加入|點擊複製連結|房間碼 \(4位數\)|加入遊戲</.test(src), "P4 舊等人標題、「點擊複製連結」、「房間碼 (4位數)」「加入遊戲」不見了");
   // 暫停紅條（v4，決策 281／285）搬到大廳上方那一條的共用元件 LobbyBar.tsx，麻將把 suspended 傳進去
   const bar = readFileSync(new URL("../components/lobby/LobbyBar.tsx", import.meta.url), "utf8");
-  ok(src.includes("<MjStartConfirm") && /<LobbyBarActions suspended=\{suspended\}/.test(src) && bar.includes("data-rc-suspended-ban") && src.includes("<BlockedDialog"), "P5 開局確認、暫停紅條、不能開局視窗都還在");
+  ok(src.includes("<MjStartConfirm") && /<LobbyBarActions rules="mahjong" suspended=\{suspended\}/.test(src) && bar.includes("data-rc-suspended-ban") && src.includes("<BlockedDialog"), "P5 開局確認、暫停紅條、不能開局視窗都還在");
 }
 { // N
   const mem = (init: Record<string, string>) => { const m = new Map(Object.entries(init)); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
