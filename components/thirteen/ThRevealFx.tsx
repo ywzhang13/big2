@@ -326,21 +326,23 @@ function Ghost3Fx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { k
 }
 
 /** 手拿槍 v2 上的兩個點（圖寬、圖高的比例，量自 th-fx-gun.v2.d 840×382）：
- *  GUN_ANCHOR＝手腕（手套袖口和拳頭之間最窄那段的中心，約 190, 225）＝轉向的支點，放在開槍那一家尾墩下緣的中點（老闆 2026-12-19 決策 298「手腕跟尾墩下緣切齊置中」；
+ *  GUN_ANCHOR＝手腕（手套袖口和拳頭之間最窄那段的中心，約 190, 225）＝轉向的支點，放在開槍那一家尾墩靠自己那側的邊緣中點（老闆 2026-12-19 決策 298「手腕跟尾墩下緣切齊置中」、決策 300 照各家座向；
  *  決策 296 一度用轉輪當支點、槍看得到的部分置中）；GUN_MUZZLE＝槍口＝火光、子彈出發的點 */
 export const GUN_ANCHOR = [190 / 840, 225 / 382] as const;
 export const GUN_MUZZLE = [0.9613, 0.1785] as const;
-/** 那一家尾墩所有牌（扇形、各自有角度）在畫面上的外框：水平中心、下緣；還沒出尾墩就 null */
-function tailBox(pos: Pos): { cx: number; bottom: number } | null {
+/** 手腕要放的點（決策 300，照每一家自己的座向）：那一家尾墩所有牌（扇形、各自有角度）在畫面上的外框，靠那一家自己那側的邊緣中點——
+ *  自己＝下緣左右中點、對家＝上緣左右中點、左家＝左緣上下中點、右家＝右緣上下中點；還沒出尾墩就 null */
+function tailEdge(pos: Pos): Pt | null {
   const els = document.querySelectorAll(`.th-table [data-th-pos="${pos}"] [data-th-row="back"] .th-fan-card`);
   if (!els.length) return null;
-  let l = Infinity, r = -Infinity, bottom = -Infinity;
-  els.forEach((el) => { const b = el.getBoundingClientRect(); l = Math.min(l, b.left); r = Math.max(r, b.right); bottom = Math.max(bottom, b.bottom); });
-  return { cx: (l + r) / 2, bottom };
+  let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+  els.forEach((el) => { const k = el.getBoundingClientRect(); l = Math.min(l, k.left); r = Math.max(r, k.right); t = Math.min(t, k.top); b = Math.max(b, k.bottom); });
+  const cx = (l + r) / 2, cy = (t + b) / 2;
+  return pos === "bottom" ? { x: cx, y: b } : pos === "top" ? { x: cx, y: t } : pos === "left" ? { x: l, y: cy } : { x: r, y: cy };
 }
 /** 手槍所有動畫（轉向、放大、翻面、後座）都繞手腕：同一個開槍者打不同家，手腕位置一樣、只有方向不同 */
 export const GUN_ORIGIN = `${GUN_ANCHOR[0] * 100}% ${GUN_ANCHOR[1] * 100}%`;
-/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍（v2 手拿槍）的手腕固定在開槍那一家尾墩牌下緣的中點（決策 298）、0～0.12 繞手腕從水平轉向對方、
+/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍（v2 手拿槍）的手腕固定在開槍那一家尾墩靠自己那側的邊緣中點（決策 298、300）、0～0.12 繞手腕從水平轉向對方、
  *  槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
 function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind: "gun" }>; elapsed: number; mySeat: number }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
@@ -350,9 +352,8 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
     const b = seatCenter(to) ?? tableCenter();
     // v2 手拿槍（老闆 2026-11-28）：整張圖含手和手臂，寬 210（乘牌桌倍數），槍身約佔右邊 55%
     const gunW = 210 * s, gunH = gunW * FX_AR.gun[1] / FX_AR.gun[0];
-    // 手腕（轉向的支點）在尾墩下緣中點（決策 298）；找不到尾墩才退回中墩中間
-    const tail = tailBox(from);
-    const a: Pt = tail ? { x: tail.cx, y: tail.bottom } : seatCenter(from) ?? tableCenter();
+    // 手腕（轉向的支點）在尾墩靠那一家自己那側的邊緣中點（決策 298、300）；找不到尾墩才退回中墩中間
+    const a: Pt = tailEdge(from) ?? seatCenter(from) ?? tableCenter();
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
     const flip = Math.abs(ang) > Math.PI / 2 ? -1 : 1;     // 朝左打時上下翻回來，握把才會在下面（不會倒過來）
     const deg = (ang * 180) / Math.PI, turn = ((flip < 0 ? 180 : 0) - deg + 540) % 360 - 180; // 出現時槍口水平（朝左或朝右），轉這麼多度對準對方

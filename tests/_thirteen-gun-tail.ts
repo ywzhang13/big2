@@ -1,7 +1,9 @@
-// 十三支打槍槍位（老闆 2026-12-19 決策 298「手腕的部分跟尾墩下緣切齊置中」，取代決策 296 的槍置中、槍下緣切齊）：
+// 十三支打槍槍位（老闆 2026-12-19 決策 298「手腕的部分跟尾墩下緣切齊置中」，取代決策 296 的槍置中、槍下緣切齊；
+//   決策 300「左側那位玩家的手臂還是沒在他的尾墩展開的中央，現在是偏下」：邊緣照每一家自己的座向，不照螢幕上下）：
 //   T1 GUN_ANCHOR（手腕）在手套最窄那段：那一欄的不透明高度比拳頭、槍身那邊窄，而且在那一欄的上下中間
 //   T2 照 GunFx 的算法＋th-gun 的 transform：手腕在 0、15%（轉完）、60% 每一格都在尾墩下緣中點（≤0.01px），朝左（鏡射）、往上、往下都一樣
-//   T3 GunFx 把手腕（GUN_ANCHOR，transform-origin）放在尾墩下緣中點（data-th-row="back" 牌外框的水平中心、下緣），方向從手腕指向被打那家；找不到尾墩才退回中墩
+//   T3 GunFx 把手腕（GUN_ANCHOR，transform-origin）放在尾墩（data-th-row="back" 牌外框）靠那一家自己那側的邊緣中點：
+//      自己＝下緣左右中點、對家＝上緣左右中點、左家＝左緣上下中點、右家＝右緣上下中點；方向從手腕指向被打那家；找不到尾墩才退回中墩
 //   瀏覽器實測另見 .tmp/m2.mjs（四個座位當開槍者、gun／homerun／insidehr、844×390 與 1280×720；手腕逐格、手和槍不出畫面）
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
@@ -36,16 +38,18 @@ for (const [name, b] of [["朝右", [700, 200]], ["朝左", [100, 200]], ["往�
     const m = mul(mul(mul(T(a.x, a.y), R(deg)), T(push, lift)), mul(T(ox, oy), mul(mul(T(-w / 2, -h / 2), k), T(-ox, -oy))));
     const [x, y] = apply(m, ox, oy); return `${f} ${Math.hypot(x - a.x, y - a.y).toFixed(3)}`;
   });
-  ok(off.every((o) => +o.split(" ")[1] < 0.01), `T2 ${name}（${flip > 0 ? "不翻" : "鏡射"}）：手腕離尾墩下緣中點 ${off.join("、")} px`);
+  ok(off.every((o) => +o.split(" ")[1] < 0.01), `T2 ${name}（${flip > 0 ? "不翻" : "鏡射"}）：手腕離尾墩邊緣中點 ${off.join("、")} px`);
 }
 
 // ---- T3 ----
 ok(GUN_ORIGIN === `${GUN_ANCHOR[0] * 100}% ${GUN_ANCHOR[1] * 100}%` && /className="th-fx th-fx-gun" style=\{\{[^}]*transformOrigin: GUN_ORIGIN/.test(tsx), "T3a 所有動畫繞手腕（transform-origin＝GUN_ANCHOR）");
-ok(/querySelectorAll\(`\.th-table \[data-th-pos="\$\{pos\}"\] \[data-th-row="back"\] \.th-fan-card`\)/.test(tsx) && /return \{ cx: \(l \+ r\) \/ 2, bottom \};/.test(tsx), "T3b 尾墩下緣中點＝那一家 data-th-row=\"back\" 每張牌外框的水平中心、最下緣");
+ok(/querySelectorAll\(`\.th-table \[data-th-pos="\$\{pos\}"\] \[data-th-row="back"\] \.th-fan-card`\)/.test(tsx), "T3b 尾墩＝那一家 data-th-row=\"back\" 每張牌的外框");
+ok(/return pos === "bottom" \? \{ x: cx, y: b \} : pos === "top" \? \{ x: cx, y: t \} : pos === "left" \? \{ x: l, y: cy \} : \{ x: r, y: cy \};/.test(tsx),
+  "T3c 邊緣照座向：自己下緣、對家上緣（左右中點）；左家左緣、右家右緣（上下中點）");
 const gun = /function GunFx[\s\S]*?\n\}\n/.exec(tsx)?.[0] ?? "";
-ok(/const tail = tailBox\(from\);\n\s*const a: Pt = tail \? \{ x: tail\.cx, y: tail\.bottom \} : seatCenter\(from\) \?\? tableCenter\(\);\n\s*const ang = Math\.atan2\(b\.y - a\.y, b\.x - a\.x\);/.test(gun),
-  "T3c 手腕放尾墩下緣中點、方向從手腕指向被打那家；找不到尾墩才退回中墩");
-ok(!/GUN_VIS/.test(tsx), "T3d 決策 296 的槍置中、槍下緣切齊做法已拿掉");
+ok(/const a: Pt = tailEdge\(from\) \?\? seatCenter\(from\) \?\? tableCenter\(\);\n\s*const ang = Math\.atan2\(b\.y - a\.y, b\.x - a\.x\);/.test(gun),
+  "T3d 手腕放開槍那一家的尾墩邊緣中點、方向從手腕指向被打那家；找不到尾墩才退回中墩");
+ok(!/GUN_VIS/.test(tsx), "T3e 決策 296 的槍置中、槍下緣切齊做法已拿掉");
 
 console.log(results.join("\n"));
 process.exit(results.some((r) => r.startsWith("❌")) ? 1 : 0);
