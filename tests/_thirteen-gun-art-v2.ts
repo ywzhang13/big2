@@ -2,7 +2,7 @@
 //   A1 手槍用 gun v2、彈孔用 hole v2，程式不再引用 hole v3；hole v3、gun v1 已刪並進退休清單（2026-12-06 清理）
 //   A2 新檔手機版、電腦版都有，手機版每張 ≤120KB，而且都登記在 scripts/immutable-assets.json
 //   A3 GUN_MUZZLE 對準圖上的槍口：槍口點往後一點是槍管（不透明），往前一點是空的（透明）
-//   A4 GUN_ANCHOR 在槍身上（轉輪那一帶不透明），而且在槍口後面、同一高度附近
+//   A4 GUN_ANCHOR＝手腕（決策 298 轉向支點）：在手套上（不透明），在拳頭後面、槍口後面很遠
 //   A5 去背乾淨：四個角、四邊中點都是全透明（沒有黑框）；幾乎透明（α 1～40）的灰霧像素不到有內容像素的 3%（黑背景沒有殘留成一圈霧）
 //      （邊上的黑色是漫畫墨線，本來就是畫的一部分，不用亮度判斷）
 import { readFileSync, statSync } from "node:fs";
@@ -40,7 +40,7 @@ for (const s of ["m", "d"] as const) {
   const mx = GUN_MUZZLE[0] * g.w, my = GUN_MUZZLE[1] * g.h, step = g.w * 0.02;
   ok(g.px(mx - step, my)[3] > 200 && g.px(mx + step, my)[3] < 20, `A3 ${s}：槍口點往後 2% 是槍管（α ${g.px(mx - step, my)[3]}）、往前 2% 是空的（α ${g.px(mx + step, my)[3]}）`);
   const ax = GUN_ANCHOR[0] * g.w, ay = GUN_ANCHOR[1] * g.h;
-  ok(g.px(ax, ay)[3] > 200 && GUN_ANCHOR[0] < GUN_MUZZLE[0] && Math.abs(GUN_ANCHOR[1] - GUN_MUZZLE[1]) < 0.15, `A4 ${s}：轉輪中心點在槍身上（α ${g.px(ax, ay)[3]}）`);
+  ok(g.px(ax, ay)[3] > 200 && GUN_ANCHOR[0] < 0.3 && GUN_ANCHOR[0] < GUN_MUZZLE[0] - 0.5, `A4 ${s}：手腕點在手套上（α ${g.px(ax, ay)[3]}）、在拳頭和槍口後面`);
   ok(Math.abs(g.w / g.h - FX_AR.gun[0] / FX_AR.gun[1]) / (FX_AR.gun[0] / FX_AR.gun[1]) < 0.01, `A4 ${s}：FX_AR 長寬比一致（${g.w}×${g.h}）`);
 }
 for (const u of [fxSrc("gun", "m")]) {

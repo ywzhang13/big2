@@ -325,13 +325,12 @@ function Ghost3Fx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { k
   );
 }
 
-/** 手拿槍 v2 上的兩個點（圖寬、圖高的比例，量自 th-fx-gun.v2）：轉輪中心＝轉向的支點；槍口＝火光、子彈出發的點 */
-export const GUN_ANCHOR = [0.6757, 0.2727] as const;
+/** 手拿槍 v2 上的兩個點（圖寬、圖高的比例，量自 th-fx-gun.v2.d 840×382）：
+ *  GUN_ANCHOR＝手腕（手套袖口和拳頭之間最窄那段的中心，約 190, 225）＝轉向的支點，放在開槍那一家尾墩下緣的中點（老闆 2026-12-19 決策 298「手腕跟尾墩下緣切齊置中」；
+ *  決策 296 一度用轉輪當支點、槍看得到的部分置中）；GUN_MUZZLE＝槍口＝火光、子彈出發的點 */
+export const GUN_ANCHOR = [190 / 840, 225 / 382] as const;
 export const GUN_MUZZLE = [0.9613, 0.1785] as const;
-/** 手拿槍 v2 看得到的部分（去掉透明邊，量自 th-fx-gun.v2.d 840×382 的 alpha 範圍 4～809、31～351）：水平中心、下緣（圖寬、圖高的比例） */
-export const GUN_VIS_CX = (4 + 809) / 2 / 840;
-export const GUN_VIS_BOTTOM = 351 / 382;
-/** 那一家尾墩所有牌（扇形、各自有角度）在畫面上的外框；還沒出尾墩就 null */
+/** 那一家尾墩所有牌（扇形、各自有角度）在畫面上的外框：水平中心、下緣；還沒出尾墩就 null */
 function tailBox(pos: Pos): { cx: number; bottom: number } | null {
   const els = document.querySelectorAll(`.th-table [data-th-pos="${pos}"] [data-th-row="back"] .th-fan-card`);
   if (!els.length) return null;
@@ -339,10 +338,10 @@ function tailBox(pos: Pos): { cx: number; bottom: number } | null {
   els.forEach((el) => { const b = el.getBoundingClientRect(); l = Math.min(l, b.left); r = Math.max(r, b.right); bottom = Math.max(bottom, b.bottom); });
   return { cx: (l + r) / 2, bottom };
 }
-/** 手槍所有動畫（轉向、放大、翻面、後座）都繞轉輪：同一個開槍者打不同家，轉輪位置一樣、只有方向不同 */
+/** 手槍所有動畫（轉向、放大、翻面、後座）都繞手腕：同一個開槍者打不同家，手腕位置一樣、只有方向不同 */
 export const GUN_ORIGIN = `${GUN_ANCHOR[0] * 100}% ${GUN_ANCHOR[1] * 100}%`;
-/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍（v2 手拿槍）出現在開槍那一家尾墩：槍口水平時，看得到的部分水平置中在尾墩、下緣切齊尾墩牌的下緣（老闆 2026-12-19 決策 296；
- *  原本轉輪放中墩正中間，手和手臂會垂到畫面外）、0～0.12 從水平轉向對方、槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
+/** 打槍一槍 0.8 秒（小宜 v8-B §7）：手槍（v2 手拿槍）的手腕固定在開槍那一家尾墩牌下緣的中點（決策 298）、0～0.12 繞手腕從水平轉向對方、
+ *  槍口指向對方 → 0.18 火光＋後座 → 子彈光束 → 0.26 對方出牌區多一個彈孔（彈孔由 ThTable 畫，留到結算） */
 function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind: "gun" }>; elapsed: number; mySeat: number }) {
   const [elapsed] = useState(elapsed0); // 掛上去那一刻就固定（之後每次重畫都改 delay 會讓動畫跳格）
   const from = POS_BY_OFFSET[(step.from - mySeat + 4) % 4], to = POS_BY_OFFSET[(step.to - mySeat + 4) % 4];
@@ -351,21 +350,17 @@ function GunFx({ step, elapsed: elapsed0, mySeat }: { step: Extract<Step, { kind
     const b = seatCenter(to) ?? tableCenter();
     // v2 手拿槍（老闆 2026-11-28）：整張圖含手和手臂，寬 210（乘牌桌倍數），槍身約佔右邊 55%
     const gunW = 210 * s, gunH = gunW * FX_AR.gun[1] / FX_AR.gun[0];
-    // 轉輪（轉向的支點）放哪裡（決策 296）：槍口水平時（朝右，朝左是左右鏡射）看得到的部分中心對準尾墩中心、下緣切齊尾墩牌下緣，之後繞轉輪轉向對方。
-    //   朝右：看得到的中心在轉輪右邊 (GUN_VIS_CX − GUN_ANCHOR[0])×寬；朝左鏡射到左邊。下緣在轉輪下面 (GUN_VIS_BOTTOM − GUN_ANCHOR[1])×高，朝左右都一樣
+    // 手腕（轉向的支點）在尾墩下緣中點（決策 298）；找不到尾墩才退回中墩中間
     const tail = tailBox(from);
-    const pivot = (f: number): Pt => tail
-      ? { x: tail.cx - f * (GUN_VIS_CX - GUN_ANCHOR[0]) * gunW, y: tail.bottom - (GUN_VIS_BOTTOM - GUN_ANCHOR[1]) * gunH }
-      : seatCenter(from) ?? tableCenter();
-    const toward = (p: Pt) => Math.atan2(b.y - p.y, b.x - p.x);
-    const flip = Math.abs(toward(pivot(1))) > Math.PI / 2 ? -1 : 1;     // 朝左打時上下翻回來，握把才會在下面（不會倒過來）
-    const a = pivot(flip), ang = toward(a);
+    const a: Pt = tail ? { x: tail.cx, y: tail.bottom } : seatCenter(from) ?? tableCenter();
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const flip = Math.abs(ang) > Math.PI / 2 ? -1 : 1;     // 朝左打時上下翻回來，握把才會在下面（不會倒過來）
     const deg = (ang * 180) / Math.PI, turn = ((flip < 0 ? 180 : 0) - deg + 540) % 360 - 180; // 出現時槍口水平（朝左或朝右），轉這麼多度對準對方
-    // 槍身中心（轉輪）對準中墩中間：圖的中心要往後、往下挪。
-    // 轉向、放大、翻面、後座都繞轉輪做（transform-origin＝GUN_ANCHOR，老闆 2026-12-01「同一玩家打出去的槍位置要一樣，頂多方向不一樣」）：
-    // 原本繞圖中心轉，0～0.12 秒出現、轉向的那段，轉輪會隨目標不同偏 50～145px；改繞轉輪後翻面不再移動轉輪，所以 lift 不用再乘 flip
+    // 手腕對準 a：圖的中心要往前、往上挪。
+    // 轉向、放大、翻面、後座都繞手腕做（transform-origin＝GUN_ANCHOR，老闆 2026-12-01「同一玩家打出去的槍位置要一樣，頂多方向不一樣」）：
+    // 繞支點轉，翻面不會移動支點，所以 lift 不用乘 flip
     const push = (0.5 - GUN_ANCHOR[0]) * gunW, lift = (0.5 - GUN_ANCHOR[1]) * gunH;
-    const muzzle = (GUN_MUZZLE[0] - GUN_ANCHOR[0]) * gunW; // 槍口：從槍身中心往前
+    const muzzle = (GUN_MUZZLE[0] - GUN_ANCHOR[0]) * gunW; // 槍口：從手腕往前
     const muzzleY = (GUN_MUZZLE[1] - GUN_ANCHOR[1]) * gunH * flip;
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     const len = Math.max(20, dist - muzzle);
