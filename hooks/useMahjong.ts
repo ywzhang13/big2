@@ -1,5 +1,7 @@
 "use client";
 
+import { viewersFrom } from "@/components/spectate/useSpectateRoomFeed";
+import type { SpectateViewers } from "@/lib/spectate/client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { getRealtimeClient } from "@/lib/realtime/client";
 import { tileKey, sortTiles } from "@/lib/mahjong/tiles";
@@ -278,6 +280,10 @@ export function useMahjong(
   const startCfmRef = useRef(startCfm);
   startCfmRef.current = startCfm;
 
+  // 觀戰區（決策 287 F4）：mj_spectators 帶的 viewers（等人畫面的 WatchZone 用）
+  // 觀戰區名單記著是哪一房的：換房後不沿用上一房（審伯 F4 R1）
+  const [viewersAt, setViewersAt] = useState<{ rid: string; v: SpectateViewers } | null>(null);
+  const vwSeqRef = useRef(0); // mj_spectators 廣播收過幾次
   const [state, setState] = useState<MjClientState>({
     roomCode,
     status: "waiting",
@@ -579,6 +585,7 @@ export function useMahjong(
     const holdGen = holdRef.current.gen;
     syncRef.current.markSent(Date.now());
     const reqId = stateGateRef.current.begin();
+    const vwAt = vwSeqRef.current;
     const progressAtSend = progressRef.current;
     const actionInFlightAtSend = actionsInFlightRef.current > 0;
     const myId = myIdRef.current; // applyJoin 換了玩家 id 後，還沒重新 render 也要用新的
@@ -635,6 +642,9 @@ export function useMahjong(
       const svVerdict = syncRef.current.checkState(stateSv);
       if (svVerdict === "refetch") { if (!closedRef.current) fetchStateRef.current?.(rid); return; }
       if (svVerdict === "drop") return;
+      // 觀戰區（決策 288）：讀狀態帶的 viewers 是第一次／重連／回前景的完整名單；請求途中收到過廣播就不用這份（廣播比較新）（等人中在最上層、開打中在 gameState 裡）
+      const vw = viewersFrom(data.gameState ?? data);
+      if (vw && vwAt === vwSeqRef.current) setViewersAt({ rid, v: vw });
       // 這份快照的版本跟目前靠事件推出來的最新版本一樣，代表這段時間沒有漏收任何事件：
       // 誰剛摸牌還沒打出（drawnSeat）這個快照本身看不出來的欄位，靠事件推出來的值已經是正確答案，
       // 不用被這次 setState 歸零。版本領先（代表真的有還沒收到的事件）才歸零，和原本「漏收事件/
@@ -1180,6 +1190,8 @@ export function useMahjong(
     channel.on("broadcast", { event: "mj_spectators" }, ({ payload }) => {
       const counts = (payload as { counts?: Record<string, number> }).counts;
       setState((prev) => ({ ...prev, ...(counts ? { spectatorCounts: counts } : {}), spectateTick: (prev.spectateTick ?? 0) + 1 }));
+      const vw = viewersFrom(payload);
+      if (vw) { vwSeqRef.current++; setViewersAt({ rid: roomIdRef.current, v: vw }); }
     });
 
     // --- 開局確認（mj_start_confirm／mj_start_ready／mj_start_cancelled）：都只當「該重抓了」，誰同意、截止時間、為什麼沒開成都讀 state ---
@@ -2287,6 +2299,7 @@ export function useMahjong(
     kickEvent,
     kickPlayer,
     state,
+    spectatorViewers: viewersAt && viewersAt.rid === roomId ? viewersAt.v : null,
     isHost,
     isMyTurn,
     needsDraw,

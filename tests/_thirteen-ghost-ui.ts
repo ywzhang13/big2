@@ -67,7 +67,7 @@ const Sc = await import("../components/thirteen/shortcuts");
     "U3 開房設定卡最後一張「模式」：彩金模式（預設）／鬼牌模式");
   ok(Lobby.modeOf(0) === "lucky" && Lobby.modeOf(1) === "ghost", "U3 選項 0／1 → lucky／ghost");
   const page = readFileSync("app/thirteen/page.tsx", "utf8"), lobby = readFileSync("components/thirteen/ThLobby.tsx", "utf8");
-  ok(/totalHands, baseScore, \.\.\.\(mode === "ghost" \? \{ mode \} : \{\}\) \}/.test(page) && /onCreate\(v\.sec, v\.hands, v\.base, name, modeOf\(v\.mode\)\)/.test(lobby),
+  ok(/totalHands, baseScore, \.\.\.\(mode === "ghost" \? \{ mode \} : \{\}\), isPublic \}/.test(page) && /onCreate\(v\.sec, v\.hands, v\.base, name, modeOf\(v\.mode\), isPublic\)/.test(lobby),
     "U3 只有鬼牌房才送 mode: \"ghost\"（彩金房送的內容和改之前一樣）");
 }
 

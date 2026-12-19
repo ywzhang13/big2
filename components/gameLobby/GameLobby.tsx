@@ -114,18 +114,19 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
   initialName: { name: string; fromLine: boolean };
   busy: boolean;
   error: string;
-  /** 「代號 → 值」和送出的名字（去掉前後空白），遊戲自己送 API */
-  onCreate: (values: Record<string, number>, name: string) => void;
+  /** 「代號 → 值」、送出的名字（去掉前後空白）、公開房（列在首頁和大廳；私人＝只能輸入房號進），遊戲自己送 API */
+  onCreate: (values: Record<string, number>, name: string, isPublic: boolean) => void;
   onBack: () => void;
   attrs?: Record<string, string>;
   /** 「建立房間」正上方的一行提示（撿紅點「限時免費開房」）；不給＝沒有這一行 */
   notice?: ReactNode;
 }) {
   const nm = useNameInput(initialName);
+  const [pub, setPub] = useState(true); // 決策 266／279：預設公開
   const [st, setSt] = useState<Record<string, SectionState>>(() => Object.fromEntries(sections.map((s) => [s.key, { value: s.value, custom: false, text: String(s.value) }])));
   const values = Object.fromEntries(sections.map((s) => [s.key, sectionValue(s, st[s.key])]));
   const ok = !!nm.valid && Object.values(values).every((v) => v !== null);
-  const go = () => { if (ok && !busy) onCreate(values as Record<string, number>, nm.valid!); };
+  const go = () => { if (ok && !busy) onCreate(values as Record<string, number>, nm.valid!, pub); };
   const has = sections.length > 0;
   return (
     <div className={`gl${has ? " has-set" : ""}${game ? " gl-st" : ""} ${className}`} data-gl="create" {...attrs}>
@@ -137,6 +138,11 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
         {has && <i className="gl-vr" aria-hidden />}
         <div className="gl-col">
           <NameField value={nm.name} fromLine={nm.fromLine} onChange={nm.onChange} onEnter={go} />
+          <div className="gl-opts gl-pub" role="group" aria-label="房間公開設定">
+            {([[true, "公開"], [false, "私人"]] as const).map(([v, t]) => (
+              <button type="button" key={t} className={`gl-opt${pub === v ? " on" : ""}`} data-gl-pub={v ? "public" : "private"} aria-pressed={pub === v} onClick={() => setPub(v)}>{t}</button>
+            ))}
+          </div>
           {notice && <div className="gl-notice" data-gl-notice>{notice}</div>}
           <button type="button" className="gl-btn gl-go" data-gl-go="create" disabled={!ok || busy} onClick={go}>{busy ? "建立中…" : "建立房間"}</button>
           {error && <p className="gl-err" role="alert">{error}</p>}
@@ -268,7 +274,7 @@ export function KickConfirm({ name, onCancel, onKick }: { name: string; onCancel
   );
 }
 
-export function WaitingRoom({ game, className = "", code, inviteUrl, summary, seats, isHost, full = false, onStart, onLeave, onKick }: {
+export function WaitingRoom({ game, className = "", code, inviteUrl, summary, seats, isHost, full = false, watch, onStart, onLeave, onKick }: {
   game?: LobbyGame;
   className?: string;
   code: string;
@@ -280,6 +286,8 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
   isHost: boolean;
   /** 進來時房間已滿、自己不在裡面 */
   full?: boolean;
+  /** 觀戰區（決策 287 F4，components/spectate/WaitingSpectate 的 ViewersZone）：給了就放在摘要下面，版面照觀戰者畫面（.gl-spx） */
+  watch?: ReactNode;
   onStart: Act;
   onLeave: Act;
   /** 房主踢人（給了才出現「踢出」）：各遊戲只在「我是房主、等人中、還沒進開局確認」時給 */
@@ -300,7 +308,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
   // 等確認的時候對方走了、換人（認 playerId，同名的人坐同一個位子也算換人）或不能踢了：關掉並清掉，之後不會再冒出來
   if (kicking && !(canKick && seats.some((s) => s.id === kicking.id))) setKicking(null);
   return (
-    <div className={`gl wait${game ? " gl-st" : ""} ${className}`} data-gl="wait">
+    <div className={`gl wait${game ? " gl-st" : ""}${watch ? " gl-spx" : ""} ${className}`} data-gl="wait">
       <Stage game={game} />
       <div className="gl-pn" data-gl-pn>
       <div className="gl-col a">
@@ -311,6 +319,7 @@ export function WaitingRoom({ game, className = "", code, inviteUrl, summary, se
         <button type="button" className={`gl-btn line gl-copy${copied ? " ok" : ""}`} data-gl-copy
           onClick={() => { void navigator.clipboard?.writeText(inviteUrl).then(() => setCopied(true), () => {}); }}>{copied ? "已複製" : "複製邀請連結"}</button>
         {summary.length > 0 && <div className="gl-chips">{summary.map((s) => <span key={s}>{s}</span>)}</div>}
+        {watch}
         <div className="gl-leave">
           <button type="button" className="gl-btn line quiet" data-gl-leave disabled={leaving} onClick={() => run(onLeave, setLeaving, "現在不能退出")}>
             {full ? "返回" : leaving ? "退出中…" : "退出房間"}

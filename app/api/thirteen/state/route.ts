@@ -10,6 +10,7 @@ import { baseScoreOf, clock, modeOf, viewFor } from "@/lib/thirteen/flow";
 import { advanceAndSave, goneResponse, fail, json, seatOwnerError, withRoom } from "@/lib/thirteen/server";
 import { spectatorCounts } from "@/lib/thirteen/spectate";
 import { confirmView, settleStartConfirm } from "@/lib/thirteen/startConfirm";
+import { roomViewers } from "@/lib/spectate/viewers";
 
 export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
@@ -27,11 +28,11 @@ export async function GET(request: Request) {
       const confirm = await settleStartConfirm(room, seats); // 開局確認：時間到或座位變了就作廢（保底輪詢也會觸發）
       return json({ status: "waiting", code: room.code, hostId: room.host_id, settings: room.game_state.settings, baseScore: baseScoreOf(room.game_state.settings), mode: modeOf(room.game_state.settings),
         seats: seats.map((p, i) => ({ seat: p.seat, name: p.name, playerId: p.player_id, avatarUrl: pics[i] })), startConfirm: confirmView(confirm, clock.now()),
-        lastStartConfirm: room.game_state.lastStartConfirm ?? null });
+        lastStartConfirm: room.game_state.lastStartConfirm ?? null, viewers: await roomViewers("thirteen", room.id) }); // viewers：觀戰區（決策 288）
     }
     if (playerId) { const e = await seatOwnerError(request, room.game_state, playerId); if (e) return e; }
     const { s, sv, closed } = await advanceAndSave(room);
     if (closed) return goneResponse(room.id);
-    return json({ status: room.status, code: room.code, sv, spectatorCounts: await spectatorCounts(room.id, s), ...viewFor(s, playerId, clock.now()) });
+    return json({ status: room.status, code: room.code, sv, spectatorCounts: await spectatorCounts(room.id, s), viewers: await roomViewers("thirteen", room.id), ...viewFor(s, playerId, clock.now()) });
   });
 }

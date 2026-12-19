@@ -2,7 +2,7 @@
 
 // 麻將大廳的登入元件（小宜規格 v2）：LINE 登入按鈕、登入閘門、遊客登入（測試用）、右上登入列、直向轉向提示
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { openPrefs } from "@/lib/account/prefs";
 import { authHeaders } from "@/lib/account/clientAuth";
 import { refreshMyPicture } from "@/lib/linePicture/client";
@@ -221,8 +221,13 @@ export function PairedNotice({ name, onOk, onNotMe, inline }: { name: string; on
 }
 
 /** 已登入時右上角：房卡張數（房卡 v1.2 2-1，老闆、遊客不顯示）＋頭像＋LINE 名稱＋登出 */
-export function AuthBar({ user, onSignOut }: { user: MjAuthUser; onSignOut: () => void }) {
+export function AuthBar({ user, onSignOut, prefs }: {
+  user: MjAuthUser; onSignOut: () => void;
+  /** 這款自己的設定面板（十三支／撿紅點／大老二，決策 281）；不給＝發 openPrefs()，由頁面掛的 MjPrefsPanel 接（麻將、總大廳） */
+  prefs?: (onClose: () => void) => ReactNode;
+}) {
   const cards = useMyCards(user);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   return (
     <div className="mjl-authbar">
       <RoomCardChip me={cards} />
@@ -235,9 +240,10 @@ export function AuthBar({ user, onSignOut }: { user: MjAuthUser; onSignOut: () =
         登出
       </button>
       {/* 設定（開局前先調好；和牌桌 ☰ 裡的「設定」開同一個面板） */}
-      <button type="button" className="mjl-gear" aria-label="設定" onClick={() => openPrefs()}>
+      <button type="button" className="mjl-gear" aria-label="設定" onClick={() => (prefs ? setPrefsOpen(true) : openPrefs())}>
         <GearIcon size={18} />
       </button>
+      {prefs && prefsOpen && prefs(() => setPrefsOpen(false))}
     </div>
   );
 }

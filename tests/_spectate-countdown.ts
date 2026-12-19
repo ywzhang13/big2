@@ -114,7 +114,8 @@ for (const [name, Page] of Object.entries(PAGES)) {
     await next(45, { status: "revoked", cooldownUntil: S(70) }); seen.push(p.canApply()); // 收回
     await next(71, { status: "revoked", canRequest: true }); seen.push(p.canApply());
     await next(80, { status: "available", canRequest: true });
-    eq(seen, ["已拒絕・25 秒後可再申請", "已拒絕・15 秒後可再申請", "已拒絕・1 秒後可再申請", false, "等待回應・剩 30 秒", "已收回・25 秒後可再申請", false, "已收回", true, "可申請"], `R2 ${name}・時差 ${off / 60_000} 分：拒絕、冷卻、再申請、收回都照伺服器的新結果`);
+    // 最後一格：再申請後又回到「還沒申請」，房間畫面（決策 283 F2，小宜 16-4）名字下面不寫字
+    eq(seen, ["已拒絕・25 秒後可再申請", "已拒絕・15 秒後可再申請", "已拒絕・1 秒後可再申請", false, "等待回應・剩 30 秒", "已收回・25 秒後可再申請", false, "已收回", true, null], `R2 ${name}・時差 ${off / 60_000} 分：拒絕、冷卻、再申請、收回都照伺服器的新結果`);
     passed = 100_000; answer = snap(off, { status: "pending", expiresAt: S(130) }); await p.at(100);
     answer = null; await p.at(140); const dead = [p.st(), p.listed(), p.canWatch()];
     answer = snap(off, { status: "approved" }); await p.at(141); await p.at(150);

@@ -1,5 +1,7 @@
 "use client";
 
+import { viewersFrom } from "@/components/spectate/useSpectateRoomFeed";
+import type { SpectateViewers } from "@/lib/spectate/client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { getRealtimeClient } from "@/lib/realtime/client";
 import { compareCardsDisplay } from "@/lib/big2/card";
@@ -112,6 +114,10 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
   // 觀戰（決策 167，同撿紅點）：收到申請或人數廣播就 +1（被觀戰者的觀戰清單照這個重抓）；spectatorCounts＝每位玩家被幾人觀戰（名牌眼睛）
   const [spectateTick, setSpectateTick] = useState(0);
   const [spectatorCounts, setSpectatorCounts] = useState<Record<string, number>>({});
+  // 觀戰區（決策 287 F4）：big2_spectators 帶的 viewers（等人畫面的 WatchZone 用）
+  // 觀戰區名單記著是哪一房的：換房後不沿用上一房（審伯 F4 R1）
+  const [viewersAt, setViewersAt] = useState<{ rid: string; v: SpectateViewers } | null>(null);
+  const vwSeqRef = useRef(0); // big2_spectators 廣播收過幾次
   const closedRef = useRef(false);
   const markClosed = useCallback((info: Big2Closed) => {
     closedRef.current = true;
@@ -132,6 +138,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     if (closedRef.current) return;
     syncRef.current.markSent(Date.now());
     const reqId = stateGateRef.current.begin();
+    const vwAt = vwSeqRef.current;
     try {
       const data = await api<{
         status: string;
@@ -212,6 +219,9 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
       }));
       setLeaveVote(data.leaveVote ?? null);
       if (data.spectatorCounts) setSpectatorCounts(data.spectatorCounts);
+      // 觀戰區（決策 288）：讀狀態帶的 viewers 是第一次／重連／回前景的完整名單；請求途中收到過廣播就不用這份（廣播比較新）
+      const vw = viewersFrom(data);
+      if (vw && vwAt === vwSeqRef.current) setViewersAt({ rid, v: vw });
       const sc = data.startConfirm ?? null;
       setConfirm((prev) => ({
         startConfirm: sc, lastStartConfirm: data.lastStartConfirm ?? null,
@@ -474,6 +484,8 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
       setSpectateTick((n) => n + 1);
       const counts = (msg.payload as { counts?: Record<string, number> } | undefined)?.counts;
       if (counts) setSpectatorCounts(counts);
+      const vw = viewersFrom(msg.payload); // 申請事件沒有 viewers，只有 big2_spectators 帶
+      if (vw) { vwSeqRef.current++; setViewersAt({ rid: roomIdRef.current, v: vw }); }
     };
     const build = (topic: string, seatTopic?: string) => {
       if (seatTopic) { seatCh = rt.channel(seatTopic); seatCh.on("broadcast", { event: "big2_spectate_request" }, onSpectate); seatCh.subscribe(); }
@@ -792,6 +804,7 @@ export function useGame(roomCode: string, playerName: string, myId: string) {
     state,
     spectateTick,
     spectatorCounts,
+    spectatorViewers: viewersAt && viewersAt.rid === roomId ? viewersAt.v : null,
     stateLoaded,
     seatChannel,
     forbidden,

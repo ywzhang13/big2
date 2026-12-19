@@ -104,7 +104,7 @@ function resetSound() {
   setBgmVol(BGM_DEFAULT_VOL);
 }
 
-/** 聲音頁（三款一樣）：語音、互動音效兩條音量，背景音樂開關，最下面「收到語音時自動播放」和「震動」並排 */
+/** 聲音頁（三款一樣）：背景音樂、語音、互動音效三條音量（各有靜音鈕），最下面「收到語音時自動播放」和「震動」並排 */
 function SoundTab() {
   const p = usePrefs();
   const vib = useVibrateOn();
@@ -113,14 +113,13 @@ function SoundTab() {
   const bgmVol = useBgmVol();
   return (
     <>
+      {/* 背景音樂（lib/bgm.ts）排第一（決策 281）：靜音鈕和下面兩條一樣，靜音＝原本的開關關掉（同一個存檔 setBgmOn，只存這台裝置）；
+          靜音或拉到 0 不影響下面兩條，靜音時拉桿變灰 */}
+      <VolumeRow id="bgm" label="背景音樂" vol={bgmVol} muted={!bgm} onVol={setBgmVol} onMute={(m) => setBgmOn(!m)} />
       <VolumeRow id="voice" label="語音" vol={p.voiceVol} muted={p.voiceMuted} onVol={(v) => setPrefs({ voiceVol: v })} onMute={(m) => setPrefs({ voiceMuted: m })} />
       <p className="gpp-cap">玩家傳的語音訊息。</p>
       <VolumeRow id="fx" label="互動音效" mark vol={p.fxVol} muted={p.fxMuted} onVol={(v) => setPrefs({ fxVol: v })} onMute={(m) => setPrefs({ fxMuted: m })} />
       <p className="gpp-cap">出牌聲、提醒聲、牌型配音、特效、互動道具。70% 是原本的大小，再往右會放大。</p>
-      {/* 背景音樂（lib/bgm.ts）：音量拉桿＋開關放同一排（開關在原本靜音鈕的位置），只存這台裝置；關掉或拉到 0 不影響上面兩條。開關關著時拉桿變灰。
-          原本開關自己一排，手機橫拿時聲音頁最後一排會被底部按鈕擋住 22px（老闆 2026-12-02「先修好再上」） */}
-      <VolumeRow id="bgm" label="背景音樂" vol={bgmVol} muted={!bgm} onVol={setBgmVol}
-        tail={<SwitchButton id="bgm" name="背景音樂" on={bgm} onChange={setBgmOn} />} />
       <div className="gpp-pair">
         <SwitchRow id="autovoice" name="收到語音時自動播放" on={p.autoVoice} onChange={(on) => setPrefs({ autoVoice: on })} />
         <SwitchRow id="vibrate" name="震動" on={vib && can} disabled={!can} note={can ? undefined : "這台裝置不支援震動"} onChange={setVibrateOn} />
@@ -130,11 +129,9 @@ function SoundTab() {
 }
 
 /** 一條音量排成一行：名稱、拉霸（原生 range，鍵盤可調）、百分比、靜音鈕。靜音時拉霸停用、數值保留。mark＝70% 刻度（原本的大小） */
-function VolumeRow({ id, label, vol, muted, mark, onVol, onMute, tail }: {
+function VolumeRow({ id, label, vol, muted, mark, onVol, onMute }: {
   id: "voice" | "fx" | "bgm"; label: string; vol: number; muted: boolean; mark?: boolean; onVol: (v: number) => void;
-  /** 沒給：不畫靜音鈕，改放 tail（背景音樂的開關），寬度跟靜音鈕一樣，三條拉桿才對齊 */
-  onMute?: (m: boolean) => void;
-  tail?: ReactNode;
+  onMute: (m: boolean) => void;
 }) {
   return (
     <div className={`gpp-vol${muted ? " muted" : ""}`} data-gpp-vol={id}>
@@ -144,11 +141,9 @@ function VolumeRow({ id, label, vol, muted, mark, onVol, onMute, tail }: {
           data-gpp-range={id} style={{ "--p": `${vol}%` } as React.CSSProperties} onChange={(e) => onVol(Math.round(Number(e.target.value)))} />
       </span>
       <span className="pct" data-gpp-pct={id}>{vol}%</span>
-      {onMute ? (
-        <button type="button" className={`gpp-mute${muted ? " on" : ""}`} aria-pressed={muted} data-gpp-mute={id} onClick={() => onMute(!muted)}>
-          <SpeakerIcon muted={muted} />{muted ? "已靜音" : "靜音"}
-        </button>
-      ) : <span className="gpp-vol-tail">{tail}</span>}
+      <button type="button" className={`gpp-mute${muted ? " on" : ""}`} aria-pressed={muted} data-gpp-mute={id} onClick={() => onMute(!muted)}>
+        <SpeakerIcon muted={muted} />{muted ? "已靜音" : "靜音"}
+      </button>
     </div>
   );
 }

@@ -94,6 +94,8 @@
 .gl-opt.bad { box-shadow: 0 0 0 2px rgba(255,122,107,.75); }
 input.gl-opt { cursor: text; }
 .gl-step { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+/* 公開／私人（決策 279）：暱稱和「建立房間」中間，兩格 */
+.gl-pub { grid-template-columns: 1fr 1fr; }
 .gl-step > button.gl-opt { font-size: 22px; color: var(--gold-l); }
 /* 理牌時間的值：輸入框樣式（金色實心在這頁代表「選中的選項」） */
 .gl-step label.gl-val { display: flex; align-items: center; justify-content: center; gap: 4px; cursor: text; background: rgba(0,0,0,.38); border-color: rgba(201,169,110,.38); }
@@ -156,7 +158,7 @@ input.gl-opt { cursor: text; }
 /* ---- 桌機（含手機直拿）：面板裡攤平成一欄（順序靠 order） ---- */
 @media not ((orientation: landscape) and (max-height: 500px)) {
   .gl.has-set .gl-pn > .gl-col, .gl.wait .gl-pn > .gl-col { display: contents; }
-  .gl.has-set .gl-name { order: 1; } .gl.has-set .gl-set { order: 2; } .gl.has-set .gl-notice { order: 3; } .gl.has-set .gl-go { order: 3; } .gl.has-set .gl-col > .gl-err { order: 4; } .gl.has-set .gl-col > .gl-back { order: 5; }
+  .gl.has-set .gl-name { order: 1; } .gl.has-set .gl-set { order: 2; } .gl.has-set .gl-pub { order: 3; } .gl.has-set .gl-notice { order: 3; } .gl.has-set .gl-go { order: 3; } .gl.has-set .gl-col > .gl-err { order: 4; } .gl.has-set .gl-col > .gl-back { order: 5; }
   .gl.wait .gl-code { order: 1; } .gl.wait .gl-copy { order: 2; } .gl.wait .gl-chips { order: 3; } .gl.wait .gl-seats { order: 4; } .gl.wait .gl-act { order: 5; } .gl.wait .gl-leave { order: 6; }
 }
 /* 手機直拿：面板寬 min(460, 畫面 −32)，內容超過畫面時整頁可以捲動 */

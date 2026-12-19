@@ -1,0 +1,51 @@
+/* 觀戰者的房間畫面（決策 281／283 F1）：照小宜〈遊戲大廳 v4〉參考樣式 B（觀戰區 .gl-watch、名單 .gl-wlist、申請觀戰 .gl-ask、名字下面的狀態 .st）。
+   版面調整（左欄間距、房號字、電腦版觀戰區和離開並排）先只套在觀戰畫面 .gl-spx；玩家的等人畫面加觀戰區時（F2）再放寬。 */
+/* 觀戰區：眼睛＋n/10＋頭像疊一排，整條可以點（開名單） */
+.gl-watch { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 10px 0 12px; border-radius: 999px;
+  background: rgba(0,0,0,.32); border: 1px solid rgba(201,169,110,.3); color: var(--gold-l); cursor: pointer; font: inherit; transition: background .15s; }
+.gl-watch::after { content: ""; position: absolute; inset: -2px 0; }
+.gl-watch:hover { background: rgba(255,244,220,.06); }
+.gl-watch .n { flex: none; display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gl-watch .avs { flex: 1; min-width: 0; display: flex; align-items: center; padding-left: 9px; }
+.gl-watch .av, .gl-wlist .av { --s: 24px; position: relative; flex: none; box-sizing: border-box; width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; background: #3A2A1C; border: 1px solid rgba(201,169,110,.55); color: rgba(255,244,220,.85); }
+/* 照片蓋在名字第一個字上（同座位 .gl-seat .av img）：等比例裁滿圓形，載不到時 onError 藏起來露出字 */
+.gl-watch .av img, .gl-wlist .av img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.gl-watch .avs .av { margin-left: -9px; box-shadow: 0 0 0 1.5px #1A0F09; }
+/* 名單：10 格，兩欄；沒人的格子寫「空位」（同座位的虛線） */
+.gl-dlg.gl-wdlg { width: min(440px, 100%); }
+.gl-wdlg > b { display: flex; align-items: center; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.gl-wlist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; text-align: left; }
+.gl-wlist .w { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; border-radius: 10px; background: rgba(0,0,0,.32); border: 1px solid rgba(255,244,220,.08); min-width: 0; }
+.gl-wlist .nm { min-width: 0; font-size: 15px; font-weight: 600; color: rgba(255,244,220,.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-wlist .w.empty { justify-content: center; background: none; border: 1px dashed rgba(201,169,110,.28); font-size: 14px; color: var(--wood-dim); }
+/* 座位列：名字下面一行狀態（等待回應、已同意、已拒絕），右邊「申請觀戰」 */
+.gl-seat .who { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.gl-seat .who .nm { flex: none; line-height: 22px; }
+.gl-seat .st { font-size: 13px; line-height: 16px; font-weight: 600; color: var(--gold-l); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.gl-seat .st.approved { color: #8DF0B4; } .gl-seat .st.rejected { color: #FF9C8F; } .gl-seat .st.muted { color: var(--wood-dim); }
+.gl-ask { position: relative; flex: none; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  color: var(--gold-l); background: var(--btn-line-bg); border: var(--btn-line-border); transition: filter .15s, transform .15s; }
+.gl-ask::after { content: ""; position: absolute; inset: -6px -4px; }
+.gl-ask:hover:not(:disabled) { filter: brightness(1.12); } .gl-ask:active:not(:disabled) { transform: scale(.95); }
+.gl-ask.go { background: var(--btn-gold); color: var(--gold-ink); border: 0; font-weight: 800; box-shadow: var(--btn-gold-shadow); }
+.gl-ask:disabled { opacity: var(--btn-off); cursor: default; }
+/* 開打中：最下面那一格寫進度，字用金色（不是等待） */
+.gl-btn.mute.live { color: var(--gold-l); font-variant-numeric: tabular-nums; }
+@media not ((orientation: landscape) and (max-height: 500px)) {
+  /* 電腦（一欄）：觀戰區和「退出房間」排同一行，面板不變高（1280×720 原本就剛好放滿） */
+  .gl.wait.gl-spx .gl-pn { flex-flow: row wrap; } .gl.wait.gl-spx .gl-col > * { flex: 0 0 100%; }
+  .gl.wait.gl-spx .gl-act { order: 5; } .gl.wait.gl-spx .gl-col > .gl-watch { order: 6; flex: 1 1 0; width: auto; min-width: 0; height: 44px; } .gl.wait.gl-spx .gl-col > .gl-leave { order: 7; flex: 0 0 104px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* 左欄多一條觀戰區：間距 10→8、房號 38→34、摘要高 28→26，整塊面板才不會超過招牌下緣到畫面底 */
+  .gl.wait.gl-spx .gl-col.a { gap: 8px; } .gl.wait.gl-spx .gl-code b { font-size: 34px; } .gl.wait.gl-spx .gl-chips span { height: 26px; }
+  .gl-watch { height: 36px; padding: 0 8px 0 10px; gap: 6px; } .gl-watch::after { inset: -5px 0; } .gl-watch .n { font-size: 14px; gap: 4px; }
+  .gl-watch .av { --s: 22px; font-size: 11px; } .gl-watch .avs .av { margin-left: -8px; } .gl-watch .avs { padding-left: 8px; }
+  .gl-seat .who .nm { line-height: 20px; } .gl-seat .st { line-height: 15px; }
+  .gl-ask { padding: 0 12px; }
+  .gl-wlist { gap: 4px 8px; } .gl-wlist .w { height: 30px; } .gl-wlist .av { --s: 22px; font-size: 11px; } .gl-wdlg { gap: 8px; padding: 14px 16px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 720px) {
+  .gl-watch .av { --s: 20px; } .gl-ask { padding: 0 10px; }
+}

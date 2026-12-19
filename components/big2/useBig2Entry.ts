@@ -174,10 +174,10 @@ export function useBig2Entry(auth: { status: string; user: MjAuthUser | null }) 
 
   // 以下是使用者自己按的：重新算一次自動重試
   const joinRoom = (code: string, name: string, save = true) => { retriedRef.current = null; start((stale) => joinJob(stale, code, name, save)); };
-  const createRoom = (values: Record<string, number>, name: string) => {
+  const createRoom = (values: Record<string, number>, name: string, isPublic = true) => {
     retriedRef.current = null;
     start(async (stale) => {
-      const r = await call<{ code: string }>("/api/game/create", createBody(getMyId(), values));
+      const r = await call<{ code: string }>("/api/game/create", { ...createBody(getMyId(), values), isPublic });
       if (stale()) return;
       if (r.status !== 200) {
         const block = blockedFrom(r.body);

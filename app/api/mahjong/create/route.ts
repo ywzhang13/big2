@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { sweepIdleRooms } from "@/lib/records/close";
 import { suspendedError } from "@/lib/roomCard/guard";
 import { secureRandomInt } from "@/lib/cards/deck";
+import { BAD_IS_PUBLIC, markRoomPublic, parseIsPublic } from "@/lib/lobby/routes";
 
 function generateCode(): string {
   return String(1000 + secureRandomInt(9000));
@@ -23,6 +24,9 @@ export async function POST(request: Request) {
     if (!hostId) {
       return Response.json({ error: "缺少 hostId" }, { status: 400 });
     }
+    // 大廳：isPublic 沒帶＝公開；遊客房一律私人（下面建好房才判斷）
+    const wantPublic = parseIsPublic(body);
+    if (wantPublic === null) return Response.json(BAD_IS_PUBLIC, { status: 400 });
     // 麻將一定要登入（LINE 或遊客）才能建房
     const user = await getAuthUser(request);
     if (!user) return notLoggedIn();
@@ -69,6 +73,8 @@ export async function POST(request: Request) {
     if (!roomId) {
       return Response.json({ error: "無法產生房間代碼，請重試" }, { status: 500 });
     }
+
+    await markRoomPublic("mj_rooms", roomId, wantPublic && !user.isGuest);
 
     // 建房時順便清閒置太久的房間（打過牌的先記成中途解散）；回應送出後才跑，不拖慢建房
     after(() => sweepIdleRooms().then(() => undefined));

@@ -30,11 +30,26 @@ export interface SpectateTarget {
   viewerCount: number;
 }
 
+/** 觀戰區（決策 283 B2）：這桌已同意的不同觀戰者，只有名字和頭像 */
+export interface SpectateViewers { n: number; cap: number; list: { name: string; avatarUrl: string | null }[] }
+
 export interface SpectateRoom {
   roomId: string;
   code: string;
   serverNow: number;
   players: SpectateTarget[];
+  /** 決策 283 B1：等人中也回 200（waiting），開打中 playing */
+  status?: "waiting" | "playing";
+  /** 設定摘要（格式同大廳列表 settings）；決策 287 起開打中也有，查不到是 null */
+  settings?: Record<string, unknown> | null;
+  viewers?: SpectateViewers;
+  /** 決策 287（後端 c5d743e，欄位說明見 lib/spectate/waiting.ts roomScreenFields）：房主坐的座位（找不到 null） */
+  hostSeat?: number | null;
+  /** 第幾／共幾（等人中、查不到 null）；roundUnit "hand"＝局，"wind"＝圈（麻將，handInRound＝圈內第幾局） */
+  round?: number | null;
+  totalRounds?: number | null;
+  roundUnit?: "hand" | "wind";
+  handInRound?: number | null;
 }
 
 /** 入口錯誤（小宜 5.2 的六種）；伺服器錯誤碼在 lookupError 換算 */

@@ -4,7 +4,7 @@
 //   ＋上一次沒開成的提示、有人被請出房間的提示。全部照 GET state 的 startConfirm、lastStartConfirm 畫，重新整理也一樣
 // 各款不同的地方由呼叫端給：設定摘要（summary）、倒數到 0 要做什麼（onTimeUp：十三支請伺服器推進，撿紅點只重抓狀態）、
 //   提示上的測試標記名稱（noteAttr）；十三支等人時先載亮牌素材留在 ThWaiting
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import GameToast from "./GameToast";
 import { KickNote, WaitingRoom } from "./GameLobby";
 import type { KickEvent, KickResult } from "./kick";
@@ -23,7 +23,7 @@ export interface WaitingStartView {
 }
 
 const NOOP = async (): Promise<R> => ({ ok: true });
-export default function GameWaiting({ game, view, summary, noteAttr, myPlayerId, clockSkew = 0, onStart, onLeave, onAgree = NOOP, onCancel = NOOP, onTimeUp, onKick, kickEvent = null }: {
+export default function GameWaiting({ game, view, summary, noteAttr, myPlayerId, clockSkew = 0, onStart, onLeave, onAgree = NOOP, onCancel = NOOP, onTimeUp, onKick, kickEvent = null, watch }: {
   game: "thirteen" | "pickred";
   view: WaitingStartView;
   /** 設定摘要（各款自己排） */
@@ -44,6 +44,8 @@ export default function GameWaiting({ game, view, summary, noteAttr, myPlayerId,
   onKick?: (targetPlayerId: string) => Promise<KickResult>;
   /** 有人被房主請出房間的推播（別人被踢：上方提示） */
   kickEvent?: KickEvent | null;
+  /** 觀戰區（決策 287 F4），原樣交給 WaitingRoom */
+  watch?: ReactNode;
 }) {
   const sc = view.startConfirm ?? null;
   const isHost = view.hostId === myPlayerId;
@@ -75,7 +77,7 @@ export default function GameWaiting({ game, view, summary, noteAttr, myPlayerId,
   return (
     <>
       <WaitingRoom game={game} className="mjl" code={view.code} inviteUrl={`${origin}/${game}#room=${view.code}`}
-        summary={summary} isHost={isHost} onStart={onStart} onLeave={onLeave}
+        summary={summary} isHost={isHost} onStart={onStart} onLeave={onLeave} watch={watch}
         onKick={isHost && !sc ? onKick : undefined}
         seats={view.seats.map((s) => ({ id: s.playerId, seat: s.seat, name: s.name, avatarUrl: s.avatarUrl ?? null, me: s.playerId === myPlayerId, host: s.playerId === view.hostId }))} />
       {note && <GameToast role="status" {...{ [noteAttr]: view.lastStartConfirm?.reason }}>{note}</GameToast>}

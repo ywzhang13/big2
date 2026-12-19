@@ -404,7 +404,11 @@ const must = (name: string) => { const rv = buildCase(name); if (!rv) throw new 
 {
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
   const home = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router as never }, createElement(Home)));
-  ok(/大老二/.test(home) && /台灣麻將/.test(home) && /十三支/.test(home) && !/撲克競技|Big Two|16 張制|4 人桌遊|加一色|65 張/.test(home) && !/home-desc/.test(home),
+  // 決策 278：首頁還沒拿到房間列表時不畫入口卡（伺服器畫的就是這一刻）；卡名改看原始碼（卡上只放 TITLE 的遊戲名稱圖）
+  const { readFileSync } = await import("node:fs");
+  const homeSrc = readFileSync("components/lobby/WuxiaHome.tsx", "utf8");
+  ok(/data-lh-mode="ld"/.test(home) && /title: TITLE\.big2 \}/.test(homeSrc) && /title: TITLE\.mahjong \}/.test(homeSrc) && /title: TITLE\.thirteen \}/.test(homeSrc)
+    && !/撲克競技|Big Two|16 張制|4 人桌遊|加一色|65 張/.test(home + homeSrc) && !/home-desc/.test(home + homeSrc),
     "H1 首頁三張遊戲卡只留遊戲名稱（拿掉「4 人撲克競技・Big Two」「16 張制・4 人桌遊」「4 人加一色・65 張」）");
   const arr = renderToStaticMarkup(createElement(ThArrange, { cards: deal(() => 0.3).hands[0], deadline: Date.now() + 60_000, onSubmit: () => {} }));
   ok(!/點牌再點墩|快捷鈕放入|可以送出|就能修正/.test(arr) && /class="th-hint" role="status"><\/div>/.test(arr), "H2 理牌畫面一開始沒有操作提示字（提示列是空的）");

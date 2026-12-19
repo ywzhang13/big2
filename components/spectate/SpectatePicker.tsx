@@ -1,10 +1,14 @@
 "use client";
 // 觀戰頁的入口（輸入房號、錯誤）、選玩家（申請、等待、同意、拒絕、冷卻）、被收回提示：麻將和十三支共用（2026-12-03 從 app/mahjong/watch/page.tsx 抽出來，畫面不變）。
 // 只管畫面；查房、申請、進觀戰由各遊戲的頁面做。文字不同的地方（說明、按鈕、收回提示）由頁面傳進來
+// 決策 283 F2／F3：查到房間後不再是「選擇想看的玩家」清單，改成和玩家同一塊的房間畫面（SpectateRoom：座位、設定摘要、觀戰區 n/10）；
+//   等人中、開打中都是這個畫面；「離開觀戰」回這款的大廳
 import type { ReactNode } from "react";
+import { settingsParts, type LobbyRoom } from "@/components/lobby/lobbyRooms";
+import SpectateRoomView, { WATCH_CAP } from "./SpectateRoom";
 import { secondsLeft, type SpectateGame, type SpectateLookupError, type SpectateRoom, type SpectateTarget } from "@/lib/spectate/client";
 import LobbyStage from "@/components/lobby/LobbyStage";
-import { SpxAvatar, SpxToast } from "./SpectateHost";
+import { SpxToast } from "./SpectateHost";
 import "@/components/gameLobby/gameLobby.css";
 import "./spectate.css";
 
@@ -18,8 +22,16 @@ const ERRORS: Record<SpectateLookupError, { title: string; body: (code: string) 
   network: { title: "無法取得房間資料", body: () => "請檢查網路後再試一次。", cta: "重試" },
 };
 
+/** 開打中最下面那格（決策 287）：十三支／撿紅點／大老二「開打中 第 3/8 局」、麻將「開打中 第 2/4 圈 第 3 局」；局數欄位缺就只寫「開打中」 */
+export function playingText(room: Pick<SpectateRoom, "round" | "totalRounds" | "roundUnit" | "handInRound">): string {
+  const { round, totalRounds: total, roundUnit, handInRound: inRound } = room;
+  if (round == null || total == null) return "開打中";
+  if (roundUnit === "wind") return `開打中 第 ${round}/${total} 圈${inRound != null ? ` 第 ${inRound} 局` : ""}`;
+  return `開打中 第 ${round}/${total} 局`;
+}
+
 /** 卡片上的狀態文字與樣式（規格 5.3、5.4）：冷卻看 cooldownUntil、能不能申請看伺服器的 canRequest */
-function statusOf(t: SpectateTarget, skew: number): { text: string; tone: "" | "ok" | "bad" | "muted"; canApply: boolean } {
+export function statusOf(t: SpectateTarget, skew: number): { text: string; tone: "" | "ok" | "bad" | "muted"; canApply: boolean } {
   // 能不能申請等伺服器說；本機先數完、還沒拿到新資料時停在 1 秒，不寫「0 秒後」
   const cd = Math.max(t.canRequest ? 0 : 1, secondsLeft(t.cooldownUntil, skew));
   const can = t.canRequest && cd === 0;
@@ -36,11 +48,16 @@ function statusOf(t: SpectateTarget, skew: number): { text: string; tone: "" | "
   }
 }
 
-export default function SpectatePicker({ game, code, setCode, room, skew, error, setError, busy, lineIn, desk, lede, watchLabel, onLookup, onLogin, onHome, onBack, onApply, onWatch, toast, prefs, revoked }: {
+/** 設定摘要：查房的 settings 和大廳列表同一個格式，字也用列表的（settingsParts）；開打中查房沒給就不放 */
+export function roomSummary(game: SpectateGame, settings: SpectateRoom["settings"]): string[] {
+  return settings ? settingsParts({ game, settings } as unknown as LobbyRoom) : [];
+}
+
+export default function SpectatePicker({ game, code, setCode, room, skew, error, setError, busy, lineIn, lede, watchLabel, onLookup, onLogin, onHome, onApply, onWatch, toast, prefs, revoked }: {
   game: SpectateGame;
   code: string;
   setCode: (c: string) => void;
-  /** null＝還在輸入房號 */
+  /** null＝還在輸入房號；有資料＝房間畫面 */
   room: SpectateRoom | null;
   /** 伺服器時間差（倒數用） */
   skew: number;
@@ -49,17 +66,14 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
   busy: boolean;
   /** LINE 登入（不是遊客） */
   lineIn: boolean;
-  desk: boolean;
   /** 入口標題下的說明 */
   lede: string;
   /** 已同意那位的按鈕 */
   watchLabel: string;
   onLookup: (code: string) => void | Promise<void>;
   onLogin: () => void;
-  /** 返回這款遊戲的大廳 */
+  /** 返回這款遊戲的大廳（入口的「返回」、房間畫面的「離開觀戰」） */
   onHome: () => void;
-  /** 選玩家 → 回到輸入房號 */
-  onBack: () => void;
   onApply: (t: SpectateTarget) => void;
   onWatch: (seat: number) => void;
   toast: { text: string; assertive?: boolean } | null;
@@ -74,66 +88,8 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
     if (error === "network") return void onLookup(code);
     onHome();
   };
-  return (
-    // 中式賭坊風格（小宜〈觀戰-麻將換風格與十三支觀戰〉4-1）：那款遊戲的大廳背景＋一塊深木金框面板，位置同建立房間（.gl .gl-st .gl-pn）
-    <div className="spx gl gl-st" data-spectate-page>
-      <LobbyStage game={game} shade="task" />
-      {prefs}
-      {!room ? (
-        <div className="gl-pn spx-entry" data-spectate-entry>
-          <h1>輸入房號觀戰</h1>
-          {!err && lede && <p className="lede">{lede}</p>}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!lineIn) { setError("not_line"); return; }
-              if (code.length === 4) void onLookup(code);
-            }}
-          >
-            <div className="row">
-              <input id="spx-code" className="gl-in code" aria-label="房號" placeholder="房號" inputMode="numeric" maxLength={4} autoComplete="off" value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} aria-invalid={!!err} aria-describedby={err ? "spx-err" : undefined} />
-              <button type="submit" className="gl-btn" disabled={code.length !== 4 || busy} data-spectate-lookup>查看可觀戰玩家</button>
-            </div>
-          </form>
-          {err && (
-            <div className="spx-err" id="spx-err" role="alert" data-spectate-error={error}>
-              <div><b>{err.title}</b><p>{err.body(code)}</p></div>
-              <button type="button" className="gl-btn line" onClick={errAction}>{err.cta}</button>
-            </div>
-          )}
-          <button type="button" className="gl-back" onClick={onHome} data-spectate-exit>返回</button>
-        </div>
-      ) : (
-        <div className="gl-pn spx-list" data-spectate-list>
-          <div className="head">
-            <h1>選擇想看的玩家</h1>
-            <span className="gl-chips"><span>房間 {room.code}</span></span>
-            <span className="sp" />
-            <button type="button" className="gl-btn line" onClick={onBack}>返回</button>
-          </div>
-          <div className="spx-cards">
-            {room.players.map((t) => {
-              const st = statusOf(t, skew);
-              return (
-                <div key={t.seat} className={`spx-card ${t.status}`} data-spectate-target={t.seat} data-status={t.status}>
-                  <SpxAvatar url={t.avatarUrl} name={t.name} large={desk} />
-                  <div className="grow">
-                    <div className="nm">{t.name}</div>
-                    <div className={`st ${st.tone}`}>{st.text}</div>
-                  </div>
-                  {t.status === "approved" ? (
-                    <button type="button" className="gl-btn" onClick={() => onWatch(t.seat)} data-spectate-watch={t.seat}>{watchLabel}</button>
-                  ) : (
-                    <button type="button" className="gl-btn" disabled={!st.canApply} onClick={() => onApply(t)} data-spectate-apply={t.seat}>申請觀戰</button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="hint">同一位玩家 30 秒內只能申請一次</div>
-        </div>
-      )}
+  const overlays = (
+    <>
       {revoked && <div className="spx-revoked-mask" aria-hidden />}
       {revoked && (
         <div className="spx-revoked" role="alertdialog" aria-live="assertive" data-spectate-revoked={revoked.seat}>
@@ -143,6 +99,52 @@ export default function SpectatePicker({ game, code, setCode, room, skew, error,
         </div>
       )}
       <SpxToast text={toast?.text ?? null} assertive={toast?.assertive} />
+    </>
+  );
+  if (room) {
+    const v = room.viewers ?? { n: 0, cap: WATCH_CAP, list: [] };
+    return (
+      <div className="spx" data-spectate-page data-spectate-list data-spectate-status={room.status ?? "playing"}>
+        <SpectateRoomView game={game} code={room.code} summary={roomSummary(game, room.settings)} players={room.players} hostId={room.players.find((p) => p.seat === room.hostSeat)?.playerId ?? ""}
+          playing={room.status === "waiting" ? null : playingText(room)} skew={skew} cap={v.cap}
+          watchers={v.list.map((w, i) => ({ id: String(i), name: w.name, avatarUrl: w.avatarUrl }))}
+          full={v.n >= v.cap && !room.players.some((p) => p.status === "approved")}
+          watchLabel={watchLabel} onApply={onApply} onWatch={onWatch} onLeave={onHome} />
+        {prefs}
+        {overlays}
+      </div>
+    );
+  }
+  return (
+    // 中式賭坊風格（小宜〈觀戰-麻將換風格與十三支觀戰〉4-1）：那款遊戲的大廳背景＋一塊深木金框面板，位置同建立房間（.gl .gl-st .gl-pn）
+    <div className="spx gl gl-st" data-spectate-page>
+      <LobbyStage game={game} shade="task" />
+      {prefs}
+      <div className="gl-pn spx-entry" data-spectate-entry>
+        <h1>輸入房號觀戰</h1>
+        {!err && lede && <p className="lede">{lede}</p>}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!lineIn) { setError("not_line"); return; }
+            if (code.length === 4) void onLookup(code);
+          }}
+        >
+          <div className="row">
+            <input id="spx-code" className="gl-in code" aria-label="房號" placeholder="房號" inputMode="numeric" maxLength={4} autoComplete="off" value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} aria-invalid={!!err} aria-describedby={err ? "spx-err" : undefined} />
+            <button type="submit" className="gl-btn" disabled={code.length !== 4 || busy} data-spectate-lookup>查看可觀戰玩家</button>
+          </div>
+        </form>
+        {err && (
+          <div className="spx-err" id="spx-err" role="alert" data-spectate-error={error}>
+            <div><b>{err.title}</b><p>{err.body(code)}</p></div>
+            <button type="button" className="gl-btn line" onClick={errAction}>{err.cta}</button>
+          </div>
+        )}
+        <button type="button" className="gl-back" onClick={onHome} data-spectate-exit>返回</button>
+      </div>
+      {overlays}
     </div>
   );
 }

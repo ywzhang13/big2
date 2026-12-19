@@ -59,7 +59,8 @@ for (const [g, p] of [["大老二", "app/big2/page.tsx"], ["十三支", "app/thi
 ok((src("app/big2/page.tsx").match(/useBgm\(/g) ?? []).length === 2 && (src("app/mahjong/page.tsx").match(/useBgm\(/g) ?? []).length === 2,
   "B6 大老二、麻將：大廳那層和牌桌那層各一個");
 const panel = src("components/gamePrefs/GamePrefsPanel.tsx");
-ok(/SwitchButton id="bgm"/.test(panel) && /setBgmOn\(true\)/.test(panel), "B6 共用設定的聲音頁有「背景音樂」開關（在音量拉桿那一排），回復預設會打開");
+ok(/id="bgm"[^\n]*onMute=\{\(m\) => setBgmOn\(!m\)\}/.test(panel) && /setBgmOn\(true\)/.test(panel),
+  "B6 共用設定的聲音頁有「背景音樂」靜音鈕（靜音＝原本的開關關掉，決策 281），回復預設會打開");
 // 背景音樂不碰音效：lib/bgm.ts 不引用音效引擎、互動音效設定
 const bgmSrc = src("lib/bgm.ts");
 ok(!/fx\/engine|thAudio|lib\/account\/prefs/.test(bgmSrc), "B6 背景音樂獨立：不引用音效引擎和音效設定（關掉音樂不影響音效）");

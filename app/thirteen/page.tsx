@@ -13,7 +13,7 @@ import { migrateOldSfxSwitch } from "@/components/thirteen/sfx";
 import { AuthBar, GuestGate, LoginGate, PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import ThArrange from "@/components/thirteen/ThArrange";
 import { useDraftSync } from "@/components/thirteen/useDraftSync";
-import ThLobby, { ThBrand } from "@/components/thirteen/ThLobby";
+import ThLobby, { ThBrand, thPrefs } from "@/components/thirteen/ThLobby";
 import { InviteNamePrompt } from "@/components/gameLobby/GameLobby";
 import EnteringRoom from "@/components/gameLobby/EnteringRoom";
 import { initialName } from "@/components/gameLobby/name";
@@ -41,6 +41,7 @@ import { blockedFrom } from "@/components/roomCard/client";
 import { RoomGone } from "@/components/RoomClosed";
 import { preload } from "react-dom";
 import { LOBBY_BG, TITLE } from "@/components/lobby/lobbyArt";
+import { ViewersZone, WaitingSpectateCard } from "@/components/spectate/WaitingSpectate";
 
 /** 本機送出要比伺服器截止早一點：倒數到 0 的自動送出才不會晚到被拒（伺服器到點也會自己代排） */
 const SUBMIT_EARLY_MS = 1000;
@@ -96,8 +97,8 @@ function ThirteenScreens() {
   }, [auth.status, prefsUserId, prefsGuest]);
 
   /** 開房：十三支的開房欄位（理牌秒數換成伺服器的、彩金房不帶 mode，和改之前送的一樣），開好用同一個名字入座 */
-  const doCreate = (arrangeSec: number, totalHands: number, baseScore: number, name: string, mode: ThirteenMode) =>
-    entry.doCreate({ arrangeSec: toServerArrangeSec(arrangeSec), totalHands, baseScore, ...(mode === "ghost" ? { mode } : {}) }, name);
+  const doCreate = (arrangeSec: number, totalHands: number, baseScore: number, name: string, mode: ThirteenMode, isPublic: boolean) =>
+    entry.doCreate({ arrangeSec: toServerArrangeSec(arrangeSec), totalHands, baseScore, ...(mode === "ghost" ? { mode } : {}), isPublic }, name);
 
   // 倒數用的時鐘；理牌截止時間（伺服器時間）過了就請伺服器推進一次（代排、亮牌由伺服器決定）
   const view = room.view;
@@ -302,7 +303,7 @@ function ThirteenScreens() {
   if (room.closed) return <RoomGone title={room.closed.message} backLabel="回十三支大廳" onBack={backToLobby} attrs={{ "data-th-back-lobby": "" }} />;
 
   if (!join && invite) {
-    return <><InviteNamePrompt game="thirteen" className="mjl" brand={<ThBrand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} />} code={invite}
+    return <><InviteNamePrompt game="thirteen" className="mjl" brand={<ThBrand />} top={<AuthBar user={auth.user!} onSignOut={auth.signOut} prefs={thPrefs} />} code={invite}
       initialName={initialName(storedName(), lineName)} busy={busy} error={error} onJoin={(name) => void doJoin(invite, name, true)} onBack={backToLobby} />{blockedDialog}</>;
   }
   if (!join || !view) {
@@ -327,7 +328,10 @@ function ThirteenScreens() {
       return r;
     };
     return <><ThWaiting view={view} myPlayerId={join.playerId} clockSkew={room.clockSkew} onStart={start} onLeave={leaveRoom}
-      onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => void room.tick()} onKick={room.kickPlayer} kickEvent={room.kickEvent} />{blockedDialog}</>;
+      onAgree={agree} onCancel={room.cancelStart} onTimeUp={() => void room.tick()} onKick={room.kickPlayer} kickEvent={room.kickEvent}
+      watch={<ViewersZone viewers={room.spectatorViewers} />} />{blockedDialog}
+      {/* 等人中也收觀戰申請（決策 287 F4）；開打後換回牌桌上的小卡 */}
+      <WaitingSpectateCard game="thirteen" roomId={join.roomId} playerId={join.playerId} tick={room.spectateTick} /></>;
   }
 
   const me = view.me;

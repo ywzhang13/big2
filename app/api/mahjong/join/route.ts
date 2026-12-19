@@ -1,6 +1,7 @@
 // 名字（共用開房流程，和十三支一樣，2026-11-20）：去掉前後空白後 1～8 個字（Array.from 算，表情符號算 1 個字），不合法回 400 bad_name；
 // 等人時同一個帳號重新加入、名字換了 → 座位名字換新，廣播 mj_player_joined（renamed: true）；開局後重新加入名字不變。
 // 入座廣播帶 avatarUrl（LINE 大頭照，沒有是 null），等人畫面直接顯示。
+// 大廳（K3）：坐下、重新坐下都把頭像寫進 mj_players.avatar_url（saveSeatAvatar，寫失敗不擋坐下）。
 import { loadRoomByCode, loadSeats, lobbyJoin, renameLobbyPlayer } from "@/lib/mahjong/db";
 import { NAME_MESSAGE, normalizeName } from "@/lib/account/playerName";
 import { mjBroadcast } from "@/lib/realtime/roomBroadcast";
@@ -8,6 +9,7 @@ import { endedResponse } from "@/lib/records/close";
 import { getAuthUser, getPictureUrls } from "@/lib/auth";
 import { notLoggedIn, notYourSeat, privateChannelName } from "@/lib/account/access";
 import { suspendedError } from "@/lib/roomCard/guard";
+import { saveSeatAvatar } from "@/lib/lobby/routes";
 
 export async function POST(request: Request) {
   try {
@@ -61,6 +63,7 @@ export async function POST(request: Request) {
         const [avatarUrl] = await getPictureUrls([user.id]);
         await mjBroadcast(room.code, "mj_player_joined", { playerId: mine.player_id, name, seat: mine.seat, playerCount: existingPlayers.length, renamed: true, avatarUrl });
       }
+      await saveSeatAvatar("mj_players", room.id, mine.player_id, user);
       return Response.json({ seat: gameSeat ?? mine.seat, roomId: room.id, rejoined: true, ...seatInfo(mine.player_id) });
     }
 
@@ -91,6 +94,7 @@ export async function POST(request: Request) {
       if (r.error === "kicked") return Response.json({ error: "kicked", message: "你已被房主請出這間房，不能再加入（可以等開局後申請觀戰）" }, { status: 403 });
       return Response.json({ error: "房間已滿" }, { status: 400 });
     }
+    await saveSeatAvatar("mj_players", room.id, r.player_id, user);
     if (r.rejoined) return Response.json({ seat: r.seat, roomId: room.id, rejoined: true, ...seatInfo(r.player_id) }); // 同帳號同時送兩次加入：另一次已經坐下
 
     // Broadcast player joined（帶大頭照，等人畫面直接顯示）

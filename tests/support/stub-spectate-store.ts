@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SPECTATE_KEEP_MS, SPECTATE_WINDOW_MS, toRequestResult, type RequestResult, type SpectateRow } from "../../lib/spectate/rules";
+import { SPECTATE_CAP, toRespondResult, type RespondResult } from "../../lib/lobby/spectateCap";
 
 export const clock = { now: Date.parse("2026-10-30T00:00:00Z") };
 export const nowMs = () => clock.now;
@@ -16,8 +17,11 @@ export function db(): Promise<PGlite> {
   dbp ??= (async () => {
     const d = new PGlite();
     await d.exec("create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;");
-    const sql = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations/20261030_mahjong_spectate.sql");
-    await d.exec(readFileSync(sql, "utf8"));
+    const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase/migrations");
+    await d.exec(readFileSync(path.join(dir, "20261030_mahjong_spectate.sql"), "utf8"));
+    // K5：有上限的同意（20261218_lobby_k1.sql）。這份要四張房間表和三張座位表在，這裡只建空殼（房間資料在 stub-db，不在這個資料庫）
+    await d.exec(["mj_rooms", "th_rooms", "big2_rooms", "pr_rooms", "mj_players", "th_players", "pr_players"].map((t) => `create table public.${t} (id uuid);`).join("\n"));
+    await d.exec(readFileSync(path.join(dir, "20261218_lobby_k1.sql"), "utf8"));
     return d;
   })();
   return dbp;
@@ -29,10 +33,10 @@ export async function requestSpectate(roomId: string, spectatorId: string, targe
   return toRequestResult(r.rows[0].r);
 }
 
-export async function respondSpectate(roomId: string, targetPlayerId: string, requestId: string, approve: boolean): Promise<boolean> {
-  const r = await (await db()).query<{ r: boolean }>("select public.mj_spectate_respond($1, $2, $3, $4, $5, $6) as r",
-    [roomId, targetPlayerId, requestId, approve, SPECTATE_WINDOW_MS, iso()]);
-  return r.rows[0].r === true;
+export async function respondSpectate(roomId: string, targetPlayerId: string, requestId: string, approve: boolean): Promise<RespondResult> {
+  const r = await (await db()).query<{ r: unknown }>("select public.mj_spectate_respond_capped($1, $2, $3, $4, $5, $6, $7) as r",
+    [roomId, targetPlayerId, requestId, approve, SPECTATE_WINDOW_MS, SPECTATE_CAP, iso()]);
+  return toRespondResult(r.rows[0].r);
 }
 
 export async function revokeSpectate(roomId: string, targetPlayerId: string, requestId: string | null): Promise<number> {

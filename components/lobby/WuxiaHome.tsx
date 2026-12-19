@@ -1,18 +1,21 @@
 "use client";
-// 娛樂城大廳（中式賭坊，老闆 2026-12-01 拍板：山巔牌局背景、品牌字寫在天空、老闆的書法字圖；小宜〈賭坊大廳v2／v3〉）
+// 娛樂城大廳（中式賭坊，決策 272 起改成左邊四款入口、右邊房間列表〈遊戲大廳設計規格〉v2；老闆 2026-12-01 拍板：山巔牌局背景、品牌字寫在天空、老闆的書法字圖；小宜〈賭坊大廳v2／v3〉）
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useNotchSide } from "@/components/gameTable/useNotchSide";
 import { bgmWaitFor } from "@/lib/bgm";
 import HomeAccount from "@/components/roomCard/HomeAccount";
 import GameRulesPanel, { RulesIcon } from "@/components/gameRules/GameRulesPanel";
 import LobbyBackdrop from "./LobbyBackdrop";
 import LobbyPreviewTweak from "./LobbyPreviewTweak";
+import RoomList, { useLobbyRooms } from "./RoomList";
 import { LOBBY_BG, TITLE } from "./lobbyArt";
 
+// 順序照小宜〈遊戲大廳〉v2：左欄由上到下 麻將、十三支、大老二、撿紅點
 const GAMES = [
-  { key: "big2", href: "/big2", art: "/lobby/entry-big2.v1.webp", artAlt: "四人圍桌打大老二，一人拍出四張 2", title: TITLE.big2 },
   { key: "mahjong", href: "/mahjong", art: "/lobby/entry-mahjong.v1.webp", artAlt: "四人打麻將，一人推倒手牌胡牌", title: TITLE.mahjong },
   { key: "thirteen", href: "/thirteen", art: "/lobby/entry-thirteen.v1.webp", artAlt: "四人比十三支，牌排成三墩", title: TITLE.thirteen },
+  { key: "big2", href: "/big2", art: "/lobby/entry-big2.v1.webp", artAlt: "四人圍桌打大老二，一人拍出四張 2", title: TITLE.big2 },
   { key: "pickred", href: "/pickred", art: "/lobby/entry-pickred.v1.webp", artAlt: "四人圍桌撿紅點，桌上翻開幾張牌", title: TITLE.pickred, badge: "NEW" },
 ] as const;
 
@@ -88,8 +91,14 @@ export default function WuxiaHome() {
     if (h) bgmWaitFor(h.press(key));
   };
   const onOpen = (key: string, href: string) => { pre.current?.go(isNext(key) ? key : null); router.push(href); };
+  // 手機橫拿：內容只躲有瀏海那一側，另一側最多 10px（globals.css html[data-mj-notch]）
+  useNotchSide(true);
+  // 版面看有沒有房間（決策 278，小宜規格第 13 節方案二）：還沒拿到列表＝只畫背景、標題、右上角；
+  //   沒有房間＝正式站那四張入口卡排一排＋底下一條「目前沒有房間／輸入房號」；有房間＝左欄入口＋列表
+  const rooms = useLobbyRooms();
+  const mode = rooms === null ? "ld" : rooms.length ? "list" : "none";
   return (
-    <div className="lb-home" data-lb-home>
+    <div className={`lh lh-${mode}`} data-lb-home data-lh-mode={mode}>
       <LobbyBackdrop bg={LOBBY_BG.casino} shade="casino" />
       <LobbyPreviewTweak />
       {/* 右上角：房卡、頭像選單、設定（照舊）；沒登入不放 */}
@@ -97,29 +106,42 @@ export default function WuxiaHome() {
       {/* 左上角：玩法說明（老闆 2026-12-08），可以切換三款 */}
       <button type="button" className="grp-entry" aria-label="玩法說明" data-lb-rules onClick={() => setRules(true)}><RulesIcon /><span>玩法說明</span></button>
       <GameRulesPanel open={rules} onClose={() => setRules(false)} />
-      {/* 標題和三張卡是一組，一起定位（lobby.css .lb-home-group）；名牌、設定照舊固定在右上角 */}
-      <div className="lb-home-group" data-lb-home-group>
-      <header className="lb-brand">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="lb-title" src={TITLE.casino.gold} alt="" width={884} height={272} />
-        <h1 className="lb-sr">阿瑋娛樂城</h1>
-      </header>
-      <nav className={`lb-cards n${GAMES.length}`} aria-label="選擇遊戲">
-        {GAMES.map((g, i) => (
-          <button key={g.key} type="button" className={`lb-card ${g.key}`} style={{ animationDelay: `${0.4 + i * 0.08}s` }} onPointerDown={() => onPress(g.key)} onClick={() => onOpen(g.key, g.href)} data-lb-card={g.key}>
-            <span className="lb-card-in">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="lb-art" src={g.art} alt={g.artAlt} width={760} height={570} />
-              <span className="lb-name">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="lh-title" src={TITLE.casino.gold} alt="" width={884} height={272} />
+      <h1 className="lb-sr">阿瑋娛樂城</h1>
+      {mode === "none" && (
+        // 正式站首頁的入口卡（lobby.css .lb-cards／.lb-card，樣式、比例、大小不變，圖完整不裁）
+        <nav className="lb-cards n4 lh-cards" aria-label="選擇遊戲">
+          {GAMES.map((g) => (
+            <button key={g.key} type="button" className={`lb-card ${g.key}`} onPointerDown={() => onPress(g.key)} onClick={() => onOpen(g.key, g.href)} data-lb-card={g.key}>
+              <span className="lb-card-in">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={g.title.gold} alt={g.title.alt} />
+                <img className="lb-art" src={g.art} alt={g.artAlt} width={760} height={570} />
+                <span className="lb-name">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={g.title.gold} alt={g.title.alt} />
+                </span>
               </span>
+              {"badge" in g && <span className="lb-new">{g.badge}</span>}
+            </button>
+          ))}
+        </nav>
+      )}
+      {mode === "list" && <nav className="lh-games" aria-label="選擇遊戲">
+        {GAMES.map((g) => (
+          <button key={g.key} type="button" className={`lh-game ${g.key}`} onPointerDown={() => onPress(g.key)} onClick={() => onOpen(g.key, g.href)} data-lb-card={g.key}>
+            <span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="art" src={g.art} alt={g.artAlt} width={760} height={570} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="ttl" src={g.title.gold} alt={g.title.alt} />
             </span>
-            {"badge" in g && <span className="lb-new">{g.badge}</span>}
+            {/* 用 em：.lh-game > span 是圖框 */}
+            {"badge" in g && <em className="lb-new" style={{ fontStyle: "normal" }}>{g.badge}</em>}
           </button>
         ))}
-      </nav>
-      </div>
+      </nav>}
+      {rooms && <RoomList rooms={rooms} onGo={(href) => router.push(href)} />}
     </div>
   );
 }

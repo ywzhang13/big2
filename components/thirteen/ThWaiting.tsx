@@ -5,7 +5,7 @@
 // 開局確認（老闆 2026-11-20；老柯〈十三支開局確認 API〉）：房主按開始後蓋一層共用的 StartConfirm（四家小牌子、10 秒倒數、同意／取消），
 //   四家都同意伺服器就發牌（畫面跟著狀態換成理牌）；時間到有人沒按就回等人，上面一條提示「○○ 沒按同意」，房主的開始鈕照常可以再按。
 //   全部照 GET state 的 startConfirm、lastStartConfirm 畫（廣播只當「該重抓了」），重新整理也一樣
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import GameWaiting from "@/components/gameLobby/GameWaiting";
 import type { KickEvent, KickResult } from "@/components/gameLobby/kick";
 import { secondsLeftOf, type StartConfirmSeat } from "@/components/gameLobby/StartConfirm";
@@ -29,7 +29,7 @@ export const lastConfirmNote = (view: ThWaitingView, myPlayerId: string): string
 /** 剩幾秒：和 StartConfirm 同一份 */
 export { secondsLeftOf };
 
-export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, onLeave, onAgree, onCancel, onTimeUp, onKick, kickEvent = null }: {
+export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, onLeave, onAgree, onCancel, onTimeUp, onKick, kickEvent = null, watch }: {
   view: ThWaitingView;
   myPlayerId: string;
   /** 伺服器時間 − 本機時間（毫秒） */
@@ -45,10 +45,12 @@ export default function ThWaiting({ view, myPlayerId, clockSkew = 0, onStart, on
   onKick?: (targetPlayerId: string) => Promise<KickResult>;
   /** 有人被房主請出房間的推播（別人被踢：上方提示） */
   kickEvent?: KickEvent | null;
+  /** 觀戰區（決策 287 F4） */
+  watch?: ReactNode;
 }) {
   useEffect(() => holdRevealEarly(), []); // 等人時先抓亮牌音效、牌型配音、彈孔圖（阿妍〈預先載入素材〉卡 C）；離房就停（審伯 R1）
   return (
     <GameWaiting game="thirteen" view={view} summary={waitingSummary(view)} noteAttr="data-th-start-note" myPlayerId={myPlayerId} clockSkew={clockSkew}
-      onStart={onStart} onLeave={onLeave} onAgree={onAgree} onCancel={onCancel} onTimeUp={onTimeUp} onKick={onKick} kickEvent={kickEvent} />
+      onStart={onStart} onLeave={onLeave} onAgree={onAgree} onCancel={onCancel} onTimeUp={onTimeUp} onKick={onKick} kickEvent={kickEvent} watch={watch} />
   );
 }
