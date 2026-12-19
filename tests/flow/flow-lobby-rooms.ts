@@ -181,6 +181,25 @@ eq([find("thirteen", P.thirteen)?.status, find("thirteen", P.thirteen)?.progress
 eq([find("big2", P.big2)?.status, find("big2", P.big2)?.progress], ["playing", { hand: 7, total: 16 }], "大老二開打中：progress 第 7 局／共 16 局");
 eq([find("pickred", P.pickred)?.status, find("pickred", P.pickred)?.progress], ["playing", { hand: 6, total: 8 }], "撿紅點開打中：progress 第 6 局／共 8 局（2 輪 × 4 局）");
 eq(Object.keys(GAMES).map((g) => find(g, P[g])?.seats.filter(Boolean).length), [4, 4, 4, 4], "四款開打中：4 格都有人");
+// 決策 290：麻將開局隨機排座位，開打中列表要照牌局座位（和觀戰查房 players[].seat 一致），不是入座順序
+{
+  const r = await room(GAMES.mahjong, 4);
+  const seated = (await db.query<{ player_id: string; name: string }>(`select player_id, name from mj_players where room_id = $1 order by seat`, [r.id])).rows;
+  const PERM = [2, 0, 3, 1]; // 牌局座位 i ← 入座第 PERM[i] 位（每一位都換了位置）
+  await db.query(`update mj_rooms set status = 'playing', game_state = game_state || $2::jsonb where id = $1`, [r.id, JSON.stringify({ status: "playing",
+    players: PERM.map((j, i) => ({ id: seated[j].player_id, seat: i, name: seated[j].name, hand: HAND, melds: [], flowers: [], revealed: [], discards: [], userId: null })),
+    wall: HAND, dealerSeat: 0, roundInfo: { currentRound: 1, currentGame: 1, dealerConsecutive: 0, initialDealerSeat: 0 } })]);
+  const { GET: spRoom } = await import("../../app/api/mahjong/spectate/room/route");
+  const sp = await spRoom(new Request(`http://x/?code=${r.code}`, { headers: { authorization: `Bearer ${viewer}` } }));
+  const spBody = await sp.json() as { players?: { name: string; seat: number }[] };
+  const bySeat = [...(spBody.players ?? [])].sort((a, b) => a.seat - b.seat).map((p) => p.name);
+  const listed = (await fresh(viewer, "?game=mahjong")).body.rooms.find((x) => x.code === r.code)?.seats.map((s) => s?.name ?? null);
+  eq([sp.status, listed, bySeat], [200, PERM.map((j) => seated[j].name), PERM.map((j) => seated[j].name)],
+    "決策 290 麻將開打中（入座順序和牌局座位不同）：列表座位照牌局座位排，和觀戰查房 players[].seat 一致");
+  await db.query(`update mj_rooms set is_public = false where id = $1`, [r.id]); // 不影響後面的間數
+}
+eq(["thirteen", "big2", "pickred"].map((g) => find(g, P[g])?.seats.map((s) => s?.name)), ["thirteen", "big2", "pickred"].map((g) => [0, 1, 2, 3].map((i) => `${g.slice(0, 2)}${i}`)),
+  "決策 290 其他三款開打中照座位表的 seat 排（不變）");
 // 撿紅點局號（審伯 R1）：結算時 recordHand 先把 match.handNo +1，列表要以 hand.handNo 為準
 {
   const pr = P.pickred, seq: unknown[] = [];
