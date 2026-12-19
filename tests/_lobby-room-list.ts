@@ -150,8 +150,8 @@ ok(/<MjPrefsPanel \/>/.test(mj) && /<MjPrefsPanel \/>/.test(src("components/room
   const words = (x: string) => [...x.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim()).filter(Boolean).join("|");
   ok(words(bar({})) === "歷史紀錄|加入房間|建立房間" && words(bar({ board: true })) === "歷史紀錄|排行榜|加入房間|建立房間", "那一條：歷史紀錄、（麻將排行榜）、加入房間、建立房間");
   const r = bar({ resume: true });
-  ok(words(r) === "歷史紀錄|加入房間|建立房間|回到房間|8094" && (r.match(/btn-gold/g) ?? []).length === 1 && /class="btn-line rl-nav"[^>]*>建立房間/.test(r) && /class="btn-gold rl-nav rl-resume"/.test(r),
-    "有未完成的房：最右金色「回到房間 8094」，建立房間退成線框，一條只有一顆金色；不放「你在房間等開局，」");
+  ok(words(r) === "歷史紀錄|回到房間|8094|建立房間" && (r.match(/btn-gold/g) ?? []).length === 1 && /class="btn-line rl-nav"[^>]*>建立房間/.test(r) && /class="btn-gold rl-nav rl-resume"/.test(r),
+    "有未完成的房（決策 295）：「加入房間」本身換成金色「回到房間 8094」，建立房間退成線框，一條只有一顆金色；不放「你在房間等開局，」");
   const s = bar({ sus: true, resume: true });
   ok(words(s) === "歷史紀錄|帳號已暫停|回到房間|8094" && /class="rc-ban" role="status" data-rc-suspended-ban/.test(s), "帳號暫停：紅條取代加入、建立；回到房間照常在最右");
   const v = lobbyV4Vars("thirteen") as Record<string, number>;

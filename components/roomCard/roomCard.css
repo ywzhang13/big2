@@ -115,6 +115,11 @@
 .rc-g.mahjong { background: rgba(98,214,165,.16); color: #86efac; } .rc-g.thirteen { background: rgba(125,170,255,.18); color: #a9c6ff; } .rc-g.big2 { background: rgba(255,140,140,.16); color: #fca5a5; } .rc-g.pickred { background: rgba(190,150,255,.18); color: #d3bcff; }
 .rc-hist-empty { padding: 60px 0; text-align: center; color: rgba(255,255,255,.55); font-size: 15px; }
 .rc-kv.me { background: rgba(201,169,110,.16); border: 1px solid rgba(201,169,110,.55); } .rc-kv.me span { color: #f0d68a; font-weight: 700; }
+/* 總大廳歷史紀錄標題列（決策 294）：橫拿手機一列擠不下時，標題「歷史紀錄」原本會被壓成兩行；改成標題、頁籤不縮，名牌讓位（名字變…） */
+.mjl-rec[data-rc-history] .mjl-rec-head h2 { flex: 0 0 auto; white-space: nowrap; }
+.mjl-rec[data-rc-history] .rc-tabs { flex: 0 0 auto; }
+.mjl-rec[data-rc-history] .mjl-who { flex: 0 1 auto; min-width: 0; }
+.mjl-rec[data-rc-history] .mjl-who .nm { min-width: 0; }
 /* 總大廳歷史紀錄的手機直拿：一列放不下標題＋五個頁籤（標題會擠成直排、大老二頁籤跑出畫面），頁籤換到第二列；四家分數兩兩一列、名字才看得到。橫拿、電腦、麻將大廳自己的紀錄頁不動 */
 @media (orientation: portrait) and (max-width: 599px) {
   .mjl-rec[data-rc-history] .mjl-rec-head { height: auto; flex-wrap: wrap; gap: 8px 12px; padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px; }

@@ -1,10 +1,11 @@
 "use client";
 // 大廳房間列表（決策 266／269／272，小宜〈遊戲大廳設計規格〉v2 橫條）：一間房一條。
-// 首頁（不帶 game）有分頁（全部／四款）和「輸入房號」；各款大廳帶 game，標題「開房中」、只列那一款。
+// 首頁（不帶 game）有分頁（全部／四款）和「輸入房號」（有沒打完的牌局＝「回到房間 房號」）；各款大廳帶 game，標題「開房中」、只列那一款。
 // 資料來自 GET /api/lobby/rooms（lobbyRooms.ts fetchLobbyRooms）；每 10 秒問一次，畫面在背景時不問。
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EyeIcon } from "@/components/ui/MjIcons";
+import { ROOM_CODE_RE, mjFetch } from "@/lib/account/clientAuth";
 import {
   GAME_NAME, LOBBY_GAMES, canJoin, canWatch, fetchLobbyRooms, joinHref, settingsParts, sortRooms, statusText, watchHref,
   type LobbyGame, type LobbyRoom,
@@ -63,6 +64,28 @@ export function RoomRow({ r, onGo, onJoin, joinOff = false }: { r: LobbyRoom; on
   );
 }
 
+/** 首頁：我還坐著、沒打完的房（GET /api/<款>/my-room，大老二是 /api/game）；遊客、沒登入、問失敗都當沒有。
+ *  好幾款都有時帶回「最近一局」：my-room 沒有時間欄位，開打中的優先（等人中的房比較可能是早先開了沒打），再照四款順序 */
+const MY_ROOM_API: Record<LobbyGame, string> = { mahjong: "mahjong", thirteen: "thirteen", big2: "game", pickred: "pickred" };
+function useMyRoom(on: boolean): { game: LobbyGame; code: string } | null {
+  const [mine, setMine] = useState<{ game: LobbyGame; code: string } | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let alive = true;
+    void Promise.all(LOBBY_GAMES.map((game) => mjFetch(`/api/${MY_ROOM_API[game]}/my-room`)
+      .then(async (res) => (res.ok ? ((await res.json()) as { room?: { code?: unknown; status?: unknown } | null }).room : null))
+      .then((room) => (room && typeof room.code === "string" && ROOM_CODE_RE.test(room.code) ? { game, code: room.code, waiting: room.status === "waiting" } : null))
+      .catch(() => null)))
+      .then((all) => {
+        const has = all.filter((x): x is { game: LobbyGame; code: string; waiting: boolean } => !!x);
+        const pick = has.find((x) => !x.waiting) ?? has[0];
+        if (alive) setMine(pick ? { game: pick.game, code: pick.code } : null);
+      });
+    return () => { alive = false; };
+  }, [on]);
+  return mine;
+}
+
 /** 輸入房號：列表裡有這個房號（或停在某一款的分頁）就進那一款 */
 function CodeDialog({ rooms, tab, onClose, onGo }: { rooms: LobbyRoom[]; tab: LobbyGame | "all"; onClose: () => void; onGo: (href: string) => void }) {
   const [code, setCode] = useState(""), [bad, setBad] = useState(false);
@@ -110,6 +133,7 @@ export default function RoomList({ game, rooms: given, onGo = assign, onJoin, jo
   const all = given === undefined ? own : given;
   const [tab, setTab] = useState<LobbyGame | "all">("all");
   const [dlg, setDlg] = useState(false);
+  const mine = useMyRoom(!game); // 首頁：有沒打完的牌局，「輸入房號」本身換成「回到房間 房號」（決策 295）
   const rooms = all ?? [];
   const pick = game ?? tab;
   const show = sortRooms(rooms.filter((r) => pick === "all" || r.game === pick));
@@ -129,7 +153,9 @@ export default function RoomList({ game, rooms: given, onGo = assign, onJoin, jo
             <button key={g} type="button" role="tab" aria-selected={g === tab} className={g === tab ? "on" : ""} onClick={() => setTab(g)} data-rl-tab={g}>
               {g === "all" ? "全部" : GAME_NAME[g]}<i>{cnt(g)}</i>
             </button>))}</div>
-          <button type="button" className="btn-line rl-code" onClick={() => setDlg(true)} data-rl-code>輸入房號</button>
+          {mine
+            ? <button type="button" className="btn-gold rl-code rl-resume" onClick={() => onGo(joinHref(mine))} data-rl-resume={`${mine.game}-${mine.code}`}>回到房間 <b>{mine.code}</b></button>
+            : <button type="button" className="btn-line rl-code" onClick={() => setDlg(true)} data-rl-code>輸入房號</button>}
         </>}
       </div>
       {all && <div className="rl-list">{show.length ? show.map((r) => <RoomRow key={`${r.game}-${r.code}`} r={r} onGo={go} onJoin={join} joinOff={joinOff} />) : <div className="rl-none">目前沒有房間</div>}</div>}

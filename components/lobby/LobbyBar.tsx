@@ -1,7 +1,8 @@
 "use client";
 // 四款大廳列表面板上方那一條（決策 281／285，小宜〈遊戲大廳 v4〉第 15 節＋第 19 節收窄）：左欄拿掉，按鈕併進列表標題列。
-//   由左到右：返回首頁｜開房中 N（RoomList 自己畫）……空白……歷史紀錄、排行榜（只有麻將）、加入房間、建立房間（、回到房間）。
-//   有未完成的房：最右多一顆金色「回到房間」，建立房間退成線框（一條上只留一顆金色）；帳號暫停：一條紅色「帳號已暫停」取代加入、建立。
+//   由左到右：返回首頁｜開房中 N（RoomList 自己畫）……空白……歷史紀錄、排行榜（只有麻將）、加入房間（或回到房間）、建立房間。
+//   有未完成的房：「加入房間」本身換成金色「回到房間 房號」（決策 295：牌局進行中不用再輸入房號），建立房間退成線框（一條上只留一顆金色）；
+//   帳號暫停：一條紅色「帳號已暫停」取代加入、建立（回到房間照常）。
 //   麻將（app/mahjong/page.tsx）和三款共用大廳（GameLobbyHome）都用這裡；版面在 roomList.css 的 .lgr.v4
 import type { CSSProperties, MouseEvent } from "react";
 import { LOBBY_BG } from "./lobbyArt";
@@ -24,7 +25,7 @@ export function LobbyBarHome({ onHome, attrs }: { onHome: () => void; attrs?: At
   );
 }
 
-/** 右邊那排：歷史紀錄、排行榜、加入房間、建立房間（或紅條）、回到房間 */
+/** 右邊那排：歷史紀錄、排行榜、加入房間（有未完成的房＝回到房間）、建立房間（或紅條） */
 export function LobbyBarActions({ records, board, suspended, onJoin, onCreate, goAttrs, resume }: {
   /** 歷史紀錄：給 href 就是連結（onClick 可攔下來頁內換頁），沒給就是按鈕 */
   records: { href?: string; onClick?: (e: MouseEvent) => void; attrs?: Attrs };
@@ -43,15 +44,11 @@ export function LobbyBarActions({ records, board, suspended, onJoin, onCreate, g
         ? <a href={records.href} className="btn-line rl-nav quiet" onClick={records.onClick} {...records.attrs}>歷史紀錄</a>
         : <button type="button" className="btn-line rl-nav quiet" onClick={records.onClick} {...records.attrs}>歷史紀錄</button>}
       {board && <a href={board.href} className="btn-line rl-nav quiet" {...board.attrs}>排行榜</a>}
-      {suspended ? <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div> : <>
-        <button type="button" className="btn-line rl-nav" onClick={onJoin} {...goAttrs?.("join")}>加入房間</button>
-        <button type="button" className={`${resume ? "btn-line" : "btn-gold"} rl-nav`} onClick={onCreate} {...goAttrs?.("create")}>建立房間</button>
-      </>}
-      {resume && (
-        <button type="button" className="btn-gold rl-nav rl-resume" disabled={resume.disabled} onClick={resume.onClick} {...resume.attrs}>
-          回到房間 <b>{resume.code}</b>
-        </button>
-      )}
+      {suspended && <div className="rc-ban" role="status" data-rc-suspended-ban>帳號已暫停</div>}
+      {resume
+        ? <button type="button" className="btn-gold rl-nav rl-resume" disabled={resume.disabled} onClick={resume.onClick} {...resume.attrs}>回到房間 <b>{resume.code}</b></button>
+        : !suspended && <button type="button" className="btn-line rl-nav" onClick={onJoin} {...goAttrs?.("join")}>加入房間</button>}
+      {!suspended && <button type="button" className={`${resume ? "btn-line" : "btn-gold"} rl-nav`} onClick={onCreate} {...goAttrs?.("create")}>建立房間</button>}
     </>
   );
 }
