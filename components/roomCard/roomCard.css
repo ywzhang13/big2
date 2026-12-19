@@ -29,6 +29,14 @@
 .rc-home-bar .mjl-who:hover, .rc-home-bar .mjl-who.on { border-color: rgba(201,169,110,.6); }
 .rc-home-bar .car { font-size: 10px; color: rgba(255,255,255,.55); }
 .rc-home-bar .mjl-gear { width: 38px; height: 38px; }
+/* 遊戲大廳帳號列（MjLobbyAuth 的 AuthBar）的頭像也是開選單的按鈕（決策 309，AccountMenu）：膠囊大小照舊，多一個 ▾；
+   高度保留原本登出鈕的 46，帳號列中線、下緣（58）和左上返回首頁、列表面板上緣的算法都不變；名字放不下時縮名字 */
+.mjl-authbar { min-height: 46px; }
+.mjl-authbar .mjl-who { cursor: pointer; font: inherit; color: inherit; }
+.mjl-authbar .mjl-who:hover, .mjl-authbar .mjl-who.on { border-color: rgba(201,169,110,.6); }
+.mjl-authbar .car { font-size: 10px; color: rgba(255,255,255,.55); }
+.mjl-authbar > .rc-menu-anchor { flex: 0 1 auto; min-width: 0; }
+.mjl-authbar .rc-menu-anchor .mjl-who { max-width: 100%; } .mjl-authbar .mjl-who .nm { min-width: 0; }
 /* 頭像選單：膠囊正下方 6、右邊對齊；寬 168、內距 6、圓角 14；一項高 44 */
 .rc-menu-anchor { position: relative; }
 .rc-menu { position: absolute; top: calc(100% + 6px); right: 0; width: 168px; padding: 6px; box-sizing: border-box; border-radius: 14px;

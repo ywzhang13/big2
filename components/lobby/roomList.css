@@ -110,7 +110,6 @@
 /* 小手機（寬 760 以下）：左欄收窄；遊戲、房號、狀態、設定排成一行，座位放第二行，名字才放得下 */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
   .lh { --rail: 112px; --th: 38px; } .lh.lg { --rail: 124px; --gap: 8px; }
-  .lgr .lb-box { margin-left: -40px; } /* 招牌往左讓開房卡 */
   .rl-head { padding: 6px 10px; } .rl-list { --row: 79px; gap: 4px; padding: 4px 6px 6px; }
   .rl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 3px 6px 4px 7px; align-content: center; } .rl-act { grid-area: 1 / 2 / 3 / 3; grid-template-columns: 54px 54px; gap: 4px; } .rl-btn i { font-size: 12px; gap: 2px; }
   .rl-info { display: flex; align-items: center; gap: 7px; } .rl-id { gap: 5px; } .rl-g { padding: 0 6px; font-size: 12px; } .rl-no { letter-spacing: .02em; font-size: 16px; line-height: 20px; } .rl-st, .rl-set:not(.long) { font-size: 12px; } .rl-set { margin-left: auto; } .rl-set.long { letter-spacing: -.06em; }
@@ -135,7 +134,13 @@
   --sign-b: calc(max(100vw, min(100dvh * var(--ar), 100vw / .75)) / var(--ar) * var(--sb)); /* 招牌下緣離畫面頂多少（.75＝1−背景 --cap .25） */
   --row-b: calc(58px + env(safe-area-inset-top));
   --T: calc(max(var(--sign-b), var(--row-b)) + 12px); --B: 24px;
+  /* 決策 308：匾額外框右緣離畫面左邊多少（背景盒左右置中、寬同 --sign-b 的算法）。小手機原本把招牌往左移 40 讓房卡，登出收進頭像後放得下，拿掉、招牌回到置中 */
+  --frame-r: calc(50vw + (var(--fr) - .5) * max(100vw, min(100dvh * var(--ar), 100vw / .75)));
 }
+/* 右上帳號列（房卡、頭像名牌、設定；登出收進頭像選單，決策 309）最寬到匾額右緣＋6，放不下先縮名字（…）；原本只在手機用「畫面寬 43%」估，十三支、撿紅點匾額比較寬會被房卡壓到 */
+.lgr.v4 .mjl-authbar { max-width: calc(100vw - 14px - env(safe-area-inset-right, 0px) - var(--frame-r) - 6px); }
+.lgr.v4 .mjl-authbar > * { flex: none; }
+.lgr.v4 .mjl-authbar > .rc-menu-anchor { flex: 0 1 auto; min-width: 0; }
 .lgr.v4 .lh.lg { display: block; padding: 0; }
 .lgr.v4 .rl {
   position: absolute; top: 62dvh; left: calc(var(--pl) + (100vw - var(--pl) - var(--pr)) / 2);
@@ -155,6 +160,7 @@
 .rl-bar .rc-ban { height: 38px; padding: 0 14px; white-space: nowrap; }
 @media (orientation: landscape) and (max-height: 500px) {
   .lgr.v4 { --T: calc(max(var(--sign-b), var(--row-b)) + 8px); --B: max(8px, calc(var(--sa-b, 0px) - 9px)); }
+  .lgr.v4 .mjl-authbar { max-width: calc(100vw - max(10px, var(--sa-r)) - var(--frame-r) - 6px); }
   .lgr.v4 .rl { max-height: calc(100dvh - var(--T) - var(--B)); }
   .lgr.v4 .rl-list:has(> :nth-child(4)) { padding-bottom: 8px; }
   .rl-bar { gap: 6px; padding: 7px 8px; } .rl-bar h2 { padding-left: 4px; line-height: 22px; }
@@ -173,7 +179,7 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .lgr.v4 .rl { width: min(680px, calc(100vw - 40px), calc(100vw - 2 * max(10px, var(--sa-l), var(--sa-r)))); }
 }
-@media (orientation: portrait) and (max-width: 700px) { .lgr.v4 .rl { width: auto; } }
+@media (orientation: portrait) and (max-width: 700px) { .lgr.v4 .rl { width: auto; } .lgr.v4 .mjl-authbar { max-width: none; } } /* 直拿：招牌在帳號列下面，不用讓 */
 
 /* ---- v5（決策 304／306，小宜〈遊戲大廳 v5〉第 20-3 節）：左上角「‹ 返回首頁」膠囊，高度、底色、金框和右上角的名牌／設定同一組（LobbyBar.tsx 的 LobbyBarHome） ---- */
 .lb-back {

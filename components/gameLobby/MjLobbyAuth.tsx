@@ -8,6 +8,7 @@ import { authHeaders } from "@/lib/account/clientAuth";
 import { refreshMyPicture } from "@/lib/linePicture/client";
 import { GearIcon } from "../ui/MjIcons";
 import RoomCardChip from "@/components/roomCard/RoomCardChip";
+import AccountMenu from "@/components/roomCard/AccountMenu";
 import { useMyCards } from "@/components/roomCard/useMyCards";
 import type { GuestLoginError, MjAuthStatus, MjAuthUser, MjHandoff } from "@/hooks/useAuth";
 
@@ -231,14 +232,8 @@ export function AuthBar({ user, onSignOut, prefs }: {
   return (
     <div className="mjl-authbar">
       <RoomCardChip me={cards} />
-      <div className="mjl-who">
-        <Avatar user={user} self />
-        <span className="nm">{user.displayName}</span>
-        {user.isGuest && <span className="mjl-guest-tag">遊客</span>}
-      </div>
-      <button type="button" className="mjl-txtbtn" onClick={onSignOut}>
-        登出
-      </button>
+      {/* 決策 309：登出收進頭像選單（和總大廳同一個 AccountMenu）；遊客沒有跨遊戲紀錄，選單只放登出 */}
+      <AccountMenu user={user} me={cards} go={(href) => window.location.assign(href)} onSignOut={onSignOut} history={!user.isGuest} />
       {/* 設定（開局前先調好；和牌桌 ☰ 裡的「設定」開同一個面板） */}
       <button type="button" className="mjl-gear" aria-label="設定" onClick={() => (prefs ? setPrefsOpen(true) : openPrefs())}>
         <GearIcon size={18} />

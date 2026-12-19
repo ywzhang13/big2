@@ -170,5 +170,31 @@ ok(/<MjPrefsPanel \/>/.test(mj) && /<MjPrefsPanel \/>/.test(src("components/room
     && /\.gpp-card \.gpp-done::before \{ content: ""; position: absolute; inset: -4px 0; \}/.test(gpp), "設定「完成」改膠囊：電腦高 36、手機 32，可點高度補到 44（v4 第 17 節）");
 }
 
+// 決策 308／309：帳號列不壓匾額（照匾額外框右緣限寬、先縮名字）；登出收進頭像選單（和總大廳同一個 AccountMenu）
+{
+  const { createElement: h } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { LOBBY_BG } = await import("../components/lobby/lobbyArt");
+  const { lobbyV4Vars } = await import("../components/lobby/LobbyBar");
+  const { AuthBar } = await import("../components/gameLobby/MjLobbyAuth");
+  const css = src("components/lobby/roomList.css");
+  ok((["mahjong", "thirteen", "big2", "pickred"] as const).every((g) => { const f = LOBBY_BG[g].frame, sg = LOBBY_BG[g].sign; return f[0] < sg[0] && f[2] > sg[2] && (lobbyV4Vars(g) as Record<string, number>)["--fr"] === f[2]; }),
+    "四款匾額外框比內框寬，根節點帶外框右緣 --fr");
+  ok(/--frame-r: calc\(50vw \+ \(var\(--fr\) - \.5\) \* max\(100vw, min\(100dvh \* var\(--ar\), 100vw \/ \.75\)\)\);/.test(css)
+    && /\.lgr\.v4 \.mjl-authbar \{ max-width: calc\(100vw - 14px - env\(safe-area-inset-right, 0px\) - var\(--frame-r\) - 6px\); \}/.test(css)
+    && /\.lgr\.v4 \.mjl-authbar \{ max-width: calc\(100vw - max\(10px, var\(--sa-r\)\) - var\(--frame-r\) - 6px\); \}/.test(css)
+    && /\.lgr\.v4 \.mjl-authbar > \.rc-menu-anchor \{ flex: 0 1 auto; min-width: 0; \}/.test(css) && !/\.lgr \.lb-box \{ margin-left: -40px; \}/.test(css),
+    "帳號列最寬到匾額右緣＋6（電腦、手機），放不下縮名字；小手機招牌不再往左移（置中）");
+  const u = { id: "u1", displayName: "今晚打老虎不睡覺" } as Parameters<typeof AuthBar>[0]["user"];
+  const bar = renderToStaticMarkup(h(AuthBar, { user: u, onSignOut: () => {} }));
+  ok(!/mjl-txtbtn|>登出</.test(bar) && /<div class="rc-menu-anchor"><button type="button" class="mjl-who" aria-haspopup="menu" aria-expanded="false" data-rc-avatar="true">/.test(bar) && /class="mjl-gear"/.test(bar),
+    "帳號列沒有獨立登出鈕，頭像是開選單的按鈕（選單收著）");
+  const am = src("components/roomCard/AccountMenu.tsx"), mja = src("components/gameLobby/MjLobbyAuth.tsx"), home = src("components/roomCard/HomeAccount.tsx");
+  ok(/<AccountMenu user=\{user\} me=\{cards\} go=\{\(href\) => window\.location\.assign\(href\)\} onSignOut=\{onSignOut\} history=\{!user\.isGuest\} \/>/.test(mja)
+    && /<AccountMenu user=\{auth\.user\} me=\{me\} go=\{\(href\) => router\.push\(href\)\} onSignOut=\{\(\) => void auth\.signOut\(\)\} \/>/.test(home)
+    && /me\?\.isOwner && <button[^\n]*data-rc-menu-admin>房卡後台/.test(am) && /data-rc-menu-signout>登出/.test(am) && !/next\/navigation/.test(am),
+    "總大廳和四款大廳共用 AccountMenu（房卡後台只有老闆、歷史紀錄、登出；遊客只有登出）");
+}
+
 if (failed) { console.log(`❌ ${failed} 項不過`); process.exit(1); }
 console.log("✅ 全部通過");

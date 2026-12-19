@@ -11,10 +11,11 @@ import { LOBBY_BG } from "./lobbyArt";
 
 type Attrs = Record<`data-${string}`, string | boolean>;
 
-/** 根節點的 inline style：背景圖寬高比、招牌內框下緣比例（CSS 用來算招牌下緣，面板上緣不蓋到招牌） */
+/** 根節點的 inline style：背景圖寬高比、招牌內框下緣比例（CSS 用來算招牌下緣，面板上緣不蓋到招牌）、
+ *  匾額外框右緣比例（決策 308：右上帳號列最寬到匾額右邊，不壓到匾額） */
 export function lobbyV4Vars(game: "mahjong" | "thirteen" | "big2" | "pickred"): CSSProperties {
   const bg = LOBBY_BG[game];
-  return { "--ar": bg.ar, "--sb": bg.sign[3] } as CSSProperties;
+  return { "--ar": bg.ar, "--sb": bg.sign[3], "--fr": bg.frame[2] } as CSSProperties;
 }
 
 /** 左上角「‹ 返回首頁」膠囊（樣式同右上角名牌／設定，roomList.css 的 .lb-back）；放在大廳根節點、不放進列表 */

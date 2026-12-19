@@ -13,18 +13,20 @@ export type LobbyBg = {
   base: string;
   /** 招牌內框（圖片座標比例：左、上、右、下） */
   sign?: readonly [number, number, number, number];
+  /** 招牌（匾額）外框，不含上方吊鏈、下方垂飾（圖片座標比例：左、上、右、下；決策 308 右上帳號列要讓開它） */
+  frame?: readonly [number, number, number, number];
 };
 
 const box = (w: number, h: number, l: number, t: number, r: number, b: number) => [l / w, t / h, r / w, b / h] as const;
 
 export const LOBBY_BG = {
   casino: { src: "/lobby/lobby-casino.v1.webp", ar: 1633 / 911, cap: 0.06, ay: 0.8, base: "#1b1716" },
-  big2: { src: "/lobby/lobby-big2.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1814", sign: box(1916, 821, 832, 50, 1098, 120) },
-  mahjong: { src: "/lobby/lobby-mahjong.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1713", sign: box(1916, 821, 836, 45, 1098, 116) },
-  thirteen: { src: "/lobby/lobby-thirteen.v1.webp", ar: 1774 / 887, cap: 0.16, ay: 0, base: "#171413", sign: box(1774, 887, 730, 32, 1044, 95) },
+  big2: { src: "/lobby/lobby-big2.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1814", sign: box(1916, 821, 832, 50, 1098, 120), frame: box(1916, 821, 817, 37, 1111, 132) },
+  mahjong: { src: "/lobby/lobby-mahjong.v1.webp", ar: 1916 / 821, cap: 0.16, ay: 0, base: "#1c1713", sign: box(1916, 821, 836, 45, 1098, 116), frame: box(1916, 821, 821, 32, 1110, 127) },
+  thirteen: { src: "/lobby/lobby-thirteen.v1.webp", ar: 1774 / 887, cap: 0.16, ay: 0, base: "#171413", sign: box(1774, 887, 730, 32, 1044, 95), frame: box(1774, 887, 714, 19, 1060, 105) },
   // 撿紅點（2026-12-09）：v2＝老闆新圖「古風酒館牌局與五張公牌」縮成 1774×879；招牌內框從原圖金框量（內框 702～1082、10～96）、
   // 四邊各縮 9／7／9／6 px（和 v1 同樣的內縮）再照 1774/1782 換算。v1 檔案保留（長期快取不刪）
-  pickred: { src: "/lobby/lobby-pickred.v2.webp", ar: 1774 / 879, cap: 0.16, ay: 0, base: "#1b1614", sign: box(1774, 879, 707, 16, 1068, 90) },
+  pickred: { src: "/lobby/lobby-pickred.v2.webp", ar: 1774 / 879, cap: 0.16, ay: 0, base: "#1b1614", sign: box(1774, 879, 707, 16, 1068, 90), frame: box(1774, 879, 691, 3, 1084, 102) },
 } satisfies Record<string, LobbyBg>;
 
 /** 標題字圖（老闆的書法字，小宜去背、做金色）：金色用在娛樂城大廳，墨色寫在遊戲大廳招牌上 */
