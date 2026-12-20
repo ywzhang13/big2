@@ -59,7 +59,7 @@ export type SpectateLookupError = "not_found" | "not_started" | "not_line" | "is
 export type SpectateView = Pick<MjClientState,
   "status" | "players" | "mySeat" | "myHand" | "currentTurn" | "dealerSeat" | "lastDiscard" | "focusDiscard" | "tingSeats" | "eyeSeats" | "opponentHands"
   | "wallRemaining" | "hasDrawn" | "drawnTileId" | "roomSettings" | "roundInfo" | "playerScores" | "dice" | "doorSeat" | "gameOver"
-  | "winner" | "winners" | "settlement" | "handStats" | "remainingWall" | "nextGameReady">;
+  | "winner" | "winners" | "settlement" | "handStats" | "remainingWall" | "nextGameReady" | "pendingAddKong" | "pendingFlowerRob">;
 
 /** 4.1 觀戰管理清單（被觀戰的玩家本人） */
 export interface SpectateManageInfo {
@@ -107,7 +107,11 @@ export function requestSpectate(roomId: string, targetPlayerId: string, game: Sp
 interface ServerPlayer { id: string; name: string; seat: number; tileCount: number; revealed: Meld[]; flowers: Tile[]; discards: Tile[]; isDealer: boolean; winFx?: MjPlayer["winFx"]; avatarUrl?: string | null }
 interface ServerView {
   status: string; players: ServerPlayer[]; wallCount: number; currentTurn: number; lastDiscard: { tile: Tile; from: number } | null; dealerSeat: number;
-  hasDrawn: boolean; hand?: Tile[]; myDrawnTileId?: number; tingSeats?: number[]; eyeSeats?: number[]; pendingAddKong?: unknown;
+  hasDrawn: boolean; hand?: Tile[]; myDrawnTileId?: number; tingSeats?: number[]; eyeSeats?: number[];
+  // 加槓等人決定搶不搶槓、摸到第 8 張花等七搶一（公開狀態，同 hooks/useMahjong.ts fetchState；決策 322 B6）
+  pendingAddKong?: { seat: number; tile: Tile } | null; pendingFlowerRob?: { robberSeat: number; fromSeat: number; tile: Tile } | null;
+  // 牌局節奏（補花、眼牌特效還沒播完）：伺服器的兩個時間相減＝還要等多久（決策 322 B5）
+  paceUntil?: number; serverNow?: number;
   // 被觀戰的玩家眼牌時（牌局進行中、他在 eyeSeats 裡），他看得到的其他三家手牌——和眼牌者本人收到的同一個格式（lib/mahjong/events.ts 的 opponentHands）
   opponentHands?: MjOpponentHand[];
   roomSettings?: MjClientState["roomSettings"]; roundInfo?: MjClientState["roundInfo"]; playerScores?: number[]; dice?: [number, number, number]; doorSeat?: number; gameOver?: boolean;
@@ -169,6 +173,8 @@ export function toSpectateView(r: SpectateViewResponse, prevFocus: SpectateView[
     handStats: gs.handStats,
     remainingWall: gs.status === "finished" ? gs.remainingWall : undefined,
     nextGameReady: gs.nextGameReady,
+    pendingAddKong: gs.pendingAddKong ?? null,
+    pendingFlowerRob: gs.pendingFlowerRob ?? null,
   };
 }
 

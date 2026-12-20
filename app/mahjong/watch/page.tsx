@@ -23,7 +23,7 @@ import { useWinShow, WinShowLayer } from "@/hooks/useWinShow";
 import { mahjongBgm, useBgm } from "@/lib/bgm";
 import { preloadFx, unlockAudio } from "@/lib/social/fx/engine";
 import { useGameAudioSession } from "@/lib/gameAudioSession";
-import { useTableVoice } from "@/hooks/useTableSounds";
+import { useTableSounds, useTableVoice } from "@/hooks/useTableSounds";
 import { voiceSnapshotOf } from "@/lib/mahjong/tableVoice";
 import MjTableMenu from "@/components/mahjong/MjTableMenu";
 import MjSeatSwitch from "@/components/mahjong/spectate/MjSeatSwitch";
@@ -64,6 +64,8 @@ const store = () => window.sessionStorage;
 // 翻牌動畫播放時長（審伯首審必修②）：跟 hooks/useMahjong.ts 的 SLOW_DRAW_MS 同一個值，
 // 玩家自己畫面的翻牌動畫也是播這麼久，兩邊對齊
 export const WATCH_FLIP_MS = 800;
+/** 吃碰槓閃字停多久（同 hooks/useMahjong.ts CLAIM_FX_MS） */
+const CLAIM_FX_MS = 750;
 
 /** pull() 拿到 403／404／410（房間不見了或被收回權限）時，要不要當成「房間關閉」自動退出（老闆 2026-11-08）：
  * 整場打完伺服器會刪房，下一次一定會拿到 404／410——如果已經看過最後一把的結算（gameOver＋winner），
@@ -240,6 +242,50 @@ export function applyDrawCount(v: SpectateView, seat: number, tileCount: number)
   return { ...v, players: v.players.map((p) => (p.seat === seat ? { ...p, tileCount } : p)) };
 }
 
+/** 中間「最後打出那張」大牌（決策 322 B2）：打牌畫面是收到打出事件就直接換；觀戰靠抓整份資料，打出到下一家摸牌太快時，
+ *  抓到的資料裡「最後打出」已經被清掉，會退回更早的那張。這裡用最近一次打出事件補上：同一局、那張還在打出那家的海底
+ *  （沒被吃碰槓胡走）才用；伺服器資料有「最後打出」時以伺服器為準 */
+export type WatchDiscard = { tile: Tile; from: number; hand: string };
+export function withDiscardFocus(v: SpectateView, evt: WatchDiscard | null): SpectateView {
+  if (!evt || v.status !== "playing" || v.lastDiscard || watchHandKey(v) !== evt.hand) return v;
+  if (v.focusDiscard?.tile.id === evt.tile.id && v.focusDiscard.from === evt.from) return v;
+  if (!v.players.find((p) => p.seat === evt.from)?.discards.some((t) => t.id === evt.tile.id)) return v;
+  return { ...v, focusDiscard: { tile: evt.tile, from: evt.from } };
+}
+
+/** 節奏提示（決策 322 B5，同 hooks/useMahjong.ts 的 mj_draw）：別家眼牌摸牌「○○ 摸牌中…」、別家補花「○○ 補花中…」，
+ *  時間和伺服器的節奏同一條公式；正在看的那家自己摸牌不顯示（打牌畫面本人也不顯示） */
+export type WatchPace = { seat: number; kind: "eye" | "flower" | "wait" };
+export function drawPaceNote(seat: number, viewSeat: number | null, eyeSeats: number[], newFlowerN: number): { note: WatchPace; ms: number } | null {
+  if (seat === viewSeat) return null;
+  const ms = computeEyeDrawDelayMs(seat, eyeSeats, newFlowerN);
+  if (eyeSeats.includes(seat)) return { note: { seat, kind: "eye" }, ms };
+  return newFlowerN > 0 ? { note: { seat, kind: "flower" }, ms } : null;
+}
+/** 抓到的資料裡伺服器說特效還沒播完（剛進來、重新整理接回）：「等待中…」剩下的時間（同 useMahjong fetchState，最多 4 秒） */
+export function serverPaceLeft(g: { paceUntil?: number; serverNow?: number }): number {
+  const left = g.paceUntil && g.serverNow ? g.paceUntil - g.serverNow : 0;
+  return left > 0 ? Math.min(left, 4000) : 0;
+}
+
+/** 被看那家自己補花重演要拿哪一份當底（決策 322 B7）：補完停在他的回合、手上有剛摸進的那張、不是眼牌（一般情況）
+ *  就用補完的最終畫面，只把剛摸進那張拿掉（上一家打出、輪到他、牌牆張數都對）；不然（眼牌已自動打出、自摸結束、抓不到）用舊畫面 */
+export function flowerRevealBase(oldView: SpectateView, fin: SpectateView | null): { view: SpectateView; hand: Tile[]; useFinal: boolean } {
+  if (fin && fin.status === "playing" && fin.currentTurn === fin.mySeat && fin.drawnTileId != null && !fin.eyeSeats.includes(fin.mySeat)) {
+    return { view: fin, hand: fin.myHand.filter((t) => t.id !== fin.drawnTileId), useFinal: true };
+  }
+  return { view: oldView, hand: oldView.myHand.filter((t) => t.suit !== "f"), useFinal: false };
+}
+
+/** 正在看的那家自己補花（決策 322 B7，同 hooks/useMahjong.ts mj_draw_tile）：每張花先出現在摸牌格，停一半時間冒出「補花」字，
+ *  再停一半換下一張；全部演完時伺服器的節奏也剛好結束，再抓到的就是補完的手牌。回傳每一步（第幾毫秒、手牌、摸牌格、有沒有字） */
+export function flowerSteps(base: Tile[], added: Tile[], paceMs = FLOWER_FX_MS): { at: number; hand: Tile[]; drawnTileId: number; label: boolean }[] {
+  return added.flatMap((tile, i) => {
+    const hand = [...base.filter((t) => t.id !== tile.id), tile];
+    return [{ at: i * paceMs, hand, drawnTileId: tile.id, label: false }, { at: i * paceMs + paceMs / 2, hand, drawnTileId: tile.id, label: true }];
+  });
+}
+
 function MahjongWatchPageInner() {
   const auth = useMjAuth();
   const mobile = useMobileLandscape();
@@ -279,6 +325,25 @@ function MahjongWatchPageInner() {
   const [slowDraw, setSlowDraw] = useState<{ tileId: number; win: boolean } | null>(null);
   // 別家摸到的那張空一格（決策 320，見 watchDrawnSeat）
   const [drawn, setDrawn] = useState<WatchDrawn | null>(null);
+  // 決策 322：最近一次打出（B2 中間大牌）、吃碰槓閃字（B4）、節奏提示（B5）、被看那家自己補花的「補花」字（B7）
+  const discardEvtRef = useRef<WatchDiscard | null>(null);
+  const [notice, setNotice] = useState<{ seat: number; type: string; key: number } | null>(null);
+  const noticeSeqRef = useRef(0);
+  const [pace, setPace] = useState<WatchPace | null>(null);
+  const paceTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** 顯示節奏提示 ms 毫秒（新的蓋掉舊的，同 useMahjong showPace） */
+  const showPace = useCallback((note: WatchPace, ms: number) => {
+    clearTimeout(paceTimerRef.current);
+    setPace(note);
+    paceTimerRef.current = setTimeout(() => setPace(null), ms);
+  }, []);
+  useEffect(() => () => clearTimeout(paceTimerRef.current), []);
+  const [flowerLabel, setFlowerLabel] = useState(false);
+  const flowerGenRef = useRef(0); // 補花重演的序號：抓到新資料、換視角、離開、又有新的摸牌就作廢舊的計時器
+  /** 換視角、離開觀戰：上面這幾樣都歸零 */
+  const resetTableFx = () => {
+    discardEvtRef.current = null; setNotice(null); clearTimeout(paceTimerRef.current); setPace(null); setFlowerLabel(false); flowerGenRef.current++;
+  };
   // t=0 先拉已處理完的狀態、1800ms 才換成最終畫面（stagedEyeReveal，審伯必修②）：每次排一輪新的重播
   // 就加 1，1800ms 那次 setView 之前先比對，序號對不上（同一輪裡又有更新的摸牌、或換視角／離開觀戰）
   // 就不套用，避免舊的重播蓋掉新的狀態
@@ -300,6 +365,15 @@ function MahjongWatchPageInner() {
   useGameAudioSession(!!room); // iPhone：觀戰中也用 ambient 模式，跟背景音樂混音、靜音開關打開時沒聲音（同打牌頁，lib/gameAudioSession.ts）
   // 牌桌配音：觀戰者也聽得到打牌的牌名和吃、碰、槓、胡、自摸（老闆 2026-11-26；同打牌頁）
   useTableVoice({ roomId: room?.roomId ?? "", hand: ws.handKey, snap: voiceSnapshotOf(view) });
+  // 出牌聲（決策 322 B3；hooks/useTableSounds.ts 註解：觀戰者也聽得到）：中間大牌換一張就「啪」一聲。
+  // 換視角時畫面先清空：房間鍵帶上視角，換人看第一眼的那張只記不響；觀戰不會輪到自己，所以沒有提醒聲
+  useTableSounds({
+    roomId: view && room ? `${room.roomId}#${view.mySeat}` : "",
+    hand: ws.handKey,
+    focusDiscard: view?.status === "playing" ? view.focusDiscard : null,
+    needsDiscard: false,
+    status: view?.status ?? "",
+  });
   // 背景音樂（lib/bgm.ts mahjongBgm，同打牌頁）：還沒開始看、等人播大廳 A；牌局 B，最後一局或有人眼牌 C；整場總結算 D 一次
   useBgm(!view || view.status === "waiting" ? "lobby"
     : mahjongBgm({ over: view.status === "finished" && !!view.gameOver, holdResult: ws.winShowHoldResult, eyeSeats: view.eyeSeats,
@@ -433,8 +507,12 @@ function MahjongWatchPageInner() {
       if (r.ok) {
         // 正在看這一家：存進這個分頁，重新整理接回用（每次拿到新畫面就更新時間）
         saveWatch(store(), MJ_WATCH_KEY, target, Date.now());
-        const v = toSpectateView(r.data, focusRef.current);
+        const v = withDiscardFocus(toSpectateView(r.data, focusRef.current), discardEvtRef.current);
         focusRef.current = v.focusDiscard;
+        // 抓到的是權威資料：還沒演完的補花重演（B7）作廢，「補花」字收掉
+        flowerGenRef.current++; setFlowerLabel(false);
+        // 伺服器說特效還沒播完（剛進來、重新整理接回）：顯示「等待中…」（B5，同 useMahjong fetchState）
+        { const left = serverPaceLeft(r.data.gameState); if (left > 0) showPace({ seat: v.currentTurn, kind: "wait" }, left); }
         const prevDrawnTileId = viewRef.current?.drawnTileId ?? null;
         viewRef.current = v;
         // 整場打完的最後一把：記下來，等一下房間被刪、拿到 404／410 時不要把結算清掉（老闆 2026-11-08）
@@ -533,6 +611,36 @@ function MahjongWatchPageInner() {
         setView(newView);
       }, remaining());
     };
+    // 被看那家自己補花（決策 322 B7，同 hooks/useMahjong.ts mj_draw_tile）：t=0 同步擋住所有拉取，先抓補完的最終畫面；
+    // 補完停在他的回合、手上有剛摸進的那張（一般情況）就用最終畫面當底——上一家打出、輪到他這些都對——只把剛摸進的那張換回花，
+    // 每張花先在摸牌格、半途冒「補花」字，全部演完（和伺服器節奏同長）才換成最終畫面。
+    // 他是眼牌（伺服器已經自動打出／自摸）、抓不到：退回用舊畫面重演花，時間到再照常拉取（原本慢摸的做法）
+    const stagedFlowerReveal = async (oldView: SpectateView, flowers: Tile[], ms: number) => {
+      const gen = ++revealGenRef.current;
+      const fg = flowerGenRef.current;
+      holdRef.current = { on: true, until: Date.now() + ms };
+      const startedAt = Date.now();
+      const elapsed = () => Date.now() - startedAt;
+      const had = new Set(oldView.players.find((p) => p.seat === oldView.mySeat)?.flowers.map((t) => t.id) ?? []);
+      const added = flowers.filter((t) => !had.has(t.id));
+      const r = await fetchView(target.roomId, target.playerId);
+      if (!alive || revealGenRef.current !== gen) return;
+      const fin = r.ok ? withDiscardFocus(toSpectateView(r.data, focusRef.current), discardEvtRef.current) : null;
+      const { view: baseView, hand: baseHand, useFinal: useFin } = flowerRevealBase(oldView, fin);
+      for (const st of flowerSteps(baseHand, added)) {
+        setTimeout(() => {
+          if (!alive || revealGenRef.current !== gen || flowerGenRef.current !== fg) return;
+          const v2 = { ...baseView, myHand: st.hand, drawnTileId: st.drawnTileId, hasDrawn: true };
+          viewRef.current = v2; setView(v2); setFlowerLabel(st.label);
+        }, Math.max(0, st.at - elapsed()));
+      }
+      setTimeout(() => {
+        if (!alive || revealGenRef.current !== gen) return;
+        if (holdRef.current.on) holdRef.current.on = false;
+        setFlowerLabel(false);
+        if (useFin && fin) { viewRef.current = fin; focusRef.current = fin.focusDiscard; setView(fin); } else void pull();
+      }, Math.max(0, ms - elapsed()));
+    };
     void pull();
     const poll = setInterval(() => { if (sync.due(Date.now(), document.hidden)) void pull(); }, POLL_TICK_MS);
     const onBack = () => { if (!document.hidden) void pull(); };
@@ -557,6 +665,9 @@ function MahjongWatchPageInner() {
         const prevN = cur?.players.find((p) => p.seat === seat)?.flowers.length ?? 0;
         const newFlowerN = typeof seat === "number" ? Math.max(0, (flowers?.length ?? 0) - prevN) : 0;
         const ms = typeof seat === "number" ? computeEyeDrawDelayMs(seat, cur?.eyeSeats ?? [], newFlowerN) : 0;
+        flowerGenRef.current++; setFlowerLabel(false); // 新的摸牌：上一段補花重演作廢
+        const pn = typeof seat === "number" ? drawPaceNote(seat, viewSeat, cur?.eyeSeats ?? [], newFlowerN) : null;
+        if (pn) showPace(pn.note, pn.ms);
         // 審伯首審必修②：正在看的這家自己摸牌（沒疊補花，單純眼牌延遲）才用「t=0 先拉已處理完的狀態、
         // 照本人時間軸重播」；決策 314：別家眼牌者摸牌、正在看的這家也眼牌（看得到他的手牌）也一樣，不然要等
         // 那家自動打出後才拉，摸到的牌永遠看不到。其他情況維持原本整段延遲、不翻牌的做法
@@ -567,9 +678,13 @@ function MahjongWatchPageInner() {
             const next = applyDrawCount(cur, seat, tileCount);
             if (next !== cur) { viewRef.current = next; setView(next); }
           }
-          // 擋住這段時間內「所有」會拉資料的入口（見上面 pull() 開頭的關卡），不是只延後這一次排的 pull()
-          if (ms > 0) holdRef.current = { on: true, until: Date.now() + ms };
-          if (ms > 0) soonAfter(ms); else soon();
+          // 正在看的那家自己補到花（B7）：照本人畫面的時間軸重演補花，演完才換成補完的畫面
+          if (cur && seat === viewSeat && newFlowerN > 0 && flowers) void stagedFlowerReveal(cur, flowers, ms);
+          else {
+            // 擋住這段時間內「所有」會拉資料的入口（見上面 pull() 開頭的關卡），不是只延後這一次排的 pull()
+            if (ms > 0) holdRef.current = { on: true, until: Date.now() + ms };
+            if (ms > 0) soonAfter(ms); else soon();
+          }
         }
         // 被觀戰的那家不用額外亮正面（本人畫面已經在手牌最右邊顯示）；別家補花的那格亮正面跟玩家自己畫面一樣（老闆 2026-11-07）
         if (typeof seat === "number" && seat !== viewSeat && flowers) {
@@ -584,6 +699,20 @@ function MahjongWatchPageInner() {
           }
         }
       } else soon();
+      // 打出（B2）：記下最近一次打出，抓到的資料裡「最後打出」已被清掉時拿來補中間大牌
+      if (msg.event === "mj_discard") {
+        const { seat, tile } = (msg.payload ?? {}) as { seat?: number; tile?: Tile };
+        if (typeof seat === "number" && tile && viewRef.current) discardEvtRef.current = { tile, from: seat, hand: watchHandKey(viewRef.current) };
+      }
+      // 吃、碰、槓、加槓（B4）：名牌旁閃大字 0.75 秒（同 useMahjong mj_action／mj_add_kong 的 CLAIM_FX_MS）
+      if (msg.event === "mj_action" || msg.event === "mj_add_kong") {
+        const { seat, type } = (msg.payload ?? {}) as { seat?: number; type?: string };
+        if (typeof seat === "number") {
+          const key = ++noticeSeqRef.current;
+          setNotice({ seat, type: msg.event === "mj_add_kong" ? "add_kong" : type ?? "", key });
+          setTimeout(() => setNotice((n) => (n?.key === key ? null : n)), CLAIM_FX_MS);
+        }
+      }
       if (msg.event === "mj_game_over") {
         // 審伯首審必修①：眼牌自摸結束時，這一批事件是「mj_draw（設 hold）→ mj_game_over（gameOver=true）→
         // 房間刪除後的 404／410」。viewRef／finalSettlementRef 要「立刻」同步更新（不等慢摸那段時間），
@@ -656,10 +785,10 @@ function MahjongWatchPageInner() {
     const p = r?.players.find((x) => x.seat === seat);
     if (!r || !p) return;
     setWt({ roomId: r.roomId, code: r.code, playerId: p.playerId, seat, name: p.name }); setFinalRecord(null);
-    setView(null); focusRef.current = null; setSlow(false); setRevokedBy(null); setViewSeat(seat); flowerSeenRef.current = new Map(); setFlowerFx([]); finalSettlementRef.current = false; holdRef.current = { on: false, until: 0 }; setSlowDraw(null); revealGenRef.current++; };
+    setView(null); focusRef.current = null; setSlow(false); setRevokedBy(null); setViewSeat(seat); flowerSeenRef.current = new Map(); setFlowerFx([]); finalSettlementRef.current = false; holdRef.current = { on: false, until: 0 }; setSlowDraw(null); revealGenRef.current++; resetTableFx(); };
   useEffect(() => { watchRef.current = watch; });
   /** 離開觀戰：前端停止拿視角、回玩家清單；不撤銷其他玩家給的同意（對接格式 3.4、規格 5.6） */
-  const leave = async () => { clearWatch(store(), MJ_WATCH_KEY); setView(null); setViewSeat(null); setWt(null); setFinalRecord(null); finalSettlementRef.current = false; holdRef.current = { on: false, until: 0 }; setSlowDraw(null); revealGenRef.current++; if (room) { const r = await lookupRoom(room.code); if (r.ok) setRoom(r.data); } };
+  const leave = async () => { clearWatch(store(), MJ_WATCH_KEY); setView(null); setViewSeat(null); setWt(null); setFinalRecord(null); finalSettlementRef.current = false; holdRef.current = { on: false, until: 0 }; setSlowDraw(null); revealGenRef.current++; resetTableFx(); if (room) { const r = await lookupRoom(room.code); if (r.ok) setRoom(r.data); } };
 
   const nameOf = (seat: number | null) => targets.find((t) => t.seat === seat)?.name ?? "";
   const approved = targets.filter((t) => t.status === "approved");
@@ -689,10 +818,11 @@ function MahjongWatchPageInner() {
     );
     const props = v ? {
       players: v.players, mySeat: v.mySeat, myHand: v.myHand, currentTurn: v.currentTurn, dealerSeat: v.dealerSeat, lastDiscard: v.lastDiscard,
-      focusDiscard: v.focusDiscard, paceNote: null, availableActions: [], pendingAddKong: null, robKong: false, pendingFlowerRob: null, robFlower: false,
+      // 決策 322：節奏提示（B5）、加槓中／七搶一（B6）跟打牌畫面一樣交給牌桌；robKong／robFlower 是本人的按鈕，觀戰維持 false
+      focusDiscard: v.focusDiscard, paceNote: pace, availableActions: [], pendingAddKong: v.pendingAddKong, robKong: false, pendingFlowerRob: v.pendingFlowerRob, robFlower: false,
       tingSeats: v.tingSeats, eyeSeats: v.eyeSeats, eyeOptions: [], eyeWithTing: false, chiForbidden: [], opponentHands: v.opponentHands, declareFx,
       wallRemaining: v.wallRemaining, hasDrawn: v.hasDrawn, needsDraw: false, needsDiscard: false, isMyTurn: false, playerName: nameOf(viewSeat),
-      drawnTileId: v.drawnTileId, drawnSeat: watchDrawnSeat(drawn, v), slowDraw, actionNotice: null, onDraw: noop, onDiscard: noop, onAction: noop,
+      drawnTileId: v.drawnTileId, drawnSeat: watchDrawnSeat(drawn, v), slowDraw, actionNotice: notice, flowerLabel, onDraw: noop, onDiscard: noop, onAction: noop,
       dice: v.dice, doorSeat: v.doorSeat, playerScores: v.playerScores, dealerConsecutive: v.roundInfo?.dealerConsecutive,
       chatButton: mobile ? <>{seatSwitch(true)}<MjChatButton canSend={false} desk={false} /></> : <MjChatButton canSend={false} desk />,
       // 點名牌換視角（決策 313）：和上面視角鈕同一個 watch、同一條停用規則（只有已同意、不是正在看的那家）；

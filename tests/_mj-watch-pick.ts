@@ -138,5 +138,65 @@ for (const [label, Board] of [["手機", M.default], ["電腦", MjBoard]] as con
   ok(/drawnSeat: watchDrawnSeat\(drawn, v\)/.test(src) && /setDrawn\(\{ seat, tileCount, hand: watchHandKey\(cur\) \}\)/.test(src), "D11 觀戰頁把 drawnSeat 傳給牌桌、mj_draw 記下摸牌那家");
 }
 
+// ---- X 決策 322：觀戰補齊打牌畫面有的 B2～B7 ----
+{
+  const t = (id: number, display: string, suit = "m"): Tile => ({ id, suit, rank: 1, display } as Tile);
+  const ri = { currentRound: 1, currentGame: 2, dealerConsecutive: 0 };
+  const d1 = t(41, "一萬"), d2 = t(42, "二萬");
+  const view = (over: object = {}) => ({
+    status: "playing", players: players.map((p) => ({ ...p, discards: p.seat === 1 ? [d1, d2] : [] })), roundInfo: ri, mySeat: 0,
+    lastDiscard: null, focusDiscard: { tile: d1, from: 1 }, ...over,
+  }) as unknown as SpectateView;
+  const hand = W.watchHandKey(view());
+  // B2 中間大牌
+  const evt = { tile: d2, from: 1, hand };
+  ok(W.withDiscardFocus(view(), evt).focusDiscard?.tile.id === 42, "X1 B2 抓到的資料「最後打出」已被清掉（下一家已摸牌）：中間大牌換成最近打出的那張，不停在上一張");
+  ok(W.withDiscardFocus(view({ lastDiscard: { tile: d1, from: 1 } }), evt).focusDiscard?.tile.id === 41, "X2 B2 伺服器有「最後打出」時以伺服器為準");
+  ok(W.withDiscardFocus(view({ players: players.map((p) => ({ ...p, discards: p.seat === 1 ? [d1] : [] })) }), evt).focusDiscard?.tile.id === 41, "X3 B2 那張已被吃碰槓胡走（不在海底）：不補");
+  ok(W.withDiscardFocus(view({ roundInfo: { ...ri, currentGame: 3 } }), evt).focusDiscard?.tile.id === 41 && W.withDiscardFocus(view(), null).focusDiscard?.tile.id === 41,
+    "X4 B2 換局（牌 id 每局重用）或還沒有打出事件：不補");
+  // B5 節奏提示
+  const pe = W.drawPaceNote(2, 0, [2], 0), pf = W.drawPaceNote(3, 0, [], 2), pef = W.drawPaceNote(2, 0, [2], 1);
+  ok(pe?.note.kind === "eye" && pe.ms === 1800 && pf?.note.kind === "flower" && pf.ms === 2000 && pef?.note.kind === "eye" && pef.ms === 2800,
+    "X5 B5 別家眼牌摸牌「摸牌中…」、別家補花「補花中…」，時間和打牌畫面／伺服器節奏同一條公式");
+  ok(W.drawPaceNote(0, 0, [0], 1) === null && W.drawPaceNote(3, 0, [], 0) === null, "X6 B5 正在看的那家自己摸牌、別家一般摸牌：不顯示（打牌畫面也不顯示）");
+  ok(W.serverPaceLeft({ paceUntil: 5000, serverNow: 4000 }) === 1000 && W.serverPaceLeft({ paceUntil: 99999, serverNow: 1 }) === 4000 && W.serverPaceLeft({}) === 0,
+    "X7 B5 剛進來時伺服器節奏還沒結束：「等待中…」剩下的時間，最多 4 秒（同 useMahjong）");
+  const pace = readFileSync("components/mahjong/paceText.ts", "utf8");
+  ok(/摸牌中…/.test(pace) && /補花中…/.test(pace), "X8 B5 提示字和打牌畫面用同一份 paceText");
+  // B7 被看那家自己補花
+  const f1 = t(61, "春", "f"), f2 = t(62, "夏", "f"), h = [t(1, "一萬"), t(2, "二萬")];
+  const st = W.flowerSteps(h, [f1, f2]);
+  ok(st.map((s) => `${s.at}:${s.drawnTileId}:${s.label ? "字" : ""}`).join() === "0:61:,500:61:字,1000:62:,1500:62:字",
+    "X9 B7 每張花先出現在摸牌格、0.5 秒後冒「補花」字、1 秒換下一張（同打牌畫面 FLOWER_PACE_MS）");
+  ok(st.every((s) => s.hand.length === 3 && s.hand.at(-1)!.id === s.drawnTileId), "X10 B7 手牌只多那一張花（不會越疊越多），而且就是摸牌格那張");
+  // 牌桌：觀戰頁交給牌桌的資料
+  const src = readFileSync("app/mahjong/watch/page.tsx", "utf8");
+  ok(/paceNote: pace, availableActions: \[\], pendingAddKong: v\.pendingAddKong, robKong: false, pendingFlowerRob: v\.pendingFlowerRob, robFlower: false/.test(src),
+    "X11 B5／B6 節奏提示、加槓中、七搶一交給牌桌；搶槓／七搶一按鈕（robKong／robFlower）觀戰維持沒有");
+  ok(/actionNotice: notice, flowerLabel,/.test(src) && /msg\.event === "mj_action" \|\| msg\.event === "mj_add_kong"/.test(src) && /CLAIM_FX_MS = 750/.test(src),
+    "X12 B4 吃碰槓、加槓事件 → 名牌旁閃字 0.75 秒（同打牌畫面）");
+  ok(/useTableSounds\(\{\s*roomId: view && room \? `\$\{room\.roomId\}#\$\{view\.mySeat\}` : "",[\s\S]{0,120}focusDiscard: view\?\.status === "playing" \? view\.focusDiscard : null,\s*needsDiscard: false,/.test(src),
+    "X13 B3 出牌聲接上；換視角第一眼只記不響；觀戰沒有提醒聲（needsDiscard 一律 false）");
+  ok(/const v = withDiscardFocus\(toSpectateView\(r\.data, focusRef\.current\), discardEvtRef\.current\);/.test(src), "X14 B2 每次抓到資料都用最近打出事件補中間大牌");
+  ok(/if \(cur && seat === viewSeat && newFlowerN > 0 && flowers\) void stagedFlowerReveal\(cur, flowers, ms\);/.test(src) && /flowerGenRef\.current\+\+; setFlowerLabel\(false\);/.test(src),
+    "X15 B7 被看那家自己補花才重演；抓到新資料／新摸牌就作廢舊的重演");
+  // B7 重演的底：一般用補完的最終畫面（上一家打出、輪到他都對），只拿掉剛摸進那張
+  const n9 = t(9, "九萬");
+  const oldV = view({ myHand: [h[0], h[1]], currentTurn: 3, eyeSeats: [], drawnTileId: null }), fin = view({ myHand: [h[0], h[1], n9], currentTurn: 0, eyeSeats: [], drawnTileId: 9, focusDiscard: { tile: d2, from: 1 } });
+  const fb = W.flowerRevealBase(oldV, fin);
+  ok(fb.useFinal && fb.view === fin && fb.hand.map((x) => x.id).join() === "1,2", "X20 B7 一般補花：用補完的最終畫面當底、手牌拿掉剛摸進那張");
+  ok(!W.flowerRevealBase(oldV, { ...fin, eyeSeats: [0] } as SpectateView).useFinal && !W.flowerRevealBase(oldV, { ...fin, currentTurn: 1 } as SpectateView).useFinal
+    && !W.flowerRevealBase(oldV, { ...fin, status: "finished" } as SpectateView).useFinal && !W.flowerRevealBase(oldV, null).useFinal,
+    "X21 B7 眼牌已自動打出、輪到別人、自摸結束、抓不到：退回用舊畫面重演");
+  const client = readFileSync("lib/spectate/client.ts", "utf8");
+  ok(/pendingAddKong: gs\.pendingAddKong \?\? null,/.test(client) && /pendingFlowerRob: gs\.pendingFlowerRob \?\? null,/.test(client), "X16 B6 伺服器公開狀態裡的加槓中、七搶一帶進觀戰畫面（不用改後端）");
+  // 牌桌畫得出來（共用元件沒改，確認觀戰給的資料它認得）
+  const vt = (extra: object) => clean(renderToStaticMarkup(createElement(M.default as never, { ...props, ...extra })));
+  ok(/對家<\/span> 加槓中|阿德<\/span> 加槓中/.test(vt({ pendingAddKong: { seat: 2, tile: d1 } })), "X17 B6 手機牌桌：加槓中那張和「○○ 加槓中」");
+  ok(/阿德 摸牌中…/.test(vt({ paceNote: { seat: 2, kind: "eye" } })) && /小林 補花中…/.test(vt({ paceNote: { seat: 1, kind: "flower" } })), "X18 B5 手機牌桌：狀態列顯示「○○ 摸牌中…／補花中…」");
+  ok(/data-flower-label/.test(vt({ flowerLabel: true, myHand: [f1], drawnTileId: 61, hasDrawn: true })), "X19 B7 手機牌桌：摸牌格冒「補花」字");
+}
+
 for (const r of results) console.log(r);
 if (results.some((r) => r.startsWith("❌"))) process.exit(1);
