@@ -224,6 +224,22 @@ export function shouldStageEyeReveal(cur: Pick<SpectateView, "opponentHands"> | 
   return !!cur?.opponentHands?.some((h) => h.seat === seat);
 }
 
+/** 別家手牌欄「摸到的那張空一格」（決策 320）：和打牌畫面的 drawnSeat 同一條規則——真的摸進一張才空，吃碰槓拿到的不空
+ *  （老闆 2026-11-08）。mj_draw 記下摸牌那家、伺服器給的張數、是哪一局；畫面上那家還是這個張數（還沒打出、沒吃碰槓）
+ *  而且是同一局才空格。打出、吃碰槓張數一定會變，空格自動收回，漏收事件也不會一直留著 */
+export type WatchDrawn = { seat: number; tileCount: number; hand: string };
+export const watchHandKey = (v: Pick<SpectateView, "roundInfo">) => `${v.roundInfo?.currentRound}-${v.roundInfo?.currentGame}-${v.roundInfo?.dealerConsecutive}`;
+export function watchDrawnSeat(drawn: WatchDrawn | null, v: Pick<SpectateView, "players" | "roundInfo"> | null): number | null {
+  if (!drawn || !v || watchHandKey(v) !== drawn.hand) return null;
+  return v.players.find((p) => p.seat === drawn.seat)?.tileCount === drawn.tileCount ? drawn.seat : null;
+}
+/** 收到別家 mj_draw 就先把他的張數換成伺服器給的（打牌畫面的 mj_draw 也是立刻加一張），空格跟著出現；
+ *  眼牌那家慢慢摸時拉取被擋住，不先換的話這段時間看不到他摸牌。正在看的那家自己的手牌照舊等拉取 */
+export function applyDrawCount(v: SpectateView, seat: number, tileCount: number): SpectateView {
+  if (seat === v.mySeat || !v.players.some((p) => p.seat === seat && p.tileCount !== tileCount)) return v;
+  return { ...v, players: v.players.map((p) => (p.seat === seat ? { ...p, tileCount } : p)) };
+}
+
 function MahjongWatchPageInner() {
   const auth = useMjAuth();
   const mobile = useMobileLandscape();
@@ -261,6 +277,8 @@ function MahjongWatchPageInner() {
   // 只在「正在看的那家」自己摸牌時才播放翻牌動畫（跟玩家自己畫面的 SlowDrawTile 共用同一個視覺元件）；
   // 蓋掉 slowDraw={null} 那段舊寫法
   const [slowDraw, setSlowDraw] = useState<{ tileId: number; win: boolean } | null>(null);
+  // 別家摸到的那張空一格（決策 320，見 watchDrawnSeat）
+  const [drawn, setDrawn] = useState<WatchDrawn | null>(null);
   // t=0 先拉已處理完的狀態、1800ms 才換成最終畫面（stagedEyeReveal，審伯必修②）：每次排一輪新的重播
   // 就加 1，1800ms 那次 setView 之前先比對，序號對不上（同一輪裡又有更新的摸牌、或換視角／離開觀戰）
   // 就不套用，避免舊的重播蓋掉新的狀態
@@ -533,8 +551,9 @@ function MahjongWatchPageInner() {
       if (msg.event === "mj_draw") {
         // 和玩家自己畫面上同一條公式（hooks/useMahjong.ts 的 mj_draw 處理）：那家正在眼牌、或剛好補到花，
         // 就晚一點才去拿最新狀態，觀戰者才不會比本人還早看到摸牌結果
-        const { seat, flowers } = (msg.payload ?? {}) as { seat?: number; flowers?: Tile[] };
+        const { seat, flowers, tileCount } = (msg.payload ?? {}) as { seat?: number; flowers?: Tile[]; tileCount?: number };
         const cur = viewRef.current;
+        if (cur && typeof seat === "number" && typeof tileCount === "number") setDrawn({ seat, tileCount, hand: watchHandKey(cur) });
         const prevN = cur?.players.find((p) => p.seat === seat)?.flowers.length ?? 0;
         const newFlowerN = typeof seat === "number" ? Math.max(0, (flowers?.length ?? 0) - prevN) : 0;
         const ms = typeof seat === "number" ? computeEyeDrawDelayMs(seat, cur?.eyeSeats ?? [], newFlowerN) : 0;
@@ -544,6 +563,10 @@ function MahjongWatchPageInner() {
         if (typeof seat === "number" && shouldStageEyeReveal(cur, seat, viewSeat, ms, newFlowerN)) {
           void stagedEyeReveal(seat, ms);
         } else {
+          if (cur && typeof seat === "number" && typeof tileCount === "number") {
+            const next = applyDrawCount(cur, seat, tileCount);
+            if (next !== cur) { viewRef.current = next; setView(next); }
+          }
           // 擋住這段時間內「所有」會拉資料的入口（見上面 pull() 開頭的關卡），不是只延後這一次排的 pull()
           if (ms > 0) holdRef.current = { on: true, until: Date.now() + ms };
           if (ms > 0) soonAfter(ms); else soon();
@@ -669,7 +692,7 @@ function MahjongWatchPageInner() {
       focusDiscard: v.focusDiscard, paceNote: null, availableActions: [], pendingAddKong: null, robKong: false, pendingFlowerRob: null, robFlower: false,
       tingSeats: v.tingSeats, eyeSeats: v.eyeSeats, eyeOptions: [], eyeWithTing: false, chiForbidden: [], opponentHands: v.opponentHands, declareFx,
       wallRemaining: v.wallRemaining, hasDrawn: v.hasDrawn, needsDraw: false, needsDiscard: false, isMyTurn: false, playerName: nameOf(viewSeat),
-      drawnTileId: v.drawnTileId, slowDraw, actionNotice: null, onDraw: noop, onDiscard: noop, onAction: noop,
+      drawnTileId: v.drawnTileId, drawnSeat: watchDrawnSeat(drawn, v), slowDraw, actionNotice: null, onDraw: noop, onDiscard: noop, onAction: noop,
       dice: v.dice, doorSeat: v.doorSeat, playerScores: v.playerScores, dealerConsecutive: v.roundInfo?.dealerConsecutive,
       chatButton: mobile ? <>{seatSwitch(true)}<MjChatButton canSend={false} desk={false} /></> : <MjChatButton canSend={false} desk />,
       // 點名牌換視角（決策 313）：和上面視角鈕同一個 watch、同一條停用規則（只有已同意、不是正在看的那家）；

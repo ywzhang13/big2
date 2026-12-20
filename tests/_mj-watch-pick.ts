@@ -110,5 +110,33 @@ for (const [label, Board] of [["手機", M.default], ["電腦", MjBoard]] as con
     "E13 mj_draw 用 shouldStageEyeReveal 決定；揭露放到摸牌那家；自己手上的翻牌動畫只給自己摸牌（自己摸牌照舊 buildMidDrawView）");
 }
 
+// ---- D 別家摸到的那張空一格（決策 320）：和打牌畫面 drawnSeat 同一條規則 ----
+{
+  const ri = { currentRound: 1, currentGame: 2, dealerConsecutive: 0 };
+  const view = (counts: Record<number, number>, r = ri) => ({ players: players.map((p) => ({ ...p, tileCount: counts[p.seat] ?? 16 })), roundInfo: r, mySeat: 0 }) as unknown as SpectateView;
+  const hand = W.watchHandKey(view({}));
+  const d = { seat: 2, tileCount: 17, hand };
+  ok(W.watchDrawnSeat(d, view({ 2: 17 })) === 2, "D1 別家摸進一張（畫面張數＝摸完的張數）→ 那家空一格");
+  ok(W.watchDrawnSeat(d, view({ 2: 16 })) === null, "D2 打出後張數變回 16 → 空格收回（漏收打出事件也一樣）");
+  ok(W.watchDrawnSeat(d, view({ 2: 14 })) === null, "D3 吃碰槓後張數變了 → 不空格");
+  ok(W.watchDrawnSeat({ ...d, tileCount: 14 }, view({ 2: 14 })) === 2, "D4 槓後補牌（又收到 mj_draw）→ 重新空格");
+  ok(W.watchDrawnSeat(d, view({ 2: 17 }, { ...ri, currentGame: 3 })) === null, "D5 換局（莊家開局 17 張是發的）→ 不空格");
+  ok(W.watchDrawnSeat(null, view({ 2: 17 })) === null && W.watchDrawnSeat(d, null) === null, "D6 沒有摸牌紀錄、還沒有畫面 → 不空格");
+  // 收到 mj_draw 先把別家張數換成伺服器給的（打牌畫面同樣立刻加一張），眼牌那家慢慢摸時才看得到
+  const v0 = view({});
+  const v1 = W.applyDrawCount(v0, 2, 17);
+  ok(v1.players[2].tileCount === 17 && v1.players[1] === v0.players[1] && v0.players[2].tileCount === 16, "D7 別家摸牌：只換那家張數、不改原物件");
+  ok(W.applyDrawCount(v0, 0, 17) === v0, "D8 正在看的這家自己摸牌：不動（手牌照舊等拉取）");
+  ok(W.applyDrawCount(v1, 2, 17) === v1, "D9 張數已經一樣：不重畫");
+  // 牌桌：手機、電腦都照 drawnSeat 空格（沒給 drawnSeat＝原本觀戰的樣子、不空）
+  const marks = (h: string) => (h.match(/data-top-drew|class="cell drew"|data-drew="true"/g) ?? []).length;
+  for (const [label, Board] of [["手機", M.default], ["電腦", MjBoard]] as const) {
+    const render = (extra: object) => clean(renderToStaticMarkup(createElement(Board as never, { ...props, players: players.map((p) => ({ ...p, tileCount: p.seat === 2 ? 17 : 16 })), ...extra })));
+    ok(marks(render({})) === 0 && marks(render({ drawnSeat: 2 })) === 1, `D10 ${label}：drawnSeat 指到對家 → 對家那張空一格；沒給就不空`);
+  }
+  const src = readFileSync("app/mahjong/watch/page.tsx", "utf8");
+  ok(/drawnSeat: watchDrawnSeat\(drawn, v\)/.test(src) && /setDrawn\(\{ seat, tileCount, hand: watchHandKey\(cur\) \}\)/.test(src), "D11 觀戰頁把 drawnSeat 傳給牌桌、mj_draw 記下摸牌那家");
+}
+
 for (const r of results) console.log(r);
 if (results.some((r) => r.startsWith("❌"))) process.exit(1);
