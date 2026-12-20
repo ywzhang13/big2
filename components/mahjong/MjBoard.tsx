@@ -6,7 +6,7 @@ import type { MjPlayer, MjOpponentHand } from "@/hooks/useMahjong";
 import MjTile, { TileMatchContext } from "./MjTile";
 import MjHand from "./MjHand";
 import MjFlowerTag from "./MjFlowerTag";
-import { DeclareFx, MjPlate } from "./MjBoardMobile";
+import { DeclareFx, MjPlate, pickOf } from "./MjBoardMobile";
 import MjCenterBoard from "./MjCenterBoard";
 import MjClaimFx from "./MjClaimFx";
 import MjClaimBanner from "./MjClaimBanner";
@@ -64,6 +64,8 @@ export interface MjBoardProps {
   chatButton?: React.ReactNode;
   /** 自己補花：花先出現在摸牌格，停一下再冒出「補花」字樣，才補下一張（老闆 2026-11-07 第三次更正） */
   flowerLabel?: boolean;
+  /** 只有觀戰頁會給（決策 313）：點這些座位的名牌就換看那一家；牌桌玩家不給，名牌行為不變 */
+  pick?: { seats: readonly number[]; onPick: (seat: number) => void };
 }
 
 
@@ -89,6 +91,7 @@ function PlayerPanel({
   opponent,
   busy,
   drew,
+  onPick,
 }: {
   player: MjPlayer | undefined;
   position: "top" | "left" | "right";
@@ -101,6 +104,7 @@ function PlayerPanel({
   opponent?: MjOpponentHand; // 我眼牌時：這家的牌面（暗槓翻開）
   busy?: boolean; // 輪到我打牌／有吃碰槓胡按鈕：花的展開面板要收起來
   drew?: boolean; // 這家剛真的摸進一張牌（不是吃碰槓來的）：牌背那張要空一格
+  onPick?: (seat: number) => void; // 觀戰點名牌換視角（決策 313）
 }) {
   if (!player) return null;
 
@@ -126,7 +130,7 @@ function PlayerPanel({
       {/* 名牌＝共用 GamePlate（小宜〈麻將換共用元件 v1〉§2；桌機 1.5 倍）：莊N、聽／眼／MIGI 旗、觀戰掛在名牌上，
           不放風位、「N 張」、「拉N」（風位和開門在中央看板） */}
       <MjPlate player={player} rel={position === "top" ? "t" : position === "left" ? "l" : "r"} on={isCurrent} score={score} dealerConsecutive={dealerConsecutive}
-        ting={!!isTing} eye={!!isEye} fx={fx} desk />
+        ting={!!isTing} eye={!!isEye} fx={fx} desk onPick={onPick} />
       {isHorizontal ? (
         <MjFlowerTag flowers={player.flowers} name={player.name} w={18} h={25} popW={26} popH={35} busy={busy} />
       ) : (
@@ -304,6 +308,7 @@ export default function MjBoard({
   dealerConsecutive,
   chatButton,
   flowerLabel,
+  pick,
 }: MjBoardProps) {
   const getOpponent = (offset: number) => {
     const seat = (mySeat + offset) % 4;
@@ -381,6 +386,7 @@ export default function MjBoard({
           busy={flowerBusy}
           dealerConsecutive={dealerConsecutive}
           drew={top != null && top.seat === drawnSeat}
+          onPick={pickOf(pick, top?.seat)}
         />
       </div>
 
@@ -400,6 +406,7 @@ export default function MjBoard({
             busy={flowerBusy}
             dealerConsecutive={dealerConsecutive}
             drew={left != null && left.seat === drawnSeat}
+            onPick={pickOf(pick, left?.seat)}
           />
         </div>
 
@@ -649,6 +656,7 @@ export default function MjBoard({
             busy={flowerBusy}
             dealerConsecutive={dealerConsecutive}
             drew={right != null && right.seat === drawnSeat}
+            onPick={pickOf(pick, right?.seat)}
           />
         </div>
       </div>

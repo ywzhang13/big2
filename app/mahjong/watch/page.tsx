@@ -196,6 +196,34 @@ export function buildMidDrawView(oldView: SpectateView, tile: Tile): SpectateVie
   return { ...oldView, myHand: [...oldView.myHand, tile], drawnTileId: tile.id };
 }
 
+/** 別家（也眼牌）摸牌、正在看的這家眼牌看得到他的手牌（決策 314）：t=0 的暫時畫面。
+ *  以已經處理完的 newView 為底、只把那家「自動打出剛摸到的牌」這一步倒回去（手牌放回那張並標成剛摸到、海底拿掉、
+ *  還輪到他、中間大牌是上一家打的那張）——和玩家本人畫面（hooks/useMahjong.ts mj_discard 的暫時揭露、打出事件排隊）一樣。
+ *  不用 oldView 當底：那家自動摸打很快，oldView 可能還沒拉到上一家打出的那張，1.8 秒內上一家會像還沒打。
+ *  不是「打出剛摸到的那張」（自摸結束）就沿用 oldView 為底、只在那家手牌多放這張 */
+export function buildMidOppDrawView(oldView: SpectateView, newView: SpectateView, seat: number, tile: Tile): SpectateView {
+  const put = (v: SpectateView) => v.opponentHands?.map((h) => (h.seat === seat && !h.hand.some((t) => t.id === tile.id) ? { ...h, hand: [...h.hand, tile], drawnTileId: tile.id } : h)) ?? null;
+  if (newView.status !== "playing" || newView.lastDiscard?.from !== seat || newView.lastDiscard.tile.id !== tile.id) return { ...oldView, opponentHands: put(oldView) };
+  const prevSeat = (seat + 3) % 4;
+  const prevTile = newView.players.find((p) => p.seat === prevSeat)?.discards.at(-1);
+  return {
+    ...newView,
+    currentTurn: seat, hasDrawn: true, lastDiscard: null,
+    focusDiscard: prevTile ? { tile: prevTile, from: prevSeat } : oldView.focusDiscard,
+    players: newView.players.map((p) => (p.seat === seat ? { ...p, discards: p.discards.filter((t) => t.id !== tile.id), tileCount: p.tileCount + 1 } : p)),
+    opponentHands: put(newView),
+  };
+}
+
+/** 收到 mj_draw 時要不要走 stagedEyeReveal（t=0 先拉已處理完的狀態、照本人時間軸重播剛摸到的牌）：
+ *  正在看的這家自己摸牌（沒疊補花）；或別家眼牌者摸牌、而正在看的這家看得到他的手牌（眼牌，opponentHands 有那家；決策 314）。
+ *  看的這家沒眼牌就沒有 opponentHands，維持原本整段延遲、不揭露 */
+export function shouldStageEyeReveal(cur: Pick<SpectateView, "opponentHands"> | null, seat: number, viewSeat: number | null, ms: number, newFlowerN: number): boolean {
+  if (ms <= 0) return false;
+  if (seat === viewSeat) return newFlowerN === 0;
+  return !!cur?.opponentHands?.some((h) => h.seat === seat);
+}
+
 function MahjongWatchPageInner() {
   const auth = useMjAuth();
   const mobile = useMobileLandscape();
@@ -472,10 +500,10 @@ function MahjongWatchPageInner() {
         fallback();
         return;
       }
-      const mid = buildMidDrawView(oldView, tile);
+      const mid = seat === oldView.mySeat ? buildMidDrawView(oldView, tile) : buildMidOppDrawView(oldView, newView, seat, tile);
       viewRef.current = mid;
       setView(mid);
-      setSlowDraw({ tileId: tile.id, win: newView.status === "finished" && newView.winner?.seat === seat });
+      if (seat === oldView.mySeat) setSlowDraw({ tileId: tile.id, win: newView.status === "finished" && newView.winner?.seat === seat });
       // 審伯首審必修①的同一條規則：真的是整場最後一局（gameOver===true）就立刻同步設旗標，不等 1800ms
       if (newView.status === "finished" && newView.winner && newView.gameOver) finalSettlementRef.current = true;
       setTimeout(() => setSlowDraw((cur) => (cur?.tileId === tile.id ? null : cur)), Math.max(0, WATCH_FLIP_MS - (Date.now() - startedAt))); // 翻完，停住
@@ -511,8 +539,9 @@ function MahjongWatchPageInner() {
         const newFlowerN = typeof seat === "number" ? Math.max(0, (flowers?.length ?? 0) - prevN) : 0;
         const ms = typeof seat === "number" ? computeEyeDrawDelayMs(seat, cur?.eyeSeats ?? [], newFlowerN) : 0;
         // 審伯首審必修②：正在看的這家自己摸牌（沒疊補花，單純眼牌延遲）才用「t=0 先拉已處理完的狀態、
-        // 照本人時間軸重播」；其他情況（別的眼牌座位、疊補花）維持原本整段延遲、不翻牌的做法，範圍不擴大
-        if (ms > 0 && seat === viewSeat && newFlowerN === 0) {
+        // 照本人時間軸重播」；決策 314：別家眼牌者摸牌、正在看的這家也眼牌（看得到他的手牌）也一樣，不然要等
+        // 那家自動打出後才拉，摸到的牌永遠看不到。其他情況維持原本整段延遲、不翻牌的做法
+        if (typeof seat === "number" && shouldStageEyeReveal(cur, seat, viewSeat, ms, newFlowerN)) {
           void stagedEyeReveal(seat, ms);
         } else {
           // 擋住這段時間內「所有」會拉資料的入口（見上面 pull() 開頭的關卡），不是只延後這一次排的 pull()
@@ -643,6 +672,9 @@ function MahjongWatchPageInner() {
       drawnTileId: v.drawnTileId, slowDraw, actionNotice: null, onDraw: noop, onDiscard: noop, onAction: noop,
       dice: v.dice, doorSeat: v.doorSeat, playerScores: v.playerScores, dealerConsecutive: v.roundInfo?.dealerConsecutive,
       chatButton: mobile ? <>{seatSwitch(true)}<MjChatButton canSend={false} desk={false} /></> : <MjChatButton canSend={false} desk />,
+      // 點名牌換視角（決策 313）：和上面視角鈕同一個 watch、同一條停用規則（只有已同意、不是正在看的那家）；
+      // 整場最後一局結束（房間即將關閉）、已經改看總積分榜時不給
+      pick: { seats: finalRecord || (v.status === "finished" && v.gameOver) ? [] : approved.filter((t) => t.seat !== viewSeat).map((t) => t.seat), onPick: watch },
       // 觀戰者看被觀戰的人（老闆 2026-11-08 定案）：暗槓要跟本人看到的一樣，最左邊一張翻開；
       // mySeat 就是被觀戰的那家，自然走同一條 MjBoard／MjBoardMobile 的「自己」渲染邏輯，不用特別標記
     } : null;

@@ -51,3 +51,9 @@
 .mss-pick .mss-btn .l1 { gap: 3px; }
 .mss-pick .mss-btn .n { max-width: 5em; }
 .mss-pick .mss-btn .ck { display: none; } /* 目前那家靠金框＋深金底（.on），不放 ✓ 擠名字 */
+
+/* 觀戰點名牌換視角（決策 313）：和十三支、大老二同一個 .th-pick（components/thirteen/thWatch.css），麻將觀戰頁沒載入那支 css，這裡補同樣四行 */
+.th-pick { display: contents; }
+.th-pick > .gp { cursor: pointer; transition: filter .12s; }
+.th-pick:active > .gp { filter: brightness(1.25); }
+.th-pick:focus-visible > .gp { outline: 2px solid #FFE18A; outline-offset: 2px; }

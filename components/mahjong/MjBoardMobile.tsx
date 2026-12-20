@@ -126,19 +126,30 @@ export function DealerBadge({ on, consecutive }: { on: boolean; consecutive?: nu
 /** 麻將的名牌＝三款共用的 GamePlate（小宜〈麻將換共用元件 v1〉§2）：特效錨點用絕對座位號（fxSeat）；
  *  右上角小旗＝聽／眼／MIGI（宣告時彈出）、頭像下緣＝莊N（B1）、右下角＝觀戰人數、輪到這家整塊金；跟著排版走（in-flow）。
  *  不放風位、開門（搬到中央看板）、其他家的「N 張」、「拉N」 */
-export function MjPlate({ player, rel, me = false, on, score, dealerConsecutive, ting, eye, fx, desk = false, offline = false }: {
+export function MjPlate({ player, rel, me = false, on, score, dealerConsecutive, ting, eye, fx, desk = false, offline = false, onPick }: {
   player: MjPlayer; rel: PlateSeat; me?: boolean; on: boolean; score?: number; dealerConsecutive?: number; ting: boolean; eye: boolean; fx?: { both: boolean }; desk?: boolean;
   /** 離線：左下角「離線」、頭像和字變灰（小宜 v1 §2-2：後端有斷線資料時才會亮，樣式先做；目前牌桌沒有傳） */
   offline?: boolean;
+  /** 觀戰點名牌換視角（決策 313）：有給才包成按鈕，和十三支 PickPlate／大老二 th-pick 同一個寫法；牌桌玩家不會給 */
+  onPick?: (seat: number) => void;
 }) {
-  return (
+  const plate = (
     <GamePlate seat={rel} fxSeat={player.seat} plateId={player.seat} name={player.name} avatarUrl={player.avatarUrl ?? null} score={score ?? 0} me={me} on={on} inFlow offline={offline}
       className={fxClass(fx) || undefined}
       flag={ting || eye ? <DeclareTags ting={ting} eye={eye} fx={fx} /> : undefined}
       badge={<DealerBadge on={player.isDealer} consecutive={dealerConsecutive} />}
       viewers={player.viewerCount ? <SpectateBadge count={player.viewerCount} desk={desk} /> : undefined} />
   );
+  if (!onPick) return plate;
+  return (
+    <button type="button" className="th-pick" data-th-pick={player.seat} aria-label={`看${player.name}的視角`} onClick={() => onPick(player.seat)}>
+      {plate}
+    </button>
+  );
 }
+
+/** 觀戰點名牌換視角（決策 313）：這家在可以切過去的名單裡才給 onPick */
+export const pickOf = (pick: MjBoardProps["pick"], seat?: number) => (pick && seat != null && pick.seats.includes(seat) ? pick.onPick : undefined);
 
 /** 名牌宣告特效：牌桌中央的字飛到名牌時（--fx-arrive），名牌亮一下、標示才彈出來（桌機共用） */
 export function fxClass(fx?: { both: boolean }) {
@@ -236,6 +247,7 @@ function SidePanel({
   mySeat,
   drew,
   flip,
+  onPick,
 }: {
   side: "left" | "right";
   player: MjPlayer | undefined;
@@ -250,10 +262,11 @@ function SidePanel({
   mySeat: number;
   drew: boolean;
   flip?: OppFlip;
+  onPick?: (seat: number) => void;
 }) {
   if (!player) return <div className={`mjm-side ${side}`} />;
   // 名牌＝共用 GamePlate 88×44（B1；小宜 v1 §2-1：垂直中心對齊海底中線，花牌膠囊在名牌下方 +6、觀戰掛牌在名牌右下角）
-  const plate = <MjPlate player={player} rel={side === "left" ? "l" : "r"} on={isCurrent} score={score} dealerConsecutive={dealerConsecutive} ting={isTing} eye={isEye} fx={fx} />;
+  const plate = <MjPlate player={player} rel={side === "left" ? "l" : "r"} on={isCurrent} score={score} dealerConsecutive={dealerConsecutive} ting={isTing} eye={isEye} fx={fx} onPick={onPick} />;
   // 吃碰區 v2：由外往內＝名牌（下面接花膠囊）→ 手牌欄（12×16）→ 吃碰槓（17×23、轉向、靠海底）。
   // 我眼牌時牌背翻成牌面、暗槓翻開，吃碰槓縮成 10×14（翻開的手牌要比吃碰牌大）；吃碰欄有最小寬度，縮小時版面不跳（左右家版面 2026-10-17）
   return (
@@ -382,6 +395,7 @@ export default function MjBoardMobile({
   leaveLabel,
   spectateMenu,
   flowerLabel,
+  pick,
 }: MjBoardMobileProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // 眼牌：記住是對哪一組選項按下的，換回合自動失效
@@ -505,7 +519,7 @@ export default function MjBoardMobile({
         {top && (
           <>
             <MjPlate player={top} rel="t" on={top.seat === currentTurn} score={scoreOf(top)} dealerConsecutive={dealerConsecutive}
-              ting={tingSeats.includes(top.seat)} eye={eyeSeats.includes(top.seat)} fx={fxOf(top.seat)} />
+              ting={tingSeats.includes(top.seat)} eye={eyeSeats.includes(top.seat)} fx={fxOf(top.seat)} onPick={pickOf(pick, top.seat)} />
             <MjFlowerTag flowers={top.flowers} name={top.name} w={12} h={16} popW={20} popH={27} busy={flowerBusy} />
             {oppOf(top.seat) ? (
               <>
@@ -539,6 +553,7 @@ export default function MjBoardMobile({
           busy={flowerBusy}
           drew={left != null && left.seat === drawnSeat}
           flip={flipOf(left?.seat)}
+          onPick={pickOf(pick, left?.seat)}
         />
 
         <div className="mjm-table" data-mj-table>
@@ -606,6 +621,7 @@ export default function MjBoardMobile({
           busy={flowerBusy}
           drew={right != null && right.seat === drawnSeat}
           flip={flipOf(right?.seat)}
+          onPick={pickOf(pick, right?.seat)}
         />
       </div>
 
