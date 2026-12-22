@@ -2,7 +2,7 @@
 //   S1 等人、開局確認中、出牌中、局間都能送文字、快捷句、六種互動；重新整理讀得到紀錄
 //   S2 只有同桌四人的座位頻道收得到，公開頻道沒有；頻道名稱就是每個人通行票上的第二個
 //   S3 擋下：沒登入、訪客、不在這桌、冒用別人座位、內容不對；同樣的請求打撿紅點，狀態和錯誤碼一模一樣
-//   S4 發太快、連發、特效冷卻、重組保護：429 附還要等多久
+//   S4 發太快、連發、特效冷卻（輕 3.5 秒、重 5 秒，決策 325、329）、重組保護 5 秒：429 附還要等多久；大老二、撿紅點各驗一次
 //   S5 整場最後一局剛打完 3 秒內：照樣能送（不存紀錄、冷卻連著算）；過了 404；外人 403
 //   S6 關房清聊天：打完、解散、最後一人離開、閒置清除；還開著的房不受影響，別款的聊天也不會清掉大老二的；清除失敗不影響關房
 //   S7 沒綁帳號的舊房：送聊天 403 not_in_room、票上只有公開頻道，照常打牌；新舊座位混坐也不報錯
@@ -144,7 +144,7 @@ process.env.SUPABASE_JWT_SECRET = "flow-test-jwt-secret-0123456789abcdef";
   const top = await topicsOf(t, 1), top2 = await topicsOf(t, 1), all = await seatTopics(t);
   const p1 = ev[0].payload as { playerId: string; message: Record<string, unknown> }, p2 = ev[4].payload as { playerId: string; effect: Record<string, unknown> };
   eq([ev.length, ev.map((e) => e.payload.playerId), ev.some((e) => e.channel === `big2-${t.code}`), p1.message.from, p1.message.fromSeat, p1.message.fromName, JSON.stringify(p1.message) === JSON.stringify(m.body.message), JSON.stringify(p2.effect) === JSON.stringify(f.body.effect), [p2.effect.from, p2.effect.fromSeat, p2.effect.to, p2.effect.toSeat], f.body.cooldownMs],
-    [8, [...t.ps, ...t.ps], false, t.ps[1], 1, t.ps[1], true, true, [t.ps[1], 1, t.ps[2], 2], 5000], "S2 一則聊天、一個互動各送四家一份，公開頻道沒有；發送者、座位是伺服器查的，廣播和回應同一份");
+    [8, [...t.ps, ...t.ps], false, t.ps[1], 1, t.ps[1], true, true, [t.ps[1], 1, t.ps[2], 2], 3500], "S2 一則聊天、一個互動各送四家一份，公開頻道沒有；發送者、座位是伺服器查的，廣播和回應同一份");
   eq([top[0], top.length, JSON.stringify(top) === JSON.stringify(top2), new Set(all).size, /^big2-\d{4}-p-[\w-]{32}$/.test(top[1])], [`big2-${t.code}`, 2, true, 4, true], "S2 通行票第一個永遠是公開頻道（舊頁面用），第二個是自己的座位頻道；重拿一樣、四家都不同");
   const leak = JSON.stringify([sent, await Promise.all([0, 1, 2, 3].map(async (i) => (await getState(t.roomId, t.ps[i])).body)), (await past(t, t.ps[0])).body]);
   eq([t.ps.some((p) => leak.includes(uidOf(p))), sent.some((e) => all.some((c) => JSON.stringify(e.payload).includes(c)))], [false, false], "S2 廣播內容、讀狀態、聊天紀錄都沒有帳號編號；廣播內容沒有座位頻道名稱");
@@ -205,13 +205,25 @@ process.env.SUPABASE_JWT_SECRET = "flow-test-jwt-secret-0123456789abcdef";
   await db.query(`update mj_chat_rate set sent_at = (select array_agg(x - interval '2.1 seconds') from unnest(sent_at) x) where room_id = $1 and user_id = $2`, [t.roomId, uidOf(t.ps[0])]);
   const burst = await say(t, 0);
   eq([code(burst), burst.body.retryAfterMs > 2000 && burst.body.retryAfterMs <= 15000], [[429, "rate_limited"], true], "S4 15 秒內連發 5 則後要等更久：429 附還要等多久");
-  await cool();
-  const e = [await toss(t, 0, "heart", 1), await toss(t, 0, "money", 2), await toss(t, 0, "egg", 1), await toss(t, 2, "water", 1), await toss(t, 2, "punch", 3)];
-  fx.clock.now += 5001;
-  const light = await toss(t, 0, "clap", 1), heavy = await toss(t, 0, "water", 3);
-  eq([e.map((x) => [...code(x), x.body.reason, x.body.retryAfterMs]), light.status, code(heavy), heavy.body.retryAfterMs],
-    [[[200, undefined, undefined, undefined], [429, "cooldown", "cooldown", 5000], [200, undefined, undefined, undefined], [429, "target_protected", "target_protected", 10000], [200, undefined, undefined, undefined]], 200, [429, "cooldown"], 4999],
-    "S4 輕的 5 秒、重的 10 秒各自冷卻，重的同一個人 10 秒內不會再被丟：429 附還要等多久");
+  // 互動冷卻（決策 325、329）：輕組 3.5 秒、重組 5 秒、重組接收保護 5 秒；大老二和撿紅點各跑一次同一張表（3.4 秒擋、3.6 秒過；4.9 秒擋、5.1 秒過）
+  const prT = (await post(prCreate, { hostId: t.ps[0], rounds: 1, baseScore: 2 })).body as { roomId: string; code: string };
+  for (const x of t.ps) { const j = await post(prJoin, { code: prT.code, playerId: x, name: x }); if (j.status !== 200) throw new Error(JSON.stringify(j)); }
+  const prToss = (i: number, kind: string, to: number) => post(prEffect, { roomId: prT.roomId, playerId: t.ps[i], effect: kind, to: t.ps[to] });
+  const fxBounds = async (send: (i: number, kind: string, to: number) => Promise<Res>) => {
+    await cool();
+    const r = (x: Res) => [...code(x), x.body.retryAfterMs ?? x.body.cooldownMs];
+    const out = [await send(0, "heart", 1), await send(0, "money", 2), await send(0, "egg", 1), await send(2, "water", 1), await send(2, "punch", 3)].map(r);
+    fx.clock.now += 3400; out.push(r(await send(0, "clap", 2)), r(await send(0, "water", 3)), r(await send(3, "egg", 1)));
+    fx.clock.now += 200; out.push(r(await send(0, "clap", 2)), r(await send(0, "water", 3)));
+    fx.clock.now += 1300; out.push(r(await send(0, "egg", 2)), r(await send(3, "egg", 1)));
+    fx.clock.now += 200; out.push(r(await send(0, "egg", 2)), r(await send(3, "egg", 1)));
+    return out;
+  };
+  const want = [[200, undefined, 3500], [429, "cooldown", 3500], [200, undefined, 5000], [429, "target_protected", 5000], [200, undefined, 5000],
+    [429, "cooldown", 100], [429, "cooldown", 1600], [429, "target_protected", 1600], [200, undefined, 3500], [429, "cooldown", 1400],
+    [429, "cooldown", 100], [429, "target_protected", 100], [200, undefined, 5000], [200, undefined, 5000]];
+  eq([await fxBounds((i, k, to) => toss(t, i, k, to)), await fxBounds(prToss)], [want, want],
+    "S4 互動冷卻（大老二、撿紅點同一張表）：成功回 cooldownMs 輕 3500、重 5000；輕組 3.4 秒擋、3.6 秒過；重組 4.9 秒擋、5.1 秒過；重組打中後 5 秒內別人再用重組 429 target_protected，4.9 秒擋、5.1 秒過");
 }
 
 // ═══ S5 ═══

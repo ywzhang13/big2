@@ -54,7 +54,7 @@ export function botMove(g: Game): Game {
 const say = (seat: number, text: string) => receiveSocialChat({ id: `pv${++seq}`, kind: "text", from: `p${seat}`, fromName: NAMES[seat], fromSeat: seat, text, ts: Date.now() } as ChatMessage, "p0", CODE);
 const toss = (from: number, to: number, effect: string) => ({ id: `pv${++seq}`, effect, from: `p${from}`, fromName: NAMES[from], fromSeat: from, to: `p${to}`, toName: NAMES[to], toSeat: to, ts: Date.now() }) as EffectEvent;
 
-/** 假的伺服器：聊天、丟特效都回成功（冷卻照正式的 2 秒、5 秒、10 秒），送出後小美回一句 */
+/** 假的伺服器：聊天、丟特效都回成功（冷卻照正式的：聊天 2 秒、輕組互動 3.5 秒、重組互動 5 秒），送出後小美回一句 */
 function useFakeApi() {
   const [ok, setOk] = useState(false);
   useEffect(() => {
@@ -64,7 +64,7 @@ function useFakeApi() {
       if (!u.includes("/api/game/")) return real(input, init);
       if (u.includes("/chat/history")) return Response.json({ roomId: ROOM, limit: 200, role: "player", messages: sent });
       const b = JSON.parse(String(init?.body ?? "{}")) as { text?: string; phrase?: string; effect?: string; to?: string };
-      if (u.includes("/effect")) return Response.json({ ok: true, effect: toss(0, Number(b.to!.slice(1)), b.effect!), cooldownMs: ["egg", "water", "punch"].includes(b.effect!) ? 10000 : 5000 });
+      if (u.includes("/effect")) return Response.json({ ok: true, effect: toss(0, Number(b.to!.slice(1)), b.effect!), cooldownMs: ["egg", "water", "punch"].includes(b.effect!) ? 5000 : 3500 });
       const text = b.text ?? PHRASES.find((p) => p.id === b.phrase)?.text ?? "";
       const message: ChatMessage = { id: `pv${++seq}`, kind: "text", from: "p0", fromName: NAMES[0], fromSeat: 0, text, ts: Date.now() };
       sent.push(message);

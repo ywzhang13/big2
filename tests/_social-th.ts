@@ -113,11 +113,11 @@ ok((await F.sendSocialFx("love", 0)).ok === false && fx.length === 0, "F2 不能
 const f1 = F.sendSocialFx("slipper", 1);
 ok(fx[0].url === "/api/thirteen/effect" && fx[0].body.effect === "water" && fx[0].body.to === "p1" && fx[0].body.roomId === "room-1", "F3 送到遊戲給的網址（/api/thirteen/effect），帶 roomId、伺服器名稱、對方 playerId");
 const e1 = ev({});
-fx[0].resolve({ status: 200, body: { ok: true, effect: e1, cooldownMs: 10000 } });
+fx[0].resolve({ status: 200, body: { ok: true, effect: e1, cooldownMs: 5000 } });
 ok((await f1).ok && got.join() === "slipper:0>1", "F4 成功：自己馬上播（API 回應當成收到）");
 F.receiveSocialFx(e1);
 ok(got.length === 1, "F5 廣播回來同一則：只播一次");
-ok(F.socialFxCooldownLeft("egg") === 10000 && F.socialFxCooldownLeft("love") === 0, "F6 重組冷卻 10 秒（雞蛋也要等）、輕組不受影響");
+ok(F.socialFxCooldownLeft("egg") === 5000 && F.socialFxCooldownLeft("love") === 0, "F6 重組冷卻 5 秒（雞蛋也要等）、輕組不受影響");
 const f2 = F.sendSocialFx("love", 2);
 fx[1].resolve({ status: 409, body: { error: "target_arranging", reason: "target_arranging" } });
 const r2 = await f2;
@@ -155,7 +155,7 @@ offFx();
   F.bindSocialFxTable(B);
   const b1 = F.sendSocialFx("love", 1);
   ok(q.length === 2 && q[1].body.roomId === "room-B", "R1-1 舊房請求還沒回來：新房照常送出（不被擋成 busy）");
-  q[0].resolve({ status: 200, body: { ok: true, effect: fev("old-A"), cooldownMs: 10000 } });
+  q[0].resolve({ status: 200, body: { ok: true, effect: fev("old-A"), cooldownMs: 5000 } });
   const ra1 = await a1;
   ok(why(ra1) === "stale" && !seen.includes("old-A") && F.socialFxCooldownLeft("slipper") === 0, "R1-2 舊房 200 晚到：不播、不進事件、不改新房冷卻，回 stale（畫面不出提示）");
   const b2 = await F.sendSocialFx("clap", 2);
@@ -190,10 +190,10 @@ offFx();
   F.bindSocialFxTable(A);
   const a4 = F.sendSocialFx("slipper", 1);
   F.bindSocialFxTable({ ...A, players: A.players.map((p) => ({ ...p })) });
-  q[0].resolve({ status: 200, body: { ok: true, effect: fev("same-A"), cooldownMs: 10000 } });
-  ok((await a4).ok && F.socialFxCooldownLeft("slipper") === 10000, "R1-9 同身分重讀 players：送出中的照常生效、冷卻保留");
+  q[0].resolve({ status: 200, body: { ok: true, effect: fev("same-A"), cooldownMs: 5000 } });
+  ok((await a4).ok && F.socialFxCooldownLeft("slipper") === 5000, "R1-9 同身分重讀 players：送出中的照常生效、冷卻保留");
   F.bindSocialFxTable({ ...A, players: A.players.map((p) => ({ ...p })) });
-  ok(F.socialFxCooldownLeft("egg") === 10000, "R1-10 同身分再綁一次（換階段）：冷卻不被清");
+  ok(F.socialFxCooldownLeft("egg") === 5000, "R1-10 同身分再綁一次（換階段）：冷卻不被清");
 
   // 離場（解除綁定）再重入同一房：離場前的請求晚到也作廢
   const a5 = F.sendSocialFx("love", 2);

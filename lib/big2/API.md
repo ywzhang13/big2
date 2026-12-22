@@ -243,8 +243,8 @@ interface Big2Final {
 | 410 | `room_closed` | 送出的同時房間剛好關掉，這則沒送 |
 | 413 | `too_large` | 整包內容太長 |
 | 429 | `rate_limited` | 聊天太快（每則隔 2 秒；15 秒內連發 5 則要等 15 秒） |
-| 429 | `cooldown` | 互動冷卻中（愛心、錢、拍手 5 秒；雞蛋、水、拳頭 10 秒，兩組分開算） |
-| 429 | `target_protected` | 對方 10 秒內剛被丟過雞蛋、水、拳頭 |
+| 429 | `cooldown` | 互動冷卻中（愛心、錢、拍手 3.5 秒；雞蛋、水、拳頭 5 秒，兩組分開算） |
+| 429 | `target_protected` | 對方 5 秒內剛被丟過雞蛋、水、拳頭 |
 
 429 都附 `retryAfterMs`、`retryAfterSec`。
 

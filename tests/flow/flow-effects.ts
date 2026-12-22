@@ -2,9 +2,9 @@
 //   E 權限：沒登入、非同桌、冒名（帶別人的 playerId）、房間不存在；被擋下的一則都不送
 //   R 收件：只走同桌四人的座位頻道，公開頻道 mj-<房號> 收不到；發送者、對象的名字和座位由伺服器帶
 //   T 目標：沒指定、打自己、目標在別桌、目標格式錯、未知特效
-//   C 冷卻（2026-10-21 老闆定案）：輕組（愛心、砸錢）共用 5 秒、重組（雞蛋、潑水、拳擊）共用 10 秒、兩組互不影響；
-//     重組有接收保護 10 秒（任何人都不能再用重組打他，輕組照常）；被擋下的不扣冷卻、不刷新保護期；三家同時打同一人只成功一個
-//   K 拍手（2026-10-22）：可以送、廣播 effect="clap"；和愛心、砸錢共用輕組 5 秒；不受重組接收保護影響；不影響重組冷卻
+//   C 冷卻（2026-10-21 老闆定案，2026-12-22 決策 325、329 縮短）：輕組（愛心、砸錢）共用 3.5 秒、重組（雞蛋、潑水、拳擊）共用 5 秒、兩組互不影響；
+//     重組有接收保護 5 秒（任何人都不能再用重組打他，輕組照常）；被擋下的不扣冷卻、不刷新保護期；三家同時打同一人只成功一個
+//   K 拍手（2026-10-22）：可以送、廣播 effect="clap"；和愛心、砸錢共用輕組 3.5 秒；不受重組接收保護影響；不影響重組冷卻
 //   G 訪客：送任何特效（含拍手）都 403 guest_not_allowed，什麼都不寫、不廣播
 //   X 關房：冷卻紀錄刪掉、之後再送 404
 import { POST as effectApi } from "../../app/api/mahjong/effect/route";
@@ -69,7 +69,7 @@ tokens.outsider = { id: "u:zz", displayName: "路人", pictureUrl: null, isGuest
   const r = await send("p0", "punch", "p1", { fromName: "假名字", fromSeat: 3 });
   const e = r.body.effect;
   eq([r.status, e.effect, e.from, e.fromName, e.fromSeat, e.to, e.toName, e.toSeat, r.body.cooldownMs],
-    [200, "punch", "p0", "名p0", 1, "p1", "名p1", 3, 10000], "R1 p0 對 p1 出拳：200；名字、座位都由伺服器帶（打亂後 p0 坐 1、p1 坐 3），帶假名字沒用");
+    [200, "punch", "p0", "名p0", 1, "p1", "名p1", 3, 5000], "R1 p0 對 p1 出拳：200；名字、座位都由伺服器帶（打亂後 p0 坐 1、p1 坐 3），帶假名字沒用");
   const ev = fx();
   eq([ev.length, ev.map((x) => x.payload.playerId).sort(), ev.every((x) => x.channel === privateChannelName("5878", x.payload.playerId as string)),
     ev.every((x) => (x.payload.effect as { id: string }).id === e.id)],
@@ -107,35 +107,35 @@ tokens.outsider = { id: "u:zz", displayName: "路人", pictureUrl: null, isGuest
   };
 
   fresh();
-  eq(await seq([[0, "p3", "heart", "p0"], [1000, "p3", "money", "p0"], [3999, "p3", "heart", "p1"], [1, "p3", "money", "p1"]]),
-    [200, "429:cooldown:4000", "429:cooldown:1", 200], "C1 輕組共用 5 秒：愛心後 1 秒送砸錢還要 4000ms、4.999 秒還要 1ms、5 秒可以（換目標也一樣）");
+  eq(await seq([[0, "p3", "heart", "p0"], [1000, "p3", "money", "p0"], [2400, "p3", "heart", "p1"], [99, "p3", "money", "p1"], [1, "p3", "money", "p1"]]),
+    [200, "429:cooldown:2500", "429:cooldown:100", "429:cooldown:1", 200], "C1 輕組共用 3.5 秒：愛心後 1 秒送砸錢還要 2500ms、3.4 秒還要 100ms、3.499 秒還要 1ms、3.5 秒可以（換目標也一樣）");
 
   fresh();
-  eq(await seq([[0, "p3", "egg", "p1"], [3000, "p3", "water", "p2"], [6999, "p3", "punch", "p0"], [1, "p3", "punch", "p0"]]),
-    [200, "429:cooldown:7000", "429:cooldown:1", 200], "C2 重組共用 10 秒：雞蛋後 3 秒潑別人還要 7000ms、9.999 秒還要 1ms、10 秒可以");
+  eq(await seq([[0, "p3", "egg", "p1"], [3000, "p3", "water", "p2"], [1900, "p3", "punch", "p0"], [99, "p3", "punch", "p0"], [1, "p3", "punch", "p0"]]),
+    [200, "429:cooldown:2000", "429:cooldown:100", "429:cooldown:1", 200], "C2 重組共用 5 秒：雞蛋後 3 秒潑別人還要 2000ms、4.9 秒還要 100ms、4.999 秒還要 1ms、5 秒可以");
 
   fresh();
   eq(await seq([[0, "p1", "punch", "p0"], [0, "p1", "heart", "p0"], [0, "p2", "money", "p0"], [0, "p1", "egg", "p2"]]),
-    [200, 200, 200, "429:cooldown:10000"], "C3 兩組互不影響：拳擊後馬上可以送愛心；輕組不受接收保護影響（剛被打的 p0 照樣收愛心、砸錢）；重組自己還在冷卻");
+    [200, 200, 200, "429:cooldown:5000"], "C3 兩組互不影響：拳擊後馬上可以送愛心；輕組不受接收保護影響（剛被打的 p0 照樣收愛心、砸錢）；重組自己還在冷卻");
 
   fresh(); sent.length = 0;
   const table = async () => (await (await db()).query<{ j: string }>("select to_jsonb(r)::text j from mj_effect_rate r order by 1")).rows.map((r) => r.j);
   const t0 = await seq([[0, "p0", "egg", "p1"], [0, "p2", "water", "p1"], [4000, "p3", "punch", "p1"], [0, "p2", "heart", "p1"]]);
-  eq(t0, [200, "429:target_protected:10000", "429:target_protected:6000", 200],
-    "C4 接收保護 10 秒：p1 被丟雞蛋後，p2 潑水被擋（還要 10000ms）、4 秒後 p3 拳擊也被擋（還要 6000ms）；輕組照常");
+  eq(t0, [200, "429:target_protected:5000", "429:target_protected:1000", 200],
+    "C4 接收保護 5 秒：p1 被丟雞蛋後，p2 潑水被擋（還要 5000ms）、4 秒後 p3 拳擊也被擋（還要 1000ms）；輕組照常");
   const snap = await table();
   const blocked = await seq([[0, "p2", "water", "p1"], [0, "p3", "punch", "p1"], [0, "p0", "punch", "p3"]]);
   eq([blocked, JSON.stringify(await table()) === JSON.stringify(snap)],
-    [["429:target_protected:6000", "429:target_protected:6000", "429:cooldown:6000"], true],
+    [["429:target_protected:1000", "429:target_protected:1000", "429:cooldown:1000"], true],
     "C4' 三次被擋（兩次保護期、一次自己冷卻）前後，資料庫整張表的完整資料列完全相同");
   eq(await seq([[0, "p2", "water", "p3"]]), [200], "C5 被擋下的不扣冷卻：剛被擋的 p2 馬上可以用重組打別人");
-  eq(await seq([[5999, "p0", "punch", "p1"], [0, "p3", "egg", "p1"]]), ["429:cooldown:1", "429:target_protected:1"],
-    "C6 9.999 秒：原本的發送者 p0 自己還在冷卻（優先回 cooldown）、p3 打 p1 仍在保護期");
+  eq(await seq([[900, "p0", "punch", "p1"], [0, "p3", "egg", "p1"], [99, "p0", "punch", "p1"], [0, "p3", "egg", "p1"]]), ["429:cooldown:100", "429:target_protected:100", "429:cooldown:1", "429:target_protected:1"],
+    "C6 4.9 秒、4.999 秒：原本的發送者 p0 自己還在冷卻（優先回 cooldown）、p3 打 p1 仍在保護期");
   tick(1);
-  eq(await seq([[0, "p3", "egg", "p1"], [0, "p2", "heart", "p1"]]), [200, 200],
-    "C7 第 10 秒保護期結束：中間被擋了好幾次也沒有刷新，p3 打中 p1；輕組照常");
-  eq(await seq([[0, "p0", "water", "p1"], [0, "p0", "water", "p2"]]), ["429:target_protected:10000", 200],
-    "C8 時間到恢復：p0 的冷卻過了；p1 剛被 p3 打中，又進入新的 10 秒保護期，p0 改打 p2 照常");
+  eq(await seq([[0, "p3", "egg", "p1"], [0, "p0", "heart", "p1"]]), [200, 200],
+    "C7 第 5 秒保護期結束：中間被擋了好幾次也沒有刷新，p3 打中 p1；輕組照常（p0 送愛心）");
+  eq(await seq([[0, "p0", "water", "p1"], [0, "p0", "water", "p2"]]), ["429:target_protected:5000", 200],
+    "C8 時間到恢復：p0 的冷卻過了；p1 剛被 p3 打中，又進入新的 5 秒保護期，p0 改打 p2 照常");
 
   fresh(); sent.length = 0;
   const before3 = await table();
@@ -159,14 +159,14 @@ tokens.outsider = { id: "u:zz", displayName: "路人", pictureUrl: null, isGuest
 
   fresh();
   const dup = await Promise.all([send("p2", "water", "p0"), send("p2", "egg", "p3")]);
-  eq(dup.map((x) => String(st(x))).sort(), ["200", "429:cooldown:10000"],
+  eq(dup.map((x) => String(st(x))).sort(), ["200", "429:cooldown:5000"],
     "C12 同一人同時送兩個重組（打不同人）：只放行一個，另一個回 cooldown");
 
   fresh();
   tick(1);
   const a = await send("p3", "heart", "p0"); tick(1);
   const b = await send("p3", "money", "p0");
-  eq([a.status, b.status, b.body.error, b.body.reason, b.body.retryAfterMs, b.body.retryAfterSec, a.body.cooldownMs], [200, 429, "cooldown", "cooldown", 4999, 5, 5000],
+  eq([a.status, b.status, b.body.error, b.body.reason, b.body.retryAfterMs, b.body.retryAfterSec, a.body.cooldownMs], [200, 429, "cooldown", "cooldown", 3499, 4, 3500],
     "C13 429 的 error 和 reason 相同，附剩餘毫秒和秒數（無條件進位）；成功回同組的冷卻長度");
   const rows = await (await db()).query<{ n: number }>("select count(*)::int n from mj_effect_rate where room_id = 'R' and slot = 'recv_heavy'");
   eq(rows.rows[0].n > 0, true, "C14 接收保護紀錄存在 R");
@@ -183,18 +183,18 @@ tokens.outsider = { id: "u:zz", displayName: "路人", pictureUrl: null, isGuest
   fresh(); sent.length = 0;
   const r = await send("p3", "clap", "p0");
   const got = fx().map((e) => [e.payload.playerId, (e.payload.effect as { effect: string }).effect]);
-  eq([r.status, r.body.effect?.effect, r.body.cooldownMs, got.length, got.every(([, k]) => k === "clap")], [200, "clap", 5000, 4, true],
-    "K1 拍手可以送：200、回應和廣播的 effect 都是 clap（同桌四人各一份），冷卻長度 5000（輕組）");
+  eq([r.status, r.body.effect?.effect, r.body.cooldownMs, got.length, got.every(([, k]) => k === "clap")], [200, "clap", 3500, 4, true],
+    "K1 拍手可以送：200、回應和廣播的 effect 都是 clap（同桌四人各一份），冷卻長度 3500（輕組）");
   fresh();
-  eq(await seq([[0, "p3", "clap", "p0"], [1000, "p3", "heart", "p1"], [0, "p3", "money", "p2"], [3999, "p3", "clap", "p1"], [1, "p3", "clap", "p1"]]),
-    [200, "429:cooldown:4000", "429:cooldown:4000", "429:cooldown:1", 200], "K2 拍手和愛心、砸錢共用輕組 5 秒：拍手後愛心、砸錢都要等；5 秒後才能再拍");
+  eq(await seq([[0, "p3", "clap", "p0"], [1000, "p3", "heart", "p1"], [0, "p3", "money", "p2"], [2499, "p3", "clap", "p1"], [1, "p3", "clap", "p1"]]),
+    [200, "429:cooldown:2500", "429:cooldown:2500", "429:cooldown:1", 200], "K2 拍手和愛心、砸錢共用輕組 3.5 秒：拍手後愛心、砸錢都要等；3.5 秒後才能再拍");
   fresh();
-  eq(await seq([[0, "p0", "heart", "p1"], [2000, "p0", "clap", "p2"]]), [200, "429:cooldown:3000"], "K2b 反過來：愛心後 2 秒拍手還要 3000ms");
+  eq(await seq([[0, "p0", "heart", "p1"], [1500, "p0", "clap", "p2"]]), [200, "429:cooldown:2000"], "K2b 反過來：愛心後 1.5 秒拍手還要 2000ms");
   fresh();
-  eq(await seq([[0, "p0", "egg", "p1"], [0, "p2", "clap", "p1"], [0, "p3", "water", "p1"]]), [200, 200, "429:target_protected:10000"],
+  eq(await seq([[0, "p0", "egg", "p1"], [0, "p2", "clap", "p1"], [0, "p3", "water", "p1"]]), [200, 200, "429:target_protected:5000"],
     "K3 拍手不受重組接收保護影響：p1 剛被丟雞蛋（保護期中），p2 照樣能拍手給他；保護期也沒被拍手刷新或解除（p3 潑水照樣被擋）");
   fresh();
-  eq(await seq([[0, "p1", "clap", "p0"], [0, "p1", "punch", "p2"], [0, "p1", "clap", "p3"]]), [200, 200, "429:cooldown:5000"],
+  eq(await seq([[0, "p1", "clap", "p0"], [0, "p1", "punch", "p2"], [0, "p1", "clap", "p3"]]), [200, 200, "429:cooldown:3500"],
     "K4 拍手只佔輕組：拍手後馬上可以用重組；重組不會讓拍手的冷卻重算");
 }
 

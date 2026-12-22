@@ -15,10 +15,10 @@ export type FxView = "sender" | "victim" | "bystander";
 export const FX_KINDS: FxKind[] = ["love", "cash", "egg", "slipper", "punch", "clap"];
 export const FX_LABEL: Record<FxKind, string> = { love: "愛心", cash: "砸錢", egg: "丟雞蛋", slipper: "飛拖鞋", punch: "拳擊", clap: "拍手" };
 // 分兩組（老闆 2026-10-21）：輕組（愛心、砸錢、拍手）可以同時播、也能疊在重組上；重組（雞蛋、飛拖鞋（取代潑水，2026-12-07）、拳擊）一次只播一個、排隊。
-// 發送冷卻每組共用：輕組 5 秒、重組 10 秒（伺服器擋，畫面倒數只是提示）。拍手是第 6 種（老闆 2026-10-22 定案「D-五下」），歸輕組
+// 發送冷卻每組共用：輕組 3.5 秒、重組 5 秒（決策 325、329；伺服器擋，畫面倒數只是提示）。拍手是第 6 種（老闆 2026-10-22 定案「D-五下」），歸輕組
 export const FX_LIGHT: readonly FxKind[] = ["love", "cash", "clap"];
 export const isLightFx = (k: FxKind) => FX_LIGHT.includes(k);
-export const FX_COOLDOWN: Record<FxKind, number> = { love: 5000, cash: 5000, egg: 10000, slipper: 10000, punch: 10000, clap: 5000 };
+export const FX_COOLDOWN: Record<FxKind, number> = { love: 3500, cash: 3500, egg: 5000, slipper: 5000, punch: 5000, clap: 3500 };
 
 const BASE = "/mahjong-fx/";
 const IMG = {
@@ -1443,7 +1443,8 @@ export interface FxRunLog {
 }
 // 重組排隊上限 20（照舊）：超過的新來那則不播、記在 fxLog。
 export const QUEUE_MAX = 20;
-// 輕組同時最多 4 則：一桌 4 個人、輕組發送冷卻 5 秒、一則播不到 2 秒，所以正常同一時間最多 4 則；超過的不播、記在 fxLog
+// 輕組同時最多 4 則：一桌 4 個人、輕組發送冷卻 3.5 秒（決策 329），比每則播放時間長（愛心約 2 秒、砸錢 3 秒、拍手約 2.5 秒，
+// 實際含收尾約 3.05 秒內），同一人上一則播完才會來下一則，所以正常同一時間最多 4 則；超過的不播、記在 fxLog（light_full）
 export const LIGHT_MAX = 4;
 let layerEl: HTMLElement | null = null;
 let queue: FxJob[] = [];

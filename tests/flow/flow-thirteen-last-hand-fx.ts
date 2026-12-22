@@ -115,10 +115,12 @@ function afterNextRoomRead(fn: () => Promise<unknown>) {
   const closed = await roomN(m.roomId);
   const sender = await fx(m.roomId, "e0", "e2", "punch");
   const target = await fx(m.roomId, "e2", "e1", "water");
-  tick(10_000);
+  tick(4_900);
+  const still = await fx(m.roomId, "e2", "e1", "water");
+  tick(200);
   const released = await fx(m.roomId, "e2", "e1", "water");
-  eq([before.status, closed, sender.status, sender.body.error, target.status, target.body.error, released.status],
-    [200, 0, 429, "cooldown", 429, "target_protected", 200], "L3 關房前丟的重組，關房後發送冷卻和目標保護期照算；10 秒過了可以");
+  eq([before.status, closed, sender.status, sender.body.error, target.status, target.body.error, still.body.error, released.status],
+    [200, 0, 429, "cooldown", 429, "target_protected", "target_protected", 200], "L3 關房前丟的重組，關房後發送冷卻和目標保護期照算；4.9 秒還擋、5.1 秒可以（決策 325）");
 
   const opened = await post(createRoute, { hostId: "e0", arrangeSec: 60, totalHands: 8 }, "e0"); // 同帳號馬上開新房
   await post(joinRoute, { code: opened.body.code, playerId: "e0", name: "玩家0" }, "e0");
@@ -128,7 +130,7 @@ function afterNextRoomRead(fn: () => Promise<unknown>) {
   const shape = effects().map((e) => [Object.keys(e.payload), Object.keys(e.payload.effect as object)]);
   const mine = await get(myRoomRoute, "", "e0");
   eq([ok.status, ok.body.effect?.from, ok.body.effect?.fromName, ok.body.effect?.fromSeat, ok.body.effect?.to, ok.body.effect?.toSeat, ok.body.cooldownMs, JSON.stringify(shape) === JSON.stringify(liveShape)],
-    [200, "e0", "玩家0", 0, "e1", 1, 5000, true], "L1 最後一局關房後照樣能丟，回應和廣播格式和關房前一樣");
+    [200, "e0", "玩家0", 0, "e1", 1, 3500, true], "L1 最後一局關房後照樣能丟，回應和廣播格式和關房前一樣");
   eq([opened.status, mine.body.room?.roomId === opened.body.roomId, await roomN(m.roomId)], [200, true, 0], "L1 馬上開新房不受影響：找回的是新房，舊房沒有復活");
   eq(chans(), want, "L1、L6 四家座位頻道和已同意的觀戰者各收到一份；收回的、沒同意的收不到");
   const view = await get(viewRoute, `roomId=${m.roomId}&target=e1`, "watch");

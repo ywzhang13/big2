@@ -129,7 +129,7 @@ ok(!asked.some((u) => /bucket-water|splash-crown-ice|splash-overlay|\/s\/(thud|s
   const WATER = ["bucket-water.webp", "splash-crown-ice.webp", "splash-overlay.webp", "s/thud.mp3", "s/splash1.mp3", "s/splash2.mp3"].map((f) => "/mahjong-fx/" + f);
   ok(WATER.every((k) => k in retired && !(k in list) && !existsSync(pub + k)), "S7 潑水舊素材 6 個已刪、記進退休清單、長期快取清單沒有");
 }
-ok(E.FX_LABEL.slipper === "飛拖鞋" && !(E.FX_KINDS as string[]).includes("water") && E.FX_COOLDOWN.slipper === 10000 && !E.isLightFx("slipper"), "S5 選單上叫「飛拖鞋」、取代潑水、歸重組（冷卻 10 秒）");
+ok(E.FX_LABEL.slipper === "飛拖鞋" && !(E.FX_KINDS as string[]).includes("water") && E.FX_COOLDOWN.slipper === 5000 && !E.isLightFx("slipper"), "S5 選單上叫「飛拖鞋」、取代潑水、歸重組（冷卻 5 秒，決策 325）");
 
 // ---------- S1 旁觀（發送者同一套） ----------
 for (const [to, from, name] of [[2, 1, "旁觀"], [2, 0, "發送者"]] as const) {
@@ -313,10 +313,10 @@ for (const [to, at, name] of [[2, 250, "飛行中"], [2, 900, "星星繞圈中"]
   ok(clean(r) && r!.kind === "slipper", "S4 舊的潑水事件：完整播成飛拖鞋、收尾乾淨");
   // 送出：伺服器名稱用 water（後端、冷卻規則、舊版都認得）
   MT.setFxRoom("room-1"); MT.setFxTable([0, 1, 2, 3].map((s) => ({ id: `p${s}`, seat: s })), 0);
-  postReply = { effect: ev("s1", "water"), cooldownMs: 10000 };
+  postReply = { effect: ev("s1", "water"), cooldownMs: 5000 };
   const sent = await MT.sendFx("slipper", 2);
   ok(sent.ok && posts.at(-1)!.url === "/api/mahjong/effect" && posts.at(-1)!.body.effect === "water" && mj.at(-1) === "slipper", "S4 麻將送出飛拖鞋：伺服器名稱帶 water，自己這邊播飛拖鞋");
-  ST.__testSocialFx({ now: () => 0, post: async (url, body) => { posts.push({ url, body: body as Record<string, unknown> }); return { status: 200, body: { ok: true, effect: ev("s2", "water"), cooldownMs: 10000 } }; } });
+  ST.__testSocialFx({ now: () => 0, post: async (url, body) => { posts.push({ url, body: body as Record<string, unknown> }); return { status: 200, body: { ok: true, effect: ev("s2", "water"), cooldownMs: 5000 } }; } });
   ST.bindSocialFxTable({ effectUrl: "/api/thirteen/effect", roomId: "room-2", players: [0, 1, 2, 3].map((s) => ({ id: `p${s}`, seat: s })), mySeat: 0 });
   const s2 = await ST.sendSocialFx("slipper", 1);
   ok(s2.ok && posts.at(-1)!.url === "/api/thirteen/effect" && posts.at(-1)!.body.effect === "water", "S4 十三支送出飛拖鞋：伺服器名稱也帶 water");
