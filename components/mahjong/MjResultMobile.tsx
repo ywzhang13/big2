@@ -7,7 +7,7 @@
 // 金額一律用後端的 settlement。844×390 一塊，大小由共用外框決定（gameResult/resultScale.ts）。
 
 import { useState } from "react";
-import type { HandStats, Settlement } from "@/lib/mahjong/gameState";
+import type { DiceRuleKind, HandStats, Settlement } from "@/lib/mahjong/gameState";
 import type { Tile } from "@/lib/mahjong/tiles";
 import type { MjPlayer, MjWinner, MjHandReveal } from "@/hooks/useMahjong";
 import GameResultFrame, { type GrItem, type GrRow } from "@/components/gameResult/GameResultFrame";
@@ -17,6 +17,8 @@ import MjTile from "./MjTile";
 import { signed } from "@/components/gameResult/signed";
 
 const FLOWER_WIN_NAMES = ["八仙過海", "七搶一"];
+/** 骰規骰型名（決策 334；小宜 v2 §6＋v2.1 §3：骰子後面只寫名字，加幾台、×2 只寫在明細） */
+const DICE_KIND_NAME: Record<DiceRuleKind, string> = { straight: "順子", all_red: "全紅", triple: "豹子", red_triple: "紅豹子" };
 const TILE = { w: 14, ht: 19, ww: 12, wh: 16 }; // 844×390 基準；桌機靠整塊放大，不另外換尺寸
 
 interface MjResultMobileProps {
@@ -90,6 +92,10 @@ export default function MjResultMobile({
   const multi = allWinners.length > 1;
   const hands = winner.allHands ?? [];
 
+  // 骰規：伺服器只在骰規開、有人胡、骰到有效骰型時才給；流局、沒開、沒中都沒有，畫面跟原本一樣
+  const diceRule = !isDraw ? settlement?.diceRule : undefined;
+  const dkName = diceRule ? DICE_KIND_NAME[diceRule.kind] : "";
+  const addFan = diceRule?.addFan ?? 0;
   const nameOf = (seat: number) => players.find((p) => p.seat === seat)?.name ?? "";
   const iAmReady = nextGameReady?.includes(myId) ?? false;
   // 按下一局：送出中先鎖住按鈕；被拒絕時在按鈕上面顯示原因（之前錯誤被吞掉，看起來像按了沒反應）
@@ -166,13 +172,18 @@ export default function MjResultMobile({
         <Die value={dice[0]} size={14} />
         <Die value={dice[1]} size={14} />
         <Die value={dice[2]} size={14} />
+        {diceRule && <span className="mj-gr-dk" data-mj-dice-kind={diceRule.kind}>{dkName}</span>}
       </span>
     ),
   ].filter(Boolean);
 
   const fans = !isDraw && !multi ? winner.score.fans : null;
   const items: GrItem[] | undefined = fans?.map((f) => ({ label: f.name, value: f.value, format: "plain", unit: " 台" }));
-  const total: GrItem | undefined = fans ? { label: "共", value: winner.score.totalFan, format: "plain", unit: " 台" } : undefined;
+  if (items && addFan > 0) items.push({ label: `骰規・${dkName}`, value: addFan, format: "plain", unit: " 台" });
+  const total: GrItem | undefined = fans ? { label: "共", value: winner.score.totalFan + addFan, format: "plain", unit: " 台" } : undefined;
+  const totalNote = fans && diceRule?.multiplier === 2 ? { label: dkName, value: "×2", attrs: { "data-mj-dice-mul": "" } as const } : undefined;
+  // 一炮多響：骰規接在每個人那一行最後（加台算進「胡 N 台」，×2 寫成「豹子 ×2」）
+  const diceTail = diceRule ? [...(addFan > 0 ? [`骰規・${dkName}`] : []), ...(diceRule.multiplier === 2 ? [`${dkName} ×2`] : [])] : [];
 
   const rows: GrRow[] = bySeat.map((p) => {
     const w = allWinners.find((x) => x.seat === p.seat);
@@ -191,7 +202,7 @@ export default function MjResultMobile({
       ) : undefined,
       body: (
         <div className="mj-gr-body">
-          {w && multi && <div className="ln">胡 {w.score.totalFan} 台：{w.score.fans.map((f) => f.name).join("、")}</div>}
+          {w && multi && <div className="ln">胡 {w.score.totalFan + addFan} 台：{[...w.score.fans.map((f) => f.name), ...diceTail].join("、")}</div>}
           <WaitsList waits={w?.waits} w={TILE.ww} ht={TILE.wh} />
           {h && <RevealTiles h={h} winner={w} nameOf={nameOf} w={TILE.w} ht={TILE.ht} />}
         </div>
@@ -226,6 +237,7 @@ export default function MjResultMobile({
       tool={hasWall ? { label: wallOpen ? "收起牌庫" : `看牌庫（${remainingWall!.length}）`, onClick: () => setWallOpen((o) => !o), attrs: { "data-wall-toggle": "", "data-wall-open": wallOpen ? "1" : "0" } } : undefined}
       items={items}
       total={total}
+      totalNote={totalNote}
       rows={rows}
       overlay={wall}
       next={canNext && readyCount > 0 && waiting.length > 0 ? `還在等 ${waiting.join("、")} 按下一局` : null}

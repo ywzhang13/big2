@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "
 import { useMahjong, getMjId, type MjJoinInfo, type MjConfirmInfo } from "@/hooks/useMahjong";
 import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm";
 import { CreateRoomShell, InviteNamePrompt, JoinByCode, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
-import { MJ_SECTIONS } from "@/components/mahjong/mjLobbySections";
+import { MJ_SECTIONS, MJ_TOGGLES } from "@/components/mahjong/mjLobbySections";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import { mjConfirmNote, mjConfirmSeats } from "@/components/mahjong/mjStartConfirmView";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
@@ -303,8 +303,8 @@ function MahjongPageInner() {
     }
   }
 
-  /** 建立房間：設定卡回傳「代號 → 值」（rounds／base／fan），名字是暱稱欄去掉前後空白後的 */
-  async function handleCreate(values: Record<string, number>, nm: string, isPublic: boolean) {
+  /** 建立房間：設定卡回傳「代號 → 值」（rounds／base／fan），名字是暱稱欄去掉前後空白後的；flags＝玩法開關（決策 334，只送 true／false） */
+  async function handleCreate(values: Record<string, number>, nm: string, isPublic: boolean, flags: Record<string, boolean>) {
     if (isSubmitting) return; // prevent double-click
     setIsSubmitting(true);
     setError("");
@@ -313,7 +313,8 @@ function MahjongPageInner() {
       const myId = getMjId();
       const res = await mjFetch("/api/mahjong/create", {
         method: "POST",
-        body: JSON.stringify({ hostId: myId, totalRounds: values.rounds, basePoints: values.base, fanPoints: values.fan, isPublic }),
+        body: JSON.stringify({ hostId: myId, totalRounds: values.rounds, basePoints: values.base, fanPoints: values.fan, isPublic,
+          diceRule: flags.diceRule === true, americanMahjong: flags.americanMahjong === true, liguLigu: flags.liguLigu !== false }),
       });
       const data = await res.json();
       if (res.status === 401) {
@@ -449,7 +450,7 @@ function MahjongPageInner() {
         <PortraitHint label="返回首頁" onClick={goHome} />
         {screen === "create" ? (
           <CreateRoomShell game="mahjong" className="mjl" attrs={{ "data-mj-lobby": "create" }} brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
-            sections={MJ_SECTIONS} initialName={nameInit()} busy={isSubmitting} error={error} onCreate={(v, nm, pub) => void handleCreate(v, nm, pub)} onBack={back} />
+            sections={MJ_SECTIONS} toggles={MJ_TOGGLES} initialName={nameInit()} busy={isSubmitting} error={error} onCreate={(v, nm, pub, fl) => void handleCreate(v, nm, pub, fl)} onBack={back} />
         ) : (
           <JoinByCode game="mahjong" className="mjl" brand={<Brand />} top={<AuthBar user={auth.user} onSignOut={auth.signOut} />}
             initialName={nameInit()} busy={isSubmitting} error={error} onJoin={(code, nm) => void handleJoin(code, nm)} onBack={back} />
@@ -833,6 +834,7 @@ function RoomView({
   const spectateMenu = spectateActive ? { count: spectateManage.info?.approved.length ?? 0, onOpen: () => setShowSpectateManage(true) } : undefined;
   const boardProps = {
     chatButton,
+    roomSettings: state.roomSettings,
     players: playersWithViewers,
     mySeat: state.mySeat,
     myHand: state.myHand,

@@ -396,6 +396,7 @@ export default function MjBoardMobile({
   spectateMenu,
   flowerLabel,
   pick,
+  roomSettings,
 }: MjBoardMobileProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   // 眼牌：記住是對哪一組選項按下的，換回合自動失效
@@ -421,7 +422,7 @@ export default function MjBoardMobile({
   const [eyePreviewId, setEyePreviewId] = useState<number | null>(null);
   const eyePreview = eyePreviewId != null && eyePick(eyePreviewId) ? eyePreviewId : null;
   // 剩幾張一律用老柯的 tingInfo（只吃本人拿得到的資料；眼牌後才有別家手牌 opponentHands）
-  const tingView = { hand: myHand, players: players.map((p) => ({ seat: p.seat, revealed: p.revealed, discards: p.discards })), opponentHands: opponentHands ?? undefined };
+  const tingView = { hand: myHand, players: players.map((p) => ({ seat: p.seat, revealed: p.revealed, discards: p.discards })), opponentHands: opponentHands ?? undefined, ligu: roomSettings?.liguLigu !== false };
   const previewTile = eyePreview != null ? myHand.find((t) => t.id === eyePreview) : undefined;
   const previewWaits = previewTile ? discardTingOptions(tingView, mySeat).find((d) => d.discard === tileKey(previewTile))?.waits ?? [] : [];
   // 眼牌後常駐（左下）：現在聽的牌各剩幾張，跟著牌局即時重算

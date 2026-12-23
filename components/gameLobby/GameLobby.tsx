@@ -49,6 +49,9 @@ export type LobbySection =
   | { kind: "custom"; key: string; title: string; cols: number; options: number[]; unit?: string; value: number; min: number; max: number }
   | { kind: "stepper"; key: string; title: string; min: number; max: number; step: number; unit: string; value: number; normalize?: (n: number) => number };
 
+/** 玩法開關（麻將決策 334：骰規、美國麻將、嚦咕嚦咕）：右欄「公開／私人」下面一列，每顆各自開關；on＝預設 */
+export type LobbyToggle = { key: string; label: string; on: boolean };
+
 /** 自訂的數字：只收範圍內的整數，其他（空白、小數、文字）回 null */
 export function parseCustom(text: string, min: number, max: number): number | null {
   if (!/^\d+$/.test(text.trim())) return null;
@@ -105,17 +108,19 @@ function SectionCard({ s, st, set }: { s: LobbySection; st: SectionState; set: (
   );
 }
 
-export function CreateRoomShell({ game, brand, top, className = "", sections, initialName, busy, error, onCreate, onBack, attrs, notice }: {
+export function CreateRoomShell({ game, brand, top, className = "", sections, toggles, initialName, busy, error, onCreate, onBack, attrs, notice }: {
   game?: LobbyGame;
   brand: ReactNode;
   top?: ReactNode;
   className?: string;
   sections: LobbySection[];
+  /** 玩法開關（右欄「公開／私人」下面）；不給＝沒有這一列 */
+  toggles?: LobbyToggle[];
   initialName: { name: string; fromLine: boolean };
   busy: boolean;
   error: string;
-  /** 「代號 → 值」、送出的名字（去掉前後空白）、公開房（列在首頁和大廳；私人＝只能輸入房號進），遊戲自己送 API */
-  onCreate: (values: Record<string, number>, name: string, isPublic: boolean) => void;
+  /** 「代號 → 值」、送出的名字（去掉前後空白）、公開房（列在首頁和大廳；私人＝只能輸入房號進）、玩法開關「代號 → 開／關」，遊戲自己送 API */
+  onCreate: (values: Record<string, number>, name: string, isPublic: boolean, flags: Record<string, boolean>) => void;
   onBack: () => void;
   attrs?: Record<string, string>;
   /** 「建立房間」正上方的一行提示（撿紅點「限時免費開房」）；不給＝沒有這一行 */
@@ -124,9 +129,10 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
   const nm = useNameInput(initialName);
   const [pub, setPub] = useState(true); // 決策 266／279：預設公開
   const [st, setSt] = useState<Record<string, SectionState>>(() => Object.fromEntries(sections.map((s) => [s.key, { value: s.value, custom: false, text: String(s.value) }])));
+  const [flags, setFlags] = useState<Record<string, boolean>>(() => Object.fromEntries((toggles ?? []).map((t) => [t.key, t.on])));
   const values = Object.fromEntries(sections.map((s) => [s.key, sectionValue(s, st[s.key])]));
   const ok = !!nm.valid && Object.values(values).every((v) => v !== null);
-  const go = () => { if (ok && !busy) onCreate(values as Record<string, number>, nm.valid!, pub); };
+  const go = () => { if (ok && !busy) onCreate(values as Record<string, number>, nm.valid!, pub, flags); };
   const has = sections.length > 0;
   return (
     <div className={`gl${has ? " has-set" : ""}${game ? " gl-st" : ""} ${className}`} data-gl="create" {...attrs}>
@@ -143,6 +149,14 @@ export function CreateRoomShell({ game, brand, top, className = "", sections, in
               <button type="button" key={t} className={`gl-opt${pub === v ? " on" : ""}`} data-gl-pub={v ? "public" : "private"} aria-pressed={pub === v} onClick={() => setPub(v)}>{t}</button>
             ))}
           </div>
+          {toggles && toggles.length > 0 && (
+            <div className="gl-opts dz-toggles" role="group" aria-label="玩法">
+              {toggles.map((t) => (
+                <button type="button" key={t.key} className={`gl-opt${flags[t.key] ? " on" : ""}`} data-gl-tgl={t.key} aria-pressed={flags[t.key]}
+                  onClick={() => setFlags((cur) => ({ ...cur, [t.key]: !cur[t.key] }))}>{t.label}</button>
+              ))}
+            </div>
+          )}
           {notice && <div className="gl-notice" data-gl-notice>{notice}</div>}
           <button type="button" className="gl-btn gl-go" data-gl-go="create" disabled={!ok || busy} onClick={go}>{busy ? "建立中…" : "建立房間"}</button>
           {error && <p className="gl-err" role="alert">{error}</p>}

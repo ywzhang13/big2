@@ -122,13 +122,13 @@ ok(/useNotchSide\(screen === "home" && auth\.status === "in"\)/.test(mj), "麻�
 
 // 開房視窗「公開／私人」（決策 279 M1）：預設公開，四款開房都把 isPublic 帶給伺服器
 const gl = src("components/gameLobby/GameLobby.tsx");
-ok(/const \[pub, setPub\] = useState\(true\);/.test(gl) && /onCreate\(values as Record<string, number>, nm\.valid!, pub\)/.test(gl) && /data-gl-pub=\{v \? "public" : "private"\}/.test(gl),
+ok(/const \[pub, setPub\] = useState\(true\);/.test(gl) && /onCreate\(values as Record<string, number>, nm\.valid!, pub, flags\)/.test(gl) && /data-gl-pub=\{v \? "public" : "private"\}/.test(gl),
   "開房視窗有公開／私人，預設公開，按建立把選的值交出去");
 ok(/onCreate=\{\(v, name, isPublic\) => onCreate\(v\.sec, v\.hands, v\.base, name, modeOf\(v\.mode\), isPublic\)\}/.test(src("components/thirteen/ThLobby.tsx")) && /\.\.\.\(mode === "ghost" \? \{ mode \} : \{\}\), isPublic \}, name\)/.test(src("app/thirteen/page.tsx")),
   "十三支：isPublic 送進開房");
 ok(/onCreate\(\{ \.\.\.toCreate\(v\), isPublic \}, name\)/.test(src("components/pickred/PrLobby.tsx")), "撿紅點：isPublic 併進開房內容");
 ok(/\{ \.\.\.createBody\(getMyId\(\), values\), isPublic \}/.test(src("components/big2/useBig2Entry.ts")), "大老二：isPublic 併進開房內容");
-ok(/fanPoints: values\.fan, isPublic \}/.test(mj) && /onCreate=\{\(v, nm, pub\) => void handleCreate\(v, nm, pub\)\}/.test(mj), "麻將：isPublic 送進開房");
+ok(/fanPoints: values\.fan, isPublic,/.test(mj) && /onCreate=\{\(v, nm, pub, fl\) => void handleCreate\(v, nm, pub, fl\)\}/.test(mj), "麻將：isPublic 送進開房");
 
 // 大廳右上齒輪（決策 281）：十三支、撿紅點、大老二開自己那款的設定面板（和牌桌 ≡ 同一個）；麻將、總大廳照舊發 openPrefs 給 MjPrefsPanel
 const auth = src("components/gameLobby/MjLobbyAuth.tsx");

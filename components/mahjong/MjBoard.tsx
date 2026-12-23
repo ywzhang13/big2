@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Tile } from "@/lib/mahjong/tiles";
+import type { RoomSettings } from "@/lib/mahjong/gameState";
 import type { MjPlayer, MjOpponentHand } from "@/hooks/useMahjong";
 import MjTile, { TileMatchContext } from "./MjTile";
 import MjHand from "./MjHand";
@@ -66,6 +67,8 @@ export interface MjBoardProps {
   flowerLabel?: boolean;
   /** 只有觀戰頁會給（決策 313）：點這些座位的名牌就換看那一家；牌桌玩家不給，名牌行為不變 */
   pick?: { seats: readonly number[]; onPick: (seat: number) => void };
+  /** 房間設定：聽牌提示看 liguLigu（嚦咕嚦咕關的房間不提示只靠嚦咕聽的牌，決策 334）；沒給＝照原本算嚦咕 */
+  roomSettings?: RoomSettings;
 }
 
 
@@ -309,6 +312,7 @@ export default function MjBoard({
   chatButton,
   flowerLabel,
   pick,
+  roomSettings,
 }: MjBoardProps) {
   const getOpponent = (offset: number) => {
     const seat = (mySeat + offset) % 4;
@@ -333,7 +337,7 @@ export default function MjBoard({
   const [eyeArmedKey, setEyeArmedKey] = useState<string | null>(null);
   const eyeArmed = canEye && eyeArmedKey === eyeKey;
   // 剩幾張一律用老柯的 tingInfo（只吃本人拿得到的資料；眼牌後才有別家手牌 opponentHands）
-  const tingView = { hand: myHand, players: players.map((p) => ({ seat: p.seat, revealed: p.revealed, discards: p.discards })), opponentHands: opponentHands ?? undefined };
+  const tingView = { hand: myHand, players: players.map((p) => ({ seat: p.seat, revealed: p.revealed, discards: p.discards })), opponentHands: opponentHands ?? undefined, ligu: roomSettings?.liguLigu !== false };
   // 眼牌後常駐（左下）：現在聽的牌各剩幾張，跟著牌局即時重算
   const eyeWaits = isEye ? waitsLeft(tingView, mySeat) : [];
   // 眼牌預覽中的那張（MjHand 回報）：左下改顯示打這張後聽什麼

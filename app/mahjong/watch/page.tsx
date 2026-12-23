@@ -817,6 +817,7 @@ function MahjongWatchPageInner() {
       />
     );
     const props = v ? {
+      roomSettings: v.roomSettings, // 聽牌提示看嚦咕嚦咕開關（決策 334）
       players: v.players, mySeat: v.mySeat, myHand: v.myHand, currentTurn: v.currentTurn, dealerSeat: v.dealerSeat, lastDiscard: v.lastDiscard,
       // 決策 322：節奏提示（B5）、加槓中／七搶一（B6）跟打牌畫面一樣交給牌桌；robKong／robFlower 是本人的按鈕，觀戰維持 false
       focusDiscard: v.focusDiscard, paceNote: pace, availableActions: [], pendingAddKong: v.pendingAddKong, robKong: false, pendingFlowerRob: v.pendingFlowerRob, robFlower: false,

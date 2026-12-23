@@ -22,6 +22,7 @@
 .gr-item .v { font: 800 12px/1.5 "Chakra Petch", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gr-item.tot { border-top: 1px solid rgba(201,169,110,.25); padding-top: 3px; margin-top: 1px; font-size: 13px; }
 .gr-item.tot .v { font-size: 13px; }
+.gr-item.note, .gr-item.note .v { font-size: 13px; }
 .gr .up { color: #6ee7a0; } .gr .down { color: #ff7b72; } .gr .zero { color: rgba(255,255,255,.75); }
 /* 右欄：最寬 600；四家（間隔 5）、等待那一行、最下面一列 */
 .gr-r { flex: 1 1 auto; max-width: 600px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }

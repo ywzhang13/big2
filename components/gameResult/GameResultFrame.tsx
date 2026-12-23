@@ -37,7 +37,7 @@ export interface GrRow {
   stats?: { label: string; value: number; attrs?: Attrs }[];
 }
 
-export default function GameResultFrame({ tabs, title, titleTone, sub, subs, tool, items, total, rows, overlay, next = null, ready = null, primary, secondary, peek = false, onBack, error = null, attrs }: {
+export default function GameResultFrame({ tabs, title, titleTone, sub, subs, tool, items, total, totalNote, rows, overlay, next = null, ready = null, primary, secondary, peek = false, onBack, error = null, attrs }: {
   /** 左欄最上面的分頁（麻將整場打完：「最後一局／總積分榜」，老闆 2026-11-22）；不給＝沒有分頁 */
   tabs?: { key: string; label: string; on: boolean; onClick: () => void; attrs?: Attrs }[];
   title: string;
@@ -52,6 +52,8 @@ export default function GameResultFrame({ tabs, title, titleTone, sub, subs, too
   /** 明細表格（左欄下半）；total＝最後一行合計 */
   items?: GrItem[];
   total?: GrItem;
+  /** 合計下面再一行（麻將骰規豹子「豹子　×2」，決策 334）：右邊是字，不是數字；不給＝沒有這一行 */
+  totalNote?: { label: string; value: string; attrs?: Attrs };
   rows: GrRow[];
   /** 蓋在四家列上面的展開區（麻將看牌庫）：四家列和按鈕的位置不動，內容遊戲自己畫 */
   overlay?: ReactNode;
@@ -93,6 +95,7 @@ export default function GameResultFrame({ tabs, title, titleTone, sub, subs, too
                 <div key={it.label} className="gr-item"><span className="n">{it.label}</span>{itemValue(it)}</div>
               ))}
               <div className="gr-item tot"><span className="n">{total.label}</span>{itemValue(total)}</div>
+              {totalNote && <div className="gr-item note" {...totalNote.attrs}><span className="n">{totalNote.label}</span><b className="v plain">{totalNote.value}</b></div>}
             </div>
           )}
         </div>
