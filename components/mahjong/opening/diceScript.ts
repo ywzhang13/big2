@@ -28,8 +28,8 @@ export function dieFaces(v: number): DieFaces {
 }
 
 export const DICE_VALUES: Record<DiceKind, [number, number, number]> = { none: [2, 5, 6], straight: [5, 3, 4], red: [4, 1, 4], triple: [5, 5, 5], redtriple: [4, 4, 4] };
-export const BADGE: Record<DiceKind, [string, string] | null> = { none: null, straight: ["順子", "＋1 台"], red: ["全紅", "＋2 台"], triple: ["豹子", "×2"], redtriple: ["紅豹子", "＋2 台 ×2"] };
-export const TAG: Record<DiceKind, [string, string] | null> = { none: null, straight: ["＋1台", ""], red: ["＋2台", ""], triple: ["", "×2"], redtriple: ["＋2台", "×2"] };
+/** 骰型名（決策 339／340：擲骰的大膠囊、看板骰子旁邊都只寫骰型名，不寫「＋幾台」「×2」） */
+export const DICE_NAME: Record<DiceKind, string | null> = { none: null, straight: "順子", red: "全紅", triple: "豹子", redtriple: "紅豹子" };
 
 /** 星點數：v2 規格紅豹子 20；手機掉格就降到 12（驗收④） */
 export const SPARKS: Record<DiceKind, number> = { none: 0, straight: 8, red: 0, triple: 16, redtriple: 20 };
@@ -117,17 +117,13 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
         { at: stS + 180, opacity: 1, transform: tr(0, 0, 1.2) }, { at: stE, opacity: 1, transform: tr(0, 0, 1.2) }, { at: stE + 200, opacity: 0, transform: tr(0, bdy, 0.4) }, { at: total, opacity: 0, transform: tr(0, bdy, 0.4) }] });
   }
 
-  // 膠囊：彈出（.5 → 1.12 → 1）；紅豹子先「紅豹子 ＋2 台」，×2 縮進來後換成完整的
-  const b = BADGE[kind];
+  // 膠囊：彈出（.5 → 1.12 → 1），只寫骰型名；豹子在「×2」縮進來時彈出，紅豹子先彈、「×2」再砸下來
+  const name = DICE_NAME[kind];
   const pop = (p: number, peak = 1.12, until = end): Kf[] => [{ at: 0, opacity: 0, transform: "scale(.5)" }, { at: p, opacity: 0, transform: "scale(.5)" },
     { at: p + 150, opacity: 1, transform: `scale(${peak})` }, { at: p + 250, opacity: 1, transform: "scale(1)" }, { at: until, opacity: 1, transform: "scale(1)" },
     { at: until + (until === end ? 150 : 60), opacity: 0, transform: "scale(1)" }, { at: total, opacity: 0, transform: "scale(1)" }];
-  if (b && kind === "redtriple") {
-    els.push({ key: "badge-half", cls: "dz-badge v2 redtriple half", x: cx, y: cy + 34, text: `${b[0]}|＋2 台`, frames: pop(s0 + 250, 1.15, s0 + 1100) });
-    els.push({ key: "badge", cls: "dz-badge v2 redtriple", x: cx, y: cy + 34, text: `${b[0]}|${b[1]}`, frames: pop(s0 + 1100 - 100, 1.08) });
-  } else if (b) {
-    els.push({ key: "badge", cls: `dz-badge v2 ${kind}`, x: cx, y: cy + 34, text: `${b[0]}|${b[1]}`, frames: pop(kind === "triple" ? s0 + 700 : s0 + 350) });
-  }
+  if (name) els.push({ key: "badge", cls: `dz-badge v2 ${kind}`, x: cx, y: cy + 34, text: name,
+    frames: pop(kind === "redtriple" ? s0 + 250 : kind === "triple" ? s0 + 700 : s0 + 350, kind === "redtriple" ? 1.15 : 1.12) });
 
   // 骰子底下的色光（順子金、全紅紅、豹子類更亮）：原本掛在骰子列的 class 上、一開始就看得到，改成獨立一層，停住後才亮
   if (hit) els.push({ key: "rowglow", cls: `dz-rowglow ${kind}`, x: cx, y: dcy, w: 200, h: 84,

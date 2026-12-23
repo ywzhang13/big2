@@ -3,6 +3,7 @@
 //   /mahjong/preview/opening?seat=0&dealer=0&flowers=many&speed=1
 //   seat：我坐哪一家 0～3　dealer：莊家 0～3　flowers：many／few／none　speed：1／0.5／0.25（慢放）　deck：換一副（0、1、2…）
 //   dice：none（沒中）／straight（順子）／red（全紅）／triple（豹子）／redtriple（紅豹子）　again=0：電腦莊家換完不再換　rm=1：減少動態（沒有粒子、光芒）
+//   fd=1：中央放一張「剛打出的大牌」（量骰型名有沒有蓋到它用）
 //   at=毫秒：停在那個時間點（截圖、逐格看用；從擲骰開始算）
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -30,8 +31,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const dice: DiceKind = (["straight", "red", "triple", "redtriple"] as const).find((k) => k === one("dice")) ?? "none";
   const rm = one("rm") === "1";
   const again = one("again") !== "0";
+  const fd = one("fd") === "1";
   const base = makeCase(seat, dealer, flowers, deck);
   const dv = DICE_VALUES[dice];
   const c = { ...base, dice: dv, doorSeat: (dealer + ((dv[0] + dv[1] + dv[2] - 1) % 4)) % 4 }; // 骰子照骰規，開門和 dealTiles 同一個算法
-  return <OpeningLab key={`${seat}-${dealer}-${flowers}-${deck}-${dice}-${again}-${rm}`} c={c} seat={seat} dealer={dealer} flowers={flowers} deck={deck} speed={speed} at={at} dice={dice} rm={rm} again={again} />;
+  return <OpeningLab key={`${seat}-${dealer}-${flowers}-${deck}-${dice}-${again}-${rm}-${fd}`} c={c} seat={seat} dealer={dealer} flowers={flowers} deck={deck} speed={speed} at={at} dice={dice} rm={rm} again={again} fd={fd} />;
 }

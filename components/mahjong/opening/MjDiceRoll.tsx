@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { Die } from "@/components/mahjong/MjBoardMobile";
 import type { DiceKind } from "@/lib/mahjong/openingTimeline";
-import { DICE_VALUES, DIE_STOPS, TAG, dieFaces, diceScript, type Kf } from "./diceScript";
+import { DICE_VALUES, DIE_STOPS, dieFaces, diceScript, type Kf } from "./diceScript";
 import "./dice.css";
 
 type Rect = { l: number; t: number; w: number; h: number };
@@ -66,8 +66,7 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, redu
     <div ref={ref} className={`dz-stage ${kind}`} style={{ left: T.l + 2, top: T.t + 2, width: W, height: H, background: "none" }} data-dz-stage data-dz-dice={kind}>
       {sc.els.map((e) => {
         const style = e.cls.startsWith("dz-veil") || e.cls === "dz-edge" ? undefined : abs(e.x, e.y, e.w, e.h);
-        const [b0, b1] = (e.text ?? "").split("|");
-        if (e.cls.startsWith("dz-badge")) return <div key={e.key} data-k={e.key} className={e.cls} style={style} data-dice-badge><b>{b0}</b><span>{b1}</span></div>;
+        if (e.cls.startsWith("dz-badge")) return <div key={e.key} data-k={e.key} className={e.cls} style={style} data-dice-badge><b>{e.text}</b></div>;
         if (e.cls.startsWith("dz-stamp")) return <b key={e.key} data-k={e.key} className={e.cls} style={style}>{e.text}</b>;
         return <i key={e.key} data-k={e.key} className={e.cls} style={style} />;
       })}
@@ -87,17 +86,5 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, redu
         ))}
       </div>
     </div>
-  );
-}
-
-/** 中央看板右上角的骰規小標：整局都在（骰規有中才有） */
-export function DiceTag({ kind, C }: { kind: DiceKind; C: { r: number; t: number } }) {
-  const t = TAG[kind];
-  if (!t) return null;
-  return (
-    <span className={`dz-tag cb ${kind}`} style={{ left: C.r - 6, top: C.t - 5 }} data-cb-tag>
-      {t[0] && <b>{t[0]}</b>}
-      {t[1] && <i>{t[1]}</i>}
-    </span>
   );
 }

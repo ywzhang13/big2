@@ -37,7 +37,7 @@
 .dz-pile .slot.s1.in { animation: dz-pile-in .2s ease-out both; }
 @keyframes dz-pile-in { 0% { opacity: 0; transform: translateY(-4px); } 100% { opacity: 1; transform: none; } }
 .dz-bar { position: fixed; z-index: 43; }
-.dz-lab:has(.dz-picking) .mj-cb, .dz-lab:has(.dz-picking) .dz-tag.cb { opacity: 0; transition: opacity .15s; }
+.dz-lab:has(.dz-picking) .mj-cb { opacity: 0; transition: opacity .15s; }
 /* 換牌期間真手牌、動作列先佔位藏起來，由疊層在同一個位置重畫 */
 .dz-swap .mjm-hand .main > div, .dz-swap .mjm-hand .drawn > div, .dz-swap .mjm-action > * { visibility: hidden; }
 .dz-ht.sel { filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }

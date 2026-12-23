@@ -24,28 +24,33 @@
 .dz-cube > .f-top { transform: rotateX(90deg) translateZ(22px); }
 .dz-cube > .f-bottom { transform: rotateX(-90deg) translateZ(22px); }
 .dz-blank { position: absolute; inset: 0; z-index: 3; display: block; border-radius: 9px; background: linear-gradient(135deg, #fff, #e7e2d6); border: 1px solid rgba(120,100,70,.45); }
-/* 中央看板的骰子格在擲骰時先藏起來（看板淡到 12% 還是看得到點數＝提前爆雷），骰子飛回去才出現 */
-.dz-lab.dz-rolling [data-center-dice] { visibility: hidden; }
+/* 中央看板的骰子在擲骰時先藏起來（看板淡到 12% 還是看得到點數＝提前爆雷），大骰子飛回看板落定才出現 */
+.dz-lab.dz-dicefly [data-center-dice] svg { visibility: hidden; }
+
+/* 決策 340：看板上的骰型名（小宜 v2.1 增補第 1、2 節；樣式依決策 340 四種統一成同一種＝v2.1 豹子那一款：金字、金線框、淡金底）
+   不改共用看板：用看板骰子那一排的 ::after 接在三顆骰子右邊，字由外層 data-dk 決定；沒中不輸出（沒有 content）。
+   擲骰一開始就先佔位（透明），骰子飛回來的落點就是最後的位置，不會左右跳；落定（dz-dk-on）才從骰子右緣往右展開 0.25 秒 */
+.dz-lab[data-dk] .mj-cb .dice::after { box-sizing: border-box; flex: 0 0 auto; height: 12px; margin: -1px 0 -1px 3px; padding: 0 3px; border: 1px solid rgba(240,214,138,.7);
+  border-radius: 3px; background: rgba(240,214,138,.12); color: #f0d68a; white-space: nowrap; font: 800 10px/10px "Noto Sans TC", system-ui, sans-serif; letter-spacing: .04em;
+  opacity: 0; }
+.dz-lab[data-dk="straight"] .mj-cb .dice::after { content: "順子"; }
+.dz-lab[data-dk="red"] .mj-cb .dice::after { content: "全紅"; }
+.dz-lab[data-dk="triple"] .mj-cb .dice::after { content: "豹子"; }
+.dz-lab[data-dk="redtriple"] .mj-cb .dice::after { content: "紅豹子"; }
+.dz-lab.dz-dk-on .mj-cb .dice::after { opacity: 1; animation: dz-dk-in .25s ease-out both; }
+.dz-lab.dz-dk-on.dz-dk-now .mj-cb .dice::after { animation: none; }
+@keyframes dz-dk-in { from { opacity: 0; clip-path: inset(0 100% 0 0); translate: -3px 0; } to { opacity: 1; clip-path: inset(0); translate: 0 0; } }
 /* 骰型膠囊：順子＝金框、全紅＝紅底、豹子＝金底、紅豹子＝紅到金 */
 .dz-badge { translate: -50% -50%; display: flex; align-items: baseline; gap: 8px; padding: 5px 16px 6px; border-radius: 999px; white-space: nowrap; line-height: 1;
   background: rgba(32,23,8,.94); border: 1.5px solid rgba(240,214,138,.85); color: #F0D68A; box-shadow: 0 0 16px rgba(201,169,110,.4), 0 4px 12px rgba(0,0,0,.55); }
 .dz-badge b { font-size: 18px; font-weight: 900; letter-spacing: .12em; }
-.dz-badge span { font: 800 17px/1 "Chakra Petch", "Noto Sans TC", sans-serif; }
 .dz-badge.red { background: linear-gradient(180deg, #d92a2a, #a51414); border-color: #ffd7a8; color: #fff3d6; box-shadow: 0 0 18px rgba(220,38,38,.6), 0 4px 12px rgba(0,0,0,.55); }
 .dz-badge.triple { background: var(--btn-gold); border-color: #fff3c4; color: var(--gold-ink); padding: 7px 20px 8px; box-shadow: 0 0 24px rgba(240,214,138,.75), 0 4px 12px rgba(0,0,0,.55); }
-.dz-badge.triple b { font-size: 22px; } .dz-badge.triple span { font-size: 24px; }
+.dz-badge.triple b { font-size: 22px; }
 .dz-badge.redtriple { background: linear-gradient(100deg, #c81e1e 0%, #dc2626 42%, #e9b949 58%, #f0d68a 100%); border-color: #fff3c4; color: #fff8dc; padding: 7px 20px 8px;
   box-shadow: 0 0 28px rgba(240,170,80,.85), 0 4px 12px rgba(0,0,0,.55); }
-.dz-badge.redtriple b { font-size: 22px; text-shadow: 0 1px 2px rgba(80,0,0,.6); } .dz-badge.redtriple span { font-size: 22px; color: var(--gold-ink); }
+.dz-badge.redtriple b { font-size: 22px; text-shadow: 0 1px 2px rgba(80,0,0,.6); }
 
-/* 骰規小標（中央看板右上角、結算骰子後面共用）：b＝加台那一段、i＝乘 2 那一段（金底） */
-.dz-tag { display: inline-flex; height: 15px; border-radius: 8px; overflow: hidden; white-space: nowrap; border: 1px solid rgba(240,214,138,.8); box-shadow: 0 1px 4px rgba(0,0,0,.5);
-  font: 800 10px/15px "Chakra Petch", "Noto Sans TC", sans-serif; background: #201708; color: #F0D68A; }
-.dz-tag b, .dz-tag i { padding: 0 6px; font: inherit; font-style: normal; }
-.dz-tag i { background: var(--btn-gold); color: var(--gold-ink); }
-.dz-tag.red b, .dz-tag.redtriple b { background: #b91c1c; color: #fff3d6; }
-.dz-tag.red, .dz-tag.redtriple, .dz-tag.triple { border-color: #ffe9b0; }
-.dz-tag.cb { translate: -100% 0; }
 
 /* 骰型特效的舞台＝金框內側；overflow: hidden 保證任何效果都不會跑出金框，也不會蓋到名牌和手牌 */
 .dz-stage { border-radius: 8px; overflow: hidden; contain: strict; pointer-events: none; background: rgba(0,0,0,.38); }
@@ -87,9 +92,10 @@
 
 /* 膠囊 v2：比 v1 大一級，數字再大一號 */
 .dz-badge.v2 { z-index: 5; padding: 6px 18px 7px; }
-.dz-badge.v2 b { font-size: 20px; } .dz-badge.v2 span { font-size: 21px; }
-.dz-badge.v2.triple b, .dz-badge.v2.redtriple b { font-size: 23px; } .dz-badge.v2.triple span { font-size: 28px; } .dz-badge.v2.redtriple span { font-size: 24px; }
-.dz-badge.v2.redtriple.half { background: linear-gradient(180deg, #d92a2a, #a51414); } .dz-badge.v2.redtriple.half span { color: #fff3d6; }
+.dz-badge.v2 b { font-size: 20px; }
+.dz-badge.v2.triple b, .dz-badge.v2.redtriple b { font-size: 23px; }
+/* 決策 340：膠囊只寫骰型名，紅豹子不再有右半段的金底「×2」，整顆用紅底 */
+.dz-badge.v2.redtriple { background: linear-gradient(180deg, #d92a2a, #a51414); }
 
 /* 預覽專用：骰子在舞台裡（舞台的直接子元素才置中），擲骰期間中央看板淡到 12%，收回時淡回來 */
 .dz-stage { position: fixed; }
@@ -100,4 +106,3 @@
 .dz-streak { transform-origin: 0 50%; }
 .dz-lab .mj-cb { transition: opacity .35s; }
 .dz-lab.dz-rolling .mj-cb { opacity: .12; }
-.dz-tag.cb { position: fixed; z-index: 41; pointer-events: none; }

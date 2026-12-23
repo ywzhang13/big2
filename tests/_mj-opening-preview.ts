@@ -1,6 +1,7 @@
 // 麻將開局動畫預覽（決策 334／336）：擲骰 → 抓牌 → 補花 → 理牌 → 換三張
 //   D  擲骰劇本照小宜規格 v2 第 2 節：四種骰型時間、點數對得上骰規、減少動態拿掉粒子光芒；
 //      決策 339：六面立體翻滾、停住才轉正；最後一顆骰子停住前，任何骰型提示透明度都是 0
+//      決策 340：大膠囊只寫骰型名；看板骰型名四種同一個樣式、只差字
 //   S  換三張規則（./swap.ts）：輪流順序、最後一家每家剩一張、莊家再換一次、不能亂拿
 //   T  traceDeal 和真的 dealTiles 用同一副牌牆（同一串安全亂數）逐張比對：手牌（含排序）、花、莊家摸牌格、牌牆剩幾張
 //   L  時間表照小宜規格 v1 第 3 節：抓牌 4 輪×0.4＋第 17 張 0.2、補花 0.9（兩輪以上 1.5）、蓋 0.25＋停 0.15＋開 0.3
@@ -14,7 +15,7 @@ import { dealFrame, timelineOf } from "../components/mahjong/opening/dealFrame";
 import * as TL from "../lib/mahjong/openingTimeline";
 import { makeCase, NAMES } from "../app/mahjong/preview/opening/cases";
 import { previewAllowed } from "../app/thirteen/preview/gate";
-import { DICE_VALUES, DIE_STOPS, SPARKS, dieFaces, diceKindOf, diceScript, type Kf } from "../components/mahjong/opening/diceScript";
+import { DICE_NAME, DICE_VALUES, DIE_STOPS, SPARKS, dieFaces, diceKindOf, diceScript, type Kf } from "../components/mahjong/opening/diceScript";
 import { decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takeOrder, takerOf, takeable, dealerDrawnId, type SwapState } from "../components/mahjong/opening/swap";
 
 const results: string[] = [];
@@ -137,6 +138,14 @@ for (const [seat, dealer] of [[0, 0], [0, 1], [2, 3], [1, 1]] as const) {
   });
   ok(cubeOk && full.cubes.length === 3, "D9 立體翻滾：X 軸至少翻一圈、Y 軸至少半圈，停住時轉正（只留一點 Z 軸歪斜）");
   ok(diceScript("redtriple", 600, 260, { x: 300, y: 40 }, true).cubes.length === 0, "D10 減少動態：骰子不翻（停住才露點數由蓋面處理）");
+  const badges = kinds.map((k) => diceScript(k, 600, 260, { x: 300, y: 40 }, false).els.filter((e) => e.cls.startsWith("dz-badge")));
+  ok(badges.every((bs, i) => (kinds[i] === "none" ? bs.length === 0 : bs.length === 1 && bs[0].text === DICE_NAME[kinds[i]])) && badges.flat().every((e) => !/[台×]/.test(e.text ?? "")),
+    "D11 擲骰的大膠囊只寫骰型名（順子／全紅／豹子／紅豹子），不寫「＋幾台」「×2」；沒中沒有膠囊");
+  const css = readFileSync(new URL("../components/mahjong/opening/dice.css", import.meta.url), "utf8");
+  const perKind = [...css.matchAll(/\.dz-lab\[data-dk="(\w+)"\] \.mj-cb \.dice::after \{([^}]*)\}/g)];
+  ok(perKind.length === 4 && perKind.every(([, k, body]) => body.trim() === `content: "${DICE_NAME[k as keyof typeof DICE_NAME]}";`) && !/\.dz-lab\[data-dk="\w+"\][^{]*\{[^}]*(color|border|background|font)/.test(css),
+    "D12 看板骰型名四種共用同一條樣式，各骰型只差 content（字）");
+  ok(!/dz-tag/.test(css) && !/DiceTag/.test(readFileSync(new URL("../app/mahjong/preview/opening/OpeningLab.tsx", import.meta.url), "utf8")), "D13 看板右上角「＋1台／×2」小標拿掉了");
 }
 
 // ---- S：換三張

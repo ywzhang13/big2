@@ -8,7 +8,7 @@ import MjBoardMobile from "@/components/mahjong/MjBoardMobile";
 import MjFixedRatio from "@/components/mahjong/MjFixedRatio";
 import MjDealAnim, { useDealAnchors } from "@/components/mahjong/opening/MjDealAnim";
 import { dealFrame, timelineOf } from "@/components/mahjong/opening/dealFrame";
-import MjDiceRoll, { DiceTag } from "@/components/mahjong/opening/MjDiceRoll";
+import MjDiceRoll from "@/components/mahjong/opening/MjDiceRoll";
 import MjSwap, { type SwapBoard, type SwapSound } from "@/components/mahjong/opening/MjSwap";
 import { DICE_BACK_MS, diceMs, type DiceKind } from "@/lib/mahjong/openingTimeline";
 import type { MjPlayer } from "@/hooks/useMahjong";
@@ -20,7 +20,7 @@ const noop = () => {};
 type BoardStage = { shown: number[]; wall: number; plateFlowers: Tile[][]; done: boolean };
 
 /** 牌桌只在「抓到幾張、剩幾張、名牌旁的花」變了才重畫（動畫每一格只重畫疊層）；換三張時由 view 決定手牌、張數、輪到誰 */
-const Board = memo(function Board({ c, seat, stage, view }: { c: OpeningCase; seat: number; stage: BoardStage; view?: SwapBoard }) {
+const Board = memo(function Board({ c, seat, stage, view, fd }: { c: OpeningCase; seat: number; stage: BoardStage; view?: SwapBoard; fd?: boolean }) {
   const { trace } = c;
   const players: MjPlayer[] = [0, 1, 2, 3].map((s) => ({
     id: `p${s}`, name: NAMES[s], seat: s, tileCount: view ? view.counts[s] : trace.hands[s].length, flowers: stage.plateFlowers[s], discards: [], revealed: [],
@@ -30,7 +30,7 @@ const Board = memo(function Board({ c, seat, stage, view }: { c: OpeningCase; se
   const ready = view ? view.done : stage.done; // 換三張還沒換完不能打牌
   return (
     <MjBoardMobile players={players} mySeat={seat} myHand={view ? view.hands[seat] : trace.hands[seat]} currentTurn={view ? view.currentTurn : trace.dealerSeat} dealerSeat={trace.dealerSeat}
-      lastDiscard={null} focusDiscard={null} availableActions={[]} pendingAddKong={null} robKong={false} pendingFlowerRob={null} robFlower={false}
+      lastDiscard={null} focusDiscard={fd ? { tile: trace.hands[(seat + 1) % 4][0], from: (seat + 1) % 4 } : null} availableActions={[]} pendingAddKong={null} robKong={false} pendingFlowerRob={null} robFlower={false}
       tingSeats={[]} eyeSeats={[]} eyeOptions={[]} eyeWithTing={false} opponentHands={null} declareFx={[]} wallRemaining={stage.wall}
       hasDrawn={meDealer} needsDraw={false} needsDiscard={meDealer && ready} isMyTurn={view ? view.currentTurn === seat : meDealer} playerName={NAMES[seat]}
       drawnTileId={view ? view.drawnTileId : meDealer ? trace.drawnTileId : null} drawnSeat={null} slowDraw={null} actionNotice={null}
@@ -82,7 +82,7 @@ function useDiceAnchors(key: string) {
   return a;
 }
 
-function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again }: Props) {
+function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd }: Props) {
   const tl = useMemo(() => timelineOf(c.trace), [c]);
   const diceEnd = diceMs(dice);
   const total = diceEnd + tl.end;
@@ -148,23 +148,25 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again }: Pro
     return () => ids.forEach((i) => window.clearTimeout(i));
   }, [run, sound, at, dice, speed]);
 
-  const cls = ["dz-lab", done ? "" : "dz-dealing", t < diceEnd - DICE_BACK_MS ? "dz-rolling" : ""].filter(Boolean).join(" ");
+  // 看板骰型名：擲骰一開始就佔位（透明），大骰子落定（diceEnd）才展開；減少動態或停格在落定之後＝直接出現、不播展開
+  const dkOn = dice !== "none" && t >= diceEnd;
+  const cls = ["dz-lab", done ? "" : "dz-dealing", t < diceEnd - DICE_BACK_MS ? "dz-rolling" : "", rolling ? "dz-dicefly" : "",
+    dkOn ? "dz-dk-on" : "", dkOn && (reduced || at != null) ? "dz-dk-now" : ""].filter(Boolean).join(" ");
   // 我是誰：莊家／第二家（莊家下家）／最後一家（莊家上家）
   const role = (d: number) => (d === seat ? "莊家" : (d + 1) % 4 === seat ? "第二家" : (d + 3) % 4 === seat ? "最後一家" : "第三家");
   return (
-    <div className={cls} data-opening-lab data-run={run} onPointerDown={() => setSound(true)}>
+    <div className={cls} data-opening-lab data-run={run} data-dk={dice === "none" ? undefined : dice} onPointerDown={() => setSound(true)}>
       {!done && <style>{hideBacksCss(seat, frame.shown)}</style>}
       {done ? (
         <MjSwap key={run} hands={c.trace.hands} dealer={c.trace.dealerSeat} mySeat={seat} names={NAMES} again={again} speed={speed} seed={c.seed + run}
-          sound={sfx} renderBoard={(b) => <Board c={c} seat={seat} stage={stage} view={b} />} />
-      ) : <Board c={c} seat={seat} stage={stage} />}
+          sound={sfx} renderBoard={(b) => <Board c={c} seat={seat} stage={stage} view={b} fd={fd} />} />
+      ) : <Board c={c} seat={seat} stage={stage} fd={fd} />}
       {!done && !rolling && anchors && (
         <MjDealAnim a={anchors} frame={frame} mySeat={seat} flowers={c.trace.flowers} pillMs={(tl.flowerEnd - tl.flowerStart) / speed} />
       )}
       {rolling && da && (
         <MjDiceRoll key={run} T={da.T} back={da.back} kind={dice} speed={speed} startAt={at ?? 0} paused={at != null} reduced={reduced} />
       )}
-      {!rolling && da && dice !== "none" && <DiceTag kind={dice} C={{ r: da.C.r, t: da.C.t }} />}
       <div style={S.bar} data-opening-ctl>
         <button type="button" style={S.btn} onClick={() => { setSound(true); setT(0); setRun((r) => r + 1); }} data-replay>↻ 重播</button>
         <button type="button" style={S.btn} onClick={() => setPanel((v) => !v)} aria-expanded={panel}>⚙</button>
@@ -193,7 +195,7 @@ const S: Record<string, CSSProperties> = {
   panel: { position: "fixed", right: 6, top: 42, zIndex: 80, padding: "8px 10px", borderRadius: 12, background: "rgba(20,16,10,.94)", border: "1px solid rgba(240,214,138,.5)", maxWidth: "calc(100vw - 12px)" },
 };
 
-type Props = { c: OpeningCase; seat: number; dealer: number; flowers: FlowerMode; deck: number; speed: number; at: number | null; dice: DiceKind; rm: boolean; again: boolean };
+type Props = { c: OpeningCase; seat: number; dealer: number; flowers: FlowerMode; deck: number; speed: number; at: number | null; dice: DiceKind; rm: boolean; again: boolean; fd: boolean };
 
 export default function OpeningLab(p: Props) {
   return <MjFixedRatio><Lab {...p} /></MjFixedRatio>;
