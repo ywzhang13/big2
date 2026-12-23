@@ -13,15 +13,15 @@ export type FlyStack = { key: string; to: number; slot0: number; n: number; p: n
 /** 我的手牌某一格 */
 export type SlotView = {
   tile: Tile;
-  hidden: boolean; // 還沒抓到（或補花時這格空著、補的牌還在飛）
+  hidden: boolean; // 還沒抓到（或補花時花飛出去、這格空著）
   back: boolean; // 顯示牌背
   flip: number; // 翻牌：0＝平的，1＝側立（rotateY 90°）
   lift: number; // 往上抬幾 px
   glow: boolean; // 花：金框外光＋「補花」
-  mark: boolean; // 剛補進來：金框
+  mark: boolean; // 剛補進來（接在最右邊）：金框
 };
-/** 補花：花從 slot 飛到我的花牌膠囊（p 0..1）；補的牌從中央飛到 slot（p 0..1） */
-export type FlowerFly = { key: string; slot: number; tile: Tile; p: number; dir: "out" | "in" };
+/** 補花：花從 slot 飛到我的花牌膠囊（p 0..1） */
+export type FlowerFly = { key: string; slot: number; tile: Tile; p: number };
 
 export type DealFrame = {
   phase: Phase;
@@ -86,32 +86,30 @@ export function dealFrame(trace: DealTrace, mySeat: number, t: number): DealFram
   if (pe >= 1) shown[dealer] += 1;
   else if (pe >= 0) stacks.push({ key: "extra", to: dealer, slot0: 16, n: 1, p: pe });
 
-  // ---- 補花（自己逐張演；別家只有膠囊）
+  // ---- 補花（自己逐張演；別家只有膠囊）：花抬起、亮框、飛進名牌旁的花牌膠囊；飛完那一格收掉，
+  //      補的牌接在手牌最右邊（決策 344：和正式站一樣，不從中央飛回原位），理牌時再一起排好。用牌的 id 追蹤，不用固定格位
   const mine = mergedRounds(trace.flowerRounds[mySeat]);
-  const cur = [...trace.raw[mySeat]];
-  const marks = new Map<number, number>(); // slot → 補進來的時間（金框亮 FLOWER_MARK_MS）
-  const lifts = new Map<number, { lift: number; glow: boolean }>();
-  const flowerFly: FlowerFly[] = [];
-  const empty = new Set<number>();
+  let cur = [...trace.raw[mySeat]];
+  const marks = new Map<number, number>(); // 補進來那張牌的 id → 補進來的時間（金框亮 FLOWER_MARK_MS）
+  const lifts = new Map<number, { lift: number; glow: boolean }>(); // 花的 id
+  const outs: { tile: Tile; p: number }[] = [];
   const myPlate: Tile[] = [];
   mine.forEach((round, i) => {
     const [ws, len] = flowerWindow(tl, i);
     const k = len / FLOWER_ROUND_MS; // 第二段照第一段的比例縮短
     const liftEnd = ws + FLOWER_LIFT_MS * k, outStart = liftEnd + FLOWER_HOLD_MS * k, end = ws + len;
-    for (const sw of round) {
-      if (t >= end) {
-        cur[sw.slot] = sw.repl;
-        marks.set(sw.slot, end);
-      } else if (t >= outStart) {
-        const p = clamp01((t - outStart) / (end - outStart));
-        empty.add(sw.slot);
-        flowerFly.push({ key: `o${sw.flower.id}`, slot: sw.slot, tile: sw.flower, p, dir: "out" });
-        flowerFly.push({ key: `i${sw.repl.id}`, slot: sw.slot, tile: sw.repl, p, dir: "in" });
-      } else if (t >= ws) {
-        lifts.set(sw.slot, { lift: 14 * clamp01((t - ws) / (liftEnd - ws)), glow: true });
-      }
+    if (t >= end) {
+      const fl = new Set(round.map((sw) => sw.flower.id));
+      cur = [...cur.filter((x) => !fl.has(x.id)), ...round.map((sw) => sw.repl)];
+      for (const sw of round) marks.set(sw.repl.id, end);
+    } else if (t >= outStart) {
+      for (const sw of round) outs.push({ tile: sw.flower, p: clamp01((t - outStart) / (end - outStart)) });
+    } else if (t >= ws) {
+      for (const sw of round) lifts.set(sw.flower.id, { lift: 14 * clamp01((t - ws) / (liftEnd - ws)), glow: true });
     }
   });
+  const empty = new Set(outs.map((o) => o.tile.id)); // 花飛出去時那一格空著
+  const flowerFly: FlowerFly[] = outs.map((o) => ({ key: `o${o.tile.id}`, slot: cur.findIndex((x) => x.id === o.tile.id), tile: o.tile, p: o.p }));
   // 名牌旁的花：自己＝每段飛完才加進去；別家＝整段補花結束才加（期間由膠囊演）
   trace.flowerRounds[mySeat].forEach((round, i) => {
     const [ws, len] = flowerWindow(tl, Math.min(i, 1));
@@ -130,9 +128,9 @@ export function dealFrame(trace: DealTrace, mySeat: number, t: number): DealFram
   const n = isDealer ? 17 : 16;
   const slots: SlotView[] = Array.from({ length: n }, (_, i) => {
     const landed = i < shown[mySeat];
-    const lf = lifts.get(i);
-    const markAt = marks.get(i);
-    const base: SlotView = { tile: cur[i], hidden: !landed || empty.has(i), back: false, flip: 0, lift: lf?.lift ?? 0, glow: !!lf?.glow,
+    const lf = lifts.get(cur[i].id);
+    const markAt = marks.get(cur[i].id);
+    const base: SlotView = { tile: cur[i], hidden: !landed || empty.has(cur[i].id), back: false, flip: 0, lift: lf?.lift ?? 0, glow: !!lf?.glow,
       mark: markAt != null && t < markAt + FLOWER_MARK_MS && t < tl.coverStart };
     if (t < tl.coverStart) return base;
     // 理牌：蓋（舊面 → 牌背）、停（全部牌背、切齊不錯開）、開（牌背 → 排好的牌）

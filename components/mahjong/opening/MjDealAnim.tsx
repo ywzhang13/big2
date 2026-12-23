@@ -144,10 +144,9 @@ export default function MjDealAnim({ a, frame, mySeat, flowers, pillMs }: {
         if (!r) return null;
         const slot = { x: r.cx, y: r.cy };
         const tag = a.meL ? { x: a.meL.r - 16, y: a.meL.cy } : slot;
-        const c = f.dir === "out" ? fl(tag, slot, f.p) : fl(slot, { x: a.C.cx, y: a.C.cy }, f.p);
-        const sc = f.dir === "out" ? 1 - 0.55 * f.p : 0.6 + 0.4 * f.p;
+        const c = fl(tag, slot, f.p);
         return (
-          <div key={f.key} className="dz-ff" style={at(c.x, c.y, { scale: String(sc) })} data-dz-ff={f.dir}>
+          <div key={f.key} className="dz-ff" style={at(c.x, c.y, { scale: String(1 - 0.55 * f.p) })} data-dz-ff="out">
             <MjTile tile={f.tile} width={r.w} height={r.h} />
           </div>
         );

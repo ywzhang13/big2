@@ -13,6 +13,7 @@ import {
   SWAP_SLIDE_MS, SWAP_STOP_MS, SWAP_TAKE_LIMIT_MS,
 } from "@/lib/mahjong/openingTimeline";
 import type { Tile } from "@/lib/mahjong/tiles";
+import { REMIND_AT, REMIND_DOUBLE_AT } from "@/components/thirteen/sfx";
 import { dealerDrawnId, decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takerOf, type SwapState } from "./swap";
 import "./swap.css";
 
@@ -24,7 +25,8 @@ const rc = (e: Element | null | undefined): Rc | null => {
 };
 type Anchors = { T: Rc; C: Rc; A: Rc; hand: Rc[]; strip: (Rc | null)[] };
 
-export type SwapSound = "tile" | "tileSoft" | "turn" | "tick" | "chime";
+/** remind／remind2＝倒數提醒（十三支同一聲：剩 3、2、1 秒「滴」、剩 10 秒「滴滴」），hintSmall＝「再換一次」 */
+export type SwapSound = "tile" | "tileSoft" | "turn" | "remind" | "remind2" | "hintSmall";
 export type SwapBoard = { hands: Tile[][]; counts: number[]; currentTurn: number; drawnTileId: number | null; done: boolean };
 
 /** 每一家拿到的一張（動畫用）：t0＝開始飛的時間，ox／oy＝從哪裡飛 */
@@ -177,7 +179,7 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
     };
     if (!again2) { apply(); return; } // 換完不放閃字，莊家直接出牌（決策 343）
     setFlash({ text: "再換一次", t0: performance.now() });
-    sound("chime");
+    sound("hintSmall");
     later(SWAP_FLASH_MS * k, () => { setFlash(null); apply(); });
   }, [k, later, sound]);
 
@@ -230,16 +232,18 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   const selRef = useRef(sel);
   selRef.current = sel;
 
-  // 倒數最後 5 秒每秒滴答
+  // 倒數提醒：和十三支理牌一樣，剩 10 秒滴滴（只有 20 秒的選牌段；10 秒的段一開始已經有「輪到你」）、剩 3、2、1 秒各一聲滴（決策 344）
   const limit = sim.phase === "pick" ? (sim.piles[mySeat] ? SWAP_PICK_LIMIT_MS : SWAP_PICK_LIMIT_MS) : sim.phase === "take" ? (isLastTaker(sim) ? 0 : SWAP_TAKE_LIMIT_MS)
     : sim.phase === "decide" ? SWAP_DECIDE_LIMIT_MS : 0;
   const left = limit ? Math.max(0, Math.ceil((phaseAt + limit - now) / 1000)) : 0;
   const lastTick = useRef(-1);
   useEffect(() => {
     const mine = (sim.phase === "pick" && !sim.piles[mySeat]) || myTurnTake || decideOpen;
-    if (mine && left > 0 && left <= 5 && left !== lastTick.current) sound("tick");
+    if (mine && left !== lastTick.current && REMIND_AT.includes(left) && !(left === REMIND_DOUBLE_AT && limit <= REMIND_DOUBLE_AT * 1000)) {
+      sound(left === REMIND_DOUBLE_AT ? "remind2" : "remind");
+    }
     lastTick.current = left;
-  }, [left, sim, mySeat, myTurnTake, decideOpen, sound]);
+  }, [left, limit, sim, mySeat, myTurnTake, decideOpen, sound]);
 
   // ---- 畫面
   const board: SwapBoard = {

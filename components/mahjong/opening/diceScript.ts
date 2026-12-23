@@ -36,6 +36,24 @@ export const SPARKS: Record<DiceKind, number> = { none: 0, straight: 8, red: 0, 
 const EMBERS: Record<DiceKind, number> = { none: 0, straight: 0, red: 10, triple: 0, redtriple: 6 };
 const POP = "cubic-bezier(.2,.8,.3,1)";
 
+const S0 = DICE_ROLL_MS + DICE_LAND_MS; // 骰型演出開始
+/** 豹子類大「×2」：開始砸、開始縮回的時間 */
+const stampWindow = (kind: DiceKind): [number, number] => (kind === "triple" ? [S0 + 250, S0 + 700] : [S0 + 650, S0 + 1100]);
+/** 骰型膠囊彈出的時間：豹子在「×2」縮進來時彈出，紅豹子先彈、「×2」再砸下來 */
+const badgeAt = (kind: DiceKind) => (kind === "redtriple" ? S0 + 250 : kind === "triple" ? S0 + 700 : S0 + 350);
+
+/** 擲骰的聲音（決策 344）：滾動、三顆各自停住、豹子類三顆相撞（列抖動那一下）、膠囊彈出＝小提示、「×2」砸到底＝大提示。
+ *  豹子的膠囊是「×2」縮進去變成的，不另外響 */
+export type DiceSfx = "roll" | "land" | "clash" | "hintSmall" | "hintBig";
+export function diceSfxCues(kind: DiceKind): { at: number; k: DiceSfx }[] {
+  const cues: { at: number; k: DiceSfx }[] = [{ at: 0, k: "roll" }, ...[...DIE_STOPS].sort((a, b) => a - b).map((at) => ({ at, k: "land" as const }))];
+  const deep = kind === "triple" || kind === "redtriple";
+  if (deep) cues.push({ at: S0 + 120, k: "clash" });
+  if (kind === "straight" || kind === "red" || kind === "redtriple") cues.push({ at: badgeAt(kind), k: "hintSmall" });
+  if (deep) cues.push({ at: stampWindow(kind)[0] + 180, k: "hintBig" });
+  return cues.sort((a, b) => a.at - b.at);
+}
+
 const tr = (x: number, y: number, s = 1, r = 0) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s}) rotate(${r}deg)`;
 
 /**
@@ -107,7 +125,7 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
 
   // 大「×2」（豹子類）：從 2.6 倍砸到 1.2 倍、停住，再縮進膠囊
   if (deep) {
-    const [stS, stE] = kind === "triple" ? [s0 + 250, s0 + 700] : [s0 + 650, s0 + 1100];
+    const [stS, stE] = stampWindow(kind);
     const bdy = cy + 34 - dcy;
     els.push({ key: "stamp-ghost", cls: `dz-stamp ghost ${kind}`, x: cx, y: dcy, text: "×2",
       frames: [{ at: 0, opacity: 0, transform: tr(0, 0, 2.04) }, { at: stS + 180, opacity: 0, transform: tr(0, 0, 2.04) }, { at: stS + 200, opacity: 0.22, transform: tr(0, 0, 2.04) },
@@ -123,7 +141,7 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
     { at: p + 150, opacity: 1, transform: `scale(${peak})` }, { at: p + 250, opacity: 1, transform: "scale(1)" }, { at: until, opacity: 1, transform: "scale(1)" },
     { at: until + (until === end ? 150 : 60), opacity: 0, transform: "scale(1)" }, { at: total, opacity: 0, transform: "scale(1)" }];
   if (name) els.push({ key: "badge", cls: `dz-badge v2 ${kind}`, x: cx, y: cy + 34, text: name,
-    frames: pop(kind === "redtriple" ? s0 + 250 : kind === "triple" ? s0 + 700 : s0 + 350, kind === "redtriple" ? 1.15 : 1.12) });
+    frames: pop(badgeAt(kind), kind === "redtriple" ? 1.15 : 1.12) });
 
   // 骰子底下的色光（順子金、全紅紅、豹子類更亮）：原本掛在骰子列的 class 上、一開始就看得到，改成獨立一層，停住後才亮
   if (hit) els.push({ key: "rowglow", cls: `dz-rowglow ${kind}`, x: cx, y: dcy, w: 200, h: 84,

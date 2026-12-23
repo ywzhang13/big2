@@ -7,7 +7,7 @@
 //   L  時間表照小宜規格 v1 第 3 節：抓牌 4 輪×0.4＋第 17 張 0.2、補花 0.9（兩輪以上 1.5）、蓋 0.25＋停 0.15＋開 0.3
 //   F  每一個時間點的畫面：抓牌每疊 4 張、照莊家起算的順序、剛抓完是亂的含花、補花換回原位、蓋起來整排切齊、翻開＝真牌桌順序
 //   P  預覽頁：沿用預覽開關（正式環境沒設 THIRTEEN_PREVIEW 就 404）、假牌局符合花多／花少／沒花
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dealTiles, initGame } from "../lib/mahjong/gameLogic";
 import { buildTiles, isFlower, shuffle, sortTiles, type Tile } from "../lib/mahjong/tiles";
 import { traceDeal } from "../components/mahjong/opening/dealTrace";
@@ -15,7 +15,7 @@ import { dealFrame, timelineOf } from "../components/mahjong/opening/dealFrame";
 import * as TL from "../lib/mahjong/openingTimeline";
 import { makeCase, NAMES } from "../app/mahjong/preview/opening/cases";
 import { previewAllowed } from "../app/thirteen/preview/gate";
-import { DICE_NAME, DICE_VALUES, DIE_STOPS, SPARKS, dieFaces, diceKindOf, diceScript, type Kf } from "../components/mahjong/opening/diceScript";
+import { DICE_NAME, DICE_VALUES, DIE_STOPS, SPARKS, dieFaces, diceKindOf, diceScript, diceSfxCues, type Kf } from "../components/mahjong/opening/diceScript";
 import { decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takeOrder, takerOf, takeable, dealerDrawnId, type SwapState } from "../components/mahjong/opening/swap";
 
 const results: string[] = [];
@@ -86,13 +86,34 @@ for (const [seat, dealer] of [[0, 0], [0, 1], [2, 3], [1, 1]] as const) {
   const board = meDealer ? [...tr.hands[seat].filter((t) => t.id !== tr.drawnTileId), tr.hands[seat].find((t) => t.id === tr.drawnTileId)!] : tr.hands[seat];
   ok(fd.phase === "done" && ids(fd.slots.map((s) => s.tile)) === ids(board) && fd.slots.every((s) => !s.back && s.flip === 0), `F9 翻開：順序＝真牌桌（MjBoardMobile 照 drawnTileId 分出摸牌格）${tag}`);
 }
+// ---- R：補花補進來的牌接在手牌最右邊（決策 344，同正式站），不從中央飛回花原本的位置
+for (const [seat, dealer] of [[0, 0], [0, 1], [2, 3], [1, 1]] as const) {
+  const c = makeCase(seat, dealer, "many");
+  const tr = c.trace, tl = timelineOf(tr);
+  const tag = `（我坐 ${seat}、莊家 ${dealer}）`;
+  const r1 = tr.flowerRounds[seat][0] ?? [];
+  if (!r1.length) continue;
+  const end1 = tl.flowerStart + TL.FLOWER_ROUND_MS;
+  const before = dealFrame(tr, seat, end1 - 1), after = dealFrame(tr, seat, end1);
+  const n = after.slots.length;
+  const tail = after.slots.slice(n - r1.length).map((s) => s.tile.id).join();
+  ok(tail === r1.map((sw) => sw.repl.id).join() && after.slots.slice(n - r1.length).every((s) => s.mark), `R1 第一輪補完：補的 ${r1.length} 張接在手牌最右邊、亮金框${tag}`);
+  const keep = tr.raw[seat].filter((x) => !r1.some((sw) => sw.flower.id === x.id)).map((x) => x.id).join();
+  ok(after.slots.slice(0, n - r1.length).map((s) => s.tile.id).join() === keep, `R2 其他牌照原本順序往左補齊${tag}`);
+  let inFly = 0;
+  for (let t = tl.flowerStart; t <= tl.flowerEnd; t += 10) inFly += dealFrame(tr, seat, t).flowerFly.filter((f) => !isFlower(f.tile)).length;
+  ok(inFly === 0 && before.flowerFly.length === r1.length && before.flowerFly.every((f) => isFlower(f.tile) && before.slots[f.slot].tile.id === f.tile.id && before.slots[f.slot].hidden),
+    `R3 補花期間只有花飛出去（從花自己那一格），沒有牌從中央飛進手牌${tag}`);
+}
+ok(TL.FLOWER_ROUND_MS === 900 && TL.FLOWER_EXTRA_ROUND_MS === 600, "R4 補花段秒數不變：第一輪 0.9 秒、之後每段 0.6 秒");
+
 {
   // 補到又是花：第二段把又補到的花換掉，最後手牌沒有花
   const c = makeCase(0, 0, "many");
   const tl = timelineOf(c.trace);
   const r2 = c.trace.flowerRounds[0][1];
   const mid = dealFrame(c.trace, 0, tl.flowerStart + TL.FLOWER_ROUND_MS + 100);
-  ok(r2.every((sw) => mid.slots[sw.slot].glow && isFlower(mid.slots[sw.slot].tile)), "F10 補到又是花：第二輪那張花抬起來亮框");
+  ok(r2.length > 0 && r2.every((sw) => mid.slots.some((s) => s.tile.id === sw.flower.id && s.glow && isFlower(s.tile))), "F10 補到又是花：第二輪那張花抬起來亮框");
   const none = makeCase(1, 2, "none"), tn = timelineOf(none.trace);
   ok(tn.flowerEnd === tn.flowerStart && dealFrame(none.trace, 1, tn.dealEnd).phase === "cover", "F11 沒人有花：補花跳過，抓完直接蓋牌");
 }
@@ -186,6 +207,25 @@ for (const [seat, dealer] of [[0, 0], [0, 1], [2, 3], [1, 1]] as const) {
   const tot = (c: typeof few) => c.trace.flowers.reduce((n, f) => n + f.length, 0);
   ok(tot(few) <= 2 && few.trace.flowers[0].length === 1 && tot(many) >= 5 && many.trace.flowerRounds[3].length >= 2, "P3 花少：總共 ≤2、自己 1 張；花多：≥5、自己補兩輪");
   ok(ids(makeCase(2, 1, "many").trace.raw[2]) === ids(makeCase(2, 1, "many").trace.raw[2]) && makeCase(2, 1, "many", 1).seed !== makeCase(2, 1, "many").seed, "P4 同一組參數同一副牌（重播一樣）；換一副＝下一副");
+}
+
+// ---- A：音效（決策 344）
+{
+  const src = readFileSync("components/mahjong/opening/openingSfx.ts", "utf8");
+  const files = [...src.matchAll(/(?:src: |TILE = )"([^"]+\.mp3)"/g)].map((m) => m[1]);
+  ok(files.length >= 6 && files.every((f) => existsSync(`public${f}`)), `A1 開局音效引用的 ${files.length} 個檔都在 public 裡`);
+  const dirs = ["components/mahjong/opening", "app/mahjong/preview/opening"];
+  const all = dirs.flatMap((d) => readdirSync(d).map((f) => readFileSync(`${d}/${f}`, "utf8"))).join("\n") + readFileSync("lib/mahjong/openingTimeline.ts", "utf8");
+  ok(!/punch1|punch2|heart-tick|heart-chime/.test(all), "A2 開局和換三張的程式不再引用拳擊聲 punch1／punch2，也不用互動特效的愛心聲");
+  ok(/remind: \{ src: REMIND_SRC, volume: 1, duration: REMIND_SINGLE_SEC \}/.test(src) && /remind2: \{ src: REMIND_SRC, volume: 1 \}/.test(src), "A3 倒數提醒和十三支理牌倒數用同一個檔、同一個音量和長度");
+  const s0 = TL.DICE_ROLL_MS + TL.DICE_LAND_MS, last = Math.max(...DIE_STOPS);
+  const c = (k: Parameters<typeof diceSfxCues>[0]) => diceSfxCues(k).map((q) => `${q.k}@${q.at}`).join(",");
+  ok(c("none") === `roll@0,land@560,land@700,land@${last}`, "A4 沒骰型：滾動＋三顆各自停住的落定聲，沒有提示音");
+  ok(c("straight") === `${c("none")},hintSmall@${s0 + 350}` && c("red") === c("straight"), "A5 順子、全紅：膠囊彈出時一聲小提示");
+  ok(c("triple") === `${c("none")},clash@${s0 + 120},hintBig@${s0 + 430}`, "A6 豹子：三顆相撞一聲、「×2」砸到底一聲大提示");
+  ok(c("redtriple") === `${c("none")},clash@${s0 + 120},hintSmall@${s0 + 250},hintBig@${s0 + 830}`, "A7 紅豹子：相撞、膠囊小提示、「×2」大提示");
+  ok((["straight", "red", "triple", "redtriple"] as const).every((k) => diceSfxCues(k).filter((q) => q.k.startsWith("hint") || q.k === "clash").every((q) => q.at > last)),
+    "A8 骰型的聲音都在最後一顆停住之後（不提前爆雷）");
 }
 
 for (const r of results) console.log(r);
