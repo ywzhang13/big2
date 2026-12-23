@@ -13,6 +13,7 @@ import {
 } from "./tiles";
 import { secureRandomInt } from "../cards/deck";
 import {
+  DealRecord,
   DiceRuleBonus,
   Meld,
   PlayerState,
@@ -283,10 +284,14 @@ export function dealTiles(state: MahjongGameState): MahjongGameState {
   const extraTile = s.wall.splice(0, 1);
   s.players[s.dealerSeat].hand.push(...extraTile);
 
+  // 開局動畫（決策 334）：記下每家的原始抓牌順序（整理前、含花），補花時再記每一輪
+  const deal: DealRecord[] = s.players.map((p) => ({ order: [...p.hand], flowerRounds: [] }));
+
   // Handle flowers for all players
   for (let seat = 0; seat < 4; seat++) {
-    s = handleFlowers(s, seat);
+    s = handleFlowers(s, seat, (flowers, drawn) => deal[seat].flowerRounds.push({ flowers: [...flowers], drawn: [...drawn] }));
   }
+  s.deal = deal;
 
   // Sort hands
   for (const p of s.players) {
@@ -336,7 +341,8 @@ function checkQiangyi(s: MahjongGameState): MahjongGameState {
  */
 export function handleFlowers(
   state: MahjongGameState,
-  seat: number
+  seat: number,
+  onRound?: (flowers: Tile[], drawn: Tile[]) => void // 開局原始發牌用（dealTiles）：每補一輪回報這輪的花和補進來的牌；打牌中不傳
 ): MahjongGameState {
   const s = cloneState(state);
   const player = s.players[seat];
@@ -355,13 +361,15 @@ export function handleFlowers(
       // Draw replacements from end of wall，最多補到剩 16 張（海底）就不能再補
       // （老闆 2026-11-07：最後一張可摸／補到的牌是花，沒湊成七搶一／八仙過海就直接流局，牌牆不能少於 16 張）
       const replaceable = Math.min(flowersInHand.length, Math.max(0, s.wall.length - 16));
+      let replacements: Tile[] = [];
       if (replaceable > 0) {
-        const replacements = s.wall.splice(
+        replacements = s.wall.splice(
           s.wall.length - replaceable,
           replaceable
         );
         player.hand.push(...replacements);
       }
+      onRound?.(flowersInHand, replacements);
     }
   }
 
