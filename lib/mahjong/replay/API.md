@@ -74,7 +74,10 @@
       "winners": [{ "seat": 0, "from": null, "selfDraw": true, "winTile": 57,
                     "fans": [{ "name": "自摸", "value": 1 }, …], "totalFan": 5 }],
       "deltas": [300, -100, -100, -100],
-      "scores": [300, -100, -100, -100]   // 這局結束後的累計
+      "scores": [300, -100, -100, -100],  // 這局結束後的累計
+      "diceRule": { "kind": "red_triple", "dice": [4, 4, 4], "addFan": 2, "multiplier": 2 }
+                    // （選填，決策 334）骰規開且骰到有效骰型才有，和當局 settlement.diceRule 同一份；
+                    // winners[].totalFan 不含 addFan，deltas 已含加台和乘倍。骰規關、沒中、流局、舊紀錄都沒有
     },
     "durationMs": 165000
   }
