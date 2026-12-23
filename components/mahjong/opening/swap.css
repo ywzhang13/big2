@@ -1,0 +1,51 @@
+/* 換三張（決策 336，小宜規格 v2 第 5 節；樣式照參考樣式 v1／v2 搬過來） */
+/* ---------- 換三張：面前的三張 ---------- */
+.dz-pile { translate: -50% -50%; display: flex; gap: 3px; padding: 4px; border-radius: 8px; }
+.dz-pile .slot { position: relative; display: block; border-radius: 3px; box-sizing: border-box; }
+.dz-pile .slot.s2 { border: 1.5px dashed rgba(240,214,138,.6); background: rgba(0,0,0,.18); }
+.dz-pile .slot.s0 { border: 1px solid rgba(255,255,255,.07); background: rgba(0,0,0,.1); }
+.dz-pile.mine { background: rgba(0,0,0,.16); }
+/* 輪到我拿：三家的牌放大、亮金框、一張一張可點；可點範圍用 ::before 往外撐到 44×52 */
+.dz-pile.big { gap: 10px; padding: 6px 8px; background: rgba(32,23,8,.55); box-shadow: 0 0 0 1.5px rgba(240,214,138,.85), 0 0 18px rgba(240,214,138,.45); }
+.dz-pile.big .slot.s1 { cursor: pointer; }
+.dz-pile.big .slot.s1::before { content: ""; position: absolute; inset: -3px -5px; }
+.dz-pile.big .slot.s1:active { transform: translateY(-4px) scale(1.04); }
+
+/* ---------- 動作列（自己畫的那幾樣） ---------- */
+.dz-bar { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.dz-bar .mjm-btn { height: 36px; }
+/* 倒數：圓環一圈走完；最後 5 秒變紅 */
+.dz-cd { --c: #F0D68A; position: relative; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--c) var(--p), rgba(255,255,255,.14) 0); }
+.dz-cd::before { content: ""; position: absolute; inset: 2.5px; border-radius: 50%; background: #14100a; }
+.dz-cd b { position: relative; font: 700 13px/1 "Chakra Petch", system-ui, sans-serif; color: var(--c); font-variant-numeric: tabular-nums; }
+.dz-cd.hot { --c: #ff6b5e; box-shadow: 0 0 10px rgba(255,107,94,.6); }
+.dz-claimcd { z-index: 71; }
+
+/* 閃字：「再換一次」——和吃碰槓閃字同一個金底深字 */
+.dz-flash { translate: -50% -50%; padding: 8px 26px 10px; border-radius: 14px; background: var(--btn-gold); box-shadow: 0 0 30px rgba(240,214,138,.7), 0 6px 16px rgba(0,0,0,.55); border: 1.5px solid #fff3c4; }
+.dz-flash b { font-size: 26px; font-weight: 900; letter-spacing: .18em; text-indent: .18em; color: var(--gold-ink); white-space: nowrap; line-height: 1; display: block; }
+
+
+/* 拿到的牌排進去之後金框淡掉（0.4 秒）；滑過去時目的地先讓出一格 */
+.dz-ht.mark.fade::after { box-shadow: inset 0 0 0 2px rgba(227,179,65,.55), 0 0 6px 1px rgba(240,214,138,.3); }
+.dz-slot-gap { border-radius: 4px; border: 1.5px dashed rgba(240,214,138,.45); box-sizing: border-box; pointer-events: none; }
+
+/* 預覽專用 */
+.dz-pile, .dz-flash { position: fixed; z-index: 42; }
+.dz-pile .slot.s1.in { animation: dz-pile-in .2s ease-out both; }
+@keyframes dz-pile-in { 0% { opacity: 0; transform: translateY(-4px); } 100% { opacity: 1; transform: none; } }
+.dz-bar { position: fixed; z-index: 43; }
+.dz-lab:has(.dz-picking) .mj-cb { opacity: 0; transition: opacity .15s; }
+/* 換牌期間真手牌、動作列先佔位藏起來，由疊層在同一個位置重畫 */
+.dz-swap .mjm-hand .main > div, .dz-swap .mjm-hand .drawn > div, .dz-swap .mjm-action > * { visibility: hidden; }
+.dz-ht.sel { filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.dz-ht.shake { animation: dz-shake .2s linear; }
+@keyframes dz-shake { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+.dz-ht.hand { transition: left .2s, top .12s; cursor: pointer; }
+.dz-ht.mark.fade::after { transition: opacity .4s; opacity: 0; }
+.dz-flash { animation: dz-flash .8s both; }
+@keyframes dz-flash { 0% { opacity: 0; scale: .6; } 20% { opacity: 1; scale: 1.08; } 30% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.dz-veil.fixed { position: fixed; z-index: 41; }
+/* 莊家決定要不要再換：金色橫幅上緣倒數改 10 秒（只在換三張決定時；不動牌桌吃碰槓的 6 秒） */
+body:has([data-dz-decide]) .mjm-claimbar .cd { animation-duration: 10s; }

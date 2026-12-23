@@ -1,0 +1,128 @@
+/* 麻將擲骰與骰規提示（決策 336，小宜規格 v2 第 2 節；樣式照參考樣式 v2 搬過來）
+   所有效果都在 .dz-stage（金框往內 2px、overflow: hidden）裡，不會跑出金框；動畫只動 transform／opacity（Web Animations，不是每格 JS） */
+/* 牌桌暗一層：骰子、閃字出現時用，只蓋金框裡面 */
+.dz-veil { border-radius: 10px; background: rgba(0,0,0,.38); pointer-events: none; }
+.dz-veil.deep { background: rgba(0,0,0,.55); }
+
+/* ---------- 骰子 ---------- */
+.dz-die { translate: -50% -50%; width: 44px; height: 44px; }
+.dz-die .shadow { position: absolute; left: 4px; right: 4px; bottom: -16px; height: 9px; border-radius: 50%; background: rgba(0,0,0,.42); filter: blur(4px); z-index: 0; }
+.dz-dicerow { display: flex; gap: 8px; translate: -50% -50%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+/* 決策 339：骰型色光不再掛在骰子列的 class 上（一開始就看得到＝提前爆雷），改成 .dz-rowglow 一層，最後一顆骰子停住後才亮 */
+.dz-rowglow { border-radius: 50%; filter: blur(14px); z-index: 2; background: radial-gradient(ellipse, rgba(240,214,138,.55), transparent 70%); }
+.dz-rowglow.red, .dz-rowglow.redtriple { background: radial-gradient(ellipse, rgba(220,38,38,.6), transparent 70%); }
+.dz-rowglow.triple { background: radial-gradient(ellipse, rgba(255,226,150,.7), transparent 70%); }
+/* 六面立體骰（預覽專用；面用共用的 Die 畫，不改 Die） */
+.dz-cube3d { position: relative; z-index: 2; display: block; width: 44px; height: 44px; perspective: 240px; }
+.dz-cube { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.dz-cube > i { position: absolute; inset: 0; display: block; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 9px; background: #e9e3d5; }
+.dz-cube > i > svg { display: block; filter: none !important; }
+.dz-cube > .f-front { transform: translateZ(22px); }
+.dz-cube > .f-back { transform: rotateY(180deg) translateZ(22px); }
+.dz-cube > .f-right { transform: rotateY(90deg) translateZ(22px); }
+.dz-cube > .f-left { transform: rotateY(-90deg) translateZ(22px); }
+.dz-cube > .f-top { transform: rotateX(90deg) translateZ(22px); }
+.dz-cube > .f-bottom { transform: rotateX(-90deg) translateZ(22px); }
+/* 老闆 2026-12-24 破圖：芯（MjDiceRoll 的 CORE）。外面六面是各自的圓角方塊，拼起來每個角缺一塊三角、每條邊有細縫，翻滾到斜角就露出牌桌＝破圖；
+   芯是方角、不透明的六片，和面一樣 44px 但往內退 1px（離中心 21px）：相鄰兩片會互相穿過 1px，邊上沒有接縫（片剛好接在邊上的話，兩片的反鋸齒邊一樣會透出牌桌）；
+   從外面只會在圓角和縫那裡看到它，顏色比面略深，看起來像骰子的圓邊 */
+.dz-cube > b { position: absolute; inset: 0; display: block; background: #d6cebd; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.dz-cube > b.f-front { transform: translateZ(21px); }
+.dz-cube > b.f-back { transform: rotateY(180deg) translateZ(21px); }
+.dz-cube > b.f-right { transform: rotateY(90deg) translateZ(21px); }
+.dz-cube > b.f-left { transform: rotateY(-90deg) translateZ(21px); }
+.dz-cube > b.f-top { transform: rotateX(90deg) translateZ(21px); }
+.dz-cube > b.f-bottom { transform: rotateX(-90deg) translateZ(21px); }
+.dz-blank { position: absolute; inset: 0; z-index: 3; display: block; border-radius: 9px; background: linear-gradient(135deg, #fff, #e7e2d6); border: 1px solid rgba(120,100,70,.45); }
+/* 中央看板的骰子在擲骰時先藏起來（看板淡到 12% 還是看得到點數＝提前爆雷），大骰子飛回看板落定才出現 */
+.dz-lab.dz-dicefly [data-center-dice] svg { visibility: hidden; }
+
+/* 決策 340：看板上的骰型名（小宜 v2.1 增補第 1、2 節；樣式依決策 340 四種統一成同一種＝v2.1 豹子那一款：金字、金線框、淡金底）
+   不改共用看板：用看板骰子那一排的 ::after 接在三顆骰子右邊，字由外層 data-dk 決定；沒中不輸出（沒有 content）。
+   決策 343：字和框之間加大留白（上下 0→1、左右 3→5）；上方圈局、下方風位字只差 1px 左右，框只能長高 1（12→13），所以字 10→9
+   擲骰一開始就先佔位（透明），骰子飛回來的落點就是最後的位置，不會左右跳；落定（dz-dk-on）才從骰子右緣往右展開 0.25 秒 */
+.dz-lab[data-dk] .mj-cb .dice::after { box-sizing: border-box; flex: 0 0 auto; height: 13px; margin: -1.5px 0 -1.5px 4px; padding: 0 5px; border: 1px solid rgba(240,214,138,.7);
+  border-radius: 3px; background: rgba(240,214,138,.12); color: #f0d68a; white-space: nowrap; font: 800 9px/11px "Noto Sans TC", system-ui, sans-serif; letter-spacing: .04em;
+  opacity: 0; }
+.dz-lab[data-dk="straight"] .mj-cb .dice::after { content: "順子"; }
+.dz-lab[data-dk="red"] .mj-cb .dice::after { content: "全紅"; }
+.dz-lab[data-dk="triple"] .mj-cb .dice::after { content: "豹子"; }
+.dz-lab[data-dk="redtriple"] .mj-cb .dice::after { content: "紅豹子"; }
+.dz-lab.dz-dk-on .mj-cb .dice::after { opacity: 1; animation: dz-dk-in .25s ease-out both; }
+.dz-lab.dz-dk-on.dz-dk-now .mj-cb .dice::after { animation: none; }
+@keyframes dz-dk-in { from { opacity: 0; clip-path: inset(0 100% 0 0); translate: -3px 0; } to { opacity: 1; clip-path: inset(0); translate: 0 0; } }
+/* 骰型膠囊：順子＝金框、全紅＝紅底、豹子＝金底、紅豹子＝紅到金 */
+.dz-badge { translate: -50% -50%; display: flex; align-items: baseline; gap: 8px; padding: 5px 16px 6px; border-radius: 999px; white-space: nowrap; line-height: 1;
+  background: rgba(32,23,8,.94); border: 1.5px solid rgba(240,214,138,.85); color: #F0D68A; box-shadow: 0 0 16px rgba(201,169,110,.4), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge b { font-size: 18px; font-weight: 900; letter-spacing: .12em; }
+.dz-badge.red { background: linear-gradient(180deg, #d92a2a, #a51414); border-color: #ffd7a8; color: #fff3d6; box-shadow: 0 0 18px rgba(220,38,38,.6), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge.triple { background: var(--btn-gold); border-color: #fff3c4; color: var(--gold-ink); padding: 7px 20px 8px; box-shadow: 0 0 24px rgba(240,214,138,.75), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge.triple b { font-size: 22px; }
+.dz-badge.redtriple { background: linear-gradient(100deg, #c81e1e 0%, #dc2626 42%, #e9b949 58%, #f0d68a 100%); border-color: #fff3c4; color: #fff8dc; padding: 7px 20px 8px;
+  box-shadow: 0 0 28px rgba(240,170,80,.85), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge.redtriple b { font-size: 22px; text-shadow: 0 1px 2px rgba(80,0,0,.6); }
+
+
+/* 骰型特效的舞台＝金框內側；overflow: hidden 保證任何效果都不會跑出金框，也不會蓋到名牌和手牌 */
+.dz-stage { border-radius: 8px; overflow: hidden; contain: strict; pointer-events: none; background: rgba(0,0,0,.38); }
+.dz-stage.deep { background: rgba(0,0,0,.6); }
+.dz-stage.none { background: rgba(0,0,0,.38); }
+.dz-stage > * { translate: -50% -50%; }
+.dz-stage .dz-dicerow { z-index: 3; }
+/* 光芒：兩層反向轉；只動 rotate／scale／opacity */
+.dz-rays { border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(255,236,170,.5) 0 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 0 12%, rgba(0,0,0,.55) 38%, transparent 70%); mask: radial-gradient(circle, #000 0 12%, rgba(0,0,0,.55) 38%, transparent 70%); }
+.dz-rays.b { background: repeating-conic-gradient(from 6deg, rgba(255,255,255,.55) 0 2.5deg, transparent 2.5deg 22deg); }
+.dz-stage.redtriple .dz-rays { background: repeating-conic-gradient(from 0deg, rgba(255,96,72,.6) 0 5deg, transparent 5deg 10deg, rgba(255,226,150,.5) 10deg 15deg, transparent 15deg 20deg); }
+.dz-stage.redtriple .dz-rays.b { background: repeating-conic-gradient(from 6deg, rgba(255,236,190,.6) 0 2.5deg, transparent 2.5deg 22deg); }
+/* 衝擊波：一圈往外擴、淡掉 */
+.dz-ring { border-radius: 50%; box-sizing: border-box; border: 3px solid rgba(255,236,170,.9); box-shadow: 0 0 12px rgba(240,214,138,.7), inset 0 0 12px rgba(240,214,138,.35); aspect-ratio: 1; }
+.dz-stage.none .dz-ring { border-width: 1.5px; border-color: rgba(255,255,255,.35); box-shadow: none; }
+.dz-stage.red .dz-ring, .dz-stage.redtriple .dz-ring { border-color: rgba(255,110,90,.95); box-shadow: 0 0 14px rgba(239,68,68,.8), inset 0 0 12px rgba(239,68,68,.4); }
+/* 金框內緣亮一圈 */
+.dz-edge { position: absolute; inset: 0; translate: none !important; border-radius: 8px; box-shadow: inset 0 0 26px 4px rgba(240,214,138,.75), inset 0 0 0 1.5px rgba(255,236,170,.9); }
+.dz-stage.red .dz-edge, .dz-stage.redtriple .dz-edge { box-shadow: inset 0 0 28px 5px rgba(239,68,68,.8), inset 0 0 0 1.5px rgba(255,190,150,.95); }
+/* 順子：一道金光從左掃到右，停在骰子底下當底線 */
+.dz-streak { height: 4px; border-radius: 2px; background: linear-gradient(90deg, transparent, #F0D68A 18%, #fff8dc 50%, #F0D68A 82%, transparent); box-shadow: 0 0 10px 2px rgba(240,214,138,.75); }
+/* 粒子：星形（四角）和圓點，金／白金；紅色系 .r */
+.dz-spark { background: #ffe9a8; box-shadow: 0 0 6px 1px rgba(240,214,138,.9); z-index: 2; }
+.dz-spark.dot { border-radius: 50%; }
+.dz-spark.star { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); box-shadow: none; background: #fff3c4; }
+.dz-spark.r { background: #ff7a66; box-shadow: 0 0 6px 1px rgba(239,68,68,.9); }
+.dz-spark.star.r { background: #ff8f7a; box-shadow: none; }
+/* 火星：從骰子底下往上飄 */
+.dz-ember { border-radius: 50%; background: #ff6b5e; box-shadow: 0 0 7px 2px rgba(239,68,68,.85); z-index: 2; }
+.dz-ember.g { background: #ffe08a; box-shadow: 0 0 7px 2px rgba(240,214,138,.85); }
+/* 蓋章的大「×2」：從 2.6 倍砸到 1.2 倍再縮進膠囊 */
+.dz-stamp { z-index: 4; font: 800 64px/1 "Chakra Petch", system-ui, sans-serif; letter-spacing: -.02em; white-space: nowrap;
+  background: linear-gradient(180deg, #fffbe6 0%, #ffe08a 42%, #d99a2b 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 #5a3a08) drop-shadow(0 0 14px rgba(240,214,138,.85)); }
+.dz-stamp.redtriple { background: linear-gradient(180deg, #fff3d6 0%, #ffcf6b 38%, #e23b2e 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 3px 0 #5a0d08) drop-shadow(0 0 16px rgba(255,120,80,.9)); }
+.dz-stamp.ghost { z-index: 3; filter: none; }
+
+/* 素材版（豹子、紅豹子，老闆 2026-12-24 的圖）：爆光、金粉在骰子後面；豹頭前面那張蓋在骰子上、後面那張在骰子後面；全部在舞台裡（不出金框）
+   紅豹子共用爆光和金粉，用濾鏡調成紅金色（濾鏡固定不動，動畫只動 transform／opacity） */
+.dz-art { display: block; max-width: none; pointer-events: none; user-select: none; opacity: 0; }
+.dz-art.burst { z-index: 1; }
+.dz-art.dust { z-index: 2; }
+.dz-art.lp.back { z-index: 2; }
+.dz-art.lp:not(.back) { z-index: 4; }
+.dz-art.r { filter: hue-rotate(-28deg) saturate(1.5) brightness(1.05); }
+
+/* 膠囊 v2：比 v1 大一級，數字再大一號 */
+.dz-badge.v2 { z-index: 5; padding: 6px 18px 7px; }
+.dz-badge.v2 b { font-size: 20px; }
+.dz-badge.v2.triple b, .dz-badge.v2.redtriple b { font-size: 23px; }
+/* 決策 340：膠囊只寫骰型名，紅豹子不再有右半段的金底「×2」，整顆用紅底 */
+.dz-badge.v2.redtriple { background: linear-gradient(180deg, #d92a2a, #a51414); }
+
+/* 預覽專用：骰子在舞台裡（舞台的直接子元素才置中），擲骰期間中央看板淡到 12%，收回時淡回來 */
+.dz-stage { position: fixed; }
+.dz-stage .dz-veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; translate: none; border-radius: 8px; }
+.dz-stage .dz-veil.deep2 { background: rgba(0,0,0,.35); }
+.dz-stage .dz-die { translate: none; position: relative; }
+.dz-stage .dz-dicerow > span { display: block; }
+.dz-streak { transform-origin: 0 50%; }
+.dz-lab .mj-cb { transition: opacity .35s; }
+.dz-lab.dz-rolling .mj-cb { opacity: .12; }

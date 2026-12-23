@@ -1,0 +1,21 @@
+/* 麻將開局動畫疊層（決策 334／336，小宜規格 v1 第 0、3 節；class 沿用參考樣式的 dz- 開頭）
+   全部是 position: fixed 疊層，不動 .mjm-app 的格線；座標由 JS 量真牌桌的元素算出來 */
+.dz-ov { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+/* 動畫期間真手牌先佔位（visibility: hidden），由疊層在同一個位置重畫；播完拿掉疊層就是真手牌 */
+.dz-dealing .mjm-hand .main > div, .dz-dealing .mjm-hand .drawn > div { visibility: hidden; }
+.dz-dealing .mjm-me-r .cnt, .dz-dealing .mjm-action > * { visibility: hidden; }
+
+/* 飛行中的一疊牌背 */
+.dz-fly { position: fixed; display: flex; translate: -50% -50%; filter: drop-shadow(0 5px 6px rgba(0,0,0,.5)); will-change: transform, left, top; }
+.dz-fly.v { flex-direction: column; }
+
+/* 我的手牌（重畫）：翻牌用 rotateY；蓋起來時整排切齊（老闆 336：不上下錯開） */
+.dz-ht { position: fixed; transform-origin: 50% 50%; }
+.dz-ht.glow { filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.dz-ht.glow::after, .dz-ht.mark::after { content: ""; position: absolute; inset: 0; border-radius: 4px; pointer-events: none; }
+.dz-ht.glow::after { box-shadow: 0 0 0 2px #F0D68A, 0 0 12px 3px rgba(240,214,138,.75); }
+.dz-ht.mark::after { box-shadow: inset 0 0 0 2px #E3B341, 0 0 8px 1px rgba(240,214,138,.6); }
+.dz-ht .mj-flower-label { top: -4px; }
+
+/* 補花：花飛進花牌膠囊、補的牌從中央飛回原位 */
+.dz-ff { position: fixed; translate: -50% -50%; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
