@@ -308,6 +308,26 @@ eq((await get(await user(null, true))).status, 200, "遊客也看得到列表");
   resetLobbyRoomsCache();
 }
 
+// R-334 麻將開房玩法：大廳列表的 settings 帶出 diceRule、liguLigu（有設才帶）；americanMahjong 不帶；沒設的房間和原本一樣只有三欄
+{
+  const g = GAMES.mahjong;
+  const mk = async (extra: object) => {
+    const host = await user(PIC);
+    const c = await post(g.create, { hostId: `pid-secret-${++n}`, ...g.settings, isPublic: true, ...extra }, host);
+    return c.body.code as string;
+  };
+  const a = await mk({ diceRule: true, liguLigu: false, americanMahjong: true });
+  const b = await mk({ liguLigu: true });
+  const c = await mk({});
+  const rooms = (await fresh(viewer)).body.rooms;
+  const st = (code: string) => rooms.find((r) => r.code === code)?.settings;
+  eq([st(a), st(b), st(c)], [
+    { totalRounds: 4, basePoints: 50, fanPoints: 20, diceRule: true, liguLigu: false },
+    { totalRounds: 4, basePoints: 50, fanPoints: 20, liguLigu: true },
+    { totalRounds: 4, basePoints: 50, fanPoints: 20 },
+  ], "R-334 骰規開＋嚦咕關＋美國麻將開 → 帶 diceRule、liguLigu（不帶 americanMahjong）；只設嚦咕開 → 只帶 liguLigu；沒設 → 和原本一樣三欄");
+}
+
 // 10 間房的回應時間和大小（4 人滿座、都有頭像；一半開打中）
 {
   for (const t of ["mj_rooms", "th_rooms", "big2_rooms", "pr_rooms"]) await db.exec(`update ${t} set is_public = false`);
