@@ -160,7 +160,12 @@ export function resultAt(rec: ReplayView, frames: SeatSnap[][]): ReplayResultVie
   return {
     winner: { ...(first ?? { seat: -1, name: "", score: { fans: [], totalFan: 0 } }), allHands },
     winners,
-    settlement: { deltas: r.deltas, reason: r.reason, fanTotal: r.winners.reduce((n, w) => n + w.totalFan, 0), paymentPerPlayer: 0 },
+    // 骰規（決策 334）：和真牌局一樣，winners 的 totalFan 是基本台數，加台由 MjResultMobile 的 winFanTotal 從 settlement.diceRule 加上；
+    // fanTotal 照伺服器 calculateSettlement（每位胡家都加）；deltas 存的時候就已含加台和 ×2，不再算
+    settlement: {
+      deltas: r.deltas, reason: r.reason, fanTotal: r.winners.reduce((n, w) => n + w.totalFan + (r.diceRule?.addFan ?? 0), 0), paymentPerPlayer: 0,
+      ...(r.diceRule ? { diceRule: r.diceRule } : {}),
+    },
     isZimo: r.reason === "self_draw",
     fromName: first?.from != null ? name(first.from) : undefined,
     remainingWall: faces(rec.init.wall.filter((id) => !used.has(id))),
