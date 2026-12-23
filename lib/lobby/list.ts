@@ -39,10 +39,15 @@ const TABLES: Record<LobbyGame, { rooms: string; players: string; select: string
     select: "id, code, status, created_at, host_id, rs:game_state->roomSettings, ri:game_state->roundInfo, over:game_state->gameOver, p0:game_state->players->0->>id, p1:game_state->players->1->>id, p2:game_state->players->2->>id, p3:game_state->players->3->>id",
     toRow: (r) => {
       if (r.over === true) return null; // 整場打完（局與局之間的 finished 照列）
-      const rs = r.rs as { totalRounds: number; basePoints: number; fanPoints: number } | null;
+      const rs = r.rs as { totalRounds: number; basePoints: number; fanPoints: number; diceRule?: unknown; liguLigu?: unknown } | null;
       const ri = r.ri as { currentRound: number; currentGame: number } | null;
       const playing = r.status !== "waiting";
-      const out = row(r, "mahjong", playing, rs ? { totalRounds: rs.totalRounds, basePoints: rs.basePoints, fanPoints: rs.fanPoints } : null,
+      const out = row(r, "mahjong", playing, rs ? {
+        totalRounds: rs.totalRounds, basePoints: rs.basePoints, fanPoints: rs.fanPoints,
+        // 開房玩法（決策 334）：骰規、嚦咕嚦咕有設才帶，讓列表和觀戰進場前的房間資訊顯示「骰規」「無嚦咕」；沒設的房間和原本一樣
+        ...(typeof rs.diceRule === "boolean" ? { diceRule: rs.diceRule } : {}),
+        ...(typeof rs.liguLigu === "boolean" ? { liguLigu: rs.liguLigu } : {}),
+      } : null,
         playing && ri && rs ? { round: ri.currentRound, game: ri.currentGame, totalRounds: rs.totalRounds } : null);
       const order = [r.p0, r.p1, r.p2, r.p3];
       if (playing && order.every((x) => typeof x === "string")) out.seatOrder = order as string[];
