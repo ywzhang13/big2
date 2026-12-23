@@ -60,6 +60,12 @@ interface MjResultMobileProps {
 }
 
 
+/** 這位胡家這一局共幾台：基本台數＋骰規加台（伺服器 calculateSettlement 的 fanTotal 也是這樣算）。
+ *  胡牌大字（hooks/useWinShow.tsx）和結算明細的「共 N 台」都用這一個，兩邊數字才會一樣；×2 只在結算顯示，不算進台數 */
+export function winFanTotal(totalFan: number, settlement: Pick<Settlement, "diceRule"> | undefined): number {
+  return totalFan + (settlement?.diceRule?.addFan ?? 0);
+}
+
 export default function MjResultMobile({
   winner,
   winners,
@@ -180,7 +186,7 @@ export default function MjResultMobile({
   const fans = !isDraw && !multi ? winner.score.fans : null;
   const items: GrItem[] | undefined = fans?.map((f) => ({ label: f.name, value: f.value, format: "plain", unit: " 台" }));
   if (items && addFan > 0) items.push({ label: `骰規・${dkName}`, value: addFan, format: "plain", unit: " 台" });
-  const total: GrItem | undefined = fans ? { label: "共", value: winner.score.totalFan + addFan, format: "plain", unit: " 台" } : undefined;
+  const total: GrItem | undefined = fans ? { label: "共", value: winFanTotal(winner.score.totalFan, settlement), format: "plain", unit: " 台" } : undefined;
   const totalNote = fans && diceRule?.multiplier === 2 ? { label: dkName, value: "×2", attrs: { "data-mj-dice-mul": "" } as const } : undefined;
   // 一炮多響：骰規接在每個人那一行最後（加台算進「胡 N 台」，×2 寫成「豹子 ×2」）
   const diceTail = diceRule ? [...(addFan > 0 ? [`骰規・${dkName}`] : []), ...(diceRule.multiplier === 2 ? [`${dkName} ×2`] : [])] : [];
@@ -202,7 +208,7 @@ export default function MjResultMobile({
       ) : undefined,
       body: (
         <div className="mj-gr-body">
-          {w && multi && <div className="ln">胡 {w.score.totalFan + addFan} 台：{[...w.score.fans.map((f) => f.name), ...diceTail].join("、")}</div>}
+          {w && multi && <div className="ln">胡 {winFanTotal(w.score.totalFan, settlement)} 台：{[...w.score.fans.map((f) => f.name), ...diceTail].join("、")}</div>}
           <WaitsList waits={w?.waits} w={TILE.ww} ht={TILE.wh} />
           {h && <RevealTiles h={h} winner={w} nameOf={nameOf} w={TILE.w} ht={TILE.ht} />}
         </div>

@@ -966,7 +966,7 @@ function RoomView({
       )}
 
       {/* 胡牌演出：一般胡牌的浮層、大牌段、隕石（hooks/useWinShow.tsx，和觀戰頁共用） */}
-      <WinShowLayer ws={ws} winner={state.winner} mySeat={state.mySeat} mobile={isMobileLandscape} />
+      <WinShowLayer ws={ws} winner={state.winner} settlement={state.settlement} mySeat={state.mySeat} mobile={isMobileLandscape} />
 
       {/* 結算浮層：桌機和手機橫向同一個樣式（老闆選定手機版），桌機只是放大；大牌特效播的時候先不出 */}
       {isFinished && state.winner && !winShowHoldResult && (

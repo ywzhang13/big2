@@ -868,7 +868,7 @@ function MahjongWatchPageInner() {
         {/* 別家補花：觀戰畫面照玩家本人視角一樣用補花膠囊（老闆 2026-11-07 第三次更正：拿掉上一輪的摸牌格亮正面） */}
         <MjFlowerFx fx={flowerFx} mySeat={viewSeat ?? -1} desk={!mobile} />
         {/* 胡牌演出（一般胡的浮層、大牌段、隕石）：和玩家本人看到的一樣 */}
-        {v && <WinShowLayer ws={ws} winner={v.winner} mySeat={v.mySeat} mobile={mobile} />}
+        {v && <WinShowLayer ws={ws} winner={v.winner} settlement={v.settlement} mySeat={v.mySeat} mobile={mobile} />}
         {/* 結算：演出播完才出；觀戰者不能按下一局，伺服器開下一局後畫面自己接續 */}
         {v && v.status === "finished" && v.winner && !ws.winShowHoldResult && (
           <MjResultMobile

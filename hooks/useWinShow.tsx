@@ -4,12 +4,13 @@
 //   useWinShow：這一手要不要播、播到哪一段、結算要不要先等（holdResult）；WinShowLayer：把浮層、隕石、大牌段畫出來
 import { useEffect, useState } from "react";
 import type { MjWinner, MjHandReveal } from "@/hooks/useMahjong";
-import type { RoundInfo } from "@/lib/mahjong/gameState";
+import type { RoundInfo, Settlement } from "@/lib/mahjong/gameState";
 import type { Tile } from "@/lib/mahjong/tiles";
 import BigWin8Fx, { preloadBigWin8 } from "@/components/mahjong/BigWin8Fx";
 import MeteorFx, { preloadMeteorFx } from "@/components/mahjong/MeteorFx";
 import ZimoFx, { preloadZimoFx, CANVAS_ART_WAIT, zimoFxArtOk } from "@/components/mahjong/ZimoFx";
 import WinCelebration from "@/components/mahjong/WinCelebration";
+import { winFanTotal } from "@/components/mahjong/MjResultMobile";
 import { bigWinKey, bigWinPlayed, markBigWinPlayed, pickBigWin, type BigWinPick } from "@/lib/mahjong/bigWin";
 import { zimoVoiceGate } from "@/lib/mahjong/zimoVoiceGate";
 import { installWinShowTapGuard, WIN_SHOW_TAP_MAX_MS, WIN_SHOW_TAP_TAIL_MS } from "@/lib/mahjong/winShowTapGuard";
@@ -159,14 +160,15 @@ export function useWinShow({ winner, status, roundInfo, roomId, roomOk, lastHand
 
 export type WinShowState = ReturnType<typeof useWinShow>;
 
-/** 浮層（一般胡牌，或大牌後面那一段）、隕石、大牌段；mySeat：隕石鏡頭朝誰（觀戰者傳目前視角的座位） */
-export function WinShowLayer({ ws, winner, mySeat, mobile }: { ws: WinShowState; winner: Winner | undefined; mySeat: number; mobile: boolean }) {
+/** 浮層（一般胡牌，或大牌後面那一段）、隕石、大牌段；mySeat：隕石鏡頭朝誰（觀戰者傳目前視角的座位）；
+ *  settlement：這一局的結算，浮層的「共 N 台」要含骰規加台，和結算明細同一個數 */
+export function WinShowLayer({ ws, winner, settlement, mySeat, mobile }: { ws: WinShowState; winner: Winner | undefined; settlement?: Settlement; mySeat: number; mobile: boolean }) {
   const { celebrationMode, flowerWinName, winShowLive, winStage, endWinShow, nextWinStage, zfxToCele } = ws;
   return (
     <>
       {/* Celebration overlay — shown briefly on all 4 screens before settlement */}
       {celebrationMode && winner && winner.seat >= 0 && (
-        <WinCelebration mode={celebrationMode} flowerWinName={flowerWinName} name={winner.name} totalFan={winner.score.totalFan} />
+        <WinCelebration mode={celebrationMode} flowerWinName={flowerWinName} name={winner.name} totalFan={winFanTotal(winner.score.totalFan, settlement)} />
       )}
 
       {/* 帳號專屬「隕石自摸」：取代自摸浮層；接在大牌專屬段後面（或單獨播），播完出結算，點畫面任一處跳過 */}

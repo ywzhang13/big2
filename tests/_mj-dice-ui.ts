@@ -4,6 +4,7 @@
 //   D 結算：settlement.diceRule 有才多骰型名、「骰規・X　N 台」、「豹子　×2」；沒有就跟原本一樣
 //   T 聽牌提示：打牌畫面兩種牌桌、觀戰頁都把 roomSettings 交給牌桌，tingView 帶 ligu
 //   G 玩法說明：骰規四種骰型（和伺服器 diceRuleBonus 核對）、嚦咕嚦咕開關
+//   W 胡牌大字「共 N 台」＝結算明細「共 N 台」＝伺服器算法（基本台＋骰規加台），×2 不進大字（阿哲 2026-12-23 第三卡）
 import { createElement } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -125,6 +126,27 @@ const one = win(0, [["門清", 1], ["莊家", 1], ["平胡", 1]]);
   const view = (ligu?: boolean) => ({ hand, players: [0, 1, 2, 3].map((seat) => ({ seat, revealed: [], discards: [] })), ...(ligu === undefined ? {} : { ligu }) });
   const on = discardTingOptions(view(true), 0), off = discardTingOptions(view(false), 0), dflt = discardTingOptions(view(), 0);
   ok(on.length > 0 && off.length === 0 && JSON.stringify(dflt) === JSON.stringify(on), "T3 只靠嚦咕聽的手牌：ligu 開有提示、關沒有、沒帶＝開");
+}
+
+// ---- W 胡牌大字台數＝明細台數 ----
+{
+  const { WinShowLayer } = await import("../hooks/useWinShow");
+  const ws = { celebrationMode: "ron", flowerWinName: undefined, winShowLive: null, winStage: null, handKey: "", endWinShow: () => {}, nextWinStage: () => {}, zfxToCele: () => {} } as unknown as Parameters<typeof WinShowLayer>[0]["ws"];
+  const big = (s: Settlement | undefined, w = one) => clean(renderToStaticMarkup(createElement(WinShowLayer, { ws, winner: w, settlement: s, mySeat: 0, mobile: true }))).match(/共 (\d+) 台/)?.[1];
+  const detail = (s: Settlement | undefined) => clean(R({ winner: one, settlement: s })).match(/共<\/span><b class="v plain">(\d+) 台/)?.[1];
+  const cases: [string, [number, number, number]][] = [["順子", [2, 3, 4]], ["全紅", [1, 1, 4]], ["豹子", [3, 3, 3]], ["紅豹子", [4, 4, 4]], ["沒中", [1, 3, 6]]];
+  const rows = cases.map(([n, d]) => { const b = diceRuleBonus(d) ?? undefined; const s = st(b, 3 + (b?.addFan ?? 0)); return { n, big: big(s), det: detail(s), srv: String(s.fanTotal), html: clean(renderToStaticMarkup(createElement(WinShowLayer, { ws, winner: one, settlement: s, mySeat: 0, mobile: true }))) }; });
+  ok(rows.every((r) => r.big && r.big === r.det && r.big === r.srv), `W1 大字＝明細＝伺服器 fanTotal：${rows.map((r) => `${r.n} ${r.big}/${r.det}/${r.srv}`).join("、")}`);
+  ok(rows.every((r) => !/×2/.test(r.html)), "W2 豹子、紅豹子的 ×2 不進胡牌大字");
+  ok(big(undefined) === "3" && big(st()) === "3", "W3 骰規關、舊房（沒有 diceRule）：大字照基本台數，和原本一樣");
+  const two = [win(0, [["門清", 1], ["花牌", 1]]), win(2, [["平胡", 1]])];
+  const rt = diceRuleBonus([1, 1, 1])!;
+  const s2: Settlement = { ...st(rt, 0), fanTotal: two.reduce((n, w) => n + w.score.totalFan + rt.addFan, 0) };
+  const mh = clean(R({ winner: two[0], winners: two, settlement: s2 }));
+  ok(two.every((w) => mh.includes(`class="ln">胡 ${big(s2, w)} 台：`)) && big(s2, two[0]) === "4" && big(s2, two[1]) === "3", "W4 一炮多響：每位胡家的大字台數和自己那一行「胡 N 台」一樣（紅豹子 4、3）");
+  const lay = src("hooks/useWinShow.tsx");
+  ok(/totalFan=\{winFanTotal\(winner\.score\.totalFan, settlement\)\}/.test(lay) && /<WinShowLayer ws=\{ws\} winner=\{state\.winner\} settlement=\{state\.settlement\}/.test(src("app/mahjong/page.tsx"))
+    && /<WinShowLayer ws=\{ws\} winner=\{v\.winner\} settlement=\{v\.settlement\}/.test(src("app/mahjong/watch/page.tsx")), "W5 打牌頁、觀戰頁都把這局 settlement 交給胡牌大字，用和結算同一個 winFanTotal");
 }
 
 // ---- G 玩法說明 ----
