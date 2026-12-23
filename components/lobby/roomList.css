@@ -202,3 +202,35 @@
   .lb-back { left: calc(12px + env(safe-area-inset-left)); top: calc(66px + env(safe-area-inset-top)); height: 36px; padding: 0 14px 0 11px; }
   .lb-back::after { inset: -6px 0; }
 }
+
+/* 決策 350（小宜〈大廳列表-玩法標示-設計規格-增補-2026-12-24〉）：麻將玩法標示 .rl-rule 放在 .rl-id 裡、接在房號後面，永遠完整顯示。
+   資訊欄照「列表裡標示最多的那間房」加寬（--rl-info），整個列表一起變（每一條對齊）：1 個標示不用加寬、2 個小加、3 個再加。
+   列表裡沒有任何房間有標示時，沒有一條規則會生效，畫面和原本完全一樣。 */
+.rl-rule { font-size: 14px; line-height: 22px; font-weight: 600; color: var(--gold-l); white-space: nowrap; }
+.rl-rule span + span::before { content: "・"; font-weight: 400; color: rgba(240,214,138,.45); }
+.rl-list { --rl-info: 196px; --rl-cg: 18px; }
+.rl-list:has(.rl-rule > :nth-child(2)) { --rl-info: 206px; }
+.rl-list:has(.rl-rule > :nth-child(3)) { --rl-info: 248px; --rl-cg: 12px; } /* 欄距 18 → 12，8 個字的名字才放得下 */
+.rl-list:has(.rl-rule) .rl-row { grid-template-columns: var(--rl-info) minmax(0, 1fr) auto; column-gap: var(--rl-cg); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .rl-rule { font-size: 13px; line-height: 20px; }
+  .rl-list { --rl-info: 168px; --rl-cg: 8px; }
+  .rl-list:has(.rl-rule > :nth-child(2)) { --rl-info: 186px; }
+  .rl-list:has(.rl-rule > :nth-child(3)) { --rl-info: 226px; --rl-cg: 8px; }
+  /* 首頁（左邊多一欄遊戲入口，列表比較窄）：3 個標示時字縮一號，資訊欄只加到 210 */
+  .lh:not(.lg) .rl-list:has(.rl-rule > :nth-child(3)) { --rl-info: 210px; }
+  .lh:not(.lg) .rl-list:has(.rl-rule > :nth-child(3)) .rl-rule { font-size: 12px; letter-spacing: -.03em; }
+}
+/* 小手機：本來就排成一行，不用加寬；真的放不下時「底、台、圈」整段掉到下一行，不截字 */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  .rl-list:has(.rl-rule) .rl-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .rl-rule, .lh:not(.lg) .rl-list:has(.rl-rule > :nth-child(3)) .rl-rule { font-size: 12px; letter-spacing: 0; }
+  .rl-row:has(.rl-rule) .rl-info { flex-wrap: wrap; row-gap: 0; }
+  .rl-row:has(.rl-rule) .rl-id, .rl-row:has(.rl-rule) .rl-st, .rl-row:has(.rl-rule) .rl-set { flex: none; }
+}
+/* 手機直拿：資訊欄只有約 170，標示換到房號下面自己一行（整頁本來就用捲的） */
+@media (orientation: portrait) and (max-width: 700px) {
+  .rl-list:has(.rl-rule) .rl-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+  .rl-id { flex-wrap: wrap; row-gap: 2px; }
+  .rl-rule { flex-basis: 100%; font-size: 13px; line-height: 18px; }
+}

@@ -44,14 +44,20 @@ export function statusText(r: LobbyRoom): string {
   return n < 4 ? `等人中 ${n}/4` : "滿房 4/4";
 }
 
-/** 分數設定（小宜規格第 6 節）：每一項一段，畫面用「・」接起來 */
-export function settingsParts(r: LobbyRoom): string[] {
+/** 分數設定（小宜規格第 6 節）：每一項一段，畫面用「・」接起來。
+ *  withRules＝麻將的玩法標示（骰規、無嚦咕）要不要接在後面：觀戰前房間資訊照舊接；大廳列表傳 false，標示改由 ruleParts 放在房號後面（決策 350） */
+export function settingsParts(r: LobbyRoom, withRules = true): string[] {
   switch (r.game) {
-    case "mahjong": return r.settings ? [`底 ${r.settings.basePoints}`, `台 ${r.settings.fanPoints}`, `${r.settings.totalRounds} 圈`, ...mjRuleTags(r.settings)] : []; // 骰規、無嚦咕：伺服器有給這兩個欄位才會出現（決策 334）
+    case "mahjong": return r.settings ? [`底 ${r.settings.basePoints}`, `台 ${r.settings.fanPoints}`, `${r.settings.totalRounds} 圈`, ...(withRules ? mjRuleTags(r.settings) : [])] : []; // 骰規、無嚦咕：伺服器有給這兩個欄位才會出現（決策 334）
     case "thirteen": return [`底分 ${r.settings.baseScore}`, r.settings.mode === "ghost" ? "鬼牌模式" : "彩金模式", `${r.settings.totalHands} 局`];
     case "big2": return [`底分 ${r.settings.baseScore}`, ...(r.settings.totalHands ? [`${r.settings.totalHands} 局`] : [])];
     case "pickred": return [`底分 ${r.settings.baseScore}`, `${r.settings.rounds} 輪`, ...(r.settings.double130 ? ["130 加倍"] : [])];
   }
+}
+
+/** 玩法標示（決策 350）：麻將回 mjRuleTags（骰規、無嚦咕，只列有開的），其他三款沒有 */
+export function ruleParts(r: LobbyRoom): string[] {
+  return r.game === "mahjong" ? mjRuleTags(r.settings) : [];
 }
 
 export const joinHref = (r: Pick<LobbyRoom, "game" | "code">) => `/${r.game}#room=${r.code}`;

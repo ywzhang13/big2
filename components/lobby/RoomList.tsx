@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { EyeIcon } from "@/components/ui/MjIcons";
 import { ROOM_CODE_RE, mjFetch } from "@/lib/account/clientAuth";
 import {
-  GAME_NAME, LOBBY_GAMES, canJoin, canWatch, fetchLobbyRooms, joinHref, settingsParts, sortRooms, statusText, watchHref,
+  GAME_NAME, LOBBY_GAMES, canJoin, canWatch, fetchLobbyRooms, joinHref, ruleParts, settingsParts, sortRooms, statusText, watchHref,
   type LobbyGame, type LobbyRoom,
 } from "./lobbyRooms";
 import "@/components/gameLobby/gameLobby.css"; // 輸入房號小視窗（.gl-dmask／.gl-dlg／.gl-in.code）
@@ -39,11 +39,12 @@ export function useLobbyRooms(game?: LobbyGame, on = true): LobbyRoom[] | null {
 
 /** 一間房一條：左＝遊戲、房號、狀態、設定；中＝四個座位；右＝觀戰、加入 */
 export function RoomRow({ r, onGo, onJoin, joinOff = false }: { r: LobbyRoom; onGo: (href: string) => void; onJoin?: (r: LobbyRoom) => void; joinOff?: boolean }) {
-  const join = canJoin(r) && !joinOff, watch = canWatch(r), set = settingsParts(r);
+  const join = canJoin(r) && !joinOff, watch = canWatch(r), set = settingsParts(r, false), rules = ruleParts(r);
   return (
     <article className={`rl-row${canJoin(r) ? " open" : ""}`} data-rl-room={`${r.game}-${r.code}`}>
       <div className="rl-info">
-        <div className="rl-id"><span className={`rl-g ${r.game}`}>{GAME_NAME[r.game]}</span><b className="rl-no">{r.code}</b></div>
+        <div className="rl-id"><span className={`rl-g ${r.game}`}>{GAME_NAME[r.game]}</span><b className="rl-no">{r.code}</b>
+          {rules.length > 0 && <span className="rl-rule" data-rl-rule>{rules.map((s) => <span key={s}>{s}</span>)}</span>}</div>
         <div className="rl-st">{statusText(r)}</div>
         <div className={`rl-set${set.join("").length > 14 ? " long" : ""}`}>{set.map((s) => <span key={s}>{s}</span>)}</div>
       </div>

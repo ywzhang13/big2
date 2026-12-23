@@ -1,7 +1,7 @@
 // 大廳房間列表（決策 266／269／272／274）：排序、加入／觀戰能不能按、狀態和設定字、連結、真 API 回應轉換、資料來源只有一處、三款大廳放列表
 import { readFileSync } from "node:fs";
 import {
-  FAKE_ROOMS, canJoin, canWatch, joinHref, toLobbyRooms, settingsParts, sortRooms, statusText, watchHref, type LobbyRoom,
+  FAKE_ROOMS, canJoin, canWatch, joinHref, toLobbyRooms, ruleParts, settingsParts, sortRooms, statusText, watchHref, type LobbyRoom,
 } from "../components/lobby/lobbyRooms";
 
 let failed = 0;
@@ -35,6 +35,15 @@ ok(settingsParts(by("6244")).join("・") === "底 100・台 20・4 圈", "設定
 ok(settingsParts(by("7079")).join("・") === "底分 100・鬼牌模式・16 局" && settingsParts(by("5508")).join("・") === "底分 50・彩金模式・8 局", "設定：十三支 底分・模式・局");
 ok(settingsParts(by("3518")).join("・") === "底分 5・8 局", "設定：大老二 底分・局");
 ok(settingsParts(by("9026")).join("・") === "底分 10・2 輪・130 加倍" && settingsParts(by("8130")).join("・") === "底分 5・4 輪", "設定：撿紅點 130 加倍關閉時不寫");
+// 玩法標示（決策 350）：列表的設定只剩底・台・圈，標示另外放在房號後面；觀戰前房間資訊（settingsParts 預設）照舊接在後面
+{
+  const m = { ...by("6244"), settings: { totalRounds: 4, basePoints: 100, fanPoints: 20, diceRule: true, liguLigu: false } } as LobbyRoom;
+  ok(settingsParts(m, false).join("・") === "底 100・台 20・4 圈" && settingsParts(m).join("・") === "底 100・台 20・4 圈・骰規・無嚦咕", "玩法標示：列表的設定不含標示；預設（觀戰前房間資訊）照舊含");
+  ok(JSON.stringify([ruleParts(m), ruleParts(by("6244")), ruleParts(by("7079")), ruleParts(by("3518")), ruleParts(by("9026"))]) === JSON.stringify([["骰規", "無嚦咕"], [], [], [], []]),
+    "玩法標示：ruleParts 麻將回 mjRuleTags，沒開玩法和其他三款是空的");
+  ok(/set = settingsParts\(r, false\), rules = ruleParts\(r\)/.test(src("components/lobby/RoomList.tsx")) && /<b className="rl-no">\{r\.code\}<\/b>\s*\{rules\.length > 0 && <span className="rl-rule" data-rl-rule>/.test(src("components/lobby/RoomList.tsx")),
+    "玩法標示：RoomRow 標示接在房號後面（.rl-rule），設定那一行不含標示");
+}
 
 // 連結（這輪只連網址）
 ok(joinHref(by("6244")) === "/mahjong#room=6244" && watchHref(by("5508")) === "/thirteen/watch?code=5508", "加入連 /<遊戲>#room=房號、觀戰連 /<遊戲>/watch?code=房號");
