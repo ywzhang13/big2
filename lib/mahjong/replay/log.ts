@@ -9,7 +9,7 @@
 // 跟著原本每一步就會做的存檔一起寫，打牌當下不多任何請求。
 //
 // 牌的 id 0～143 固定對應牌面（tiles.ts buildTiles），所以紀錄只存 id；tileFace(id) 換回牌面。
-import type { MahjongGameState } from "../gameState";
+import type { DiceRuleBonus, MahjongGameState } from "../gameState";
 import { buildTiles, type Tile } from "../tiles";
 
 export const REPLAY_VERSION = 1;
@@ -62,6 +62,9 @@ export interface ReplayResult {
   winners: ReplayWinner[];
   deltas: number[];      // 這局每家輸贏
   scores: number[] | null; // 這局結束後的累計
+  /** 骰規（決策 334）：這局有骰到有效骰型才有，和當局 settlement.diceRule 同一份。winners[].totalFan 不含它加的台，deltas 已含加台和乘倍。
+   *  骰規關、沒中、流局、上線前的舊紀錄都沒有這個欄位 */
+  diceRule?: DiceRuleBonus;
 }
 
 /** 一局的完整回放（存進 mj_hand_replays.data） */
@@ -287,6 +290,7 @@ function resultOf(s: MahjongGameState): ReplayResult {
     }),
     deltas: [...settlement.deltas],
     scores: s.playerScores ? [...s.playerScores] : null,
+    ...(settlement.diceRule ? { diceRule: { ...settlement.diceRule, dice: [...settlement.diceRule.dice] } } : {}),
   };
 }
 
