@@ -11,7 +11,8 @@ import { applySettlement, flowerRobEvents, gameOverEvent } from "@/lib/mahjong/e
 import { startNextGame, isAllRoundsComplete, eyeDiscardOptions, canDeclareTingNow } from "@/lib/mahjong/gameLogic";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
 import { closeMahjongIfOver } from "@/lib/records/close";
-import { applyPace } from "@/lib/mahjong/pace";
+import { applyPace, paceClock } from "@/lib/mahjong/pace";
+import { beginSwap, swapPublic } from "@/lib/mahjong/swap";
 import { openingDealOf, openingPaceMs } from "@/lib/mahjong/opening";
 import { chargeMahjongHand } from "@/lib/roomCard/charge";
 import { mahjongChargeHand } from "@/lib/roomCard/rules";
@@ -98,6 +99,7 @@ async function handleNextGame(request: Request, body: unknown, fresh: boolean): 
   const endedAtDeal = newState.status === "finished";
   if (endedAtDeal) applySettlement(newState);
   applyPace(newState, openingPaceMs(newState)); // 開局動畫（擲骰、抓牌、補花、理牌；決策 334）播完，莊家才能打第一張
+  beginSwap(newState, newState.paceUntil ?? paceClock.now()); // 美國麻將（決策 334）：開局動畫播完開始換三張；沒開、開局花胡都不換
   const sv = await saveGameStateIfUnchanged(roomId, state.stateVersion, newState, endedAtDeal ? "finished" : "playing");
   await chargeMahjongHand(roomId, room.code, newState, cardHand); // 房卡：存檔成功才扣（同一把重送只扣一次）
 
@@ -122,15 +124,17 @@ async function handleNextGame(request: Request, body: unknown, fresh: boolean): 
       hand: p.hand.filter((t) => t.suit !== "f"),
       flowers: p.flowers,
       // 開局莊家打第一張時可以宣告眼牌（同時算地聽）：能宣告的出牌選項（其他人是空陣列）
-      eyeOptions: eyeDiscardOptions(newState, p.seat).map((t) => t.id),
-      eyeWithTing: canDeclareTingNow(newState, p.seat),
+      // 換三張中先不給眼牌選項（換完才判定，下一張卡）
+      eyeOptions: newState.swap ? [] : eyeDiscardOptions(newState, p.seat).map((t) => t.id),
+      eyeWithTing: newState.swap ? false : canDeclareTingNow(newState, p.seat),
       // 開局動畫（決策 334）：只有本人那一份原始發牌（抓牌順序含花、每一輪補花）；格式見 lib/mahjong/gameState.ts DealRecord
       deal: openingDealOf(newState, p.seat),
     }, sv);
   }
 
   // 開局就八仙過海 → 結束；開局就 7＋1 張花 → 等有 7 張的人決定要不要七搶一
-  await mjBroadcastBatch(room.code, endedAtDeal ? [gameOverEvent(newState)] : flowerRobEvents(newState), sv);
+  await mjBroadcastBatch(room.code, endedAtDeal ? [gameOverEvent(newState)]
+    : [...flowerRobEvents(newState), ...(newState.swap ? [{ event: "mj_swap", payload: swapPublic(newState, paceClock.now()) }] : [])], sv); // 美國麻將：換牌開始（公開進度，沒有牌面）
   if (endedAtDeal) await closeMahjongIfOver(roomId, room.code, newState); // 最後一局開局就八仙：整場打完
 
   return Response.json({ success: true, ready: 4, total: 4, started: true });

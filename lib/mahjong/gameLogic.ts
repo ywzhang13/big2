@@ -39,6 +39,11 @@ function nextSeat(seat: number): number {
   return (seat + 1) % 4;
 }
 
+/** 美國麻將換三張中（state.swap，lib/mahjong/swap.ts）：所有改牌局的動作都不行 */
+function assertNotSwapping(state: MahjongGameState): void {
+  if (state.swap) throw new Error("換牌中，不能做這個動作");
+}
+
 /** 牌牆剩 16 張（海底）時不能再槓：暗槓、明槓、加槓都不行 */
 export function canKongNow(state: MahjongGameState): boolean {
   return state.wall.length > 16;
@@ -481,6 +486,7 @@ function finishFlowerPull(
 
 /** 舊版七搶一（要選搶不搶）：2026-10-22 起不會再產生 pendingFlowerRob；留著給上線時還在等待中的牌局用 */
 export function robFlower(state: MahjongGameState): MahjongGameState {
+  assertNotSwapping(state);
   if (!state.pendingFlowerRob) throw new Error("沒有可以搶的花");
   const { robberSeat, fromSeat, tile } = state.pendingFlowerRob;
   const s = cloneState(state);
@@ -491,6 +497,7 @@ export function robFlower(state: MahjongGameState): MahjongGameState {
 
 /** 七搶一不搶：清掉等待，摸到花的人照常繼續 */
 export function passFlowerRob(state: MahjongGameState): MahjongGameState {
+  assertNotSwapping(state);
   if (!state.pendingFlowerRob) throw new Error("沒有可以搶的花");
   const s = cloneState(state);
   s.pendingFlowerRob = undefined;
@@ -507,6 +514,7 @@ export function ownTurnActions(
 ): { type: "win" | "kong" | "add_kong" | "declare_eye"; tiles?: Tile[]; ting?: boolean }[] {
   if (
     state.status !== "playing" ||
+    !!state.swap || // 換三張中：沒有自摸、槓、眼牌可做
     state.currentTurn !== seat ||
     !state.hasDrawn ||
     state.drawnTileId === undefined ||
@@ -642,6 +650,7 @@ export function autoDiscardForTing(state: MahjongGameState): MahjongGameState | 
  * Current player draws a tile from the front of the wall.
  */
 export function drawTile(state: MahjongGameState): MahjongGameState {
+  assertNotSwapping(state);
   let s = cloneState(state);
 
   if (s.wall.length <= 16) {
@@ -683,6 +692,7 @@ export function discardTile(
   state: MahjongGameState,
   tileId: number
 ): MahjongGameState {
+  assertNotSwapping(state);
   const s = cloneState(state);
   const player = s.players[s.currentTurn];
 
@@ -854,6 +864,7 @@ export function executeAction(
   state: MahjongGameState,
   action: AvailableAction
 ): MahjongGameState {
+  assertNotSwapping(state);
   let s = cloneState(state);
 
   if (!s.lastDiscard) {
@@ -1005,6 +1016,7 @@ export function executeConcealedKong(
   state: MahjongGameState,
   tiles: Tile[]
 ): MahjongGameState {
+  assertNotSwapping(state);
   let s = cloneState(state);
   const player = s.players[s.currentTurn];
 
@@ -1062,6 +1074,7 @@ export function executeAddKong(
   state: MahjongGameState,
   tile: Tile
 ): MahjongGameState {
+  assertNotSwapping(state);
   let s = cloneState(state);
   const player = s.players[s.currentTurn];
 
@@ -1124,6 +1137,7 @@ export function startAddKong(
   state: MahjongGameState,
   tile: Tile
 ): MahjongGameState {
+  assertNotSwapping(state);
   const seat = state.currentTurn;
   const player = state.players[seat];
   // 只能在自己剛摸進（或補進）一張牌後加槓：吃碰後 hasDrawn 也是 true，碰完馬上加槓等於把上家打的牌槓走
@@ -1155,6 +1169,7 @@ export function startAddKong(
  * 搶槓窗口裡沒人胡（全部 pass）：把牌還給加槓者並完成加槓、補摸一張。
  */
 export function completeAddKong(state: MahjongGameState): MahjongGameState {
+  assertNotSwapping(state);
   if (!state.pendingAddKong) throw new Error("沒有等待中的加槓");
   const { seat, tile } = state.pendingAddKong;
   const s = cloneState(state);
@@ -1200,6 +1215,7 @@ export function declareWin(
   seat: number,
   isSelfDraw: boolean
 ): MahjongGameState {
+  assertNotSwapping(state);
   if (isGuoShui(state, seat)) {
     throw new Error("現在不能胡");
   }

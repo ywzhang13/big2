@@ -63,6 +63,10 @@ async function handleDiscard(request: Request, body: unknown, fresh: boolean, bu
   if (state.status !== "playing") {
     return Response.json({ error: "遊戲未在進行中" }, { status: 400 });
   }
+  // 美國麻將換三張中（決策 334）：換完才能打牌、摸牌、吃碰槓胡
+  if (state.swap) {
+    return Response.json({ error: "換牌中，換完才能動作", reason: "swapping" }, { status: 409 });
+  }
   // 自摸特效：這次請求就可能胡牌，填上這一刻四家的特效（過期、收回就沒有）
   applyZimoFx(state, await zimoFxPrefs);
 
