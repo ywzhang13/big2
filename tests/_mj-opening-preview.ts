@@ -1,4 +1,6 @@
-// 麻將開局動畫預覽（決策 334／336）：抓牌 → 補花 → 理牌
+// 麻將開局動畫預覽（決策 334／336）：擲骰 → 抓牌 → 補花 → 理牌 → 換三張
+//   D  擲骰劇本照小宜規格 v2 第 2 節：四種骰型時間、點數對得上骰規、減少動態拿掉粒子光芒
+//   S  換三張規則（./swap.ts）：輪流順序、最後一家每家剩一張、莊家再換一次、不能亂拿
 //   T  traceDeal 和真的 dealTiles 用同一副牌牆（同一串安全亂數）逐張比對：手牌（含排序）、花、莊家摸牌格、牌牆剩幾張
 //   L  時間表照小宜規格 v1 第 3 節：抓牌 4 輪×0.4＋第 17 張 0.2、補花 0.9（兩輪以上 1.5）、蓋 0.25＋停 0.15＋開 0.3
 //   F  每一個時間點的畫面：抓牌每疊 4 張、照莊家起算的順序、剛抓完是亂的含花、補花換回原位、蓋起來整排切齊、翻開＝真牌桌順序
@@ -11,6 +13,8 @@ import { dealFrame, timelineOf } from "../components/mahjong/opening/dealFrame";
 import * as TL from "../lib/mahjong/openingTimeline";
 import { makeCase, NAMES } from "../app/mahjong/preview/opening/cases";
 import { previewAllowed } from "../app/thirteen/preview/gate";
+import { DICE_VALUES, SPARKS, diceKindOf, diceScript } from "../components/mahjong/opening/diceScript";
+import { decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takeOrder, takerOf, takeable, dealerDrawnId, type SwapState } from "../components/mahjong/opening/swap";
 
 const results: string[] = [];
 const ok = (cond: boolean, msg: string) => results.push(`${cond ? "✅" : "❌"} ${msg}`);
@@ -89,6 +93,48 @@ for (const [seat, dealer] of [[0, 0], [0, 1], [2, 3], [1, 1]] as const) {
   ok(r2.every((sw) => mid.slots[sw.slot].glow && isFlower(mid.slots[sw.slot].tile)), "F10 補到又是花：第二輪那張花抬起來亮框");
   const none = makeCase(1, 2, "none"), tn = timelineOf(none.trace);
   ok(tn.flowerEnd === tn.flowerStart && dealFrame(none.trace, 1, tn.dealEnd).phase === "cover", "F11 沒人有花：補花跳過，抓完直接蓋牌");
+}
+
+// ---- D：擲骰
+{
+  const kinds = ["none", "straight", "red", "triple", "redtriple"] as const;
+  ok(kinds.every((k) => diceKindOf(DICE_VALUES[k]) === k), "D1 預覽用的點數對得上骰規（沒中／順子／全紅／豹子／紅豹子）");
+  ok([TL.diceMs("none"), TL.diceMs("straight"), TL.diceMs("red"), TL.diceMs("triple"), TL.diceMs("redtriple")].join() === "1550,2650,2650,3150,3450", "D2 合計：沒中 1.55、順子／全紅 2.65、豹子 3.15、紅豹子 3.45 秒");
+  const full = diceScript("redtriple", 600, 260, { x: 300, y: 40 }, false), rd = diceScript("redtriple", 600, 260, { x: 300, y: 40 }, true);
+  const has = (sc: typeof full, c: string) => sc.els.some((e) => e.cls.includes(c));
+  ok(full.els.filter((e) => e.cls.includes("dz-spark")).length === SPARKS.redtriple && has(full, "dz-ember") && has(full, "dz-rays"), "D3 紅豹子：星點、火星、光芒都有");
+  ok(!has(rd, "dz-spark") && !has(rd, "dz-ember") && !has(rd, "dz-rays") && has(rd, "dz-badge") && has(rd, "dz-stamp"), "D4 減少動態：拿掉星點、火星、光芒，膠囊和大字還在");
+  const inT = kinds.every((k) => diceScript(k, 600, 260, { x: 300, y: 40 }, false).els.every((e) => e.frames.every((f) => f.at >= 0 && f.at <= TL.diceMs(k))));
+  ok(inT, "D5 每個零件的關鍵格都在該骰型的總時間內（播完就收）");
+}
+
+// ---- S：換三張
+{
+  const c = makeCase(0, 1, "few");
+  let s: SwapState = initSwap(c.trace.hands, 1);
+  ok(takeOrder(1).join() === "1,2,3,0" && s.hands[1].length === 17, "S1 莊家先拿、照下家順序；莊家第 17 張併在手牌裡");
+  let r = 0.37; const rng = () => (r = (r * 9301 + 0.49297) % 1);
+  for (let seat = 0; seat < 4; seat++) { ok(s.phase === "pick", `S2.${seat} 還沒放完還在選三張`); s = place(s, seat, randomIds(s.hands[seat], 3, rng)); }
+  ok(s.phase === "take" && takerOf(s) === 1 && s.hands.every((h, i) => h.length === (i === 1 ? 14 : 13)), "S3 四家放好進輪流拿，手牌各少 3 張");
+  let threw = 0;
+  try { take(s, 2, 3, 0); } catch { threw++; }
+  try { take(s, 1, 1, 0); } catch { threw++; }
+  try { place(s, 0, randomIds(s.hands[0], 3, rng)); } catch { threw++; }
+  ok(threw === 3, "S4 不是你拿、拿自己的、拿牌時再放牌都會擋");
+  for (let k = 0; k < 3; k++) for (const [f, sl] of randomTakes(s, rng)) s = take(s, takerOf(s), f, sl);
+  ok(isLastTaker(s) && takeable(s).length === 3 && new Set(takeable(s).map(([f]) => f)).size === 3, "S5 最後一家：另外三家剛好各剩一張");
+  for (const [f, sl] of randomTakes(s, rng)) s = take(s, takerOf(s), f, sl);
+  ok(s.phase === "decide" && s.piles.every((p) => p!.every((t) => t === null)) && s.hands.every((h, i) => h.length === (i === 1 ? 17 : 16)), "S6 拿完：牌全部拿光、手牌回到 16／17 張，第一輪進莊家決定");
+  ok(s.hands.every((h) => ids(h) === ids(sortTiles(h))), "S7 換進來的牌都排進手牌（照萬筒條字）");
+  const all = s.hands.flat().map((t) => t.id).sort((a, b) => a - b).join(), before = c.trace.hands.flat().map((t) => t.id).sort((a, b) => a - b).join();
+  ok(all === before, "S8 換來換去牌的總數不變、沒有重複");
+  ok(decide(s, false).phase === "end", "S9 不換＝結束");
+  let s2 = decide(s, true);
+  ok(s2.round === 2 && s2.phase === "pick" && s2.piles.every((p) => p === null), "S10 再換一次＝第二輪從選三張開始");
+  for (let seat = 0; seat < 4; seat++) s2 = place(s2, seat, randomIds(s2.hands[seat], 3, rng));
+  for (let k = 0; k < 4; k++) for (const [f, sl] of randomTakes(s2, rng)) s2 = take(s2, takerOf(s2), f, sl);
+  ok(s2.phase === "end" && dealerDrawnId(s2) === s2.hands[1][16].id, "S11 第二輪拿完直接結束（最多兩輪）；換完莊家摸牌格＝排好的最後一張");
+  ok(randomIds(s.hands[0], 3, rng, [s.hands[0][5].id]).includes(s.hands[0][5].id), "S12 時間到隨機補滿：已經選的保留");
 }
 
 // ---- P：預覽頁

@@ -1,6 +1,6 @@
-// 麻將開局動畫的時間表（決策 334／336，小宜規格 v1 第 3 節）：抓牌 → 補花 → 理牌。
+// 麻將開局動畫的時間表（決策 334／336，小宜規格 v1 第 3 節、v2 第 2、5 節）：擲骰 → 抓牌 → 補花 → 理牌 → 換三張。
 // 前端動畫和之後伺服器的開局等待時間都要讀這一份（比照 pace.ts 的 FLOWER_FX_MS），數字只改這裡。
-// 擲骰（第 2 節）、換三張（第 5 節）等 v2 設計定案再接：擲骰接在抓牌前面（openingTimeline 的 startMs），換三張接在理牌後面（end 之後）。
+// 擲骰接在抓牌前面（diceMs 之後才開始抓牌）；換三張接在理牌後面（end 之後），常數在檔案最後。
 
 /** 抓牌：4 輪，每輪 0.4 秒；每輪照「莊家 → 下家 → 對家 → 上家」各差 0.1 秒出發，每疊飛 0.22 秒 */
 export const DEAL_ROUNDS = 4;
@@ -61,3 +61,29 @@ export function openingTimeline(maxFlowerRounds: number, startMs = 0): OpeningTi
   const end = openStart + SORT_OPEN_MS;
   return { dealStart, extraStart, dealEnd, flowerStart, flowerEnd, coverStart, openStart, end };
 }
+
+// ---------------------------------------------------------------- 擲骰（小宜規格 v2 第 2-1 節）
+export type DiceKind = "none" | "straight" | "red" | "triple" | "redtriple";
+/** 滾動 0.9 → 停住 0.3 → 骰型演出（看骰型）→ 收回 0.35 */
+export const DICE_ROLL_MS = 900;
+export const DICE_LAND_MS = 300;
+export const DICE_BACK_MS = 350;
+export const DICE_SHOW_MS: Record<DiceKind, number> = { none: 0, straight: 1100, red: 1100, triple: 1600, redtriple: 1900 };
+/** 擲骰整段：沒中 1.55、順子／全紅 2.65、豹子 3.15、紅豹子 3.45 秒 */
+export const diceMs = (kind: DiceKind) => DICE_ROLL_MS + DICE_LAND_MS + DICE_SHOW_MS[kind] + DICE_BACK_MS;
+
+// ---------------------------------------------------------------- 換三張（小宜規格 v2 第 5 節）
+export const SWAP_PICK_LIMIT_MS = 20000; // 選三張
+export const SWAP_TAKE_LIMIT_MS = 10000; // 一個人拿三張合計
+export const SWAP_DECIDE_LIMIT_MS = 10000; // 莊家決定要不要再換
+export const SWAP_PLACE_MS = 350; // 蓋牌：三張滑到面前（相差 60ms）
+export const SWAP_PLACE_STAGGER_MS = 60;
+/** 拿到的一張：飛到手牌最右邊 0.3 → 亮框停 0.6 → 滑進排好的位置 0.3 → 金框淡掉 0.4 */
+export const SWAP_FLY_MS = 300;
+export const SWAP_STOP_MS = 600;
+export const SWAP_SLIDE_MS = 300;
+export const SWAP_MARK_FADE_MS = 400;
+/** 最後一家：每疊剩一張，三張相差 0.1 秒自動飛過來 */
+export const SWAP_LAST_STAGGER_MS = 100;
+/** 閃字「再換一次」「開打」 */
+export const SWAP_FLASH_MS = 800;

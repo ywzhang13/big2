@@ -1,0 +1,91 @@
+/* 麻將擲骰與骰規提示（決策 336，小宜規格 v2 第 2 節；樣式照參考樣式 v2 搬過來）
+   所有效果都在 .dz-stage（金框往內 2px、overflow: hidden）裡，不會跑出金框；動畫只動 transform／opacity（Web Animations，不是每格 JS） */
+/* 牌桌暗一層：骰子、閃字出現時用，只蓋金框裡面 */
+.dz-veil { border-radius: 10px; background: rgba(0,0,0,.38); pointer-events: none; }
+.dz-veil.deep { background: rgba(0,0,0,.55); }
+
+/* ---------- 骰子 ---------- */
+.dz-die { translate: -50% -50%; width: 44px; height: 44px; }
+.dz-die > svg { position: relative; z-index: 2; display: block; }
+.dz-die .ghost { position: absolute; inset: 0; z-index: 1; display: block; }
+.dz-die .ghost.g1 { translate: -9px 7px; rotate: -24deg; opacity: .38; filter: blur(1.2px); }
+.dz-die .ghost.g2 { translate: -18px 15px; rotate: -50deg; opacity: .16; filter: blur(2.4px); }
+.dz-die .shadow { position: absolute; left: 4px; right: 4px; bottom: -16px; height: 9px; border-radius: 50%; background: rgba(0,0,0,.42); filter: blur(4px); z-index: 0; }
+.dz-dicerow { display: flex; gap: 8px; translate: -50% -50%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.dz-dicerow.land.red, .dz-dicerow.land.redtriple { filter: drop-shadow(0 0 10px rgba(220,38,38,.75)) drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.dz-dicerow.land.straight, .dz-dicerow.land.triple { filter: drop-shadow(0 0 10px rgba(240,214,138,.7)) drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+/* 骰型膠囊：順子＝金框、全紅＝紅底、豹子＝金底、紅豹子＝紅到金 */
+.dz-badge { translate: -50% -50%; display: flex; align-items: baseline; gap: 8px; padding: 5px 16px 6px; border-radius: 999px; white-space: nowrap; line-height: 1;
+  background: rgba(32,23,8,.94); border: 1.5px solid rgba(240,214,138,.85); color: #F0D68A; box-shadow: 0 0 16px rgba(201,169,110,.4), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge b { font-size: 18px; font-weight: 900; letter-spacing: .12em; }
+.dz-badge span { font: 800 17px/1 "Chakra Petch", "Noto Sans TC", sans-serif; }
+.dz-badge.red { background: linear-gradient(180deg, #d92a2a, #a51414); border-color: #ffd7a8; color: #fff3d6; box-shadow: 0 0 18px rgba(220,38,38,.6), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge.triple { background: var(--btn-gold); border-color: #fff3c4; color: var(--gold-ink); padding: 7px 20px 8px; box-shadow: 0 0 24px rgba(240,214,138,.75), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge.triple b { font-size: 22px; } .dz-badge.triple span { font-size: 24px; }
+.dz-badge.redtriple { background: linear-gradient(100deg, #c81e1e 0%, #dc2626 42%, #e9b949 58%, #f0d68a 100%); border-color: #fff3c4; color: #fff8dc; padding: 7px 20px 8px;
+  box-shadow: 0 0 28px rgba(240,170,80,.85), 0 4px 12px rgba(0,0,0,.55); }
+.dz-badge.redtriple b { font-size: 22px; text-shadow: 0 1px 2px rgba(80,0,0,.6); } .dz-badge.redtriple span { font-size: 22px; color: var(--gold-ink); }
+
+/* 骰規小標（中央看板右上角、結算骰子後面共用）：b＝加台那一段、i＝乘 2 那一段（金底） */
+.dz-tag { display: inline-flex; height: 15px; border-radius: 8px; overflow: hidden; white-space: nowrap; border: 1px solid rgba(240,214,138,.8); box-shadow: 0 1px 4px rgba(0,0,0,.5);
+  font: 800 10px/15px "Chakra Petch", "Noto Sans TC", sans-serif; background: #201708; color: #F0D68A; }
+.dz-tag b, .dz-tag i { padding: 0 6px; font: inherit; font-style: normal; }
+.dz-tag i { background: var(--btn-gold); color: var(--gold-ink); }
+.dz-tag.red b, .dz-tag.redtriple b { background: #b91c1c; color: #fff3d6; }
+.dz-tag.red, .dz-tag.redtriple, .dz-tag.triple { border-color: #ffe9b0; }
+.dz-tag.cb { translate: -100% 0; }
+
+/* 骰型特效的舞台＝金框內側；overflow: hidden 保證任何效果都不會跑出金框，也不會蓋到名牌和手牌 */
+.dz-stage { border-radius: 8px; overflow: hidden; contain: strict; pointer-events: none; background: rgba(0,0,0,.38); }
+.dz-stage.deep { background: rgba(0,0,0,.6); }
+.dz-stage.none { background: rgba(0,0,0,.38); }
+.dz-stage > * { translate: -50% -50%; }
+.dz-stage .dz-dicerow { z-index: 3; }
+/* 光芒：兩層反向轉；只動 rotate／scale／opacity */
+.dz-rays { border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(255,236,170,.5) 0 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 0 12%, rgba(0,0,0,.55) 38%, transparent 70%); mask: radial-gradient(circle, #000 0 12%, rgba(0,0,0,.55) 38%, transparent 70%); }
+.dz-rays.b { background: repeating-conic-gradient(from 6deg, rgba(255,255,255,.55) 0 2.5deg, transparent 2.5deg 22deg); }
+.dz-stage.redtriple .dz-rays { background: repeating-conic-gradient(from 0deg, rgba(255,96,72,.6) 0 5deg, transparent 5deg 10deg, rgba(255,226,150,.5) 10deg 15deg, transparent 15deg 20deg); }
+.dz-stage.redtriple .dz-rays.b { background: repeating-conic-gradient(from 6deg, rgba(255,236,190,.6) 0 2.5deg, transparent 2.5deg 22deg); }
+/* 衝擊波：一圈往外擴、淡掉 */
+.dz-ring { border-radius: 50%; box-sizing: border-box; border: 3px solid rgba(255,236,170,.9); box-shadow: 0 0 12px rgba(240,214,138,.7), inset 0 0 12px rgba(240,214,138,.35); aspect-ratio: 1; }
+.dz-stage.none .dz-ring { border-width: 1.5px; border-color: rgba(255,255,255,.35); box-shadow: none; }
+.dz-stage.red .dz-ring, .dz-stage.redtriple .dz-ring { border-color: rgba(255,110,90,.95); box-shadow: 0 0 14px rgba(239,68,68,.8), inset 0 0 12px rgba(239,68,68,.4); }
+/* 金框內緣亮一圈 */
+.dz-edge { position: absolute; inset: 0; translate: none !important; border-radius: 8px; box-shadow: inset 0 0 26px 4px rgba(240,214,138,.75), inset 0 0 0 1.5px rgba(255,236,170,.9); }
+.dz-stage.red .dz-edge, .dz-stage.redtriple .dz-edge { box-shadow: inset 0 0 28px 5px rgba(239,68,68,.8), inset 0 0 0 1.5px rgba(255,190,150,.95); }
+/* 順子：一道金光從左掃到右，停在骰子底下當底線 */
+.dz-streak { height: 4px; border-radius: 2px; background: linear-gradient(90deg, transparent, #F0D68A 18%, #fff8dc 50%, #F0D68A 82%, transparent); box-shadow: 0 0 10px 2px rgba(240,214,138,.75); }
+/* 粒子：星形（四角）和圓點，金／白金；紅色系 .r */
+.dz-spark { background: #ffe9a8; box-shadow: 0 0 6px 1px rgba(240,214,138,.9); z-index: 2; }
+.dz-spark.dot { border-radius: 50%; }
+.dz-spark.star { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); box-shadow: none; background: #fff3c4; }
+.dz-spark.r { background: #ff7a66; box-shadow: 0 0 6px 1px rgba(239,68,68,.9); }
+.dz-spark.star.r { background: #ff8f7a; box-shadow: none; }
+/* 火星：從骰子底下往上飄 */
+.dz-ember { border-radius: 50%; background: #ff6b5e; box-shadow: 0 0 7px 2px rgba(239,68,68,.85); z-index: 2; }
+.dz-ember.g { background: #ffe08a; box-shadow: 0 0 7px 2px rgba(240,214,138,.85); }
+/* 蓋章的大「×2」：從 2.6 倍砸到 1.2 倍再縮進膠囊 */
+.dz-stamp { z-index: 4; font: 800 64px/1 "Chakra Petch", system-ui, sans-serif; letter-spacing: -.02em; white-space: nowrap;
+  background: linear-gradient(180deg, #fffbe6 0%, #ffe08a 42%, #d99a2b 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 #5a3a08) drop-shadow(0 0 14px rgba(240,214,138,.85)); }
+.dz-stamp.redtriple { background: linear-gradient(180deg, #fff3d6 0%, #ffcf6b 38%, #e23b2e 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 3px 0 #5a0d08) drop-shadow(0 0 16px rgba(255,120,80,.9)); }
+.dz-stamp.ghost { z-index: 3; filter: none; }
+
+/* 膠囊 v2：比 v1 大一級，數字再大一號 */
+.dz-badge.v2 { z-index: 5; padding: 6px 18px 7px; }
+.dz-badge.v2 b { font-size: 20px; } .dz-badge.v2 span { font-size: 21px; }
+.dz-badge.v2.triple b, .dz-badge.v2.redtriple b { font-size: 23px; } .dz-badge.v2.triple span { font-size: 28px; } .dz-badge.v2.redtriple span { font-size: 24px; }
+.dz-badge.v2.redtriple.half { background: linear-gradient(180deg, #d92a2a, #a51414); } .dz-badge.v2.redtriple.half span { color: #fff3d6; }
+
+/* 預覽專用：骰子在舞台裡（舞台的直接子元素才置中），擲骰期間中央看板淡到 12%，收回時淡回來 */
+.dz-stage { position: fixed; }
+.dz-stage .dz-veil { position: absolute; left: 0; top: 0; width: 100%; height: 100%; translate: none; border-radius: 8px; }
+.dz-stage .dz-veil.deep2 { background: rgba(0,0,0,.35); }
+.dz-stage .dz-die { translate: none; position: relative; }
+.dz-stage .dz-dicerow > span { display: block; }
+.dz-streak { transform-origin: 0 50%; }
+.dz-lab .mj-cb { transition: opacity .35s; }
+.dz-lab.dz-rolling .mj-cb { opacity: .12; }
+.dz-tag.cb { position: fixed; z-index: 41; pointer-events: none; }
