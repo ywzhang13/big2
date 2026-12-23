@@ -6,7 +6,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import MjTile from "@/components/mahjong/MjTile";
 import type { Tile } from "@/lib/mahjong/tiles";
-import type { DealFrame, FlyStack } from "./dealFrame";
+import { easeOut, type DealFrame, type FlyStack } from "./dealFrame";
 import "./opening.css";
 
 type Rc = { l: number; t: number; w: number; h: number; cx: number; cy: number; r: number; b: number };
@@ -44,16 +44,6 @@ export function useDealAnchors(mySeat: number, stageKey: string): DealAnchors | 
     return () => window.removeEventListener("resize", m);
   }, [mySeat, stageKey]);
   return a;
-}
-
-/** 規格的 cubic-bezier(.2,.8,.3,1)：給 0..1 的時間比例，回傳位置比例 */
-function easeOut(p: number): number {
-  const [x1, y1, x2, y2] = [0.2, 0.8, 0.3, 1];
-  const bx = (s: number) => 3 * x1 * s * (1 - s) ** 2 + 3 * x2 * s * s * (1 - s) + s ** 3;
-  const by = (s: number) => 3 * y1 * s * (1 - s) ** 2 + 3 * y2 * s * s * (1 - s) + s ** 3;
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (bx(mid) < p) lo = mid; else hi = mid; }
-  return by((lo + hi) / 2);
 }
 
 const BACK: Tile = { id: -1, suit: "m", rank: 1, display: "" };

@@ -12,6 +12,7 @@ export type DiceEl = {
   w?: number;
   h?: number;
   text?: string; // stamp、badge 的字
+  src?: string; // 素材版的圖（dz-art）
   frames: Kf[];
 };
 export type DiceScript = { total: number; dcy: number; els: DiceEl[]; dice: { key: string; frames: Kf[] }[]; cubes: { key: string; frames: Kf[] }[]; spans: { key: string; frames: Kf[] }[]; row: Kf[] };
@@ -42,29 +43,50 @@ const stampWindow = (kind: DiceKind): [number, number] => (kind === "triple" ? [
 /** 骰型膠囊彈出的時間：豹子在「×2」縮進來時彈出，紅豹子先彈、「×2」再砸下來 */
 const badgeAt = (kind: DiceKind) => (kind === "redtriple" ? S0 + 250 : kind === "triple" ? S0 + 700 : S0 + 350);
 
+/** 膠囊從透明到不透明要 150ms；「出現」以不透明度到一半那一刻為準（老闆 2026-12-24 音畫對齊：原本在透明度 0 那一刻就響） */
+export const BADGE_SEEN_MS = 75;
+/** 「×2」從 2.6 倍砸下來的曲線 cubic-bezier(.2,1.4,.4,1) 會衝過頭：第 56ms（180ms 的 31%）就第一次縮到 1.2 倍＝砸到桌面那一下，之後彈回。
+ *  大提示對這一下（原本對 180ms 曲線結束，量起來聲音晚了 120ms） */
+export const STAMP_HIT_MS = 56;
 /** 擲骰的聲音（決策 344）：滾動、三顆各自停住、豹子類三顆相撞（列抖動那一下）、膠囊彈出＝小提示、「×2」砸到底＝大提示。
- *  豹子的膠囊是「×2」縮進去變成的，不另外響 */
+ *  豹子的膠囊是「×2」縮進去變成的，不另外響。at＝畫面上那件事發生的時間（播放時再扣掉音檔開頭的空白，見 openingSfx.ts） */
 export type DiceSfx = "roll" | "land" | "clash" | "hintSmall" | "hintBig";
 export function diceSfxCues(kind: DiceKind): { at: number; k: DiceSfx }[] {
   const cues: { at: number; k: DiceSfx }[] = [{ at: 0, k: "roll" }, ...[...DIE_STOPS].sort((a, b) => a - b).map((at) => ({ at, k: "land" as const }))];
   const deep = kind === "triple" || kind === "redtriple";
   if (deep) cues.push({ at: S0 + 120, k: "clash" });
-  if (kind === "straight" || kind === "red" || kind === "redtriple") cues.push({ at: badgeAt(kind), k: "hintSmall" });
-  if (deep) cues.push({ at: stampWindow(kind)[0] + 180, k: "hintBig" });
+  if (kind === "straight" || kind === "red" || kind === "redtriple") cues.push({ at: badgeAt(kind) + BADGE_SEEN_MS, k: "hintSmall" });
+  if (deep) cues.push({ at: stampWindow(kind)[0] + STAMP_HIT_MS, k: "hintBig" });
   return cues.sort((a, b) => a.at - b.at);
+}
+
+/** 豹子、紅豹子的素材版（老闆 2026-12-24 給的 4 張圖，去背壓縮後放 public/mahjong-opening/；原圖只讀）：ratio＝寬÷高 */
+export const DICE_ART = {
+  burst: { src: "/mahjong-opening/mjo-burst.v1.webp", ratio: 812 / 450 },
+  dust: { src: "/mahjong-opening/mjo-dust.v1.webp", ratio: 1185 / 697 },
+  gold: { src: "/mahjong-opening/mjo-leopard-gold.v1.webp", ratio: 458 / 456 },
+  red: { src: "/mahjong-opening/mjo-leopard-red.v1.webp", ratio: 496 / 474 },
+} as const;
+/** 這個骰型的素材版要用哪幾張圖（先載用）；順子、全紅、沒中維持程式特效，不用圖 */
+export function diceArtSrcs(kind: DiceKind): string[] {
+  if (kind === "triple") return [DICE_ART.burst.src, DICE_ART.dust.src, DICE_ART.gold.src];
+  if (kind === "redtriple") return [DICE_ART.burst.src, DICE_ART.dust.src, DICE_ART.red.src];
+  return [];
 }
 
 const tr = (x: number, y: number, s = 1, r = 0) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s}) rotate(${r}deg)`;
 
 /**
  * W、H：舞台大小；back：骰子收回時要飛到哪（中央看板骰子格中心，舞台座標）；reduced＝減少動態（拿掉星點、火星、光芒）
+ * art＝豹子、紅豹子用素材版（爆光、金粉、豹頭取代程式畫的光芒和星點；時間、「×2」、膠囊都不變）
  */
-export function diceScript(kind: DiceKind, W: number, H: number, back: { x: number; y: number }, reduced: boolean): DiceScript {
+export function diceScript(kind: DiceKind, W: number, H: number, back: { x: number; y: number }, reduced: boolean, art = false): DiceScript {
   const total = diceMs(kind);
   const s0 = DICE_ROLL_MS + DICE_LAND_MS; // 骰型演出開始
   const end = total - DICE_BACK_MS; // 收回開始
   const cx = W / 2, cy = H / 2, hit = kind !== "none", dcy = cy - (hit ? 18 : 0);
   const deep = kind === "triple" || kind === "redtriple", red = kind === "red" || kind === "redtriple";
+  const useArt = art && deep;
   const R = Math.min(H * 0.62, 118); // 粒子最遠飛多遠
   const rayD = Math.min(W * 0.8, H * 2.3);
   const els: DiceEl[] = [];
@@ -84,8 +106,29 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
   };
   if (edge[kind].length) els.push({ key: "edge", cls: "dz-edge", x: 0, y: 0, frames: [{ at: 0, opacity: 0 }, ...edge[kind].map(([at, opacity]) => ({ at, opacity })), { at: total, opacity: 0 }] });
 
-  // 光芒（豹子類）：兩層反方向轉
-  if (deep && !reduced) {
+  // 素材版（豹子類）：骰子全部停住（s0）才出現。爆光炸開、金粉往外散、豹頭從下面衝出來（衝過頭 1.08 再回到 1）；
+  // 「×2」砸到底後豹頭淡掉，同時後面那一張（在骰子後面）留 34%＝退到後面變淡。只動 transform／opacity，不轉整張圖。
+  // 豹頭以舞台高度的 90% 為準、中心放舞台正中，最大 1.08 倍也不會被金框切到臉
+  if (useArt) {
+    const [stS] = stampWindow(kind);
+    const back2 = stS + 180; // 「×2」砸到底
+    const lp = kind === "redtriple" ? DICE_ART.red : DICE_ART.gold, lh = Math.min(H * 0.9, W * 0.5), lw = lh * lp.ratio;
+    const bw = W * 1.15, dw = W * 1.05, tint = kind === "redtriple" ? " r" : "";
+    if (!reduced) {
+      els.push({ key: "art-burst", cls: `dz-art burst${tint}`, x: cx, y: dcy, w: bw, h: bw / DICE_ART.burst.ratio, src: DICE_ART.burst.src,
+        frames: [{ at: 0, opacity: 0, transform: "scale(.25)" }, { at: s0, opacity: 0, transform: "scale(.25)", easing: POP }, { at: s0 + 140, opacity: 1, transform: "scale(1.05)" },
+          { at: s0 + 500, opacity: 0.7, transform: "scale(1)" }, { at: end, opacity: 0.45, transform: "scale(1.03)" }, { at: total, opacity: 0, transform: "scale(1.03)" }] });
+      els.push({ key: "art-dust", cls: `dz-art dust${tint}`, x: cx, y: cy, w: dw, h: dw / DICE_ART.dust.ratio, src: DICE_ART.dust.src,
+        frames: [{ at: 0, opacity: 0, transform: "scale(.6)" }, { at: s0, opacity: 0, transform: "scale(.6)", easing: POP }, { at: s0 + 220, opacity: 1, transform: "scale(1)" },
+          { at: end, opacity: 0.25, transform: "scale(1.22)" }, { at: total, opacity: 0, transform: "scale(1.25)" }] });
+    }
+    els.push({ key: "art-lp-back", cls: "dz-art lp back", x: cx, y: cy, w: lw, h: lh, src: lp.src,
+      frames: [{ at: 0, opacity: 0, transform: tr(0, 0, 0.94) }, { at: back2, opacity: 0, transform: tr(0, 0, 0.94) }, { at: back2 + 220, opacity: 0.34, transform: tr(0, 0, 0.94) },
+        { at: end, opacity: 0.34, transform: tr(0, 0, 0.94) }, { at: total, opacity: 0, transform: tr(0, 0, 0.94) }] });
+  }
+
+  // 光芒（豹子類）：兩層反方向轉（素材版用爆光取代）
+  if (deep && !reduced && !useArt) {
     for (const [k, sz, dir, op] of [["rays", rayD, 1, 1], ["rays-b", rayD * 0.72, -1.4, 0.8]] as const) {
       const f = (a: number, o: number, s: number, r: number): Kf => ({ at: a, opacity: o * op, transform: `scale(${s}) rotate(${(r * dir).toFixed(1)}deg)` });
       els.push({ key: k, cls: k === "rays" ? "dz-rays" : "dz-rays b", x: cx, y: dcy, w: sz, h: sz,
@@ -104,7 +147,7 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
       { at: s0 + 600, opacity: 0.55, transform: "scaleX(1)" }, { at: end, opacity: 0.55, transform: "scaleX(1)" }, { at: total, opacity: 0, transform: "scaleX(1)" }] });
 
   // 星點：從骰子四周散開
-  const nSp = reduced ? 0 : SPARKS[kind];
+  const nSp = reduced || useArt ? 0 : SPARKS[kind]; // 素材版用金粉取代
   const [spA, spB] = kind === "straight" ? [s0 + 150, s0 + 1000] : [s0, end];
   for (let i = 0; i < nSp; i++) {
     const ang = (i / nSp) * Math.PI * 2 + (i % 2 ? 0.21 : -0.13), far = R * (0.55 + ((i * 37) % 45) / 100);
@@ -121,6 +164,19 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
     const [a, b] = kind === "red" ? [s0 + (i % 3) * 60, s0 + 900] : [s0 + (i % 3) * 60, end];
     els.push({ key: `em${i}`, cls: `dz-ember${i % 3 === 0 ? " g" : ""}`, x, y: dcy + 24, w: sz, h: sz,
       frames: [{ at: 0, opacity: 0, transform: tr(0, 0) }, { at: a, opacity: 1, transform: tr(0, 0) }, { at: b, opacity: 0.12, transform: tr(0, -rise) }, { at: total, opacity: 0, transform: tr(0, -rise) }] });
+  }
+
+  // 素材版豹頭（前面那一張，蓋在骰子上）：衝出來 → 停住 → 「×2」砸到底後淡掉（後面那一張接手）；排在「×2」前面，「×2」砸下來時在它上面
+  if (useArt) {
+    const back2 = stampWindow(kind)[0] + 180;
+    const lp = kind === "redtriple" ? DICE_ART.red : DICE_ART.gold, lh = Math.min(H * 0.9, W * 0.5), lw = lh * lp.ratio, from = H * 0.12;
+    els.push({ key: "art-lp", cls: "dz-art lp", x: cx, y: cy, w: lw, h: lh, src: lp.src,
+      frames: reduced
+        ? [{ at: 0, opacity: 0, transform: tr(0, 0) }, { at: s0, opacity: 0, transform: tr(0, 0) }, { at: s0 + 200, opacity: 1, transform: tr(0, 0) },
+          { at: back2, opacity: 1, transform: tr(0, 0) }, { at: back2 + 220, opacity: 0, transform: tr(0, 0) }, { at: total, opacity: 0, transform: tr(0, 0) }]
+        : [{ at: 0, opacity: 0, transform: tr(0, from, 0.3) }, { at: s0, opacity: 0, transform: tr(0, from, 0.3) }, { at: s0 + 60, opacity: 1, transform: tr(0, from * 0.5, 0.6) },
+          { at: s0 + 170, opacity: 1, transform: tr(0, -2, 1.08) }, { at: s0 + 280, opacity: 1, transform: tr(0, 0, 1) },
+          { at: back2, opacity: 1, transform: tr(0, 0, 1) }, { at: back2 + 220, opacity: 0, transform: tr(0, 0, 0.94) }, { at: total, opacity: 0, transform: tr(0, 0, 0.94) }] });
   }
 
   // 大「×2」（豹子類）：從 2.6 倍砸到 1.2 倍、停住，再縮進膠囊

@@ -23,6 +23,16 @@
 .dz-cube > .f-left { transform: rotateY(-90deg) translateZ(22px); }
 .dz-cube > .f-top { transform: rotateX(90deg) translateZ(22px); }
 .dz-cube > .f-bottom { transform: rotateX(-90deg) translateZ(22px); }
+/* 老闆 2026-12-24 破圖：芯（MjDiceRoll 的 CORE）。外面六面是各自的圓角方塊，拼起來每個角缺一塊三角、每條邊有細縫，翻滾到斜角就露出牌桌＝破圖；
+   芯是方角、不透明的六片，和面一樣 44px 但往內退 1px（離中心 21px）：相鄰兩片會互相穿過 1px，邊上沒有接縫（片剛好接在邊上的話，兩片的反鋸齒邊一樣會透出牌桌）；
+   從外面只會在圓角和縫那裡看到它，顏色比面略深，看起來像骰子的圓邊 */
+.dz-cube > b { position: absolute; inset: 0; display: block; background: #d6cebd; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.dz-cube > b.f-front { transform: translateZ(21px); }
+.dz-cube > b.f-back { transform: rotateY(180deg) translateZ(21px); }
+.dz-cube > b.f-right { transform: rotateY(90deg) translateZ(21px); }
+.dz-cube > b.f-left { transform: rotateY(-90deg) translateZ(21px); }
+.dz-cube > b.f-top { transform: rotateX(90deg) translateZ(21px); }
+.dz-cube > b.f-bottom { transform: rotateX(-90deg) translateZ(21px); }
 .dz-blank { position: absolute; inset: 0; z-index: 3; display: block; border-radius: 9px; background: linear-gradient(135deg, #fff, #e7e2d6); border: 1px solid rgba(120,100,70,.45); }
 /* 中央看板的骰子在擲骰時先藏起來（看板淡到 12% 還是看得到點數＝提前爆雷），大骰子飛回看板落定才出現 */
 .dz-lab.dz-dicefly [data-center-dice] svg { visibility: hidden; }
@@ -90,6 +100,15 @@
 .dz-stamp.redtriple { background: linear-gradient(180deg, #fff3d6 0%, #ffcf6b 38%, #e23b2e 100%); -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 3px 0 #5a0d08) drop-shadow(0 0 16px rgba(255,120,80,.9)); }
 .dz-stamp.ghost { z-index: 3; filter: none; }
+
+/* 素材版（豹子、紅豹子，老闆 2026-12-24 的圖）：爆光、金粉在骰子後面；豹頭前面那張蓋在骰子上、後面那張在骰子後面；全部在舞台裡（不出金框）
+   紅豹子共用爆光和金粉，用濾鏡調成紅金色（濾鏡固定不動，動畫只動 transform／opacity） */
+.dz-art { display: block; max-width: none; pointer-events: none; user-select: none; opacity: 0; }
+.dz-art.burst { z-index: 1; }
+.dz-art.dust { z-index: 2; }
+.dz-art.lp.back { z-index: 2; }
+.dz-art.lp:not(.back) { z-index: 4; }
+.dz-art.r { filter: hue-rotate(-28deg) saturate(1.5) brightness(1.05); }
 
 /* 膠囊 v2：比 v1 大一級，數字再大一號 */
 .dz-badge.v2 { z-index: 5; padding: 6px 18px 7px; }

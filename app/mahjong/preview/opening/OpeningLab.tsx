@@ -3,16 +3,15 @@
 // 牌桌一開始就放「理好的牌」佔好位置（不會跳），動畫期間把真手牌、還沒抓到的牌背藏起來，由疊層重畫；播完拿掉疊層就是真牌桌。
 // 順序：擲骰（MjDiceRoll）→ 抓牌／補花／理牌（MjDealAnim）→ 換三張（MjSwap，可以實際操作）。
 import Link from "next/link";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import MjBoardMobile from "@/components/mahjong/MjBoardMobile";
 import MjFixedRatio from "@/components/mahjong/MjFixedRatio";
 import MjDealAnim, { useDealAnchors } from "@/components/mahjong/opening/MjDealAnim";
-import { dealFrame, timelineOf } from "@/components/mahjong/opening/dealFrame";
+import { dealFrame, dealSfxCues, timelineOf } from "@/components/mahjong/opening/dealFrame";
 import MjDiceRoll from "@/components/mahjong/opening/MjDiceRoll";
 import MjSwap, { type SwapBoard, type SwapSound } from "@/components/mahjong/opening/MjSwap";
-import { OPENING_SFX, openingSfxSrcs, playOpeningSfx, type OpeningSfx } from "@/components/mahjong/opening/openingSfx";
-import { diceSfxCues } from "@/components/mahjong/opening/diceScript";
-import { loadBuffer } from "@/components/gameTable/thAudio";
+import { OPENING_SFX, loadOpeningSfx, openingSfxSrcs, playOpeningSfx, sfxLeadMs, type OpeningSfx } from "@/components/mahjong/opening/openingSfx";
+import { diceArtSrcs, diceSfxCues } from "@/components/mahjong/opening/diceScript";
 import { TILE_FACE_SRCS } from "@/components/mahjong/MjTile";
 import { DICE_BACK_MS, diceMs, type DiceKind } from "@/lib/mahjong/openingTimeline";
 import type { MjPlayer } from "@/hooks/useMahjong";
@@ -52,15 +51,17 @@ function hideBacksCss(seat: number, shown: number[]): string {
   }).join("\n");
 }
 
-// 音效（決策 344）：對照表在 components/mahjong/opening/openingSfx.ts；每一聲記下「要播的時間」和「檔案載好的時間」（window.__mjoSfx，量首播延遲用）
-type SfxLog = { k: OpeningSfx; at: number; ready: number; r: string };
+// 音效（決策 344）：對照表在 components/mahjong/opening/openingSfx.ts；每一聲記下「要播的時間」「對到的畫面時間」和「檔案載好的時間」
+// （window.__mjoSfx，量首播延遲、音畫對齊用）
+const LATE_OK = 120;
+type SfxLog = { k: OpeningSfx; at: number; want: number; lead: number; ready: number; r: string };
 const loadedAt = new Map<string, number>(); // 聲音檔 → 載好的時間
-const loadSfx = (src: string) => loadBuffer(src).then(() => { if (!loadedAt.has(src)) loadedAt.set(src, performance.now()); });
-function playLogged(k: OpeningSfx) {
+const loadSfx = (src: string) => loadOpeningSfx(src).then(() => { if (!loadedAt.has(src)) loadedAt.set(src, performance.now()); });
+function playLogged(k: OpeningSfx, want = performance.now()) {
   const w = window as unknown as { __mjoSfx?: SfxLog[] };
   const log = (w.__mjoSfx ??= []);
   const src = k === "flip" ? OPENING_SFX.tile.src : OPENING_SFX[k].src;
-  const at = performance.now(), e: SfxLog = { k, at, ready: loadedAt.get(src) ?? -1, r: "" };
+  const at = performance.now(), e: SfxLog = { k, at, want, lead: sfxLeadMs(k), ready: loadedAt.get(src) ?? -1, r: "" };
   log.push(e);
   if (e.ready < 0) void loadSfx(src).then(() => { e.ready = loadedAt.get(src)!; });
   void playOpeningSfx(k).then((r) => { e.r = r; });
@@ -113,12 +114,14 @@ function useDiceAnchors(key: string) {
   return a;
 }
 
-function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, preload }: Props) {
+function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, preload, art }: Props) {
   const tl = useMemo(() => timelineOf(c.trace), [c]);
   const diceEnd = diceMs(dice);
   const total = diceEnd + tl.end;
   const [run, setRun] = useState(0);
   const [t, setT] = useState(at ?? 0);
+  /** 這一次播放的起點（performance.now）：畫面時鐘、擲骰動畫、所有聲音都從這一刻算，才會對得上（老闆 2026-12-24）。run 一起記，重播時不會拿到上一次的起點 */
+  const [origin, setOrigin] = useState<{ run: number; at: number } | null>(null);
   const [sound, setSound] = useState(false);
   const [panel, setPanel] = useState(false);
   const [reduced, setReduced] = useState(rm);
@@ -128,13 +131,15 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
   }, [rm]);
 
   // 素材（聲音、牌面）先載好才開始播，聲音和畫面才會對得上（決策 344）
-  const first = useMemo(() => firstFaces(c, seat), [c, seat]);
+  // 素材版的圖也算「一開始就要用」：載好、解碼好才開始播，第一次播就不會只有聲音沒有圖
+  const first = useMemo(() => [...(art ? diceArtSrcs(dice) : []), ...firstFaces(c, seat)], [c, seat, art, dice]);
   const ready = usePreload(preload, first);
   // 時鐘：重播就從 0 開始；慢放＝時間乘倍率；at＝停在那一格
   useEffect(() => {
-    if (at != null) { setT(at); return; }
+    if (at != null) { setT(at); setOrigin(null); return; }
     if (!ready) return;
     const start = performance.now();
+    setOrigin({ run, at: start });
     const w = window as unknown as { __mjOpening?: { run: number; start: number; speed: number; end: number } };
     w.__mjOpening = { run, start, speed, end: total };
     setT(0);
@@ -155,20 +160,10 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
   const anchors = useDealAnchors(seat, stageKey);
   const da = useDiceAnchors(`${seat}|${dealer}`);
 
-  // 音效（要先按過「重播」才有聲音，瀏覽器規定）：每落一疊、翻開各一聲落牌聲；理牌蓋下去＝翻牌聲（落牌聲連三下）
-  const prev = useRef({ landed: 0, phase: frame.phase });
-  useEffect(() => {
-    const landed = frame.shown.reduce((a, b) => a + b, 0);
-    const p = prev.current;
-    if (sound && !rolling) {
-      if (frame.phase !== p.phase && frame.phase === "cover") playLogged("flip");
-      else if (landed > p.landed || (frame.phase !== p.phase && frame.phase === "open")) playLogged("tile");
-    }
-    prev.current = { landed, phase: frame.phase };
-  });
+  const o = origin && origin.run === run ? origin.at : null;
 
   const q = (patch: Record<string, string | number | null>) => {
-    const base: Record<string, string | number | null> = { seat, dealer, flowers, deck, speed: speed === 1 ? null : speed, dice: dice === "none" ? null : dice, again: again ? null : 0, rm: rm ? 1 : null };
+    const base: Record<string, string | number | null> = { seat, dealer, flowers, deck, speed: speed === 1 ? null : speed, dice: dice === "none" ? null : dice, again: again ? null : 0, rm: rm ? 1 : null, fx: art ? "art" : null };
     const sp = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...base, ...patch })) if (v != null && !(k === "deck" && v === 0)) sp.set(k, String(v));
     return `?${sp.toString()}`;
@@ -178,12 +173,19 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
   );
 
   const sfx = (k: SwapSound) => { if (sound) playLogged(k); };
-  // 擲骰的聲音：時間點照骰子劇本（diceSfxCues）：滾動、三顆各自停住、豹子類相撞、膠囊小提示、「×2」大提示
+  // 聲音（要先點過畫面才有聲音，瀏覽器規定）：擲骰照骰子劇本（diceSfxCues）、抓牌和理牌照 dealSfxCues，全部從同一個起點 o 排好；
+  // 每一聲提早「音檔開頭的空白」播，聽到的那一刻才對到畫面。開局中途才點畫面：已經過去的不補播（原本會從點的那一刻整串重來）；
+  // 起點設好到這裡排程隔了一次重畫（約 1～2 格），第 0 毫秒的滾動聲一定已經「過去」一點點，晚 LATE_OK 以內照播（立刻播）
   useEffect(() => {
-    if (!sound || at != null || !ready) return;
-    const ids = diceSfxCues(dice).map((q) => window.setTimeout(() => playLogged(q.k), q.at / speed));
+    if (!sound || o == null) return;
+    const cues = [...diceSfxCues(dice), ...dealSfxCues(c.trace).map((q) => ({ at: diceEnd + q.at, k: q.k }))];
+    const now = performance.now();
+    const ids = cues.flatMap((q) => {
+      const want = o + q.at / speed, fire = want - sfxLeadMs(q.k);
+      return fire < now - LATE_OK ? [] : [window.setTimeout(() => playLogged(q.k, want), Math.max(0, fire - now))];
+    });
     return () => ids.forEach((i) => window.clearTimeout(i));
-  }, [run, sound, at, dice, speed, ready]);
+  }, [sound, o, dice, diceEnd, speed, c]);
 
   // 看板骰型名：擲骰一開始就佔位（透明），大骰子落定（diceEnd）才展開；減少動態或停格在落定之後＝直接出現、不播展開
   const dkOn = dice !== "none" && t >= diceEnd;
@@ -201,8 +203,8 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
       {!done && !rolling && anchors && (
         <MjDealAnim a={anchors} frame={frame} mySeat={seat} flowers={c.trace.flowers} pillMs={(tl.flowerEnd - tl.flowerStart) / speed} />
       )}
-      {rolling && da && (
-        <MjDiceRoll key={run} T={da.T} back={da.back} kind={dice} speed={speed} startAt={at ?? 0} paused={at != null} reduced={reduced} />
+      {rolling && da && (at != null || o != null) && (
+        <MjDiceRoll key={run} T={da.T} back={da.back} kind={dice} speed={speed} startAt={at ?? 0} paused={at != null} origin={o} reduced={reduced} art={art} />
       )}
       <div style={S.bar} data-opening-ctl>
         <button type="button" style={S.btn} onClick={() => { setSound(true); setT(0); setRun((r) => r + 1); }} data-replay>↻ 重播</button>
@@ -212,6 +214,7 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
         <div style={S.panel} className="dz-lab-panel">
           <style>{`.dz-lab-panel a{display:inline-block;padding:4px 9px;margin:2px;border-radius:8px;border:1px solid rgba(240,214,138,.5);color:#F0D68A;text-decoration:none;font-size:13px}.dz-lab-panel a.on{background:var(--btn-gold);color:var(--gold-ink)}.dz-lab-panel b{display:inline-block;width:3.2em;color:#C9A96E;font-size:12px}`}</style>
           <div><b>骰規</b>{(["none", "straight", "red", "triple", "redtriple"] as const).map((k) => opt(k, { none: "沒中", straight: "順子", red: "全紅", triple: "豹子", redtriple: "紅豹子" }[k], q({ dice: k === "none" ? null : k }), k === dice))}</div>
+          <div><b>豹子</b>{opt("fx0", "程式版", q({ fx: null }), !art)}{opt("fx1", "素材版", q({ fx: "art" }), art)}</div>
           <div><b>我是</b>{([["莊家", seat], ["第二家", (seat + 3) % 4], ["最後一家", (seat + 1) % 4]] as const).map(([n, d]) => opt(n, n, q({ dealer: d }), role(dealer) === n))}</div>
           <div><b>再換</b>{opt("a1", "莊家再換一次", q({ again: null }), again)}{opt("a0", "莊家不換", q({ again: 0 }), !again)}
             {opt("rm", "減少動態", q({ rm: rm ? null : 1 }), rm)}</div>
@@ -232,7 +235,7 @@ const S: Record<string, CSSProperties> = {
   panel: { position: "fixed", right: 6, top: 42, zIndex: 80, padding: "8px 10px", borderRadius: 12, background: "rgba(20,16,10,.94)", border: "1px solid rgba(240,214,138,.5)", maxWidth: "calc(100vw - 12px)" },
 };
 
-type Props = { c: OpeningCase; seat: number; dealer: number; flowers: FlowerMode; deck: number; speed: number; at: number | null; dice: DiceKind; rm: boolean; again: boolean; fd: boolean; preload: boolean };
+type Props = { c: OpeningCase; seat: number; dealer: number; flowers: FlowerMode; deck: number; speed: number; at: number | null; dice: DiceKind; rm: boolean; again: boolean; fd: boolean; preload: boolean; art: boolean };
 
 export default function OpeningLab(p: Props) {
   return <MjFixedRatio><Lab {...p} /></MjFixedRatio>;

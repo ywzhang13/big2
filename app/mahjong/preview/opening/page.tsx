@@ -6,6 +6,7 @@
 //   fd=1：中央放一張「剛打出的大牌」（量骰型名有沒有蓋到它用）
 //   preload=0：不先載聲音和牌面（量首播載入的反證用；預設會先載好才開始播）
 //   at=毫秒：停在那個時間點（截圖、逐格看用；從擲骰開始算）
+//   fx=art：豹子、紅豹子用素材版（老闆 2026-12-24 的豹頭、爆光、金粉）；不帶＝程式版（原樣）。順子、全紅兩版一樣
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { previewAllowed } from "@/app/thirteen/preview/gate";
@@ -34,8 +35,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const again = one("again") !== "0";
   const fd = one("fd") === "1";
   const preload = one("preload") !== "0";
+  const art = one("fx") === "art";
   const base = makeCase(seat, dealer, flowers, deck);
   const dv = DICE_VALUES[dice];
   const c = { ...base, dice: dv, doorSeat: (dealer + ((dv[0] + dv[1] + dv[2] - 1) % 4)) % 4 }; // 骰子照骰規，開門和 dealTiles 同一個算法
-  return <OpeningLab key={`${seat}-${dealer}-${flowers}-${deck}-${dice}-${again}-${rm}-${fd}-${preload}`} c={c} seat={seat} dealer={dealer} flowers={flowers} deck={deck} speed={speed} at={at} dice={dice} rm={rm} again={again} fd={fd} preload={preload} />;
+  return <OpeningLab key={`${seat}-${dealer}-${flowers}-${deck}-${dice}-${again}-${rm}-${fd}-${preload}-${art}`} c={c} seat={seat} dealer={dealer} flowers={flowers} deck={deck} speed={speed} at={at} dice={dice} rm={rm} again={again} fd={fd} preload={preload} art={art} />;
 }

@@ -48,6 +48,34 @@ function mergedRounds(rounds: FlowerSwap[][]): FlowerSwap[][] {
   return [rounds[0], [...later.values()]];
 }
 
+/** 規格的 cubic-bezier(.2,.8,.3,1)：給 0..1 的時間比例，回傳位置比例（抓牌一疊飛過去用；原本在 MjDealAnim，聲音也要算所以搬來） */
+export function easeOut(p: number): number {
+  const [x1, y1, x2, y2] = [0.2, 0.8, 0.3, 1];
+  const bx = (s: number) => 3 * x1 * s * (1 - s) ** 2 + 3 * x2 * s * s * (1 - s) + s ** 3;
+  const by = (s: number) => 3 * y1 * s * (1 - s) ** 2 + 3 * y2 * s * s * (1 - s) + s ** 3;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (bx(mid) < p) lo = mid; else hi = mid; }
+  return by((lo + hi) / 2);
+}
+/** 一疊牌「落地」：走完 97% 的路（ease-out 最後一段幾乎不動，畫面上已經停了；原本等到 100% 才響，聽起來晚） */
+export const LAND_K = 0.97;
+const landP = (() => { let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (easeOut(m) < LAND_K) lo = m; else hi = m; } return hi; })();
+
+/** 抓牌、理牌的聲音（老闆 2026-12-24：聲音要對到畫面）。at＝從抓牌開始算的毫秒，對到畫面上那件事：
+ *  tile＝每一疊落地（17 疊）、翻開整排落定；flip＝理牌蓋下去，第一張、中間、最後一張蓋平各一下（原本三下擠在開始蓋的 70ms 內） */
+export type DealSfx = "tile" | "flip";
+export function dealSfxCues(trace: DealTrace): { at: number; k: DealSfx }[] {
+  const tl = timelineOf(trace);
+  const cues: { at: number; k: DealSfx }[] = [];
+  for (let r = 0; r < DEAL_ROUNDS; r++) for (let k = 0; k < 4; k++) cues.push({ at: Math.ceil(grabStartMs(r, k) + DEAL_FLY_MS * landP), k: "tile" });
+  cues.push({ at: Math.ceil(tl.extraStart + DEAL_EXTRA_MS * landP), k: "tile" });
+  const n = Math.max(...trace.hands.map((h) => h.length)); // 莊家 17 張那一排最長
+  const flat = (start: number, i: number) => start + i * SORT_TILE_STAGGER_MS + SORT_TILE_FLIP_MS; // 第 i 張翻完、平躺
+  for (const i of [0, Math.floor((n - 1) / 2), n - 1]) cues.push({ at: flat(tl.coverStart, i), k: "flip" });
+  cues.push({ at: flat(tl.openStart, n - 1), k: "tile" });
+  return cues.sort((a, b) => a.at - b.at);
+}
+
 export function maxFlowerRounds(trace: DealTrace): number {
   return Math.max(...trace.flowerRounds.map((r) => r.length));
 }

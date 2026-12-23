@@ -7,6 +7,9 @@
 //   L  時間表照小宜規格 v1 第 3 節：抓牌 4 輪×0.4＋第 17 張 0.2、補花 0.9（兩輪以上 1.5）、蓋 0.25＋停 0.15＋開 0.3
 //   F  每一個時間點的畫面：抓牌每疊 4 張、照莊家起算的順序、剛抓完是亂的含花、補花換回原位、蓋起來整排切齊、翻開＝真牌桌順序
 //   P  預覽頁：沿用預覽開關（正式環境沒設 THIRTEEN_PREVIEW 就 404）、假牌局符合花多／花少／沒花
+//   B  老闆 2026-12-24 破圖：六個圓角面裡面墊一顆方角實心的芯
+//   Y  老闆 2026-12-24 音畫對齊：每一聲對到的畫面時間、同一個起點排程、扣掉音檔開頭空白
+//   M  老闆 2026-12-24 豹子／紅豹子素材版：停住前看不到、豹頭不出金框、檔案大小
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dealTiles, initGame } from "../lib/mahjong/gameLogic";
 import { buildTiles, isFlower, shuffle, sortTiles, type Tile } from "../lib/mahjong/tiles";
@@ -15,7 +18,10 @@ import { dealFrame, timelineOf } from "../components/mahjong/opening/dealFrame";
 import * as TL from "../lib/mahjong/openingTimeline";
 import { makeCase, NAMES } from "../app/mahjong/preview/opening/cases";
 import { previewAllowed } from "../app/thirteen/preview/gate";
-import { DICE_NAME, DICE_VALUES, DIE_STOPS, SPARKS, dieFaces, diceKindOf, diceScript, diceSfxCues, type Kf } from "../components/mahjong/opening/diceScript";
+import { BADGE_SEEN_MS, DICE_ART, STAMP_HIT_MS, DICE_NAME, DICE_VALUES, DIE_STOPS, SPARKS, dieFaces, diceArtSrcs, diceKindOf, diceScript, diceSfxCues, type Kf } from "../components/mahjong/opening/diceScript";
+import { LAND_K, dealSfxCues, easeOut } from "../components/mahjong/opening/dealFrame";
+import { leadMs } from "../components/mahjong/opening/openingSfx";
+import { statSync } from "node:fs";
 import { decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takeOrder, takerOf, takeable, dealerDrawnId, type SwapState } from "../components/mahjong/opening/swap";
 
 const results: string[] = [];
@@ -221,11 +227,85 @@ ok(TL.FLOWER_ROUND_MS === 900 && TL.FLOWER_EXTRA_ROUND_MS === 600, "R4 補花段
   const s0 = TL.DICE_ROLL_MS + TL.DICE_LAND_MS, last = Math.max(...DIE_STOPS);
   const c = (k: Parameters<typeof diceSfxCues>[0]) => diceSfxCues(k).map((q) => `${q.k}@${q.at}`).join(",");
   ok(c("none") === `roll@0,land@560,land@700,land@${last}`, "A4 沒骰型：滾動＋三顆各自停住的落定聲，沒有提示音");
-  ok(c("straight") === `${c("none")},hintSmall@${s0 + 350}` && c("red") === c("straight"), "A5 順子、全紅：膠囊彈出時一聲小提示");
-  ok(c("triple") === `${c("none")},clash@${s0 + 120},hintBig@${s0 + 430}`, "A6 豹子：三顆相撞一聲、「×2」砸到底一聲大提示");
-  ok(c("redtriple") === `${c("none")},clash@${s0 + 120},hintSmall@${s0 + 250},hintBig@${s0 + 830}`, "A7 紅豹子：相撞、膠囊小提示、「×2」大提示");
+  ok(c("straight") === `${c("none")},hintSmall@${s0 + 350 + BADGE_SEEN_MS}` && c("red") === c("straight"), "A5 順子、全紅：膠囊彈出（不透明度到一半）時一聲小提示");
+  ok(c("triple") === `${c("none")},clash@${s0 + 120},hintBig@${s0 + 250 + STAMP_HIT_MS}`, "A6 豹子：三顆相撞一聲、「×2」砸到底一聲大提示");
+  ok(c("redtriple") === `${c("none")},clash@${s0 + 120},hintSmall@${s0 + 250 + BADGE_SEEN_MS},hintBig@${s0 + 650 + STAMP_HIT_MS}`, "A7 紅豹子：相撞、膠囊小提示、「×2」大提示");
+  {
+    // 「×2」的曲線 cubic-bezier(.2,1.4,.4,1)：解出第一次縮到 1.2 倍（進度 ≥ 1）是 180ms 的第幾毫秒，要等於大提示的時間
+    const bz = (a: number, b: number, u: number) => 3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u * u * b + u ** 3;
+    let u = 0; while (bz(1.4, 1, u) < 1) u += 1e-5;
+    const st = diceScript("triple", 600, 200, { x: 300, y: 100 }, false).els.find((e) => e.key === "stamp")!.frames;
+    ok(Math.round(bz(0.2, 0.4, u) * 180) === STAMP_HIT_MS && st[1].easing === "cubic-bezier(.2,1.4,.4,1)" && st[2].at - st[1].at === 180, "A8 「×2」第一次砸到 1.2 倍在第 56ms（大提示對這一下，不是曲線結束）");
+  }
   ok((["straight", "red", "triple", "redtriple"] as const).every((k) => diceSfxCues(k).filter((q) => q.k.startsWith("hint") || q.k === "clash").every((q) => q.at > last)),
     "A8 骰型的聲音都在最後一顆停住之後（不提前爆雷）");
+}
+
+// ---- B：破圖（老闆 2026-12-24）
+{
+  const roll = readFileSync("components/mahjong/opening/MjDiceRoll.tsx", "utf8"), css = readFileSync("components/mahjong/opening/dice.css", "utf8");
+  const core = [...css.matchAll(/\.dz-cube > b\.f-(\w+) \{ transform: ([^;]+); \}/g)].map((m) => [m[1], m[2]]);
+  const outer = Object.fromEntries([...css.matchAll(/\.dz-cube > \.f-(\w+) \{ transform: ([^;]+); \}/g)].map((m) => [m[1], m[2]]));
+  ok(/CORE\.map\(\(side\) => <b key=\{side\} className=\{`f-\$\{side\}`\} \/>\)/.test(roll) && core.length === 6 && core.every(([k, tf]) => tf === outer[k].replace("22px", "21px")),
+    "B1 每顆骰子裡面有六面的芯，每一面和外面同方向、離中心 21px（外面 22px）");
+  ok(/\.dz-cube > b \{ position: absolute; inset: 0;[^}]*background: #[0-9a-f]{6};/.test(css) && !/\.dz-cube > b \{[^}]*border-radius/.test(css), "B2 芯是方角、不透明、和面一樣 44px（退 1px 後相鄰兩片互相穿過，邊上沒有縫）");
+}
+
+// ---- Y：音畫對齊（老闆 2026-12-24）
+{
+  const c0 = makeCase(0, 0, "many", 0), cues = dealSfxCues(c0.trace), tl = timelineOf(c0.trace);
+  const tiles = cues.filter((q) => q.k === "tile"), flips = cues.filter((q) => q.k === "flip");
+  // 每一疊在聲音那一刻走了幾成路：都要到 97%、而且離 100%（舊的響法）還早
+  const landK = tiles.slice(0, 17).map((q, i) => { const r = Math.floor(i / 4), k = i % 4; const st = i < 16 ? TL.grabStartMs(r, k) : tl.extraStart; const dur = i < 16 ? TL.DEAL_FLY_MS : TL.DEAL_EXTRA_MS; return easeOut((q.at - st) / dur); });
+  ok(tiles.length === 18 && landK.every((k) => k >= LAND_K && k < 0.995), `Y1 抓牌 17 疊各一聲落牌聲，響在那一疊走完 ${LAND_K * 100}% 路的那一刻（不是 100%）＋翻開落定一聲`);
+  const n = Math.max(...c0.trace.hands.map((h) => h.length)), flat = (st: number, i: number) => st + i * TL.SORT_TILE_STAGGER_MS + TL.SORT_TILE_FLIP_MS;
+  ok(flips.map((q) => q.at).join() === [0, Math.floor((n - 1) / 2), n - 1].map((i) => flat(tl.coverStart, i)).join() && tiles[17].at === flat(tl.openStart, n - 1),
+    "Y2 理牌蓋下去：第一張、中間、最後一張蓋平各一下；翻開：最後一張翻平時一聲");
+  const lab = readFileSync("app/mahjong/preview/opening/OpeningLab.tsx", "utf8"), roll = readFileSync("components/mahjong/opening/MjDiceRoll.tsx", "utf8");
+  ok(/const want = o \+ q\.at \/ speed, fire = want - sfxLeadMs\(q\.k\);/.test(lab) && /if \(origin != null && !paused\) a\.startTime = origin;/.test(roll) && /origin=\{o\}/.test(lab)
+    && !/prev\.current/.test(lab), "Y3 畫面時鐘、擲骰動畫、全部聲音用同一個起點；聲音提早音檔開頭的空白；不再每一格看張數變了才補響");
+  ok(/fire < now - LATE_OK \? \[\]/.test(lab), "Y4 開局中途才點畫面：已經過去的聲音不補播（原本會從點的那一刻整串重來）");
+  { const late = Number(/const LATE_OK = (\d+);/.exec(lab)?.[1]);
+    ok(late >= 50 && late <= 150, `Y4b 第 0 毫秒的滾動聲：起點設好到排程隔一次重畫，晚 ${late}ms 內照播（原本 20ms 會整聲漏掉）`); }
+  const buf = (lead: number, sr = 48000) => { const d = new Float32Array(sr / 10); d.fill(0.0005, 0, Math.round(lead * sr / 1000)); d[Math.round(lead * sr / 1000)] = 0.8; return { sampleRate: sr, numberOfChannels: 1, length: d.length, getChannelData: () => d }; };
+  ok(Math.abs(leadMs(buf(23)) - 23) < 0.1 && leadMs(buf(0)) === 0, "Y5 開頭空白量法：第一個超過最大音量 1% 的取樣點（23ms 的空白量到 23ms）");
+}
+
+// ---- M：豹子／紅豹子素材版（老闆 2026-12-24）
+{
+  const opAt = (frames: Kf[], t: number) => {
+    const fs = [...frames].sort((x, y) => x.at - y.at).filter((f) => f.opacity != null);
+    const i = fs.findIndex((f) => f.at >= t);
+    if (i < 0) return fs[fs.length - 1].opacity!;
+    if (i === 0) return fs[0].opacity!;
+    const [x, y] = [fs[i - 1], fs[i]];
+    return x.opacity! + (y.opacity! - x.opacity!) * (t - x.at) / (y.at - x.at);
+  };
+  const sizes = [[541, 167], [427, 182], [852, 386]] as const; // 844、667、1280 的舞台
+  const s0 = TL.DICE_ROLL_MS + TL.DICE_LAND_MS;
+  const all = (["triple", "redtriple"] as const).flatMap((k) => sizes.flatMap(([w, h]) => [false, true].map((rm) => ({ k, w, h, rm, sc: diceScript(k, w, h, { x: w / 2, y: 20 }, rm, true) }))));
+  const arts = (sc: ReturnType<typeof diceScript>) => sc.els.filter((e) => e.cls.startsWith("dz-art"));
+  const early = all.flatMap(({ k, sc }) => sc.els.filter((e) => e.key !== "veil").flatMap((e) => { for (let t = 0; t < s0; t += 5) if (opAt(e.frames, t) > 0) return [`${k}:${e.key}@${t}`]; return []; }));
+  ok(early.length === 0, `M1 素材版：三顆骰子都停住、落定（${s0}ms）之前，豹頭、爆光、金粉和其他提示透明度都是 0${early.length ? "：" + early.slice(0, 3).join(" ") : ""}`);
+  const lpOk = all.every(({ k, h, sc }) => arts(sc).filter((e) => e.cls.includes(" lp")).every((e) => {
+    const peak = Math.max(...e.frames.map((f) => +(f.transform?.match(/scale\(([\d.]+)\)/)?.[1] ?? 1)));
+    return e.src === (k === "redtriple" ? DICE_ART.red.src : DICE_ART.gold.src) && e.h! * peak <= h - 2 && e.y === h / 2;
+  }));
+  ok(lpOk, "M2 豹頭：豹子用金豹、紅豹子用紅豹；放大到最大（1.08 倍）也在舞台（金框內）裡，844／667／1280 都不切到臉");
+  const full = all.filter((x) => !x.rm), rmd = all.filter((x) => x.rm);
+  ok(full.every(({ sc }) => ["art-burst", "art-dust", "art-lp", "art-lp-back"].every((key) => sc.els.some((e) => e.key === key)) && !sc.els.some((e) => /dz-rays|dz-spark/.test(e.cls)) && sc.els.some((e) => e.key === "stamp") && sc.els.some((e) => e.key === "badge"))
+    && rmd.every(({ sc }) => arts(sc).every((e) => e.cls.includes(" lp"))), "M3 素材版：爆光、金粉、豹頭（前、後各一張）取代程式光芒和星點，「×2」和膠囊照舊；減少動態只留豹頭淡入");
+  const order = (sc: ReturnType<typeof diceScript>) => sc.els.findIndex((e) => e.key === "art-lp") < sc.els.findIndex((e) => e.key === "stamp");
+  const stampAt = (k: "triple" | "redtriple") => diceScript(k, 541, 167, { x: 270, y: 20 }, false, true).els.find((e) => e.key === "stamp")!.frames.find((f) => f.opacity === 1)!.at;
+  ok(full.every(({ sc }) => order(sc)) && stampAt("redtriple") > diceScript("redtriple", 541, 167, { x: 270, y: 20 }, false, true).els.find((e) => e.key === "badge")!.frames.find((f) => f.opacity === 1)!.at,
+    "M4 「×2」砸在豹頭上面；紅豹子照舊先出「紅豹子」再砸「×2」");
+  ok((["none", "straight", "red"] as const).every((k) => JSON.stringify(diceScript(k, 541, 167, { x: 270, y: 20 }, false, true)) === JSON.stringify(diceScript(k, 541, 167, { x: 270, y: 20 }, false)) && diceArtSrcs(k).length === 0)
+    && JSON.stringify(diceScript("triple", 541, 167, { x: 270, y: 20 }, false)) === JSON.stringify(diceScript("triple", 541, 167, { x: 270, y: 20 }, false, false)),
+    "M5 順子、全紅、沒中兩版一樣；程式版（art 關）和原本一模一樣");
+  const kb = Object.values(DICE_ART).map((a) => statSync(`public${a.src}`).size / 1024);
+  ok(kb.every((x) => x <= 150) && kb.reduce((a, b) => a + b, 0) <= 600, `M6 素材 4 張都在 150KB 內、合計 ${kb.reduce((a, b) => a + b, 0).toFixed(0)}KB（上限 600KB）`);
+  const longest = TL.diceMs("redtriple") + TL.openingTimeline(2).end; // 最長：紅豹子＋補花兩輪以上
+  ok(TL.diceMs("redtriple") === 3450 && longest <= 7500, `M7 素材版不加長擲骰（紅豹子仍 3.45 秒）；整段開局最長 ${(longest / 1000).toFixed(2)} 秒（上限 7.5 秒）`);
 }
 
 for (const r of results) console.log(r);
