@@ -31,7 +31,7 @@ function play(el: Element, frames: Kf[], total: number, speed: number, startAt: 
   return a;
 }
 
-export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, origin = null, reduced, art = false }: {
+export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, origin = null, reduced, art = false, values }: {
   T: Rect; // 金框
   back: { x: number; y: number } | null; // 中央看板骰子格中心（畫面座標）
   kind: DiceKind;
@@ -43,6 +43,8 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, orig
   reduced: boolean;
   /** 豹子、紅豹子用素材版（圖要先載好，見預覽頁 usePreload） */
   art?: boolean;
+  /** 三顆骰子停下來的點數（真牌局＝伺服器的骰子）；沒給＝預覽用的示範點數 */
+  values?: readonly [number, number, number];
 }) {
   const W = T.w - 4, H = T.h - 4;
   const bx = back ? back.x - (T.l + 2) : W / 2, by = back ? back.y - (T.t + 2) : H / 2;
@@ -68,7 +70,7 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, orig
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, W, H, bx, by, speed, startAt, paused, origin, reduced, art]);
 
-  const vals = DICE_VALUES[kind];
+  const vals = values ?? DICE_VALUES[kind];
   const abs = (x: number, y: number, w?: number, h?: number): CSSProperties => ({ position: "absolute", left: x, top: y, width: w, height: h });
   return (
     <div ref={ref} className={`dz-stage ${kind}`} style={{ left: T.l + 2, top: T.t + 2, width: W, height: H, background: "none" }} data-dz-stage data-dz-dice={kind}>

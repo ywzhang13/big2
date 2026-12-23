@@ -33,7 +33,7 @@ check(!canDiscardNow({ ...afterDrawTile, status: "finished" }), "結算了：不
 
 // 接線：hook 用這個函式；兩種牌桌的狀態字看 needsDiscard（不是 !needsDraw，不然牌還沒到就寫「輪到你打牌」）
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-check(/const needsDiscard = canDiscardNow\(state\);/.test(src("hooks/useMahjong.ts")), "useMahjong 的 needsDiscard 用 canDiscardNow");
+check(/const needsDiscard = canDiscardNow\(state\)( && !openingActive\(state\.opening, performance\.now\(\)\))?;/.test(src("hooks/useMahjong.ts")), "useMahjong 的 needsDiscard 用 canDiscardNow（開局動畫中另外再擋，見 _mj-opening-real）");
 check(src("components/mahjong/MjBoardMobile.tsx").includes('if (isMyTurn) return { text: needsDiscard ? "輪到你打牌" : "輪到你摸牌", me: true };'), "手機／電腦（MjBoardMobile）：狀態字看 needsDiscard");
 check(src("components/mahjong/MjBoard.tsx").includes('{needsDiscard ? "輪到你打牌" : "輪到你摸牌"'), "舊電腦版（MjBoard）：狀態字看 needsDiscard");
 for (const f of ["components/mahjong/MjBoardMobile.tsx", "components/mahjong/MjBoard.tsx"]) check(!/needsDraw \? "輪到你摸牌" : "輪到你打牌"/.test(src(f)), `${f}：沒有留下「不是該摸牌就寫打牌」的舊寫法`);

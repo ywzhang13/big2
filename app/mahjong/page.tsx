@@ -18,6 +18,8 @@ import { AuthBar, GuestGate, LoginGate, PairedNotice, PortraitHint } from "@/com
 import MjRecords from "@/components/mahjong/MjRecords";
 import MjBoard from "@/components/mahjong/MjBoard";
 import MjBoardMobile from "@/components/mahjong/MjBoardMobile";
+import MjOpeningStage from "@/components/mahjong/opening/MjOpeningStage";
+import { openingDiceKind } from "@/components/mahjong/opening/realDeal";
 import MjResultMobile from "@/components/mahjong/MjResultMobile";
 import MjFlowerFx from "@/components/mahjong/MjFlowerFx";
 import MjTile, { TILE_FACE_SRCS } from "@/components/mahjong/MjTile";
@@ -903,15 +905,21 @@ function RoomView({
 
       {isMobileLandscape ? (
         <>
-        <MjBoardMobile
-          {...boardProps}
-          roomCode={code}
-          roundLabel={roundLabel}
-          basePoints={state.roomSettings?.basePoints}
-          fanPoints={state.roomSettings?.fanPoints}
-          onLeave={handleLeave}
-          spectateMenu={spectateMenu}
-        />
+        {/* 開局動畫（決策 334／350）：擲骰→抓牌→補花→理牌疊在牌桌上；動畫中看板張數、名牌旁的花照動畫這一刻顯示 */}
+        <MjOpeningStage opening={state.status === "playing" ? state.opening ?? null : null} mySeat={state.mySeat}
+          dk={state.status === "playing" ? openingDiceKind(state.dice, !!state.roomSettings?.diceRule) : "none"} art={!!state.roomSettings?.diceRule}
+          board={(st) => (
+            <MjBoardMobile
+              {...boardProps}
+              {...(st ? { players: state.players.map((p) => ({ ...p, flowers: st.plateFlowers[p.seat] ?? [] })), wallRemaining: st.wall } : {})}
+              roomCode={code}
+              roundLabel={roundLabel}
+              basePoints={state.roomSettings?.basePoints}
+              fanPoints={state.roomSettings?.fanPoints}
+              onLeave={handleLeave}
+              spectateMenu={spectateMenu}
+            />
+          )} />
         {chatBox}
         </>
       ) : (

@@ -13,6 +13,7 @@ import { AutoDrawer, canAutoDraw, classifyDrawError, type DrawOutcome } from "@/
 import { EyeDrawGate, StateRequestGate, canDiscardNow, ownConcealedKongMelds, readyAfterNextGame } from "@/lib/realtime/stateSync";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
+import { OpeningSession, calibrateOpening, isDealRecord, openingActive, type MjOpening } from "@/components/mahjong/opening/realDeal";
 
 import type { HandStats, Meld, ScoreResult, RoomSettings, RoundInfo, Settlement, WaitTile, WinFx } from "@/lib/mahjong/gameState";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -238,6 +239,8 @@ export interface MjClientState {
   spectatorCounts?: Record<string, number>;
   /** 觀戰申請／同意／收回有變化就加 1（mj_spectate_request、mj_spectators）：申請卡和觀戰管理看到變化就重抓清單 */
   spectateTick?: number;
+  /** 開局動畫（決策 334／350，本人視角）：伺服器帶了原始發牌（mj_deal_hand.deal）才有；播完清成 null。播完前莊家不能打牌（openingActive） */
+  opening?: MjOpening | null;
 }
 
 export { getMjId };
@@ -505,6 +508,37 @@ export function useMahjong(
     paceTimerRef.current = setTimeout(() => setState((prev) => (prev.paceNote === null ? prev : { ...prev, paceNote: null })), ms);
   }, []);
   useEffect(() => () => clearTimeout(paceTimerRef.current), []);
+  // 開局動畫（決策 334／350）：同一局的 mj_game_start 和本人的 mj_deal_hand（帶 deal）都到了才開始播（OpeningSession）
+  const openingSessionRef = useRef(new OpeningSession());
+  const openingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(openingTimerRef.current), []);
+  /** 開局動畫（或校準後的新版本）生效：莊家擋到 op.until、事件排隊到 op.until、時間到清掉 opening */
+  const applyOpening = useCallback((op: MjOpening) => {
+    const left = op.until - performance.now();
+    holdFor(Math.max(0, left)); // 動畫播完、伺服器期限到之前收到的牌局事件（開局就八仙過海／七搶一的 mj_game_over、七搶一的按鈕）先排隊
+    clearTimeout(openingTimerRef.current);
+    openingTimerRef.current = setTimeout(() => setState((prev) => (prev.opening?.key === op.key ? { ...prev, opening: null } : prev)), Math.max(0, left));
+  }, [holdFor]);
+  const startOpening = useCallback((op: MjOpening) => {
+    if (op.origin + op.total - performance.now() <= 0 || document.hidden) return; // 在背景（看不到）就不播，照舊打
+    // 開局補花改由動畫演（別家補花膠囊在動畫裡）：舊的開局補花膠囊收掉
+    clearFlowerFx();
+    applyOpening(op);
+    setState((prev) => ({ ...prev, opening: op, flowerFx: [] }));
+    // 用伺服器的開局期限校準（mj_game_start 沒帶 paceUntil；別家補幾輪花看不到）：另外讀一次 state，只取 paceUntil、serverNow，
+    // 不套用其他欄位（排隊中的輪詢照舊等 hold 結束）。讀不到就維持保守的 until（見 realDeal MjOpening）
+    const rid = roomIdRef.current, pid = myIdRef.current;
+    if (!rid) return;
+    void api<{ gameState?: { paceUntil?: number; serverNow?: number } | null }>("GET", `/api/mahjong/state?roomId=${rid}&playerId=${pid}`).then((data) => {
+      const g = data.gameState;
+      if (!g?.paceUntil || !g.serverNow) return;
+      const cur = stateRef.current.opening;
+      if (cur?.key !== op.key) return; // 已經換局或播完
+      const next = calibrateOpening(cur, g.paceUntil - g.serverNow, performance.now());
+      applyOpening(next);
+      setState((prev) => (prev.opening?.key === op.key ? { ...prev, opening: next } : prev));
+    }).catch(() => {});
+  }, [clearFlowerFx, applyOpening]);
   /** 別家眼牌摸牌：打出／胡牌事件到了，在那家的摸牌格翻開這張（排隊已經放行、或在背景就不翻，直接套用） */
   const startOppFlip = useCallback((seat: number, tile: Tile, win: boolean) => {
     if (pendingEyeFlipSeatRef.current !== seat) return;
@@ -852,12 +886,13 @@ export function useMahjong(
   const bindPrivateEvents = useCallback((ch: RealtimeChannel, myId: string, chRoom: string) => {
       // --- mj_deal_hand (private) ---
       onHeld(ch, "mj_deal_hand", ({ payload }) => {
-        const { playerId, hand, flowers, eyeOptions, eyeWithTing } = payload as {
+        const { playerId, hand, flowers, eyeOptions, eyeWithTing, deal } = payload as {
           playerId: string;
           hand: Tile[];
           flowers: Tile[];
           eyeOptions?: number[]; // 莊家打第一張時可以一起宣告眼牌的牌
           eyeWithTing?: boolean;
+          deal?: unknown; // 開局原始發牌（決策 334，格式見 DealRecord）；舊伺服器沒有＝不播開局動畫
         };
         if (playerId !== myId) return;
         dealtThisGameRef.current = true;
@@ -874,6 +909,10 @@ export function useMahjong(
             p.id === myId ? { ...p, flowers, tileCount: hand.length } : p
           ),
         }));
+        if (isDealRecord(deal)) {
+          const op = openingSessionRef.current.onDeal({ deal, hand: safeHand(hand), drawnTileId: dealtDrawn, flowers: flowers ?? [], at: performance.now() });
+          if (op) startOpening(op);
+        }
       });
 
       // --- mj_draw_tile (private) ---
@@ -1076,7 +1115,7 @@ export function useMahjong(
         if (playerId !== myId) return;
         setState((prev) => (prev.status === "playing" ? { ...prev, opponentHands } : prev));
       });
-  }, [noteFlowers, holdFor, onHeld]);
+  }, [noteFlowers, holdFor, onHeld, startOpening]);
 
   // 方案 B 卡 M3：先拿通行票（房間公開頻道＋自己的座位頻道，10 分鐘），拿到才訂閱私人頻道；拿不到就靠保險輪詢（斷線時每 5 秒）。
   // rtGen：0＝還沒有票（或被收回），拿到票、換新票要重開頻道就 +1，下面兩個訂閱 effect 跟著重開
@@ -1359,10 +1398,15 @@ export function useMahjong(
         ...(msg.doorSeat != null ? { doorSeat: msg.doorSeat } : {}),
         nextGameReady: [],
         nextGameAllReady: false,
+        opening: null,
       }));
       // 開局補花：每家開局的花都是剛補的；依座位順序（自己→下家→對家→上家）每隔 0.12 秒出現
       const opening = flowerTrackerRef.current.onGameStart(msg.players.map((p) => ({ seat: p.seat, flowers: p.flowers || [] })), msg.roundInfo);
-      for (const p of opening) playFlowerFx(p.seat, p.flowers, mySeat < 0 ? 0 : ((p.seat - mySeat + 4) % 4) * 0.12);
+      // 開局動畫：本人的原始發牌先到了就從這裡開始播（開局補花由動畫演，不放舊的膠囊）
+      const op = openingSessionRef.current.onGameStart({ dealerSeat: msg.dealerSeat, mySeat, dice: msg.dice, ruleOn: !!stateRef.current.roomSettings?.diceRule,
+        flowers: [0, 1, 2, 3].map((s) => msg.players.find((p) => p.seat === s)?.flowers ?? []), at: performance.now() });
+      if (op) startOpening(op);
+      else for (const p of opening) playFlowerFx(p.seat, p.flowers, mySeat < 0 ? 0 : ((p.seat - mySeat + 4) % 4) * 0.12);
     });
 
     bindPrivateEvents(channel, myId, roomCode);
@@ -1760,6 +1804,7 @@ export function useMahjong(
       dismissedOwnActionsRef.current = null;
       freshPrivateActionsRef.current = false;
       dealtThisGameRef.current = false;
+      openingSessionRef.current.reset(); // 這一局的開局事件不能配到下一局
       endGuards(); // 這一局結束：摸牌、吃碰槓的保險計時器作廢
       if ((payload as { gameOver?: boolean }).gameOver) matchOverRef.current = true;
       // 牌局結束：三家手牌改看結算攤牌（allHands），不再顯示眼牌視角
@@ -1842,7 +1887,7 @@ export function useMahjong(
       rt.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace, startOppFlip, rtGen, endGuards]);
+  }, [roomCode, playerName, myId, fetchState, markClosed, bindPrivateEvents, playDeclareFx, playFlowerFx, noteFlowers, clearFlowerFx, onHeld, holdFor, showPace, startOppFlip, rtGen, endGuards, startOpening]);
 
   const isHost = state.hostId === myId || (state.hostId === "" && state.mySeat === 0);
 
@@ -2011,6 +2056,7 @@ export function useMahjong(
     async (tileId: number, declareEye?: boolean) => {
       const rid = roomIdRef.current;
       if (!rid) return;
+      if (openingActive(stateRef.current.opening, performance.now())) return; // 開局動畫還沒播完
       // Bug #16: prevent double-discard race condition
       if (discardingRef.current) return;
       discardingRef.current = true;
@@ -2250,7 +2296,8 @@ export function useMahjong(
   const isMyTurn = state.currentTurn === state.mySeat;
   const needsDraw = isMyTurn && !state.hasDrawn && state.status === "playing";
   // 輪到我打牌（lib/realtime/stateSync.ts canDiscardNow）：摸到的牌真的進手牌、沒在翻牌／補花／搶槓窗口
-  const needsDiscard = canDiscardNow(state);
+  // 開局動畫播完前（決策 334：伺服器只等 4 秒，前端要自己擋）莊家不能打第一張
+  const needsDiscard = canDiscardNow(state) && !openingActive(state.opening, performance.now());
 
   // Auto-draw: when it's my turn and I need to draw, do it automatically
   // BUT NOT if there are pending actions OR I just discarded (pending
