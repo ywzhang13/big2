@@ -38,6 +38,14 @@ export interface WaitTile {
 }
 
 /** 一位贏家（一砲多響時每位各一筆） */
+/** 一家的開局原始發牌（決策 334 開局動畫）：order＝抓牌順序（4 輪各 4 張，莊家最後多 1 張；整理前、含花），
+ *  flowerRounds＝起手補花每一輪：這一輪從手上拿出的花（照手上順序）和從牌牆尾端補進來的牌。沒有花＝空陣列。
+ *  照 order 拿掉所有 flowers、加上所有 drawn 再排序，就是開局後的手牌 */
+export interface DealRecord {
+  order: Tile[];
+  flowerRounds: { flowers: Tile[]; drawn: Tile[] }[];
+}
+
 export interface WinnerEntry {
   seat: number;
   score: ScoreResult;
@@ -160,6 +168,9 @@ export interface MahjongGameState {
   doorSeat?: number;               // 開門 seat (門風=東), used for seat wind scoring
   // --- 整場統計（每局結算時累加；整場打完才放進公開狀態）---
   handStats?: HandStats;
+  // --- 開局原始發牌（決策 334 開局動畫；dealTiles 寫入，每局重寫）---
+  // 照座位排的每家原始發牌：只在伺服器；本人的 mj_deal_hand、本人／觀戰那一家的 state（myDeal）才各給自己那一份，公開狀態不給
+  deal?: DealRecord[];
   // --- 牌局節奏（lib/mahjong/pace.ts）---
   paceUntil?: number;              // 伺服器時間（毫秒）：補花／眼牌摸牌的特效播完前，摸牌、打牌、吃碰胡都等到這時才處理
   // --- Next-game ready check (下一局四家同意) ---

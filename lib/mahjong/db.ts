@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "../supabase-admin";
-import { MahjongGameState, Meld, PlayerState, WinFx } from "./gameState";
+import { DealRecord, MahjongGameState, Meld, PlayerState, WinFx } from "./gameState";
+import { openingDealOf } from "./opening";
 import { Tile } from "./tiles";
 import { cacheGameState, getCachedGameState, invalidateGameState } from "../realtime/cache";
 import { allHands, chiForbiddenBy, chiForbiddenKeys, eyeDiscardOptions, canDeclareTingNow, getAvailableActions, ownTurnActions } from "./gameLogic";
@@ -439,6 +440,7 @@ export function toPlayerGameState(
   opponentHands?: ReturnType<typeof opponentHands>;
   chiForbidden?: string[];
   chiForbiddenBy?: "chi" | "pong" | null;
+  myDeal?: DealRecord;
 } {
   const pub = toPublicGameState(state);
   const player = state.players.find((p) => p.id === playerId);
@@ -498,6 +500,8 @@ export function toPlayerGameState(
     chiForbidden: player ? chiForbiddenKeys(state, player.seat) : [],
     // 限制是吃（"chi"）還是碰（"pong"）造成的，前端用來選提示文字；沒有限制是 null
     chiForbiddenBy: player ? chiForbiddenBy(state, player.seat) : null,
+    // 開局動畫（決策 334）：剛發完牌、還沒人打牌時，本人那一份原始發牌（重新整理後接得上動畫）；之後沒有這欄
+    ...(player && openingDealOf(state, player.seat) ? { myDeal: openingDealOf(state, player.seat) } : {}),
     // 眼牌的人才看得到三家手牌（只在本人的 state 裡）
     ...(player && state.status === "playing" && state.eyeSeats?.includes(player.seat)
       ? { opponentHands: opponentHands(state, player.seat) }
@@ -511,7 +515,7 @@ export function toPlayerGameState(
 export function toSpectatorGameState(
   state: MahjongGameState,
   targetPlayerId: string
-): PublicGameState & { hand: Tile[]; myDrawnTileId?: number; spectating: string; opponentHands?: ReturnType<typeof opponentHands> } {
+): PublicGameState & { hand: Tile[]; myDrawnTileId?: number; spectating: string; opponentHands?: ReturnType<typeof opponentHands>; myDeal?: DealRecord } {
   const pub = toPublicGameState(state);
   const target = state.players.find((p) => p.id === targetPlayerId);
   if (!target) throw new Error("觀戰目標不在這桌");
@@ -521,6 +525,8 @@ export function toSpectatorGameState(
     hand: target.hand.filter((t) => t.suit !== "f"),
     myDrawnTileId: state.currentTurn === target.seat ? state.drawnTileId : undefined,
     spectating: target.id,
+    // 開局動畫（決策 334）：被看的那一家的原始發牌，和他本人拿到的同一份；別家的不給
+    ...(openingDealOf(state, target.seat) ? { myDeal: openingDealOf(state, target.seat) } : {}),
     ...(state.status === "playing" && state.eyeSeats?.includes(target.seat) ? { opponentHands: opponentHands(state, target.seat) } : {}),
   };
 }

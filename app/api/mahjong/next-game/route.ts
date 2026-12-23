@@ -11,7 +11,8 @@ import { applySettlement, flowerRobEvents, gameOverEvent } from "@/lib/mahjong/e
 import { startNextGame, isAllRoundsComplete, eyeDiscardOptions, canDeclareTingNow } from "@/lib/mahjong/gameLogic";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
 import { closeMahjongIfOver } from "@/lib/records/close";
-import { applyPace, dealPaceMs } from "@/lib/mahjong/pace";
+import { applyPace } from "@/lib/mahjong/pace";
+import { openingDealOf, openingPaceMs } from "@/lib/mahjong/opening";
 import { chargeMahjongHand } from "@/lib/roomCard/charge";
 import { mahjongChargeHand } from "@/lib/roomCard/rules";
 
@@ -96,7 +97,7 @@ async function handleNextGame(request: Request, body: unknown, fresh: boolean): 
   // 開局補花就八仙過海：這局直接結束（先照常送開局事件，最後送 mj_game_over）
   const endedAtDeal = newState.status === "finished";
   if (endedAtDeal) applySettlement(newState);
-  applyPace(newState, dealPaceMs(newState)); // 起手補花的特效播完，莊家才能打第一張
+  applyPace(newState, openingPaceMs(newState)); // 開局動畫（擲骰、抓牌、補花、理牌；決策 334）播完，莊家才能打第一張
   const sv = await saveGameStateIfUnchanged(roomId, state.stateVersion, newState, endedAtDeal ? "finished" : "playing");
   await chargeMahjongHand(roomId, room.code, newState, cardHand); // 房卡：存檔成功才扣（同一把重送只扣一次）
 
@@ -123,6 +124,8 @@ async function handleNextGame(request: Request, body: unknown, fresh: boolean): 
       // 開局莊家打第一張時可以宣告眼牌（同時算地聽）：能宣告的出牌選項（其他人是空陣列）
       eyeOptions: eyeDiscardOptions(newState, p.seat).map((t) => t.id),
       eyeWithTing: canDeclareTingNow(newState, p.seat),
+      // 開局動畫（決策 334）：只有本人那一份原始發牌（抓牌順序含花、每一輪補花）；格式見 lib/mahjong/gameState.ts DealRecord
+      deal: openingDealOf(newState, p.seat),
     }, sv);
   }
 
