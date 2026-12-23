@@ -13,7 +13,7 @@ import { AutoDrawer, canAutoDraw, classifyDrawError, type DrawOutcome } from "@/
 import { EyeDrawGate, StateRequestGate, canDiscardNow, ownConcealedKongMelds, readyAfterNextGame } from "@/lib/realtime/stateSync";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
-import { OpeningSession, calibrateOpening, isDealRecord, openingActive, type MjOpening } from "@/components/mahjong/opening/realDeal";
+import { OpeningSession, calibrateOpening, isDealRecord, openingActive, openingFromState, type MjOpening } from "@/components/mahjong/opening/realDeal";
 
 import type { HandStats, Meld, ScoreResult, RoomSettings, RoundInfo, Settlement, WaitTile, WinFx } from "@/lib/mahjong/gameState";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -521,6 +521,7 @@ export function useMahjong(
   }, [holdFor]);
   const startOpening = useCallback((op: MjOpening) => {
     if (op.origin + op.total - performance.now() <= 0 || document.hidden) return; // 在背景（看不到）就不播，照舊打
+    if (openingActive(stateRef.current.opening, performance.now())) return; // 讀狀態已經接上同一局的動畫（狀態比私人事件先到）：不重來
     // 開局補花改由動畫演（別家補花膠囊在動畫裡）：舊的開局補花膠囊收掉
     clearFlowerFx();
     applyOpening(op);
@@ -538,6 +539,22 @@ export function useMahjong(
       applyOpening(next);
       setState((prev) => (prev.opening?.key === op.key ? { ...prev, opening: next } : prev));
     }).catch(() => {});
+  }, [clearFlowerFx, applyOpening]);
+  /** 從狀態接回開局動畫（重新整理、斷線回來；realDeal openingFromState）：已經在播（事件那條路開始的）就不重來；回傳有沒有接上 */
+  const resumeSeqRef = useRef(0);
+  const resumeOpening = useCallback((gs: { myDeal?: unknown; status?: string; players?: { id: string; seat: number; flowers?: Tile[] }[]; hand?: Tile[]; myDrawnTileId?: number;
+    dealerSeat?: number; dice?: [number, number, number]; roomSettings?: RoomSettings } | null, pid: string, leftMs: number): boolean => {
+    if (!gs?.myDeal || gs.status !== "playing" || !gs.players || document.hidden) return false;
+    if (openingActive(stateRef.current.opening, performance.now())) return true;
+    const mySeat = gs.players.find((p) => p.id === pid)?.seat ?? -1;
+    const op = openingFromState({ key: -(++resumeSeqRef.current), deal: gs.myDeal, hand: safeHand(gs.hand ?? []), drawnTileId: gs.myDrawnTileId ?? null,
+      flowers: [0, 1, 2, 3].map((s) => gs.players!.find((p) => p.seat === s)?.flowers ?? []), mySeat, dealerSeat: gs.dealerSeat ?? -1, dice: gs.dice,
+      ruleOn: !!gs.roomSettings?.diceRule, leftMs, at: performance.now() });
+    if (!op || op.origin + op.total <= performance.now()) return false;
+    clearFlowerFx();
+    applyOpening(op);
+    setState((prev) => ({ ...prev, opening: op, flowerFx: [] }));
+    return true;
   }, [clearFlowerFx, applyOpening]);
   /** 別家眼牌摸牌：打出／胡牌事件到了，在那家的摸牌格翻開這張（排隊已經放行、或在背景就不翻，直接套用） */
   const startOppFlip = useCallback((seat: number, tile: Tile, win: boolean) => {
@@ -690,7 +707,9 @@ export function useMahjong(
       {
         const g = data.gameState as { paceUntil?: number; serverNow?: number; currentTurn?: number } | null;
         const left = g?.paceUntil && g.serverNow ? g.paceUntil - g.serverNow : 0;
-        if (left > 0) showPace({ seat: g?.currentTurn ?? -1, kind: "wait" }, Math.min(left, PACE_NOTE_MAX_MS));
+        // 開局動畫播到一半重新整理／斷線回來（決策 334）：狀態有 myDeal（還沒人打牌）、伺服器期限還沒到 → 從該播到的那一格接著播；接上了就不顯示「等待中…」
+        const resumed = left > 0 && resumeOpening(data.gameState as Parameters<typeof resumeOpening>[0], myId, left);
+        if (left > 0 && !resumed) showPace({ seat: g?.currentTurn ?? -1, kind: "wait" }, Math.min(left, PACE_NOTE_MAX_MS));
       }
 
       {
@@ -876,7 +895,7 @@ export function useMahjong(
       }
       console.error("[mj] fetchState failed:", err);
     }
-  }, [markClosed, playDeclareFx, showPace]);
+  }, [markClosed, playDeclareFx, showPace, resumeOpening]);
   const fetchStateRef = useRef<((rid: string) => Promise<void>) | null>(null);
   useEffect(() => { fetchStateRef.current = fetchState; }, [fetchState]);
 

@@ -104,6 +104,33 @@ export function calibrateOpening(op: MjOpening, leftMs: number, at: number): MjO
   return { ...op, trace, total, ambiguous: false, until: Math.max(op.origin + total, deadline) };
 }
 
+/** 別家有花、自己補不到兩輪＝別家補了幾輪看不到（補花段可能多 600ms，見 MjOpening ambiguous） */
+const roundsAmbiguous = (trace: DealTrace, mySeat: number) =>
+  trace.flowerRounds[mySeat].length < 2 && trace.flowerRounds.some((r, s) => s !== mySeat && r.length > 0);
+
+/**
+ * 從狀態接回開局動畫（重新整理、斷線回來、觀戰；決策 334）：state／spectate/view 的 myDeal（剛發完牌、還沒人打牌時才有）＋ paceUntil − serverNow。
+ *   leftMs＝伺服器說還要等多久、at＝收到回應的時間（performance.now）→ 期限＝at＋leftMs；莊家擋到期限（until）。
+ *   origin：有收到這一局的 mj_game_start（觀戰者在場看開局）就給收到的時間，和本人同一個起點、同一套校準（calibrateOpening），每一格和本人一樣；
+ *   沒給（重新整理、中途才進來）就由期限倒推（起點＝期限 − 動畫長度），第幾秒接上就從那一格播、播完正好到期限。
+ *   別家補了幾輪看不到又沒有起點時補花段照一輪算：只影響動畫裡段落的位置，結束時間和擋的時間仍是伺服器期限。
+ *   沒有 myDeal、期限已過（leftMs ≤ 0）、發牌對不上＝null（不播，直接顯示整理好的手牌）。測試：tests/_mj-opening-resume.ts。
+ */
+export function openingFromState(a: { key: number; deal: unknown; hand: Tile[]; drawnTileId: number | null; flowers: Tile[][]; mySeat: number; dealerSeat: number;
+  dice?: [number, number, number]; ruleOn: boolean; leftMs: number; at: number; origin?: number }): MjOpening | null {
+  if (!isDealRecord(a.deal) || !(a.leftMs > 0) || a.mySeat < 0) return null;
+  const trace = traceFromDeal({ deal: a.deal, hand: a.hand, drawnTileId: a.mySeat === a.dealerSeat ? a.drawnTileId : null, flowers: a.flowers[a.mySeat] ?? [],
+    mySeat: a.mySeat, dealerSeat: a.dealerSeat, publicFlowers: a.flowers });
+  if (!trace) return null;
+  const kind = openingDiceKind(a.dice, a.ruleOn), total = openingTotalMs(trace, kind), deadline = a.at + a.leftMs;
+  const base = { key: a.key, seat: a.mySeat, trace, kind, values: a.dice ?? ([1, 2, 4] as [number, number, number]), total };
+  // 起點要是這一局的：不晚於收到狀態、離期限不超過最長可能的動畫＋1.5 秒網路延遲；不像就當沒給
+  const o = a.origin;
+  if (o !== undefined && o <= a.at && deadline - o <= total + EXTRA_ROUND_MS + 1500)
+    return calibrateOpening({ ...base, origin: o, until: deadline, ambiguous: roundsAmbiguous(trace, a.mySeat) }, a.leftMs, a.at);
+  return { ...base, origin: deadline - total, until: deadline, ambiguous: false };
+}
+
 type GameStartInfo = { dealerSeat: number; mySeat: number; dice?: [number, number, number]; flowers: Tile[][]; ruleOn: boolean; at: number };
 type DealInfo = { deal: DealRecord; hand: Tile[]; drawnTileId: number | null; flowers: Tile[]; at: number };
 
@@ -126,7 +153,7 @@ export class OpeningSession {
     if (!trace) return null;
     const kind = openingDiceKind(g.dice, g.ruleOn);
     const origin = Math.min(g.at, d.at), total = openingTotalMs(trace, kind);
-    const ambiguous = trace.flowerRounds[g.mySeat].length < 2 && trace.flowerRounds.some((r, s) => s !== g.mySeat && r.length > 0);
+    const ambiguous = roundsAmbiguous(trace, g.mySeat);
     return { key: ++this.seq, seat: g.mySeat, trace, kind, values: g.dice ?? [1, 2, 4], origin, total, until: origin + total + (ambiguous ? EXTRA_ROUND_MS : 0), ambiguous };
   }
 }

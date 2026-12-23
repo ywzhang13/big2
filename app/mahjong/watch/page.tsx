@@ -42,6 +42,8 @@ import { clearWatch, loadWatch, RESUME_MS, resumeDecision, saveWatch, type Saved
 import MjWatchFinal, { type MjWatchRecord } from "@/components/mahjong/spectate/MjWatchFinal";
 import "@/components/spectate/spectate.css";
 import { mjRuleTags } from "@/components/mahjong/mjLobbySections";
+import MjOpeningStage from "@/components/mahjong/opening/MjOpeningStage";
+import { openingDiceKind, openingFromState, type MjOpening } from "@/components/mahjong/opening/realDeal";
 
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
 function useMobileLandscape(): boolean {
@@ -154,6 +156,21 @@ export function computeEyeDrawDelayMs(seat: number, eyeSeats: number[], newFlowe
   const eyeMs = eyeSeats.includes(seat) ? EYE_DRAW_MS : 0;
   const flowerMs = newFlowerCount > 0 ? FLOWER_FX_MS + FLOWER_STAGGER_MS * (newFlowerCount - 1) : 0;
   return eyeMs + flowerMs;
+}
+
+/** 觀戰拉到的狀態 → 要播的開局動畫（決策 334）：被看那家的 myDeal（有人打牌後就不給）＋伺服器期限，和本人同一份（realDeal openingFromState）。
+ *  cur＝正在播的那一份：還沒到期限就沿用（不重播）；gameStartAt＝收到 mj_game_start 的時間（在場看開局才有，和本人同一個起點）。
+ *  沒有 myDeal、不在打牌中、期限已過、動畫已播完＝null（照舊直接顯示手牌） */
+export function watchOpeningOf(gs: unknown, v: Pick<SpectateView, "status" | "players" | "mySeat" | "myHand" | "dealerSeat" | "dice" | "roomSettings">,
+  cur: MjOpening | null, gameStartAt: number | null, key: number, now = performance.now()): MjOpening | null {
+  if (cur && now < cur.until) return cur;
+  const g = (gs ?? {}) as { myDeal?: unknown; myDrawnTileId?: number | null; paceUntil?: number; serverNow?: number };
+  const left = g.paceUntil && g.serverNow ? g.paceUntil - g.serverNow : 0;
+  if (!g.myDeal || v.status !== "playing" || !(left > 0)) return null;
+  const op = openingFromState({ key, deal: g.myDeal, hand: v.myHand, drawnTileId: g.myDrawnTileId ?? null,
+    flowers: [0, 1, 2, 3].map((s) => v.players.find((p) => p.seat === s)?.flowers ?? []), mySeat: v.mySeat, dealerSeat: v.dealerSeat,
+    dice: v.dice, ruleOn: !!v.roomSettings?.diceRule, leftMs: left, at: now, origin: gameStartAt ?? undefined });
+  return op && now < op.origin + op.total ? op : null;
 }
 
 /** pull() 要不要被「慢慢摸牌」關卡擋下來（老闆 2026-11-08）：不管是誰呼叫 pull()（定時輪詢、soonAfter
@@ -341,8 +358,17 @@ function MahjongWatchPageInner() {
   useEffect(() => () => clearTimeout(paceTimerRef.current), []);
   const [flowerLabel, setFlowerLabel] = useState(false);
   const flowerGenRef = useRef(0); // 補花重演的序號：抓到新資料、換視角、離開、又有新的摸牌就作廢舊的計時器
+  // 開局動畫（決策 334）：被看那家的 myDeal＋paceUntil 接上（realDeal openingFromState），和本人同一份動畫；播完計時器清掉
+  const [opening, setOpening] = useState<MjOpening | null>(null);
+  const openingRef = useRef<MjOpening | null>(null);
+  const openingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const openingSeqRef = useRef(0);
+  const gameStartAtRef = useRef<number | null>(null); // 收到 mj_game_start 的時間（performance.now）：在場看開局時當動畫起點，和本人一樣
+  const clearOpening = () => { clearTimeout(openingTimerRef.current); openingRef.current = null; setOpening(null); };
+  useEffect(() => () => clearTimeout(openingTimerRef.current), []);
   /** 換視角、離開觀戰：上面這幾樣都歸零 */
   const resetTableFx = () => {
+    clearOpening(); gameStartAtRef.current = null;
     discardEvtRef.current = null; setNotice(null); clearTimeout(paceTimerRef.current); setPace(null); setFlowerLabel(false); flowerGenRef.current++;
   };
   // t=0 先拉已處理完的狀態、1800ms 才換成最終畫面（stagedEyeReveal，審伯必修②）：每次排一輪新的重播
@@ -512,8 +538,20 @@ function MahjongWatchPageInner() {
         focusRef.current = v.focusDiscard;
         // 抓到的是權威資料：還沒演完的補花重演（B7）作廢，「補花」字收掉
         flowerGenRef.current++; setFlowerLabel(false);
+        // 開局動畫（決策 334）：狀態有被看那家的 myDeal（還沒人打牌）、伺服器期限還沒到 → 從該播到的那一格接著播，
+        // 播的時候不拉新資料（期限一到補拉一次）；接上了就不顯示「等待中…」
+        const op = watchOpeningOf(r.data.gameState, v, openingRef.current, gameStartAtRef.current, -(++openingSeqRef.current));
+        if (op && op !== openingRef.current) {
+          gameStartAtRef.current = null;
+          const ms = Math.max(0, op.until - performance.now());
+          openingRef.current = op; setOpening(op);
+          clearTimeout(openingTimerRef.current);
+          openingTimerRef.current = setTimeout(() => { if (openingRef.current === op) { openingRef.current = null; setOpening(null); } }, ms);
+          holdRef.current = { on: true, until: Date.now() + ms };
+          soonAfter(ms + 50);
+        }
         // 伺服器說特效還沒播完（剛進來、重新整理接回）：顯示「等待中…」（B5，同 useMahjong fetchState）
-        { const left = serverPaceLeft(r.data.gameState); if (left > 0) showPace({ seat: v.currentTurn, kind: "wait" }, left); }
+        if (!op) { const left = serverPaceLeft(r.data.gameState); if (left > 0) showPace({ seat: v.currentTurn, kind: "wait" }, left); }
         const prevDrawnTileId = viewRef.current?.drawnTileId ?? null;
         viewRef.current = v;
         // 整場打完的最後一把：記下來，等一下房間被刪、拿到 404／410 時不要把結算清掉（老闆 2026-11-08）
@@ -700,6 +738,8 @@ function MahjongWatchPageInner() {
           }
         }
       } else soon();
+      // 新的一局開始：記下收到的時間，接著拉到的 myDeal 用它當動畫起點（和本人畫面同一個起點）
+      if (msg.event === "mj_game_start") { gameStartAtRef.current = performance.now(); if (openingRef.current) clearOpening(); }
       // 打出（B2）：記下最近一次打出，抓到的資料裡「最後打出」已被清掉時拿來補中間大牌
       if (msg.event === "mj_discard") {
         const { seat, tile } = (msg.payload ?? {}) as { seat?: number; tile?: Tile };
@@ -846,7 +886,12 @@ function MahjongWatchPageInner() {
             transform 讓手機牌桌（.mjm-app 是 fixed; inset: 0）只填滿這一塊，不蓋到下方的切換列 */}
         <div className="spx-stage" style={{ minWidth: 0 }}>
         {props && (mobile ? (
-          <MjBoardMobile {...props} roomCode={room?.code ?? code} roundLabel={roundLabel} basePoints={v?.roomSettings?.basePoints} fanPoints={v?.roomSettings?.fanPoints} onLeave={leave} leaveLabel="離開觀戰" />
+          <MjOpeningStage opening={v!.status === "playing" ? opening : null} mySeat={v!.mySeat}
+            dk={v!.status === "playing" ? openingDiceKind(v!.dice, !!v!.roomSettings?.diceRule) : "none"} art={!!v!.roomSettings?.diceRule}
+            board={(st) => (
+              <MjBoardMobile {...props} {...(st ? { players: props.players.map((p) => ({ ...p, flowers: st.plateFlowers[p.seat] ?? [] })), wallRemaining: st.wall } : {})}
+                roomCode={room?.code ?? code} roundLabel={roundLabel} basePoints={v?.roomSettings?.basePoints} fanPoints={v?.roomSettings?.fanPoints} onLeave={leave} leaveLabel="離開觀戰" />
+            )} />
         ) : (
           <>
             {/* 桌機：左上 ☰（設定、房號、離開觀戰），和打牌時同一個選單 */}

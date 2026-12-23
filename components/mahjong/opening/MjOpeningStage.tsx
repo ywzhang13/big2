@@ -53,6 +53,27 @@ function useDiceAnchors(key: string) {
   return a;
 }
 
+/**
+ * 疊層的座標都是量 getBoundingClientRect 來的（畫面座標）。牌桌外層如果有 transform（例如觀戰頁 .spx-stage），裡面的 position: fixed
+ * 會以那一層為原點，不是畫面左上角：先用一個 fixed 0,0 的小點量出原點，整層平移回去（本人牌桌原點就是 0,0，平移 0）
+ */
+function ViewportLayer({ children }: { children: ReactNode }) {
+  const probe = useRef<HTMLElement>(null);
+  const [o, setO] = useState({ x: 0, y: 0 });
+  useLayoutEffect(() => {
+    const m = () => { const r = probe.current?.getBoundingClientRect(); if (r) setO((p) => (p.x === r.left && p.y === r.top ? p : { x: r.left, y: r.top })); };
+    m();
+    window.addEventListener("resize", m);
+    return () => window.removeEventListener("resize", m);
+  }, []);
+  return (
+    <>
+      <i ref={probe} aria-hidden style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, pointerEvents: "none" }} />
+      <div data-dz-layer style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, zIndex: 40, pointerEvents: "none", transform: `translate(${-o.x}px, ${-o.y}px)` }}>{children}</div>
+    </>
+  );
+}
+
 /** 牌桌只在 stage 換了（抓到幾張、剩幾張、名牌旁的花變了）或呼叫端重畫時才重畫；動畫每一格只重畫疊層 */
 const Board = memo(function Board({ stage, board }: { stage: OpeningBoardStage | null; board: (s: OpeningBoardStage | null) => ReactNode }) {
   return <>{board(stage)}</>;
@@ -133,11 +154,15 @@ export default function MjOpeningStage({ opening, mySeat, dk, art, board }: {
       data-mj-opening={frame ? (rolling ? "dice" : frame.phase) : undefined}>
       {frame && <style>{hideBacksCss(mySeat, frame.shown)}</style>}
       <Board stage={stage} board={board} />
-      {op && frame && !rolling && anchors && (
-        <MjDealAnim a={anchors} frame={frame} mySeat={mySeat} flowers={op.trace.flowers} pillMs={timelineOf(op.trace).flowerEnd - timelineOf(op.trace).flowerStart} />
-      )}
-      {op && rolling && da && (
-        <MjDiceRoll key={op.key} T={da.T} back={da.back} kind={op.kind} values={op.values} speed={1} startAt={0} paused={false} origin={op.origin} reduced={reduced} art />
+      {op && frame && (
+        <ViewportLayer>
+          {!rolling && anchors && (
+            <MjDealAnim a={anchors} frame={frame} mySeat={mySeat} flowers={op.trace.flowers} pillMs={timelineOf(op.trace).flowerEnd - timelineOf(op.trace).flowerStart} />
+          )}
+          {rolling && da && (
+            <MjDiceRoll key={op.key} T={da.T} back={da.back} kind={op.kind} values={op.values} speed={1} startAt={0} paused={false} origin={op.origin} reduced={reduced} art />
+          )}
+        </ViewportLayer>
       )}
     </div>
   );
