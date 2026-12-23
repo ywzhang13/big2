@@ -1,6 +1,6 @@
 "use client";
 // 換三張（決策 336，小宜規格 v2 第 5 節）：預覽用的可操作版。規則在 ./swap.ts（純函式），這裡管畫面、計時、電腦玩家。
-//   選三張：點手牌抬起、選滿 3 張按「蓋牌」（20 秒，時間到隨機補滿）
+//   選三張：點手牌抬起、選滿 3 張按「換牌」（20 秒，時間到隨機補滿）
 //   輪流拿：輪到自己時另外三家放大、各點一張（合計 10 秒，可連點，時間到隨機）；別家拿牌、最後一家自動拿
 //   拿到的每一張：飛到手牌最右邊 0.3 → 亮框停 0.6 → 滑進排好的位置 0.3 → 金框淡掉 0.4（別人在拿時我的手牌已經排好）
 //   莊家決定「再換一次／不換」（10 秒，走完＝不換）；換牌期間第 17 張併在手牌裡，全部換完才分出摸牌格
@@ -31,7 +31,7 @@ export type SwapBoard = { hands: Tile[][]; counts: number[]; currentTurn: number
 type Incoming = { tile: Tile; to: number; t0: number; ox: number; oy: number };
 /** 我蓋牌時飛出去的三張 */
 type Placing = { tile: Tile; slot: number; t0: number; ox: number; oy: number; w: number; h: number };
-type Flash = { text: string; go: boolean; t0: number };
+type Flash = { text: string; t0: number };
 
 const BACK: Tile = { id: -1, suit: "m", rank: 1, display: "" };
 const ease = (p: number) => 1 - (1 - p) ** 3;
@@ -168,16 +168,17 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   }, [k, later, mySeat, pileGeo, sound]);
 
   const finish = useCallback((again2: boolean) => {
-    setFlash({ text: again2 ? "再換一次" : "開打", go: !again2, t0: performance.now() });
-    sound("chime");
-    later(SWAP_FLASH_MS * k, () => {
-      setFlash(null);
+    const apply = () => {
       const s = simRef.current;
       const next = s.phase === "decide" ? decide(s, again2) : s;
       simRef.current = next;
       setSim(next);
       if (!again2) setDone(true);
-    });
+    };
+    if (!again2) { apply(); return; } // 換完不放閃字，莊家直接出牌（決策 343）
+    setFlash({ text: "再換一次", t0: performance.now() });
+    sound("chime");
+    later(SWAP_FLASH_MS * k, () => { setFlash(null); apply(); });
   }, [k, later, sound]);
 
   // ---- 每一段開始：排電腦玩家、倒數到了的處理
@@ -273,7 +274,7 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
     bar = pickOn ? (
       <>
         <span className="turn-pill on mjm-status">換三張　{sel.length}/3</span>{cd}
-        <button type="button" className="mjm-btn wide" disabled={sel.length !== 3} onClick={() => doPlace(mySeat, sel)} data-dz-cover>蓋牌</button>
+        <button type="button" className="mjm-btn wide" disabled={sel.length !== 3} onClick={() => doPlace(mySeat, sel)} data-dz-cover>換牌</button>
       </>
     ) : <><span className="turn-pill mjm-status">{waitingFor.length > 1 ? "等待其他玩家" : `等待 ${names[waitingFor[0]] ?? ""}`}</span>{cd}</>;
   } else if (sim.phase === "take") {
@@ -366,7 +367,7 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
       {/* 閃字 */}
       {flash && <>
         <div className="dz-veil fixed" style={at(a.T.l, a.T.t, { width: a.T.w, height: a.T.h })} />
-        <div className={`dz-flash${flash.go ? " go" : ""}`} style={at(a.T.cx, a.T.cy, { animationDuration: `${SWAP_FLASH_MS * k}ms` })} data-dz-flash={flash.text}><b>{flash.text}</b></div>
+        <div className="dz-flash" style={at(a.T.cx, a.T.cy, { animationDuration: `${SWAP_FLASH_MS * k}ms` })} data-dz-flash={flash.text}><b>{flash.text}</b></div>
       </>}
     </div>
   );

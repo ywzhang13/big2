@@ -22,10 +22,9 @@
 .dz-cd.hot { --c: #ff6b5e; box-shadow: 0 0 10px rgba(255,107,94,.6); }
 .dz-claimcd { z-index: 71; }
 
-/* 閃字：「再換一次」「開打」——和吃碰槓閃字同一個金底深字 */
+/* 閃字：「再換一次」——和吃碰槓閃字同一個金底深字 */
 .dz-flash { translate: -50% -50%; padding: 8px 26px 10px; border-radius: 14px; background: var(--btn-gold); box-shadow: 0 0 30px rgba(240,214,138,.7), 0 6px 16px rgba(0,0,0,.55); border: 1.5px solid #fff3c4; }
 .dz-flash b { font-size: 26px; font-weight: 900; letter-spacing: .18em; text-indent: .18em; color: var(--gold-ink); white-space: nowrap; line-height: 1; display: block; }
-.dz-flash.go { background: linear-gradient(135deg, #dc2626, #ef4444); border-color: #ffd7a8; } .dz-flash.go b { color: #fff; }
 
 
 /* 拿到的牌排進去之後金框淡掉（0.4 秒）；滑過去時目的地先讓出一格 */

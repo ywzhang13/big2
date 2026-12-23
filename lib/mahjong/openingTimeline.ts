@@ -85,5 +85,5 @@ export const SWAP_SLIDE_MS = 300;
 export const SWAP_MARK_FADE_MS = 400;
 /** 最後一家：每疊剩一張，三張相差 0.1 秒自動飛過來 */
 export const SWAP_LAST_STAGGER_MS = 100;
-/** 閃字「再換一次」「開打」 */
+/** 閃字「再換一次」 */
 export const SWAP_FLASH_MS = 800;

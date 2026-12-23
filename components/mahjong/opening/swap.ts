@@ -24,7 +24,7 @@ export function initSwap(hands: Tile[][], dealer: number): SwapState {
   return { round: 1, phase: "pick", dealer, hands: hands.map((h) => sortTiles(h)), piles: [null, null, null, null], takerIdx: 0, took: [] };
 }
 
-/** 放三張（按「蓋牌」或時間到隨機）：四家都放好就進輪流拿 */
+/** 放三張（按「換牌」或時間到隨機）：四家都放好就進輪流拿 */
 export function place(s: SwapState, seat: number, ids: number[]): SwapState {
   if (s.phase !== "pick" || s.piles[seat] || ids.length !== 3 || new Set(ids).size !== 3) throw new Error("place：不能放");
   const tiles = ids.map((id) => s.hands[seat].find((t) => t.id === id));

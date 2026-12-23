@@ -29,9 +29,10 @@
 
 /* 決策 340：看板上的骰型名（小宜 v2.1 增補第 1、2 節；樣式依決策 340 四種統一成同一種＝v2.1 豹子那一款：金字、金線框、淡金底）
    不改共用看板：用看板骰子那一排的 ::after 接在三顆骰子右邊，字由外層 data-dk 決定；沒中不輸出（沒有 content）。
+   決策 343：字和框之間加大留白（上下 0→1、左右 3→5）；上方圈局、下方風位字只差 1px 左右，框只能長高 1（12→13），所以字 10→9
    擲骰一開始就先佔位（透明），骰子飛回來的落點就是最後的位置，不會左右跳；落定（dz-dk-on）才從骰子右緣往右展開 0.25 秒 */
-.dz-lab[data-dk] .mj-cb .dice::after { box-sizing: border-box; flex: 0 0 auto; height: 12px; margin: -1px 0 -1px 3px; padding: 0 3px; border: 1px solid rgba(240,214,138,.7);
-  border-radius: 3px; background: rgba(240,214,138,.12); color: #f0d68a; white-space: nowrap; font: 800 10px/10px "Noto Sans TC", system-ui, sans-serif; letter-spacing: .04em;
+.dz-lab[data-dk] .mj-cb .dice::after { box-sizing: border-box; flex: 0 0 auto; height: 13px; margin: -1.5px 0 -1.5px 4px; padding: 0 5px; border: 1px solid rgba(240,214,138,.7);
+  border-radius: 3px; background: rgba(240,214,138,.12); color: #f0d68a; white-space: nowrap; font: 800 9px/11px "Noto Sans TC", system-ui, sans-serif; letter-spacing: .04em;
   opacity: 0; }
 .dz-lab[data-dk="straight"] .mj-cb .dice::after { content: "順子"; }
 .dz-lab[data-dk="red"] .mj-cb .dice::after { content: "全紅"; }
