@@ -6,7 +6,8 @@ import { applyZimoFx, prefetchZimoFx } from "@/lib/mahjong/zimoFx/attach";
 import { saveGameStateIfUnchanged, toPublicGameState, type MjPlayer, type MjRoom } from "@/lib/mahjong/db";
 import { getPictureUrls } from "@/lib/auth";
 import { mjBroadcast, mjBroadcastBatch } from "@/lib/realtime/roomBroadcast";
-import { applyPace } from "@/lib/mahjong/pace";
+import { applyPace, paceClock } from "@/lib/mahjong/pace";
+import { beginSwap, swapPublic } from "@/lib/mahjong/swap";
 import { openingDealOf, openingPaceMs } from "@/lib/mahjong/opening";
 import { initGame, dealTiles, eyeDiscardOptions, canDeclareTingNow, rollDice, shuffleSeats } from "@/lib/mahjong/gameLogic";
 import { applySettlement, flowerRobEvents, gameOverEvent } from "@/lib/mahjong/events";
@@ -69,6 +70,7 @@ export async function startMahjongGame(room: MjRoom, roomId: string, players: Mj
   // Save full state to DB
   const baseVersion = (room.game_state as { stateVersion?: number } | null)?.stateVersion;
   applyPace(state, openingPaceMs(state)); // 開局動畫（擲骰、抓牌、補花、理牌；決策 334）播完，莊家才能打第一張
+  beginSwap(state, state.paceUntil ?? paceClock.now()); // 美國麻將（決策 334）：開局動畫播完開始換三張；沒開、開局花胡都不換
   const sv = await saveGameStateIfUnchanged(roomId, baseVersion, state, endedAtDeal ? "finished" : "playing");
   await chargeMahjongHand(roomId, room.code, state, cardHand); // 房卡：存檔成功才扣，每人 1 張（老闆不扣；同一把只扣一次）
 
@@ -84,6 +86,9 @@ export async function startMahjongGame(room: MjRoom, roomId: string, players: Mj
     playerScores: state.playerScores,
     dice: state.dice,
     doorSeat: state.doorSeat,
+    // 開局動畫（決策 334）：伺服器等到 paceUntil 才讓莊家打（美國麻將＝這時開始換牌）；前端用 paceUntil − serverNow 校正動畫長度
+    paceUntil: state.paceUntil ?? null,
+    serverNow: paceClock.now(),
   }, sv);
 
   // Send each player their hand privately (defensive: filter flowers from hand)
@@ -93,15 +98,17 @@ export async function startMahjongGame(room: MjRoom, roomId: string, players: Mj
       hand: player.hand.filter((t) => t.suit !== "f"),
       flowers: player.flowers,
       // 開局莊家打第一張時可以宣告眼牌（同時算地聽）：能宣告的出牌選項（其他人是空陣列）
-      eyeOptions: eyeDiscardOptions(state, player.seat).map((t) => t.id),
-      eyeWithTing: canDeclareTingNow(state, player.seat),
+      // 換三張中先不給眼牌選項（換完才判定，下一張卡）
+      eyeOptions: state.swap ? [] : eyeDiscardOptions(state, player.seat).map((t) => t.id),
+      eyeWithTing: state.swap ? false : canDeclareTingNow(state, player.seat),
       // 開局動畫（決策 334）：只有本人那一份原始發牌（抓牌順序含花、每一輪補花）；格式見 lib/mahjong/gameState.ts DealRecord
       deal: openingDealOf(state, player.seat),
     }, sv);
   }
 
   // 開局就八仙過海 → 結束；開局就 7＋1 張花 → 等有 7 張的人決定要不要七搶一
-  await mjBroadcastBatch(room.code, endedAtDeal ? [gameOverEvent(state)] : flowerRobEvents(state), sv);
+  await mjBroadcastBatch(room.code, endedAtDeal ? [gameOverEvent(state)]
+    : [...flowerRobEvents(state), ...(state.swap ? [{ event: "mj_swap", payload: swapPublic(state, paceClock.now()) }] : [])], sv); // 美國麻將：換牌開始（公開進度，沒有牌面）
   if (endedAtDeal) await closeMahjongIfOver(roomId, room.code, state); // 只有一局又開局八仙：整場打完
 
 }

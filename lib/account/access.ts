@@ -39,7 +39,7 @@ export async function seatOwnerError(
 
 /** 只給 payload.playerId 那個人看的事件。mj_effect（互動特效）、mj_chat（聊天、語音）也走座位頻道：同桌每人各送一份，外人收不到。
  *  mj_spectate_request：有人申請觀戰，只通知被申請的那位（帶申請者的 LINE 本名、頭像） */
-export const PRIVATE_EVENTS = new Set(["mj_deal_hand", "mj_draw_tile", "mj_hand_update", "mj_available_actions", "mj_opponent_hands", "mj_effect", "mj_chat", "mj_spectate_request"]);
+export const PRIVATE_EVENTS = new Set(["mj_deal_hand", "mj_draw_tile", "mj_hand_update", "mj_available_actions", "mj_opponent_hands", "mj_effect", "mj_chat", "mj_spectate_request", "mj_swap_hand"]);
 
 /**
  * 座位專屬頻道名稱：用伺服器金鑰做 HMAC，只有伺服器算得出來，
