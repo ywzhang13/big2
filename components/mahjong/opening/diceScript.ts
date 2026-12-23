@@ -14,7 +14,18 @@ export type DiceEl = {
   text?: string; // stamp、badge 的字
   frames: Kf[];
 };
-export type DiceScript = { total: number; dcy: number; els: DiceEl[]; dice: { key: string; frames: Kf[] }[]; spans: { key: string; frames: Kf[] }[]; row: Kf[] };
+export type DiceScript = { total: number; dcy: number; els: DiceEl[]; dice: { key: string; frames: Kf[] }[]; cubes: { key: string; frames: Kf[] }[]; spans: { key: string; frames: Kf[] }[]; row: Kf[] };
+
+/** 三顆骰子各自停住的時間（決策 339：一顆一顆停，最後一顆停在 DICE_ROLL_MS；所有骰型提示都在最後一顆停住之後才出現） */
+export const DIE_STOPS = [700, 560, DICE_ROLL_MS] as const;
+
+/** 一顆骰子六個面的點數（對面相加 7）：front＝最後朝自己的點數 */
+export type DieFaces = { front: number; back: number; right: number; left: number; top: number; bottom: number };
+export function dieFaces(v: number): DieFaces {
+  const rest = [1, 2, 3].filter((a) => a !== v && a !== 7 - v); // 剩下兩組對面，各取小的那面
+  const [a, b] = rest;
+  return { front: v, back: 7 - v, top: a, bottom: 7 - a, right: b, left: 7 - b };
+}
 
 export const DICE_VALUES: Record<DiceKind, [number, number, number]> = { none: [2, 5, 6], straight: [5, 3, 4], red: [4, 1, 4], triple: [5, 5, 5], redtriple: [4, 4, 4] };
 export const BADGE: Record<DiceKind, [string, string] | null> = { none: null, straight: ["順子", "＋1 台"], red: ["全紅", "＋2 台"], triple: ["豹子", "×2"], redtriple: ["紅豹子", "＋2 台 ×2"] };
@@ -118,13 +129,30 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
     els.push({ key: "badge", cls: `dz-badge v2 ${kind}`, x: cx, y: cy + 34, text: `${b[0]}|${b[1]}`, frames: pop(kind === "triple" ? s0 + 700 : s0 + 350) });
   }
 
-  // 三顆骰子：滾動（各自從金框中心彈起、轉、落在一列）
+  // 骰子底下的色光（順子金、全紅紅、豹子類更亮）：原本掛在骰子列的 class 上、一開始就看得到，改成獨立一層，停住後才亮
+  if (hit) els.push({ key: "rowglow", cls: `dz-rowglow ${kind}`, x: cx, y: dcy, w: 200, h: 84,
+    frames: [{ at: 0, opacity: 0 }, { at: s0, opacity: 0 }, { at: s0 + 150, opacity: 1 }, { at: end, opacity: 1 }, { at: total, opacity: 0 }] });
+
+  // 三顆骰子：各自從金框中心彈起、落在一列（位置），一顆一顆停
   const gap = 52; // 44＋間距 8
   const dice = [0, 1, 2].map((i) => {
-    const sx = -(i - 1) * gap, sy = cy - dcy, r = [720, 1080, 900][i];
+    const sx = -(i - 1) * gap, sy = cy - dcy, T = DIE_STOPS[i], k = (p: number) => Math.round(T * p);
     return { key: `d${i}`, frames: [
-      { at: 0, transform: tr(sx, sy, 0.7, 0) }, { at: 300, transform: tr(sx * 0.6, sy - 46, 0.95, r * 0.4) }, { at: 550, transform: tr(sx * 0.25, 0, 1, r * 0.7) },
-      { at: 720, transform: tr(sx * 0.1, -14, 1, r * 0.9) }, { at: DICE_ROLL_MS, transform: tr(0, 0, 1, r) }, { at: total, transform: tr(0, 0, 1, r) }] as Kf[] };
+      { at: 0, transform: tr(sx, sy, 0.7) }, { at: k(0.33), transform: tr(sx * 0.6, sy - 46, 0.95) }, { at: k(0.61), transform: tr(sx * 0.25, 0, 1) },
+      { at: k(0.8), transform: tr(sx * 0.1, -14, 1) }, { at: T, transform: tr(0, 0, 1) }, { at: total, transform: tr(0, 0, 1) }] as Kf[] };
+  });
+  // 立體翻滾：六面骰繞 X／Y 軸翻，翻到停住那一刻才轉正、點數朝自己（減少動態：不翻，停住才露點數，見 MjDiceRoll 的蓋面）
+  // 起始角度都是 90 的倍數＋各顆不同，翻的路上會輪流露出不同的面；最後留一點 Z 軸歪斜比較像真的骰子
+  const tilt = [-7, 5, 9];
+  const cubes = reduced ? [] : [0, 1, 2].map((i) => {
+    const T = DIE_STOPS[i], ax = -(630 + 90 * i), ay = 450 + 180 * (i % 2) - 90 * i, az = 90 * (i - 1);
+    const rot = (p: number, extraX = 0) => `rotateX(${(ax * (1 - p) + extraX).toFixed(1)}deg) rotateY(${(ay * (1 - p)).toFixed(1)}deg) rotateZ(${(az * (1 - p) + tilt[i] * p).toFixed(1)}deg)`;
+    const last = i === 2 && (kind === "triple" || kind === "redtriple"); // 豹子類最後一顆在邊上晃一下才倒下（揭曉）
+    const f: Kf[] = [{ at: 0, transform: rot(0) }, { at: Math.round(T * 0.33), transform: rot(0.42) }, { at: Math.round(T * 0.61), transform: rot(0.74) },
+      { at: Math.round(T * 0.8), transform: rot(last ? 0.9 : 0.93) }];
+    if (last) f.push({ at: T - 110, transform: rot(1, 34) }, { at: T - 45, transform: rot(1, 22) });
+    f.push({ at: T, transform: rot(1) }, { at: total, transform: rot(1) });
+    return { key: `c${i}`, frames: f };
   });
   // 每顆的小動作：順子照點數小到大輪流跳；豹子類往中間撞在一起（間距 8→0）
   const vals = DICE_VALUES[kind], rank = [0, 1, 2].sort((a, c) => vals[a] - vals[c]);
@@ -147,7 +175,12 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
   }
   row.push({ at: end, transform: tr(0, 0), opacity: 1 }, { at: total - 60, transform: tr(back.x - cx, back.y - dcy, 0.25), opacity: 1 }, { at: total, transform: tr(back.x - cx, back.y - dcy, 0.25), opacity: 0 });
 
-  return { total, dcy, els, dice, spans, row };
+  // 決策 339：「0 秒透明 → 某時間點出現」中間不能是漸變（原本會從第 0 秒開始慢慢浮出來，骰子還在滾就看得到淺淺的波紋、星點）
+  for (const e of els) {
+    const [f0, f1] = e.frames;
+    if (f0 && f1 && f0.at === 0 && f0.opacity === 0 && (f1.opacity ?? 0) > 0 && f1.at > 1) e.frames.splice(1, 0, { ...f0, at: f1.at - 1, easing: undefined });
+  }
+  return { total, dcy, els, dice, cubes, spans, row };
 }
 
 /** 骰子是哪一種骰型（照規則定案：順子 123/234/345/456、全紅只有 1 和 4、豹子三顆一樣、111／444 是紅豹子） */

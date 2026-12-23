@@ -4,8 +4,8 @@
 // 播完由呼叫端卸載。
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { Die } from "@/components/mahjong/MjBoardMobile";
-import { DICE_ROLL_MS, type DiceKind } from "@/lib/mahjong/openingTimeline";
-import { DICE_VALUES, TAG, diceScript, type Kf } from "./diceScript";
+import type { DiceKind } from "@/lib/mahjong/openingTimeline";
+import { DICE_VALUES, DIE_STOPS, TAG, dieFaces, diceScript, type Kf } from "./diceScript";
 import "./dice.css";
 
 type Rect = { l: number; t: number; w: number; h: number };
@@ -47,12 +47,13 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, redu
     const on = (sel: string, frames: Kf[]) => { const el = root.querySelector(sel); if (el) anims.push(play(el, frames, sc.total, speed, startAt, paused)); };
     for (const e of sc.els) on(`[data-k="${e.key}"]`, e.frames);
     for (const d of sc.dice) on(`[data-k="${d.key}"]`, d.frames);
+    for (const c of sc.cubes) on(`[data-k="${c.key}"]`, c.frames);
     for (const s of sc.spans) on(`[data-k="${s.key}"]`, s.frames);
     on(`[data-k="row"]`, sc.row);
-    // 殘影只在滾動時有，落地就收
-    root.querySelectorAll(".ghost").forEach((g) => {
-      const o = g.classList.contains("g1") ? 0.38 : 0.16;
-      anims.push(play(g, [{ at: 0, opacity: o }, { at: DICE_ROLL_MS - 60, opacity: o }, { at: DICE_ROLL_MS, opacity: 0 }, { at: sc.total, opacity: 0 }], sc.total, speed, startAt, paused));
+    // 減少動態：骰子不翻，先蓋一面空白，各自停住那一刻才露出點數
+    root.querySelectorAll<HTMLElement>("[data-k^='blank']").forEach((b) => {
+      const T = DIE_STOPS[Number(b.dataset.k!.slice(5))];
+      anims.push(play(b, [{ at: 0, opacity: 1 }, { at: T - 1, opacity: 1 }, { at: T, opacity: 0 }, { at: sc.total, opacity: 0 }], sc.total, speed, startAt, paused));
     });
     return () => anims.forEach((a) => a?.cancel());
     // 劇本由 kind、尺寸決定；只在這些變了才重掛（同一次播放不重來）
@@ -74,9 +75,12 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, redu
         {vals.map((v, i) => (
           <span key={i} data-k={`s${i}`}>
             <span data-k={`d${i}`} className="dz-die" style={{ display: "block" }}>
-              <i className="ghost g2"><Die value={v} size={44} /></i>
-              <i className="ghost g1"><Die value={v} size={44} /></i>
-              <Die value={v} size={44} />
+              <span className="dz-cube3d" data-die={i}>
+                <span data-k={`c${i}`} className="dz-cube" data-faces={JSON.stringify(dieFaces(v))}>
+                  {Object.entries(dieFaces(v)).map(([side, n]) => <i key={side} className={`f-${side}`}><Die value={n} size={44} /></i>)}
+                </span>
+              </span>
+              {reduced && <i data-k={`blank${i}`} className="dz-blank" />}
               <i className="shadow" />
             </span>
           </span>

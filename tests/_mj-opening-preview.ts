@@ -1,5 +1,6 @@
 // 麻將開局動畫預覽（決策 334／336）：擲骰 → 抓牌 → 補花 → 理牌 → 換三張
-//   D  擲骰劇本照小宜規格 v2 第 2 節：四種骰型時間、點數對得上骰規、減少動態拿掉粒子光芒
+//   D  擲骰劇本照小宜規格 v2 第 2 節：四種骰型時間、點數對得上骰規、減少動態拿掉粒子光芒；
+//      決策 339：六面立體翻滾、停住才轉正；最後一顆骰子停住前，任何骰型提示透明度都是 0
 //   S  換三張規則（./swap.ts）：輪流順序、最後一家每家剩一張、莊家再換一次、不能亂拿
 //   T  traceDeal 和真的 dealTiles 用同一副牌牆（同一串安全亂數）逐張比對：手牌（含排序）、花、莊家摸牌格、牌牆剩幾張
 //   L  時間表照小宜規格 v1 第 3 節：抓牌 4 輪×0.4＋第 17 張 0.2、補花 0.9（兩輪以上 1.5）、蓋 0.25＋停 0.15＋開 0.3
@@ -13,7 +14,7 @@ import { dealFrame, timelineOf } from "../components/mahjong/opening/dealFrame";
 import * as TL from "../lib/mahjong/openingTimeline";
 import { makeCase, NAMES } from "../app/mahjong/preview/opening/cases";
 import { previewAllowed } from "../app/thirteen/preview/gate";
-import { DICE_VALUES, SPARKS, diceKindOf, diceScript } from "../components/mahjong/opening/diceScript";
+import { DICE_VALUES, DIE_STOPS, SPARKS, dieFaces, diceKindOf, diceScript, type Kf } from "../components/mahjong/opening/diceScript";
 import { decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takeOrder, takerOf, takeable, dealerDrawnId, type SwapState } from "../components/mahjong/opening/swap";
 
 const results: string[] = [];
@@ -106,6 +107,36 @@ for (const [seat, dealer] of [[0, 0], [0, 1], [2, 3], [1, 1]] as const) {
   ok(!has(rd, "dz-spark") && !has(rd, "dz-ember") && !has(rd, "dz-rays") && has(rd, "dz-badge") && has(rd, "dz-stamp"), "D4 減少動態：拿掉星點、火星、光芒，膠囊和大字還在");
   const inT = kinds.every((k) => diceScript(k, 600, 260, { x: 300, y: 40 }, false).els.every((e) => e.frames.every((f) => f.at >= 0 && f.at <= TL.diceMs(k))));
   ok(inT, "D5 每個零件的關鍵格都在該骰型的總時間內（播完就收）");
+  // 照 Web Animations 的線性內插算某時間點的透明度
+  const opAt = (frames: Kf[], t: number) => {
+    const fs = [...frames].sort((x, y) => x.at - y.at).filter((f) => f.opacity != null);
+    const i = fs.findIndex((f) => f.at >= t);
+    if (i < 0) return fs[fs.length - 1].opacity!;
+    if (i === 0) return fs[0].opacity!;
+    const [x, y] = [fs[i - 1], fs[i]];
+    return x.opacity! + (y.opacity! - x.opacity!) * (t - x.at) / (y.at - x.at);
+  };
+  const early: string[] = [];
+  for (const k of kinds) for (const rdc of [false, true]) {
+    const sc = diceScript(k, 600, 260, { x: 300, y: 40 }, rdc);
+    for (const e of sc.els) {
+      if (e.key === "veil") continue; // 壓暗每種都一樣，不是骰型提示
+      for (let t = 0; t < TL.DICE_ROLL_MS; t += 10) if (opAt(e.frames, t) > 0) { early.push(`${k}${rdc ? "(rm)" : ""}:${e.key}@${t}`); break; }
+    }
+  }
+  ok(early.length === 0, `D6 最後一顆骰子停住（${TL.DICE_ROLL_MS}ms）前，波紋、光芒、星點、火星、大字、膠囊、色光透明度都是 0${early.length ? "：" + early.slice(0, 4).join(" ") : ""}`);
+  ok(Math.max(...DIE_STOPS) === TL.DICE_ROLL_MS && Math.min(...DIE_STOPS) < TL.DICE_ROLL_MS, "D7 三顆骰子一顆一顆停，最後一顆停在滾動結束那一刻");
+  const faceOk = [1, 2, 3, 4, 5, 6].every((v) => { const f = dieFaces(v); return f.front === v && f.front + f.back === 7 && f.top + f.bottom === 7 && f.left + f.right === 7 && new Set(Object.values(f)).size === 6; });
+  ok(faceOk, "D8 六面骰：朝自己那面＝設定點數、對面相加 7、六面都不一樣");
+  // 翻滾：停住那一格 X／Y 轉回 0（點數面朝自己）；滾動中不是 90 的倍數停著＝真的在翻
+  const rotOf = (tf: string) => [...tf.matchAll(/rotate([XYZ])\((-?[\d.]+)deg\)/g)].map((m) => +m[2]);
+  const cubeOk = full.cubes.every((c, i) => {
+    const stop = c.frames.find((f) => f.at === DIE_STOPS[i])!, first = c.frames[0];
+    const [x0, y0] = rotOf(first.transform!), [x1, y1, z1] = rotOf(stop.transform!);
+    return x1 % 360 === 0 && y1 % 360 === 0 && Math.abs(z1) < 15 && Math.abs(x0) >= 360 && Math.abs(y0) >= 180;
+  });
+  ok(cubeOk && full.cubes.length === 3, "D9 立體翻滾：X 軸至少翻一圈、Y 軸至少半圈，停住時轉正（只留一點 Z 軸歪斜）");
+  ok(diceScript("redtriple", 600, 260, { x: 300, y: 40 }, true).cubes.length === 0, "D10 減少動態：骰子不翻（停住才露點數由蓋面處理）");
 }
 
 // ---- S：換三張

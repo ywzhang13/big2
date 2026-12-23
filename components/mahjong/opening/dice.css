@@ -6,14 +6,26 @@
 
 /* ---------- 骰子 ---------- */
 .dz-die { translate: -50% -50%; width: 44px; height: 44px; }
-.dz-die > svg { position: relative; z-index: 2; display: block; }
-.dz-die .ghost { position: absolute; inset: 0; z-index: 1; display: block; }
-.dz-die .ghost.g1 { translate: -9px 7px; rotate: -24deg; opacity: .38; filter: blur(1.2px); }
-.dz-die .ghost.g2 { translate: -18px 15px; rotate: -50deg; opacity: .16; filter: blur(2.4px); }
 .dz-die .shadow { position: absolute; left: 4px; right: 4px; bottom: -16px; height: 9px; border-radius: 50%; background: rgba(0,0,0,.42); filter: blur(4px); z-index: 0; }
 .dz-dicerow { display: flex; gap: 8px; translate: -50% -50%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
-.dz-dicerow.land.red, .dz-dicerow.land.redtriple { filter: drop-shadow(0 0 10px rgba(220,38,38,.75)) drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
-.dz-dicerow.land.straight, .dz-dicerow.land.triple { filter: drop-shadow(0 0 10px rgba(240,214,138,.7)) drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+/* 決策 339：骰型色光不再掛在骰子列的 class 上（一開始就看得到＝提前爆雷），改成 .dz-rowglow 一層，最後一顆骰子停住後才亮 */
+.dz-rowglow { border-radius: 50%; filter: blur(14px); z-index: 2; background: radial-gradient(ellipse, rgba(240,214,138,.55), transparent 70%); }
+.dz-rowglow.red, .dz-rowglow.redtriple { background: radial-gradient(ellipse, rgba(220,38,38,.6), transparent 70%); }
+.dz-rowglow.triple { background: radial-gradient(ellipse, rgba(255,226,150,.7), transparent 70%); }
+/* 六面立體骰（預覽專用；面用共用的 Die 畫，不改 Die） */
+.dz-cube3d { position: relative; z-index: 2; display: block; width: 44px; height: 44px; perspective: 240px; }
+.dz-cube { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.dz-cube > i { position: absolute; inset: 0; display: block; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 9px; background: #e9e3d5; }
+.dz-cube > i > svg { display: block; filter: none !important; }
+.dz-cube > .f-front { transform: translateZ(22px); }
+.dz-cube > .f-back { transform: rotateY(180deg) translateZ(22px); }
+.dz-cube > .f-right { transform: rotateY(90deg) translateZ(22px); }
+.dz-cube > .f-left { transform: rotateY(-90deg) translateZ(22px); }
+.dz-cube > .f-top { transform: rotateX(90deg) translateZ(22px); }
+.dz-cube > .f-bottom { transform: rotateX(-90deg) translateZ(22px); }
+.dz-blank { position: absolute; inset: 0; z-index: 3; display: block; border-radius: 9px; background: linear-gradient(135deg, #fff, #e7e2d6); border: 1px solid rgba(120,100,70,.45); }
+/* 中央看板的骰子格在擲骰時先藏起來（看板淡到 12% 還是看得到點數＝提前爆雷），骰子飛回去才出現 */
+.dz-lab.dz-rolling [data-center-dice] { visibility: hidden; }
 /* 骰型膠囊：順子＝金框、全紅＝紅底、豹子＝金底、紅豹子＝紅到金 */
 .dz-badge { translate: -50% -50%; display: flex; align-items: baseline; gap: 8px; padding: 5px 16px 6px; border-radius: 999px; white-space: nowrap; line-height: 1;
   background: rgba(32,23,8,.94); border: 1.5px solid rgba(240,214,138,.85); color: #F0D68A; box-shadow: 0 0 16px rgba(201,169,110,.4), 0 4px 12px rgba(0,0,0,.55); }
