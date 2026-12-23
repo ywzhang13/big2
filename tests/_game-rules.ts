@@ -224,7 +224,7 @@ ok(bgFile.subarray(0, 4).toString() === "RIFF" && bgFile.subarray(8, 12).toStrin
 // C1 八仙過海三家都付：calculateSettlement 把八仙過海當自摸
 ok(/const isSelfDraw = winners\.length === 1 &&[^;]{0,200}f\.name === "八仙過海"\)\);/.test(logicSrc), "C1 八仙過海照自摸結算：另外三家都付");
 // C2 一砲多響：放槍的人照每個贏家各自的台數付
-ok(/for \(const w of winners\) \{\s*const payment = basePoints \+ w\.score\.totalFan \* fanPoints;\s*deltas\[w\.seat\] \+= payment;\s*deltas\[loserSeat\] -= payment;/.test(logicSrc)
+ok(/for \(const w of winners\) \{\s*(\/\/[^\n]*\s*)?const payment = \(basePoints \+ \(w\.score\.totalFan \+ add\) \* fanPoints\) \* mul;\s*deltas\[w\.seat\] \+= payment;\s*deltas\[loserSeat\] -= payment;/.test(logicSrc)
   && MJ_MONEY.find((r) => r.name === "放槍")?.note.includes("放槍的人要付給每一家，各照各的台數算") === true, "C2 一砲多響：放槍的人付給每一家、各照各的台數（文字已改清楚）");
 // C3 十三支彩金：每一墩分開算（同一人兩墩都滿 3 張，收 2 次）
 const thScoreSrc = readFileSync(new URL("../lib/thirteen/score.ts", import.meta.url), "utf8");
@@ -232,7 +232,7 @@ ok(/for \(let s = 0; s < 4; s\+\+\) for \(const row of ROWS\) \{\s*if \(arrangem
   && th.includes("每一墩分開算，兩墩都擺到就收 2 次"), "C3 彩金每一墩分開算：兩墩都滿就收 2 次（文字已補）");
 
 // C4 槓上開花的明槓例外（老闆決策 236）：明槓別人的牌補到胡牌張進過水、不能胡
-ok(/if \(isWinningHand\(kp\.hand, kp\.revealed\.length\)\) setGuoShui\(s, action\.playerSeat, true\);/.test(logicSrc)
+ok(/if \(isWinningHand\(kp\.hand, kp\.revealed\.length, liguOn\(s\)\)\) setGuoShui\(s, action\.playerSeat, true\);/.test(logicSrc)
   && MJ_TAI_GROUPS.flatMap((g) => g.items).find((r) => r.name === "槓上開花")?.note.includes("明槓別人的牌補到能胡也不能胡（過水）") === true, "C4 明槓補牌不能胡（過水），說明寫得出來");
 
 // ── G 十三支鬼牌模式（決策 85、86、112，〈鬼牌模式規則定案〉2026-12-10）：數字從規則常數來，改常數這裡會紅 ──

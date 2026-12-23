@@ -80,10 +80,11 @@ function canFormMelds(counts: Map<string, number>, meldsNeeded: number): boolean
  *
  * @param concealed tiles still in hand
  * @param revealedMelds count of already-revealed melds (碰/槓/吃)
+ * @param ligu 嚦咕嚦咕算不算胡牌型（開房設定，決策 334；預設算）
  * @returns true if winning
  */
-export function isWinningHand(concealed: Tile[], revealedMelds: number = 0): boolean {
-  if (isLiguHand(concealed, revealedMelds)) return true;
+export function isWinningHand(concealed: Tile[], revealedMelds: number = 0, ligu: boolean = true): boolean {
+  if (ligu && isLiguHand(concealed, revealedMelds)) return true;
   const meldsNeeded = 5 - revealedMelds;
   const expectedTiles = meldsNeeded * 3 + 2; // + pair
 
@@ -129,7 +130,7 @@ export function isLiguHand(concealed: Tile[], revealedMelds: number = 0): boolea
  * Find all tiles that would complete this hand (waiting tiles / 聽牌).
  * Returns list of tile keys that would win.
  */
-export function findWaitingTiles(concealed: Tile[], revealedMelds: number = 0): string[] {
+export function findWaitingTiles(concealed: Tile[], revealedMelds: number = 0, ligu: boolean = true): string[] {
   const waiting: string[] = [];
   const allKeys: string[] = [];
 
@@ -145,7 +146,7 @@ export function findWaitingTiles(concealed: Tile[], revealedMelds: number = 0): 
     const rank = parseInt(key.slice(1), 10);
     const testTile: Tile = { id: -1, suit, rank, display: "" };
     const testHand = [...concealed, testTile];
-    if (isWinningHand(testHand, revealedMelds)) {
+    if (isWinningHand(testHand, revealedMelds, ligu)) {
       waiting.push(key);
     }
   }

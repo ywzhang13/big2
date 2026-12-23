@@ -13,6 +13,7 @@ import {
 } from "./tiles";
 import { secureRandomInt } from "../cards/deck";
 import {
+  DiceRuleBonus,
   Meld,
   PlayerState,
   MahjongGameState,
@@ -174,6 +175,11 @@ export const seatRng: { next?: () => number } = {};
 /** 開局隨機排座位：回傳新陣列，第 i 個元素坐座位 i */
 export function shuffleSeats<T>(list: readonly T[], rng: (() => number) | undefined = seatRng.next): T[] {
   return shuffle(list, rng);
+}
+
+/** 嚦咕嚦咕算不算胡牌型：開房設定 liguLigu，沒設（舊房、沒帶設定）＝算（決策 334） */
+export function liguOn(state: MahjongGameState): boolean {
+  return state.roomSettings?.liguLigu !== false;
 }
 
 /** 擲三顆骰子，各 1～6（安全亂數，取不到就丟錯） */
@@ -369,9 +375,9 @@ export function handleFlowers(
 export const FLOWER_WIN_FAN = 8;
 
 /** 拿掉胡的那張後，手牌原本聽哪些牌（給攤牌畫面用） */
-function waitsOf(concealed: Tile[], winTileId: number, meldCount: number): WaitTile[] {
+function waitsOf(concealed: Tile[], winTileId: number, meldCount: number, ligu: boolean): WaitTile[] {
   const rest = concealed.filter((t) => t.id !== winTileId);
-  return findWaitingTiles(rest, meldCount).map((k) => {
+  return findWaitingTiles(rest, meldCount, ligu).map((k) => {
     const suit = k[0] as TileSuit;
     const rank = parseInt(k.slice(1), 10);
     return { suit, rank, display: tileDisplay({ id: -1, suit, rank, display: "" }) };
@@ -504,7 +510,7 @@ export function ownTurnActions(
   }
   const p = state.players[seat];
   const actions: { type: "win" | "kong" | "add_kong" | "declare_eye"; tiles?: Tile[]; ting?: boolean }[] = [];
-  if (!isGuoShui(state, seat) && isWinningHand(p.hand, p.revealed.length)) actions.push({ type: "win" });
+  if (!isGuoShui(state, seat) && isWinningHand(p.hand, p.revealed.length, liguOn(state))) actions.push({ type: "win" });
   // 地聽、眼牌後不能改聽：不給暗槓／加槓
   if (canKongNow(state) && !isLocked(state, seat)) {
     for (const group of canConcealedKong(p.hand)) actions.push({ type: "kong", tiles: group });
@@ -577,7 +583,7 @@ export function eyeDiscardOptions(state: MahjongGameState, seat: number): Tile[]
   const p = state.players[seat];
   return p.hand.filter((t) => {
     const rest = p.hand.filter((x) => x.id !== t.id && !isFlower(x));
-    return !isFlower(t) && !isChiForbidden(state, seat, t) && findWaitingTiles(rest, p.revealed.length).length > 0;
+    return !isFlower(t) && !isChiForbidden(state, seat, t) && findWaitingTiles(rest, p.revealed.length, liguOn(state)).length > 0;
   });
 }
 
@@ -616,7 +622,7 @@ export function autoDiscardForTing(state: MahjongGameState): MahjongGameState | 
     return null;
   }
   const p = state.players[seat];
-  if (!isGuoShui(state, seat) && isWinningHand(p.hand, p.revealed.length)) return null;
+  if (!isGuoShui(state, seat) && isWinningHand(p.hand, p.revealed.length, liguOn(state))) return null;
   return discardTile(state, state.drawnTileId);
 }
 
@@ -698,7 +704,7 @@ export function discardTile(
   s.isFirstRound = false;
   s.turnCount++;
   // 過水：打出的是自己（打完後）聽的牌就進入；打出不是聽的牌就解除
-  const waits = findWaitingTiles(player.hand.filter((t) => !isFlower(t)), player.revealed.length);
+  const waits = findWaitingTiles(player.hand.filter((t) => !isFlower(t)), player.revealed.length, liguOn(s));
   setGuoShui(s, s.currentTurn, waits.includes(tileKey(discarded)));
   // 碰的過水：自己打出一張牌就解除（過水中吃碰了別種牌、沒有摸牌的情況）
   clearPongPass(s, s.currentTurn);
@@ -765,7 +771,7 @@ export function getAvailableActions(
 
     // --- Win check ---
     const testHand = [...player.hand, disc];
-    if (!isGuoShui(state, seat) && isWinningHand(testHand, player.revealed.length)) {
+    if (!isGuoShui(state, seat) && isWinningHand(testHand, player.revealed.length, liguOn(state))) {
       actions.push({ type: "win", playerSeat: seat });
     }
 
@@ -947,7 +953,7 @@ export function executeAction(
       // 這時手牌已經胡了，打出哪一張都是自己聽的牌，所以當輪打牌不會解除（照一般過水規則）；
       // 下一輪摸牌也不能胡，要打出不是聽的牌才解除
       const kp = s.players[action.playerSeat];
-      if (isWinningHand(kp.hand, kp.revealed.length)) setGuoShui(s, action.playerSeat, true);
+      if (isWinningHand(kp.hand, kp.revealed.length, liguOn(s))) setGuoShui(s, action.playerSeat, true);
       return finishFlowerPull(state, s, action.playerSeat, handLenBeforeFlowers);
     } else {
       s.status = "finished"; // wall exhausted
@@ -1209,7 +1215,7 @@ export function declareWin(
   }
 
   // Verify it's a winning hand
-  if (!isWinningHand(concealed, player.revealed.length)) {
+  if (!isWinningHand(concealed, player.revealed.length, liguOn(s))) {
     throw new Error("Not a winning hand");
   }
 
@@ -1233,6 +1239,7 @@ export function declareWin(
     isAfterKong: s.isAfterKong,
     isRobbingKong: !isSelfDraw && !!s.pendingAddKong,
     isTing: !!s.tingSeats?.includes(seat),
+    ligu: liguOn(s),
     // 天胡：莊家在打出第一張牌前胡（isFirstRound 會在第一次打牌時關掉）。
     // 開局先暗槓再補牌胡是槓上開花，不是天胡：天胡要莊家還沒有任何槓
     isFirstDraw: player.isDealer
@@ -1273,7 +1280,7 @@ export function declareWin(
     score,
     winTile,
     from: isSelfDraw ? null : s.lastDiscard!.from, // 放槍、搶槓都記那張牌的來源
-    waits: waitsOf(concealed, winTile.id, player.revealed.length),
+    waits: waitsOf(concealed, winTile.id, player.revealed.length, liguOn(s)),
   };
   // 帳號專屬的自摸特效：只有自摸才帶（胡別人打的牌、搶槓不帶），大牌自摸也帶
   const winFx = isSelfDraw ? selfDrawWinFx(player) : undefined;
@@ -1385,6 +1392,21 @@ export function tallyHandStats(s: MahjongGameState): void {
   s.handStats = st;
 }
 
+/**
+ * 骰規（決策 334）：看三顆骰子（不看順序）決定這局的加台和倍數；沒有效果的骰型回 null。
+ * 紅豹子 111、444 先判（＋2 台再 ×2），再判豹子（×2）、全紅（114、144：＋2 台）、順子（123、234、345、456：＋1 台）
+ */
+export function diceRuleBonus(dice: [number, number, number]): DiceRuleBonus | null {
+  const [a, b, c] = [...dice].sort((x, y) => x - y);
+  const d: [number, number, number] = [dice[0], dice[1], dice[2]];
+  if (a === c) {
+    return a === 1 || a === 4 ? { kind: "red_triple", dice: d, addFan: 2, multiplier: 2 } : { kind: "triple", dice: d, addFan: 0, multiplier: 2 };
+  }
+  if ([a, b, c].every((x) => x === 1 || x === 4)) return { kind: "all_red", dice: d, addFan: 2, multiplier: 1 };
+  if (b === a + 1 && c === b + 1) return { kind: "straight", dice: d, addFan: 1, multiplier: 1 };
+  return null;
+}
+
 export function calculateSettlement(state: MahjongGameState): Settlement {
   const settings = state.roomSettings;
   if (!settings) {
@@ -1399,6 +1421,12 @@ export function calculateSettlement(state: MahjongGameState): Settlement {
     // 流局
     return { deltas, reason: "draw", fanTotal: 0, paymentPerPlayer: 0 };
   }
+
+  // 骰規：有開才看這局的骰子；每一筆都加台（add）、整筆乘倍（mul）。沒開或骰型沒效果時 add＝0、mul＝1，算法和原本完全一樣
+  const bonus = settings.diceRule && state.dice ? diceRuleBonus(state.dice) : null;
+  const add = bonus?.addFan ?? 0;
+  const mul = bonus?.multiplier ?? 1;
+  const withDice = <T extends Settlement>(r: T): T => (bonus ? { ...r, diceRule: bonus } : r);
 
   const dealerSeat = state.dealerSeat;
   const consecutive = state.roundInfo?.dealerConsecutive ?? 0;
@@ -1418,17 +1446,17 @@ export function calculateSettlement(state: MahjongGameState): Settlement {
     const isDealerWin = winnerSeat === dealerSeat;
     if (isDealerWin) {
       // 莊家自摸：三家各付 (底+台×台)
-      const payment = basePoints + totalFan * fanPoints;
+      const payment = (basePoints + (totalFan + add) * fanPoints) * mul;
       for (let i = 0; i < 4; i++) {
         if (i === winnerSeat) deltas[i] = payment * 3;
         else deltas[i] = -payment;
       }
-      return { deltas, reason: "self_draw", fanTotal: totalFan, paymentPerPlayer: payment };
+      return withDice({ deltas, reason: "self_draw", fanTotal: totalFan + add, paymentPerPlayer: payment });
     }
-    // 非莊家自摸：兩家閒家各付 baseFans 部分；莊家額外多付 streakFan 部分
-    const baseFans = Math.max(0, totalFan - streakFan);
-    const nonDealerPayment = basePoints + baseFans * fanPoints;
-    const dealerPayment = nonDealerPayment + streakFan * fanPoints;
+    // 非莊家自摸：兩家閒家各付 baseFans 部分；莊家額外多付 streakFan 部分（骰規的加台三家都加、整筆三家都乘）
+    const baseFans = Math.max(0, totalFan - streakFan) + add;
+    const nonDealerPayment = (basePoints + baseFans * fanPoints) * mul;
+    const dealerPayment = nonDealerPayment + streakFan * fanPoints * mul;
     let winnerGain = 0;
     for (let i = 0; i < 4; i++) {
       if (i === winnerSeat) continue;
@@ -1437,12 +1465,12 @@ export function calculateSettlement(state: MahjongGameState): Settlement {
       winnerGain += pay;
     }
     deltas[winnerSeat] = winnerGain;
-    return {
+    return withDice({
       deltas,
       reason: "self_draw",
-      fanTotal: totalFan,
+      fanTotal: totalFan + add,
       paymentPerPlayer: nonDealerPayment, // representative non-dealer share
-    };
+    });
   }
 
   // 放槍 / 一炮多響: discarder pays each winner their individual (底+台×台).
@@ -1454,19 +1482,20 @@ export function calculateSettlement(state: MahjongGameState): Settlement {
   let paymentSum = 0;
   if (loserSeat >= 0) {
     for (const w of winners) {
-      const payment = basePoints + w.score.totalFan * fanPoints;
+      // 一炮多響：每位胡的人各自加台、各自乘倍
+      const payment = (basePoints + (w.score.totalFan + add) * fanPoints) * mul;
       deltas[w.seat] += payment;
       deltas[loserSeat] -= payment;
-      totalFanSum += w.score.totalFan;
+      totalFanSum += w.score.totalFan + add;
       paymentSum += payment;
     }
   }
-  return {
+  return withDice({
     deltas,
     reason: "win",
     fanTotal: totalFanSum,
     paymentPerPlayer: winners.length === 1 ? paymentSum : Math.round(paymentSum / winners.length),
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------

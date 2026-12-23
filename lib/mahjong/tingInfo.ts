@@ -11,6 +11,7 @@ export interface TingView {
   hand?: Tile[];
   players: { seat: number; revealed: Meld[]; discards: Tile[] }[];
   opponentHands?: { seat: number; hand: Tile[]; revealed: Meld[] }[];
+  ligu?: boolean; // 嚦咕嚦咕算不算胡（房間設定 roomSettings.liguLigu，決策 334）；沒帶＝算
 }
 
 export type WaitLeft = { key: string; left: number };
@@ -31,15 +32,15 @@ export function seenTileCounts(view: TingView, mySeat: number): Map<string, numb
   return seen;
 }
 
-function waitsWithLeft(hand: Tile[], meldCount: number, seen: Map<string, number>): WaitLeft[] {
-  return findWaitingTiles(hand, meldCount).map((key) => ({ key, left: Math.max(0, 4 - (seen.get(key) ?? 0)) }));
+function waitsWithLeft(hand: Tile[], meldCount: number, seen: Map<string, number>, ligu: boolean): WaitLeft[] {
+  return findWaitingTiles(hand, meldCount, ligu).map((key) => ({ key, left: Math.max(0, 4 - (seen.get(key) ?? 0)) }));
 }
 
 /** 現在的手牌聽哪些牌、各剩幾隻（眼牌後、或沒輪到自己時用） */
 export function waitsLeft(view: TingView, mySeat: number): WaitLeft[] {
   const me = view.players.find((p) => p.seat === mySeat);
   const hand = (view.hand ?? []).filter((t) => t.suit !== "f");
-  return waitsWithLeft(hand, me?.revealed.length ?? 0, seenTileCounts(view, mySeat));
+  return waitsWithLeft(hand, me?.revealed.length ?? 0, seenTileCounts(view, mySeat), view.ligu !== false);
 }
 
 /** 輪到自己要打牌時：打出每一種牌後聽哪些牌、各剩幾隻；打了不會聽的牌不列。同一種牌只列一次 */
@@ -50,7 +51,7 @@ export function discardTingOptions(view: TingView, mySeat: number): DiscardTing[
   const out: DiscardTing[] = [];
   for (const key of [...new Set(hand.map(tileKey))]) {
     const i = hand.findIndex((t) => tileKey(t) === key);
-    const waits = waitsWithLeft([...hand.slice(0, i), ...hand.slice(i + 1)], me?.revealed.length ?? 0, seen);
+    const waits = waitsWithLeft([...hand.slice(0, i), ...hand.slice(i + 1)], me?.revealed.length ?? 0, seen, view.ligu !== false);
     if (waits.length) out.push({ discard: key, waits, total: waits.reduce((a, w) => a + w.left, 0) });
   }
   return out;

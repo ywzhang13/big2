@@ -18,6 +18,7 @@ export interface ScoringContext {
   isRobbingKong: boolean; // 搶槓
   isFirstDraw: boolean; // 天/地胡
   isTing?: boolean; // 已宣告地聽
+  ligu?: boolean; // 嚦咕嚦咕算不算胡牌型（開房設定，決策 334；沒帶＝算）
 }
 
 // ---------------------------------------------------------------------------
@@ -224,7 +225,7 @@ function scoreDecomposition(
   // concealed always includes winTile (both 自摸 and 放槍), so remove it
   // before checking how many tiles the hand was waiting on.
   const handWithoutWin = ctx.concealed.filter((t) => t.id !== ctx.winTile.id);
-  const waits = findWaitingTiles(handWithoutWin, ctx.revealed.length);
+  const waits = findWaitingTiles(handWithoutWin, ctx.revealed.length, ctx.ligu !== false);
   if (waits.length === 1) {
     fans.push({ name: "獨聽", value: 1 });
   }
@@ -469,7 +470,7 @@ const TIANHU_DROPS = new Set(["門清", "自摸", "門清自摸"]);
 export function calculateScore(ctx: ScoringContext): ScoreResult {
   const decompositions = decomposeHand(ctx.concealed, ctx.revealed);
   // 嚦咕嚦咕和一般拆法並列，取台數高的（同一手兩種都成立時，例如 112233 這種對子也拆得成順子）
-  const ligu = liguHand(ctx.concealed, ctx.revealed);
+  const ligu = ctx.ligu !== false ? liguHand(ctx.concealed, ctx.revealed) : null;
   if (ligu) decompositions.push(ligu);
 
   if (decompositions.length === 0) {

@@ -20,6 +20,14 @@ export async function POST(request: Request) {
       basePoints?: number;
       fanPoints?: number;
     };
+    // 開房玩法設定（決策 334）：骰規、美國麻將、嚦咕嚦咕，各自只能是 true／false；沒帶就不存（＝骰規關、美國麻將關、嚦咕嚦咕開）
+    const ruleFlags: Partial<Record<"diceRule" | "americanMahjong" | "liguLigu", boolean>> = {};
+    for (const k of ["diceRule", "americanMahjong", "liguLigu"] as const) {
+      const v = (body as Record<string, unknown>)[k];
+      if (v === undefined) continue;
+      if (typeof v !== "boolean") return Response.json({ error: `${k} 只能是 true 或 false` }, { status: 400 });
+      ruleFlags[k] = v;
+    }
 
     if (!hostId) {
       return Response.json({ error: "缺少 hostId" }, { status: 400 });
@@ -40,11 +48,15 @@ export async function POST(request: Request) {
     const base = basePoints && basePoints > 0 ? basePoints : undefined;
     const fan = fanPoints && fanPoints > 0 ? fanPoints : undefined;
 
-    // Build room settings if any were provided
-    const roomSettings = rounds != null ? {
-      totalRounds: rounds,
+    // Build room settings if any were provided。
+    // 帶了玩法開關但圈數沒帶／無效：圈數用 1，開關照存（沒有 roomSettings 的房間是不算分的單局，開關會被丟掉；
+    // 只存開關不存圈數又會讓牌局圈數變 NaN 打不完）。完全沒帶開關的舊請求不受影響。
+    const hasRuleFlags = Object.keys(ruleFlags).length > 0;
+    const roomSettings = rounds != null || hasRuleFlags ? {
+      totalRounds: rounds ?? 1,
       basePoints: base ?? 10,
       fanPoints: fan ?? 10,
+      ...ruleFlags,
     } : undefined;
 
     let code = "";

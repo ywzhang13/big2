@@ -61,6 +61,19 @@ export interface RoomSettings {
   totalRounds: number;   // 圈數: 1/2/4/8
   basePoints: number;    // 底 (base payment per game)
   fanPoints: number;     // 台 (payment per fan)
+  // 開房玩法設定（決策 333／334，三個互相獨立）；沒有這些欄位的舊房間照原本的玩法
+  diceRule?: boolean;        // 骰規：每局開門的三顆骰子決定加台或整筆 ×2（沒設＝關）
+  americanMahjong?: boolean; // 美國麻將：開局換三張（第二批才有流程，這一批只存設定；沒設＝關）
+  liguLigu?: boolean;        // 嚦咕嚦咕：七對加一刻算不算胡（沒設＝開，和原本一樣）
+}
+
+/** 骰規的骰型（決策 334）：順子＋1 台、全紅＋2 台、豹子整筆 ×2、紅豹子（111、444）先＋2 台再整筆 ×2 */
+export type DiceRuleKind = "straight" | "all_red" | "triple" | "red_triple";
+export interface DiceRuleBonus {
+  kind: DiceRuleKind;
+  dice: [number, number, number];
+  addFan: number;     // 每筆加幾台
+  multiplier: 1 | 2;  // 每筆整筆（底＋台數 × 每台）乘幾倍
 }
 
 export interface RoundInfo {
@@ -75,6 +88,8 @@ export interface Settlement {
   reason: "win" | "self_draw" | "draw"; // how the game ended
   fanTotal: number;           // total fans (0 for draw)
   paymentPerPlayer: number;   // how much each loser pays (for display)
+  // 骰規有開、這局有人胡、骰到有效果的骰型才有；fanTotal、paymentPerPlayer、deltas 都已含加台和 ×2
+  diceRule?: DiceRuleBonus;
 }
 
 export interface MahjongGameState {
