@@ -115,6 +115,9 @@ async function handleNextGame(request: Request, body: unknown, fresh: boolean): 
     playerScores: newState.playerScores,
     dice: newState.dice,
     doorSeat: newState.doorSeat,
+    // 開局動畫（決策 334）：伺服器等到 paceUntil 才讓莊家打（美國麻將＝這時開始換牌）；前端用 paceUntil − serverNow 校正動畫長度
+    paceUntil: newState.paceUntil ?? null,
+    serverNow: paceClock.now(),
   }, sv);
 
   // Send each player their hand privately

@@ -552,6 +552,7 @@ export function canDeclareTingNow(state: MahjongGameState, seat: number): boolea
   const p = state.players[seat];
   if (
     state.status !== "playing" ||
+    !!state.swap || // 美國麻將換三張中：換完才判定（規則定案第 3 節，老闆選 A）
     state.currentTurn !== seat ||
     !state.hasDrawn ||
     state.lastDiscard ||
@@ -583,6 +584,7 @@ export function isLocked(state: MahjongGameState, seat: number): boolean {
 function canDeclareEyeNow(state: MahjongGameState, seat: number): boolean {
   return (
     state.status === "playing" &&
+    !state.swap && // 美國麻將換三張中：換完才判定眼牌
     state.currentTurn === seat &&
     state.hasDrawn &&
     !state.lastDiscard &&

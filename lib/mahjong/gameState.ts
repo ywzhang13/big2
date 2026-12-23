@@ -46,16 +46,18 @@ export interface DealRecord {
   flowerRounds: { flowers: Tile[]; drawn: Tile[] }[];
 }
 
-/** 換三張的進行狀態（lib/mahjong/swap.ts）。pick＝四家各選 3 張蓋出；take＝照出牌順序從莊家開始，每人從另外三家各拿 1 張 */
+/** 換三張的進行狀態（lib/mahjong/swap.ts）。pick＝四家各選 3 張蓋出；take＝照出牌順序從莊家開始，每人從另外三家各拿 1 張；
+ *  decide＝第一輪換完，莊家決定要不要換第二輪（10 秒，超時＝不換；最多兩輪） */
 export interface SwapState {
   round: 1 | 2;
-  phase: "pick" | "take";
+  phase: "pick" | "take" | "decide";
   deadline: number;                 // 伺服器時間（毫秒）：這一步的期限；過了由伺服器隨機補（下一個請求進來時結算）
+  startAt: number;                  // 這一輪開始的時間（前面的動畫播完）：可以先選牌，但拿牌最早從這時開始，拿牌期限也從這時起算
   piles: (Tile | null)[][];         // 照座位：各家蓋出的 3 張（位置 0～2），被拿走的位置變 null；pick 階段還沒選的是 []
   takeOrder: number[];              // 拿牌順序：莊家開始照出牌順序
   takerIdx: number;                 // 現在輪到 takeOrder 的第幾位
   takenFrom: number[][];            // 照座位：這一家已經從哪幾家拿過
-  received: Tile[][];               // 照座位：拿到的牌（照拿的順序）
+  received: Tile[][];               // 照座位：這一輪拿到的牌（照拿的順序；第二輪開始時清空）
   lastTake?: { taker: number; from: number; index: number; auto: boolean }; // 最近一次拿牌（公開：只有位置，沒有牌面）
 }
 
@@ -187,7 +189,7 @@ export interface MahjongGameState {
   // --- 美國麻將換三張（決策 334 第二批，lib/mahjong/swap.ts）---
   // 有這欄＝換牌中：出牌、摸牌、吃碰槓胡、眼牌、搶花一律擋掉。換完就刪掉。只在伺服器；公開／本人輸出另外挑欄位（下一張卡）
   swap?: SwapState;
-  swapDone?: { received: Tile[][] }; // 這局第一輪換完：各家拿到的牌（換完的私人事件用；下一局開局清掉）
+  swapDone?: { rounds: 1 | 2; received: Tile[][] }; // 這局換完：換了幾輪、各家最後一輪拿到的牌（換完的私人事件用；下一局開局清掉）
   // --- 牌局節奏（lib/mahjong/pace.ts）---
   paceUntil?: number;              // 伺服器時間（毫秒）：補花／眼牌摸牌的特效播完前，摸牌、打牌、吃碰胡都等到這時才處理
   // --- Next-game ready check (下一局四家同意) ---

@@ -1,7 +1,7 @@
 // 美國麻將換三張第一輪（決策 334 第二批，老柯 2026-12-24）：走真的 start／next-game／swap／discard／draw／action 路由
 //   W1 第一局：開了美國麻將 → 開局後進入換牌（選牌期限＝開局動畫播完＋20 秒），開局不送眼牌選項，公開送 mj_swap
 //   W2 換牌中：出牌、摸牌、胡／吃碰槓被拒絕（409），規則函式也擋（打牌、自摸胡、暗槓、自己回合的動作）
-//   W3 四家選牌、照順序拿牌、最後一家自動拿：每人張數正確（莊家 17）、整副 144 張不多不少、每人給 3 拿 3 且各從另外三家拿 1 張
+//   W3 四家選牌、照順序拿牌、最後一家自動拿、莊家選不換：每人張數正確（莊家 17）、整副 144 張不多不少、每人給 3 拿 3 且各從另外三家拿 1 張
 //   W4 不外洩：公開頻道沒有任何牌面；每家的私人頻道只出現自己的牌（自己的手牌、蓋出的、拿到的）
 //   W5 下一局：同樣進入換牌；選牌超時 → 沒選的人由伺服器隨機補；拿牌超時 → 隨機拿；四家都不動也一路補完
 //   W6 送錯：選 2 張、選別人的牌、沒輪到就拿、從自己拿、拿空位置 → 400，狀態不變
@@ -17,7 +17,7 @@ import { sent } from "../support/stub-broadcast";
 import { asSeat } from "../support/stub-auth";
 import { paceClock } from "../../lib/mahjong/pace";
 import { declareWin, discardTile, executeConcealedKong, ownTurnActions, seatRng } from "../../lib/mahjong/gameLogic";
-import { SWAP_PICK_MS, SWAP_TAKE_MS, SWAP_TAKE_FX_MS } from "../../lib/mahjong/swap";
+import { SWAP_PICK_MS, SWAP_TAKE_MS, SWAP_TAKE_FX_MS, SWAP_DECIDE_MS } from "../../lib/mahjong/swap";
 import { privateChannelName } from "../../lib/account/access";
 import type { MahjongGameState, RoomSettings } from "../../lib/mahjong/gameState";
 import type { Tile } from "../../lib/mahjong/tiles";
@@ -155,9 +155,14 @@ let gave: number[][] = [];
       if (r.status !== 200) eq(r.body, "200", `W3 seat${taker} 從 seat${from} 拿`);
     }
   }
+  const dec = st();
+  eq([dec.swap?.phase, dec.swap?.deadline], ["decide", now + 3 * SWAP_TAKE_FX_MS + SWAP_DECIDE_MS], "W3 第一輪換完：等最後一家的動畫（3×1.2 秒）播完後，莊家有 10 秒決定要不要再換");
+  const notDealer = await swap((dec.dealerSeat + 1) % 4, { action: "decide", again: true });
+  const r0 = await swap(dec.dealerSeat, { action: "decide", again: false });
+  eq([notDealer.status, r0.status, r0.body.phase], [400, 200, "done"], "W3 不是莊家不能決定（400）；莊家選不換 → 換完");
   const done = st();
   checkDone("W3 第一局", done, startHands, gave);
-  eq(done.paceUntil, now + 3 * SWAP_TAKE_FX_MS, "W3 最後一家自動拿 3 張：等它的動畫（3×1.2 秒）播完莊家才能打");
+  eq(done.paceUntil, now + 3 * SWAP_TAKE_FX_MS, "W3 動畫還沒播完莊家就按不換：一樣等最後一家的動畫播完莊家才能打");
   checkPrivacy("W4 第一局", mark, done, startHands, gave);
   // 換完可以照常打牌
   now = done.paceUntil! + 1;

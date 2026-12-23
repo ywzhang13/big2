@@ -86,6 +86,9 @@ export async function startMahjongGame(room: MjRoom, roomId: string, players: Mj
     playerScores: state.playerScores,
     dice: state.dice,
     doorSeat: state.doorSeat,
+    // 開局動畫（決策 334）：伺服器等到 paceUntil 才讓莊家打（美國麻將＝這時開始換牌）；前端用 paceUntil − serverNow 校正動畫長度
+    paceUntil: state.paceUntil ?? null,
+    serverNow: paceClock.now(),
   }, sv);
 
   // Send each player their hand privately (defensive: filter flowers from hand)
