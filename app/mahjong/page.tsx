@@ -7,7 +7,7 @@ import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "
 import { useMahjong, getMjId, type MjJoinInfo, type MjConfirmInfo } from "@/hooks/useMahjong";
 import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm";
 import { CreateRoomShell, InviteNamePrompt, JoinByCode, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
-import { MJ_SECTIONS, MJ_TOGGLES } from "@/components/mahjong/mjLobbySections";
+import { MJ_SECTIONS, MJ_TOGGLES, mjRuleTags } from "@/components/mahjong/mjLobbySections";
 import { initialName, inviteNeedsName, loadGameName, saveGameName } from "@/components/gameLobby/name";
 import { mjConfirmNote, mjConfirmSeats } from "@/components/mahjong/mjStartConfirmView";
 import { START_CONFIRM_MS } from "@/lib/lobby/startConfirm";
@@ -314,7 +314,7 @@ function MahjongPageInner() {
       const res = await mjFetch("/api/mahjong/create", {
         method: "POST",
         body: JSON.stringify({ hostId: myId, totalRounds: values.rounds, basePoints: values.base, fanPoints: values.fan, isPublic,
-          diceRule: flags.diceRule === true, americanMahjong: flags.americanMahjong === true, liguLigu: flags.liguLigu !== false }),
+          diceRule: flags.diceRule === true, liguLigu: flags.liguLigu !== false }),
       });
       const data = await res.json();
       if (res.status === 401) {
@@ -776,7 +776,7 @@ function RoomView({
     return (
       <>
         <PortraitHint label="退出房間" onClick={() => void leaveWaitingRoom(roomFull)} />
-        <WaitingRoom game="mahjong" className="mjl" code={code} inviteUrl={inviteUrl} summary={rs ? [`${rs.totalRounds}圈`, `底${rs.basePoints}`, `台${rs.fanPoints}`] : []}
+        <WaitingRoom game="mahjong" className="mjl" code={code} inviteUrl={inviteUrl} summary={rs ? [`${rs.totalRounds}圈`, `底${rs.basePoints}`, `台${rs.fanPoints}`, ...mjRuleTags(rs)] : []}
           isHost={isHost} full={roomFull} onStart={start} onLeave={() => leaveWaitingRoom(roomFull)}
           // 房主踢人：只有房主、等人中、還沒進開局確認（老闆 2026-12-02）
           onKick={isHost && !startConfirm.startConfirm ? kickPlayer : undefined}
@@ -921,7 +921,7 @@ function RoomView({
       <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
         {/* 左上 ☰：設定、房號、圈局、底台、離開房間（和手機版同一個選單；唯一的設定入口） */}
         <div className="relative w-10 h-10">
-          <MjTableMenu desk roomCode={code} roundLabel={roundLabel} basePoints={state.roomSettings?.basePoints} fanPoints={state.roomSettings?.fanPoints} onLeave={handleLeave} spectate={spectateMenu} />
+          <MjTableMenu desk roomCode={code} roundLabel={roundLabel} basePoints={state.roomSettings?.basePoints} fanPoints={state.roomSettings?.fanPoints} ruleTags={mjRuleTags(state.roomSettings)} onLeave={handleLeave} spectate={spectateMenu} />
         </div>
         <div className="text-center">
           <h1 className="text-sm font-bold text-[#f0d68a] font-heading">
@@ -978,7 +978,7 @@ function RoomView({
           doorSeat={state.doorSeat}
           dealerSeat={state.dealerSeat}
           dealerConsecutive={state.roundInfo?.dealerConsecutive}
-          roomLine={state.roomSettings ? `${state.roomSettings.totalRounds} 圈・底 ${state.roomSettings.basePoints} 台 ${state.roomSettings.fanPoints}` : undefined}
+          roomLine={state.roomSettings ? [`${state.roomSettings.totalRounds} 圈`, `底 ${state.roomSettings.basePoints} 台 ${state.roomSettings.fanPoints}`, ...mjRuleTags(state.roomSettings)].join("・") : undefined}
           winner={state.winner}
           winners={state.winners}
           players={state.players}

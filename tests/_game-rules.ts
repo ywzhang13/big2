@@ -187,7 +187,10 @@ const finger = (h: string, cut = "") => { const t = bodyText(h).replace(cut, "")
 const MJ_LEAVE = "離開房間誰要同意其他玩家都同意才能離開，這場就結束。有一家不同意，就繼續打不計票輪到他超過3分鐘沒動作的人不計票";
 // 決策 236（12-17）「槓上開花」那條加上明槓例外：換回原句後其他文字照舊
 const MJ_KONG = "暗槓、加槓補到自摸才算。明槓別人的牌補到能胡也不能胡（過水），打出不是聽的牌解除";
-const mjOld = mj.replace(MJ_KONG, "槓完補牌，補到的牌剛好自摸");
+// 決策 334（12-23）「不重複算的情況」後面多「骰規」「嚦咕嚦咕開關」兩節：整節拿掉以後其他文字照舊（內容由 tests/_mj-dice-ui.ts 核對）
+const MJ_334 = /<section class="grp-sec"><h3>骰規<\/h3>[\s\S]*?<\/section><section class="grp-sec"><h3>嚦咕嚦咕開關<\/h3>[\s\S]*?<\/section>/;
+ok(MJ_334.test(mj), "U 麻將多了「骰規」「嚦咕嚦咕開關」兩節（決策 334）");
+const mjOld = mj.replace(MJ_334, "").replace(MJ_KONG, "槓完補牌，補到的牌剛好自摸");
 ok(mj.includes(MJ_KONG) && bodyText(mj).includes(MJ_LEAVE) && finger(mjOld, MJ_LEAVE) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條、多「離開房間」一段、槓上開花補明槓例外（${finger(mjOld, MJ_LEAVE)}）`);
 ok(!mj.includes("門風＝圈風") && !items.some((t) => t.name.includes("門風＝圈風")), "U 麻將說明裡沒有「門風＝圈風」（老闆 12-08）");
 ok(["門風", "圈風", "小四喜", "大四喜"].join() === MJ_TAI_GROUPS.find((g) => g.title.startsWith("風牌"))?.items.map((t) => t.name).join(), "U 風牌小節只剩門風、圈風、小四喜、大四喜");

@@ -24,6 +24,7 @@ import { MjTingStrip } from "./MjTingStrip";
 import SpectateBadge from "../spectate/SpectateBadge";
 import GamePlate, { type PlateSeat } from "@/components/GamePlate";
 import MjCenterBoard from "./MjCenterBoard";
+import { mjRuleTags } from "./mjLobbySections";
 
 interface MjBoardMobileProps extends MjBoardProps {
   roomCode: string;
@@ -513,7 +514,7 @@ export default function MjBoardMobile({
     <div className="mjm-app">
       <MjClaimFx notice={actionNotice} name={actionNotice ? nameOf(actionNotice.seat) : ""} mySeat={mySeat} />
       {/* 左上選單：設定、房號、圈局、底台、離開（唯一的設定入口） */}
-      <MjTableMenu roomCode={roomCode} roundLabel={roundLabel} basePoints={basePoints} fanPoints={fanPoints} onLeave={onLeave} leaveLabel={leaveLabel} spectate={spectateMenu} />
+      <MjTableMenu roomCode={roomCode} roundLabel={roundLabel} basePoints={basePoints} fanPoints={fanPoints} ruleTags={mjRuleTags(roomSettings)} onLeave={onLeave} leaveLabel={leaveLabel} spectate={spectateMenu} />
 
       {/* 對家（data-fx-seat-row：自摸特效對家的落點取這一整列的水平中心；名牌在這列的左邊，取名牌中心會偏左） */}
       <div className="mjm-top" data-fx-seat-row={top?.seat}>

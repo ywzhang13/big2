@@ -41,6 +41,7 @@ import { autoWatchSeat, roomPollMs, useSpectateRoomFeed } from "@/components/spe
 import { clearWatch, loadWatch, RESUME_MS, resumeDecision, saveWatch, type SavedWatch, type WatchTarget } from "@/components/spectate/watchResume";
 import MjWatchFinal, { type MjWatchRecord } from "@/components/mahjong/spectate/MjWatchFinal";
 import "@/components/spectate/spectate.css";
+import { mjRuleTags } from "@/components/mahjong/mjLobbySections";
 
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
 function useMobileLandscape(): boolean {
@@ -851,7 +852,7 @@ function MahjongWatchPageInner() {
             {/* 桌機：左上 ☰（設定、房號、離開觀戰），和打牌時同一個選單 */}
             <div className="flex items-center px-4 py-2 h-14 border-b border-white/10">
               <div className="relative w-10 h-10">
-                <MjTableMenu desk roomCode={room?.code ?? ""} roundLabel={roundLabel} basePoints={v?.roomSettings?.basePoints} fanPoints={v?.roomSettings?.fanPoints} onLeave={leave} leaveLabel="離開觀戰" />
+                <MjTableMenu desk roomCode={room?.code ?? ""} roundLabel={roundLabel} basePoints={v?.roomSettings?.basePoints} fanPoints={v?.roomSettings?.fanPoints} ruleTags={mjRuleTags(v?.roomSettings)} onLeave={leave} leaveLabel="離開觀戰" />
               </div>
             </div>
             <MjBoard {...props} />
@@ -879,7 +880,7 @@ function MahjongWatchPageInner() {
             doorSeat={v.doorSeat}
             dealerSeat={v.dealerSeat}
             dealerConsecutive={v.roundInfo?.dealerConsecutive}
-            roomLine={v.roomSettings ? `${v.roomSettings.totalRounds} 圈・底 ${v.roomSettings.basePoints} 台 ${v.roomSettings.fanPoints}` : undefined}
+            roomLine={v.roomSettings ? [`${v.roomSettings.totalRounds} 圈`, `底 ${v.roomSettings.basePoints} 台 ${v.roomSettings.fanPoints}`, ...mjRuleTags(v.roomSettings)].join("・") : undefined}
             winner={v.winner}
             winners={v.winners}
             players={v.players}

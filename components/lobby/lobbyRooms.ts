@@ -1,6 +1,7 @@
 // 大廳房間列表的資料（決策 266／269／272／274）：形狀照老柯 K4 的 GET /api/lobby/rooms（lib/lobby/list.ts）。
 // 資料來源只有 fetchLobbyRooms 一處；回應先經 toLobbyRooms 轉換（格式不對的房間略過，不讓整個列表壞掉）。
 // 排序、狀態字、設定字、按鈕能不能按、連結都是純函式，測試直接呼叫。
+import { mjRuleTags } from "@/components/mahjong/mjLobbySections";
 import { mjFetch } from "@/lib/account/clientAuth";
 
 export type LobbyGame = "mahjong" | "thirteen" | "big2" | "pickred";
@@ -15,7 +16,7 @@ type Base = { code: string; status: "waiting" | "playing"; seats: LobbySeat[]; v
 type HandProgress = { hand: number; total: number | null } | null;
 export type LobbyRoom =
   // 麻將：沒有有效圈數設定的房，settings 是 null
-  | (Base & { game: "mahjong"; settings: { totalRounds: number; basePoints: number; fanPoints: number } | null; progress: { round: number; game: number; totalRounds: number } | null })
+  | (Base & { game: "mahjong"; settings: { totalRounds: number; basePoints: number; fanPoints: number; diceRule?: boolean; liguLigu?: boolean } | null; progress: { round: number; game: number; totalRounds: number } | null })
   | (Base & { game: "thirteen"; settings: { baseScore: number; mode: "lucky" | "ghost"; totalHands: number }; progress: HandProgress })
   | (Base & { game: "big2"; settings: { baseScore: number; totalHands: number | null }; progress: HandProgress })
   | (Base & { game: "pickred"; settings: { rounds: number; baseScore: number; double130: boolean }; progress: HandProgress });
@@ -46,7 +47,7 @@ export function statusText(r: LobbyRoom): string {
 /** 分數設定（小宜規格第 6 節）：每一項一段，畫面用「・」接起來 */
 export function settingsParts(r: LobbyRoom): string[] {
   switch (r.game) {
-    case "mahjong": return r.settings ? [`底 ${r.settings.basePoints}`, `台 ${r.settings.fanPoints}`, `${r.settings.totalRounds} 圈`] : [];
+    case "mahjong": return r.settings ? [`底 ${r.settings.basePoints}`, `台 ${r.settings.fanPoints}`, `${r.settings.totalRounds} 圈`, ...mjRuleTags(r.settings)] : []; // 骰規、無嚦咕：伺服器有給這兩個欄位才會出現（決策 334）
     case "thirteen": return [`底分 ${r.settings.baseScore}`, r.settings.mode === "ghost" ? "鬼牌模式" : "彩金模式", `${r.settings.totalHands} 局`];
     case "big2": return [`底分 ${r.settings.baseScore}`, ...(r.settings.totalHands ? [`${r.settings.totalHands} 局`] : [])];
     case "pickred": return [`底分 ${r.settings.baseScore}`, `${r.settings.rounds} 輪`, ...(r.settings.double130 ? ["130 加倍"] : [])];

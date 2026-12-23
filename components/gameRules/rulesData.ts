@@ -109,6 +109,23 @@ export const MJ_NO_DOUBLE: RuleRow[] = [
   { name: "八仙過海、七搶一", note: "只算 8 台，不加其他牌型" },
 ];
 
+/** 開房玩法（決策 333／334 第一批，〈規則定案-骰規-美國麻將-嚦咕開關〉§1、§2）：骰規四種骰型和嚦咕嚦咕開關。
+ *  tests/_mj-dice-ui.ts 會拿 lib/mahjong/gameLogic.ts 的 diceRuleBonus 核對每種骰型的加台、倍數 */
+export interface MjDiceRow extends RuleRow { kind: "straight" | "all_red" | "triple" | "red_triple"; addFan: number; multiplier: number; examples: [number, number, number][] }
+export const MJ_DICE_RULE: MjDiceRow[] = [
+  { kind: "straight", name: "順子", value: "＋1 台", note: "123、234、345、456", addFan: 1, multiplier: 1, examples: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6]] },
+  { kind: "all_red", name: "全紅", value: "＋2 台", note: "三顆只有 1 和 4（114、144）", addFan: 2, multiplier: 1, examples: [[1, 1, 4], [1, 4, 4]] },
+  { kind: "triple", name: "豹子", value: "×2", note: "三顆一樣（222、333、555、666），這局每一筆都 ×2", addFan: 0, multiplier: 2, examples: [[2, 2, 2], [3, 3, 3], [5, 5, 5], [6, 6, 6]] },
+  { kind: "red_triple", name: "紅豹子", value: "＋2 台再 ×2", note: "111、444。先加 2 台，這局每一筆再 ×2", addFan: 2, multiplier: 2, examples: [[1, 1, 1], [4, 4, 4]] },
+];
+export const MJ_DICE_NOTES: RuleRow[] = [
+  { name: "看哪三顆", note: "每局開門擲的那三顆骰子，不另外擲，不看三顆的順序" },
+  { name: "×2 怎麼算", note: "（底＋台數×每台）×2" },
+  { name: "誰都算", note: "放槍、自摸（三家都照加、照乘）、好幾家同時胡（每一家各自算）、七搶一、八仙過海都算" },
+  { name: "流局", note: "不算" },
+];
+export const MJ_LIGU_SWITCH: RuleRow = { name: "嚦咕嚦咕關掉", note: "7 個對子＋1 組三張一樣的牌不能胡，也不會提示聽這種牌" };
+
 // ───────── 十三支（新開的房一律 v5 規則） ─────────
 
 /** 顯示用的牌型名稱：程式的 CAT_NAME「同花順」是非黑桃的同花順 */

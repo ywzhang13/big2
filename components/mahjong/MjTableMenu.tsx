@@ -8,12 +8,14 @@ import { GearIcon } from "../ui/MjIcons";
 /** 牌桌左上 ☰ 選單（手機、桌機共用；小宜〈設定整併與雙音量及關閉互動〉）：
  *  第一列「設定」（唯一的設定入口，右上齒輪和「偏好設定／聊天設定」兩列都拿掉了），第二列「玩法說明」（老闆 2026-12-08），下面是房號、圈局、底台、離開房間 */
 export default function MjTableMenu({
-  roomCode, roundLabel, basePoints, fanPoints, onLeave, desk = false, leaveLabel = "離開房間", spectate,
+  roomCode, roundLabel, basePoints, fanPoints, ruleTags = [], onLeave, desk = false, leaveLabel = "離開房間", spectate,
 }: {
   roomCode: string;
   roundLabel?: string;
   basePoints?: number;
   fanPoints?: number;
+  /** 這間房開的玩法（決策 334：mjRuleTags，例「骰規」「無嚦咕」）；沒開就沒有這一行 */
+  ruleTags?: string[];
   onLeave: () => void;
   desk?: boolean;
   /** 觀戰者的牌桌：「離開觀戰」 */
@@ -74,6 +76,7 @@ export default function MjTableMenu({
             {basePoints != null && fanPoints != null && (
               <span className="info">底{basePoints} / 台{fanPoints}</span>
             )}
+            {ruleTags.length > 0 && <span className="info" data-mj-rules>{ruleTags.join("・")}</span>}
             <button
               type="button"
               onClick={() => {

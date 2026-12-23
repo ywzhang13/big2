@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/ui/MjIcons";
 import {
-  BIG2_MATCH, BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
+  BIG2_MATCH, BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_DICE_NOTES, MJ_DICE_RULE, MJ_LIGU_SWITCH, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
   type MjTai, type RuleRow, type RulesGame,
 } from "./rulesData";
 import "./gameRules.css";
@@ -373,6 +373,17 @@ function MahjongRules() {
         </Sec>
       ))}
       <Sec title="不重複算的情況"><Rows rows={MJ_NO_DOUBLE} /></Sec>
+      <Sec title="骰規">
+        <Plain>開房時可以選「骰規」。開了以後，每局開門的骰子骰到下面這幾種，這局有人胡就加台或加倍。</Plain>
+        <div data-grp-mj-dice>
+          <Rows rows={MJ_DICE_RULE} />
+          <Rows rows={MJ_DICE_NOTES} />
+        </div>
+      </Sec>
+      <Sec title="嚦咕嚦咕開關">
+        <Plain>開房時可以把「嚦咕嚦咕」關掉，沒關就和上面一樣。</Plain>
+        <div data-grp-mj-ligu><Rows rows={[MJ_LIGU_SWITCH]} /></div>
+      </Sec>
       <Sec title="離開房間">
         <Rows rows={[
           { name: "誰要同意", note: "其他玩家都同意才能離開，這場就結束。有一家不同意，就繼續打" },

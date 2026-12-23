@@ -96,8 +96,8 @@ input.gl-opt { cursor: text; }
 .gl-step { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
 /* 公開／私人（決策 279）：暱稱和「建立房間」中間，兩格 */
 .gl-pub { grid-template-columns: 1fr 1fr; }
-/* 玩法開關（麻將決策 334，小宜 v2 §1）：兩個字的「骰規」讓寬度給四個字的，667 才不會截字 */
-.dz-toggles { grid-template-columns: 5fr 8fr 8fr; gap: 6px; }
+/* 玩法開關（麻將決策 334，小宜 v1 §1）：第一批只有骰規、嚦咕嚦咕兩顆（美國麻將第二批才放，三顆時改回 5fr 8fr 8fr） */
+.dz-toggles { grid-template-columns: 1fr 1fr; gap: 6px; }
 .dz-toggles > .gl-opt { padding: 0 4px; white-space: nowrap; }
 .gl-step > button.gl-opt { font-size: 22px; color: var(--gold-l); }
 /* 理牌時間的值：輸入框樣式（金色實心在這頁代表「選中的選項」） */
