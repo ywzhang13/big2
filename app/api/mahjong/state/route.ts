@@ -7,6 +7,7 @@ import { privateChannelName, seatOwnerError } from "@/lib/account/access";
 import { viewerCounts } from "@/lib/spectate/rules";
 import { loadRoomSpectate } from "@/lib/spectate/store";
 import { roomViewers } from "@/lib/spectate/viewers";
+import { settleSwapOnRead } from "../swap/expire";
 
 /** 每位玩家的被觀戰人數（名牌旁的眼睛；同桌每個人都看得到）。查不到不擋 state，前端等 mj_spectators 廣播再補 */
 async function spectatorCounts(roomId: string, state: MahjongGameState): Promise<Record<string, number> | undefined> {
@@ -15,6 +16,16 @@ async function spectatorCounts(roomId: string, state: MahjongGameState): Promise
   } catch (err) {
     console.error("[mj-spectate] state counts", err instanceof Error ? err.message : err);
     return undefined;
+  }
+}
+
+/** 換牌某一步過期了就順便結算（../swap/expire.ts）；只有座位本人的讀取會觸發。結算失敗不擋讀狀態，照讀到的回 */
+async function settleSwapOnReadSafe(roomId: string, code: string, state: MahjongGameState): Promise<MahjongGameState> {
+  try {
+    return await settleSwapOnRead(roomId, code, state);
+  } catch (err) {
+    console.error("[mj-swap] 讀狀態結算過期失敗：", err instanceof Error ? err.message : err);
+    return state;
   }
 }
 
@@ -68,12 +79,13 @@ export async function GET(request: Request) {
       });
     }
 
-    const state = room.game_state as MahjongGameState;
+    let state = room.game_state as MahjongGameState;
 
     if (playerId) {
       // 只有座位本人看得到這個座位的手牌
       const denied = await seatOwnerError(request, state, playerId);
       if (denied) return denied;
+      state = await settleSwapOnReadSafe(room.id, room.code, state);
       const playerView = toPlayerGameState(state, playerId);
       // 本人的座位頻道（重新整理後重新訂閱）
       Object.assign(playerView, { myChannel: privateChannelName(room.code, playerId), spectatorCounts: await spectatorCounts(room.id, state), viewers: await roomViewers("mahjong", room.id) }); // viewers：觀戰區（決策 288）
