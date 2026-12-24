@@ -61,6 +61,7 @@ export interface ThirteenHandResult {
   result: RoundResult;
   stats?: HandStat[]; // 這局每家的明細（2026-11-18 起亮牌時記；更早的局沒有，用 handStats(result) 補算）
   scores?: number[];  // 這局四家的分數＝result.totals（墩數）× 底分（2026-11-19 起亮牌時記；更早的局沒有，用 handScores 補算）
+  ghosts?: number[];  // 鬼牌房：這局四家（依座位）各發到幾張鬼，17 張全算（含沒排進三墩的）；2026-12-25 起亮牌時記，更早的局和彩金房沒有
 }
 
 export interface ThirteenGameState {

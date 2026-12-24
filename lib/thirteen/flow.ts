@@ -3,7 +3,7 @@
 // 時間一律由伺服器判定：送出要在截止「之前」才收，截止「之後」才代排，同一個時間點只會有一邊成立。
 // 安全：給玩家的畫面（viewFor）亮牌前只有本人的手牌和三墩；別人只看得到「送出了沒」。
 // 65 張發完剩下的 1 張：v4 的房是這一局的彩金牌（luckyCard，開局就公開）；舊規則房照舊不給。別人沒用到的牌（unusedCards）亮牌後才給。
-import { deal, sortCards, type Card, type ThirteenMode } from "../cards/deck";
+import { deal, isGhost, sortCards, type Card, type ThirteenMode } from "../cards/deck";
 import { autoArrange, validateSubmission, type ArrangeError, type Arrangement } from "./arrange";
 import { bonusOf, handRuleOf, homeRunPenaltyOf, isV4Family, revealOrder, ROWS, rowPoints, scoreRound, SCORING, type Row, type RoundResult, type ScoreRule } from "./score";
 import { CAT, CAT_NAME, GHOST_CAT, type HandRule } from "./hand";
@@ -95,12 +95,18 @@ export function handStats(result: RoundResult, rule: ScoreRule = "v4"): HandStat
     return { rows, bonuses, guns, gunned, gunPoints, homeRun, homeRunned, homeRunPoints, luckyPoints, total: result.totals[seat] };
   });
 }
-/** 整場累計（v5 總結算的右欄）：每家打槍、被打槍、全壘打、被全壘打次數和總分（依座位） */
-export function matchStats(s: ThirteenGameState): { guns: number; gunned: number; homeRuns: number; homeRunned: number; total: number }[] {
+/**
+ * 整場累計（v5 總結算的右欄）：每家打槍、被打槍、全壘打、被全壘打次數和總分（依座位）。
+ * 鬼牌房多一欄 ghosts＝整場發到幾張鬼（已亮牌的局相加）；有任何一局沒記（上線前存的局）就是 null＝不完整，不給少算的數字。彩金房沒有這欄
+ */
+export function matchStats(s: ThirteenGameState): { guns: number; gunned: number; homeRuns: number; homeRunned: number; total: number; ghosts?: number | null }[] {
+  const ghostRoom = modeOf(s.settings) === "ghost";
+  const ghostsComplete = s.hands.every((h) => h.ghosts);
   return [0, 1, 2, 3].map((seat) => {
     const per = s.hands.map((h) => (h.stats ?? handStats(h.result, scoreRuleOf(s.settings)))[seat]);
     return { guns: per.reduce((n, x) => n + x.guns, 0), gunned: per.reduce((n, x) => n + x.gunned, 0),
-      homeRuns: per.filter((x) => x.homeRun).length, homeRunned: per.filter((x) => x.homeRunned).length, total: s.playerScores[seat] ?? 0 };
+      homeRuns: per.filter((x) => x.homeRun).length, homeRunned: per.filter((x) => x.homeRunned).length, total: s.playerScores[seat] ?? 0,
+      ...(ghostRoom ? { ghosts: ghostsComplete ? s.hands.reduce((n, h) => n + h.ghosts![seat], 0) : null } : {}) };
   });
 }
 
@@ -270,7 +276,9 @@ export function revealIfReady(s: ThirteenGameState, now: number): boolean {
   const rule = scoreRuleOf(s.settings);
   const result = scoreRound(s.players.map((p) => p.arrangement!), rule, luckyCardOf(s)?.rank ?? null, modeOf(s.settings) === "ghost");
   const scores = result.totals.map((x) => x * baseScoreOf(s.settings));
-  s.hands.push({ handNo: s.handNo, result, stats: handStats(result, rule), scores });
+  // 鬼牌房：順便記四家這局各發到幾張鬼（依座位；17 張全算），整場統計加總用。亮牌才記，亮牌前看不出別人手上有幾張
+  const ghosts = modeOf(s.settings) === "ghost" ? [0, 1, 2, 3].map((seat) => s.players.find((p) => p.seat === seat)?.hand.filter(isGhost).length ?? 0) : null;
+  s.hands.push({ handNo: s.handNo, result, stats: handStats(result, rule), scores, ...(ghosts ? { ghosts } : {}) });
   s.playerScores = s.playerScores.map((x, i) => x + scores[i]);
   s.phase = "revealed";
   s.nextReady = [];
