@@ -9,6 +9,7 @@ import { fail, spectatorUser, startedState } from "@/lib/spectate/server";
 import { takeView, viewerCounts } from "@/lib/spectate/rules";
 import { loadRoomSpectate, nowMs } from "@/lib/spectate/store";
 import { endedResponse } from "@/lib/records/close";
+import { settleSwapOnRead } from "../../swap/expire";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -24,12 +25,15 @@ export async function GET(request: Request) {
     if (wait > 0) return fail(429, "rate_limited", { retryAfterMs: wait });
     const room = await loadRoom(roomId);
     if (!room) return (UUID.test(roomId) ? await endedResponse("mahjong", { roomId }) : null) ?? fail(404, "room_not_found");
-    const s = startedState(room);
-    if (s instanceof Response) return s;
+    const started = startedState(room);
+    if (started instanceof Response) return started;
+    let s = started;
     const t = s.players.find((p) => p.id === target);
     const rows = await loadRoomSpectate(roomId);
     const ok = !!t && rows.some((r) => r.spectatorId === user.id && r.targetPlayerId === target && r.status === "approved");
     if (!ok) return fail(403, "not_approved");
+    // 換牌某一步過期了就順便結算（../../swap/expire.ts），和玩家送 timeout 一樣；只有已同意的觀戰者會觸發，失敗不擋觀戰
+    try { s = await settleSwapOnRead(room!.id, room!.code, s); } catch (err) { console.error("[mj-spectate] view settle swap", err instanceof Error ? err.message : err); }
     return Response.json({
       roomId: room!.id,
       code: room!.code,
