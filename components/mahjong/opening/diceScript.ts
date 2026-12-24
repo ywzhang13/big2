@@ -64,12 +64,12 @@ export function diceSfxCues(kind: DiceKind): { at: number; k: DiceSfx }[] {
   return cues.sort((a, b) => a.at - b.at);
 }
 
-/** 豹子、全紅豹子用的圖（老闆 2026-12-24 給的圖，去背壓縮後放 public/mahjong-opening/；原圖只讀）：ratio＝寬÷高。
+/** 豹子、全紅豹子用的圖（老闆 2026-12-24 給的圖，去背壓縮後放 public/mahjong-fx/opening/（長期快取）；原圖只讀）：ratio＝寬÷高。
  *  決策 359：豹頭拿掉，主角換成「×2」金字；老闆 12-24 換成深咖啡粗描邊那張（v2，去黑底後等比放進同一個 560×424 框，大小、位置不變） */
 export const DICE_ART = {
-  burst: { src: "/mahjong-opening/mjo-burst.v1.webp", ratio: 812 / 450 },
-  dust: { src: "/mahjong-opening/mjo-dust.v1.webp", ratio: 1185 / 697 },
-  x2: { src: "/mahjong-opening/mjo-x2-gold.v2.webp", ratio: 560 / 424 },
+  burst: { src: "/mahjong-fx/opening/mjo-burst.v1.webp", ratio: 812 / 450 },
+  dust: { src: "/mahjong-fx/opening/mjo-dust.v1.webp", ratio: 1185 / 697 },
+  x2: { src: "/mahjong-fx/opening/mjo-x2-gold.v2.webp", ratio: 560 / 424 },
 } as const;
 /** 這個骰型要先載的圖；順子、全紅、沒中是程式特效，不用圖 */
 export function diceArtSrcs(kind: DiceKind): string[] {

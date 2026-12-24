@@ -2,7 +2,7 @@
 //   P1 先載清單：開局全部音效＋豹子類三張圖；檔案都在，音效都放在長期快取的資料夾，並登記在 scripts/immutable-assets.json；印出總大小
 //   P2 大廳／等人畫面（同一頁）：頁面 load 之後才開始、音效低優先；每個檔請求一次且只一次（再呼叫不會重載）
 //   P3 先載失敗（404、斷線）：不丟錯，之後播放照常回結果（只是那個聲音出不來）
-//   P4 舊的暫放網址（/mahjong-opening/ 的三個音效、授權檔）程式和測試都不再引用
+//   P4 舊的暫放網址（/mahjong-opening/ 的三個音效、授權檔、三張圖）程式和測試都不再引用，整個資料夾已移走；三張圖在長期快取 /mahjong-fx/opening/ 並登記
 //   M  音效關閉（共用「互動音效」靜音或音量 0）：開局、換牌全部的聲音都不播（不抓檔、不建 source）；開著才會去播
 //   W  換牌和開局只走 playOpeningSfx（同一套音量、靜音）；觀戰不響「輪到你」和倒數
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -43,7 +43,7 @@ const size = (u: string) => (existsSync(path.join("public", u)) ? statSync(path.
 const reg = JSON.parse(src("scripts/immutable-assets.json")) as Record<string, string>;
 const longCache = (u: string) => IMMUTABLE_ASSET_DIRS.some((d) => u.startsWith(`/${d}/`));
 const total = all.reduce((t, u) => t + Math.max(0, size(u)), 0);
-ok(sfx.length === new Set(Object.values(O.OPENING_SFX).map((x) => x.src)).size && art.join() === "/mahjong-opening/mjo-burst.v1.webp,/mahjong-opening/mjo-dust.v1.webp,/mahjong-opening/mjo-x2-gold.v2.webp",
+ok(sfx.length === new Set(Object.values(O.OPENING_SFX).map((x) => x.src)).size && art.join() === "/mahjong-fx/opening/mjo-burst.v1.webp,/mahjong-fx/opening/mjo-dust.v1.webp,/mahjong-fx/opening/mjo-x2-gold.v2.webp",
   `P1 先載清單：音效 ${sfx.length} 個（開局全部聲音）＋圖 ${art.length} 張（爆光、金粉、金色 ×2）`);
 ok(all.every((u) => size(u) > 0) && sfx.every((u) => longCache(u) && u in reg),
   `P1 檔案都在；音效都在長期快取資料夾、登記在 immutable-assets.json；總大小 ${(total / 1024).toFixed(1)} KB（音效 ${(sfx.reduce((t, u) => t + size(u), 0) / 1024).toFixed(1)} KB、圖 ${(art.reduce((t, u) => t + size(u), 0) / 1024).toFixed(1)} KB）`);
@@ -118,10 +118,12 @@ ok(on.every((r) => r === "played") && sources === keys.length && swapKeys.every(
 {
   const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   const files = ["app", "components", "lib", "hooks", "tests", "scripts"].flatMap(walk).filter((f) => /\.(tsx?|mjs|json|css)$/.test(f) && !f.endsWith("_mj-opening-preload.ts"));
-  const OLD = /\/mahjong-opening\/(mjo-dice-roll|mjo-die-land|mjo-dice-clash)\.v1\.mp3|mahjong-opening\/(LICENSE\.txt|Kenney-casino-audio-License\.txt)/;
+  const OLD = /mahjong-opening\//;
   const hits = files.filter((f) => OLD.test(src(f)));
-  ok(hits.length === 0 && !existsSync("public/mahjong-opening/mjo-dice-roll.v1.mp3") && !existsSync("public/mahjong-opening/LICENSE.txt"),
-    `P4 舊的暫放網址：程式、測試、登記表引用 ${hits.length} 筆${hits.length ? " " + hits.join() : ""}；舊檔已移走`);
+  ok(hits.length === 0 && !existsSync("public/mahjong-opening"),
+    `P4 舊的暫放網址 /mahjong-opening/：程式、測試、登記表引用 ${hits.length} 筆${hits.length ? " " + hits.join() : ""}；舊資料夾已移走`);
+  const ART = ["/mahjong-fx/opening/mjo-burst.v1.webp", "/mahjong-fx/opening/mjo-dust.v1.webp", "/mahjong-fx/opening/mjo-x2-gold.v2.webp"];
+  ok(ART.every((u) => u in reg && existsSync("public" + u)), "P4 三張開局圖搬到 /mahjong-fx/opening/（長期快取）並登記雜湊");
   ok(existsSync("public/mahjong-fx/LICENSE-2026-12-24-opening-sfx.txt") && "/mahjong-fx/LICENSE-2026-12-24-opening-sfx.txt" in reg, "P4 授權說明搬到 public/mahjong-fx/LICENSE-2026-12-24-opening-sfx.txt（新檔名，長期快取資料夾裡的檔不原地改）");
 }
 

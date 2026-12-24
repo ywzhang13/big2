@@ -12,7 +12,7 @@ const BASE = process.env.BASE ?? "http://127.0.0.1:4730", SB = process.env.SB ??
 const LIST = [
   "/mahjong-fx/s/mjo-dice-roll.v1.mp3", "/mahjong-fx/s/mjo-die-land.v1.mp3", "/mahjong-fx/s/mjo-dice-clash.v1.mp3",
   "/tiles/thirteen/sfx/th-sfx-score-a.v1.mp3", "/tiles/pickred/sfx/pr-sfx-coin20-b.v1.mp3", "/mahjong-fx/s/tile.mp3", "/mahjong-fx/s/turn-remind.mp3",
-  "/mahjong-opening/mjo-burst.v1.webp", "/mahjong-opening/mjo-dust.v1.webp", "/mahjong-opening/mjo-x2-gold.v2.webp",
+  "/mahjong-fx/opening/mjo-burst.v1.webp", "/mahjong-fx/opening/mjo-dust.v1.webp", "/mahjong-fx/opening/mjo-x2-gold.v2.webp",
 ];
 const results = [];
 const ok = (c, m) => results.push(`${c ? "✅" : "❌"} ${m}`);

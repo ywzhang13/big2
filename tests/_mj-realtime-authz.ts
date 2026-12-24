@@ -52,8 +52,10 @@ const text = (t: string) => { const n = new N(3, "#text"); n.nodeValue = t; retu
 const doc = Object.assign(new N(9, "#document"), { createElement: (t: string) => new N(1, t.toUpperCase()), createElementNS: (_: string, t: string) => new N(1, t), createTextNode: text, activeElement: null,
   documentElement: new N(1, "HTML"), head: new N(1, "HEAD"), body: new N(1, "BODY"), hidden: false, visibilityState: "visible", querySelector: () => null, querySelectorAll: () => [] });
 const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } }; };
+// 假裝手機橫拿：MjFixedRatio 才不會當成平板去套放大（決策 366 起只有手機橫拿／直拿不套），其他查詢照舊回 false
+const PHONE_LANDSCAPE = "(orientation: landscape) and (max-height: 500px)";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, document: doc, HTMLIFrameElement: class {}, location: new URL("http://t/mahjong/watch?code=1234"), history: { state: null, replaceState() {} }, innerWidth: 1280, innerHeight: 800,
-  localStorage: store(), sessionStorage: store(), addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => "" }) });
+  localStorage: store(), sessionStorage: store(), addEventListener() {}, removeEventListener() {}, matchMedia: (q: string) => ({ matches: q === PHONE_LANDSCAPE, addEventListener() {}, removeEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => "" }) });
 const g = globalThis as unknown as Record<string, unknown>;
 // 結算畫面會預載圖片、量尺寸、排動畫：給最小的替身
 g.Image = class { onload: (() => void) | null = null; onerror: (() => void) | null = null; decode() { return Promise.resolve(); } set src(_v: string) {} };

@@ -102,12 +102,15 @@ const json = (status: number, b: unknown) => new Response(JSON.stringify(b), { s
 /** 下一個換牌請求怎麼壞：net＝沒送到（沒落庫）；400＝伺服器回 400（沒落庫）；lost＝送到、落庫了，但回應遺失 */
 let fault: null | "net" | "400" | "lost" = null;
 let swapPosts = 0;
+/** Q 用：開局後、開局事件送到前，讀狀態的回應先壓著（廣播先到、輪詢後回）。
+ *  不壓的話，高負載時保險輪詢會剛好落在這段空檔、先從狀態接上開局動畫，排隊的開局事件放行後又重播一次（另案回報），Q 量的就不是換牌期限 */
+let stateGate: Promise<void> | null = null;
 const swapBodies: { action?: string }[] = [];
 g.fetch = (async (u: unknown, init?: RequestInit) => {
   const url = "http://x" + String(u);
   const path = String(u).split("?")[0];
   const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
-  if (path === "/api/mahjong/state") return stateRoute(new Request(url, { headers: asSeat({ playerId: new URL(url).searchParams.get("playerId") }) }));
+  if (path === "/api/mahjong/state") { if (stateGate) await stateGate; return stateRoute(new Request(url, { headers: asSeat({ playerId: new URL(url).searchParams.get("playerId") }) })); }
   if (path === "/api/mahjong/swap") {
     swapPosts++; swapBodies.push(body);
     const f = body.action === "timeout" ? null : fault;
@@ -173,14 +176,18 @@ const S = () => P.api!.state;
 for (const Q of [0, 6000, 7450]) {
   lobby();
   const root = await mount();
+  let openGate = () => {};
+  stateGate = new Promise((r) => { openGate = r; });
   await call(start, { playerId: "p0" });
   // 最長的開局動畫（紅豹子＋補花兩輪＝7.45 秒）：頁面只看 mj_game_start 的 paceUntil−serverNow 決定動畫多長
   const gs = sent.find((e) => e.event === "mj_game_start")!.payload as { paceUntil: number; serverNow: number };
-  gs.paceUntil = gs.serverNow + 7450;
+  // 多留 1.5 秒：高負載時從開局到送出開局事件會吃掉一段，不留的話排不滿 7.45 秒（動畫長短本身不在這裡驗）
+  gs.paceUntil = gs.serverNow + 7450 + 1500;
   st().paceUntil = gs.paceUntil;
   const iSwap = sent.findIndex((e) => e.event === "mj_swap");
   const msg = sent[iSwap].payload as unknown as SwapPublicMsg;
   await deliver((e) => e.event === "mj_swap"); // 開局、發牌先到：開局動畫開始、事件開始排隊
+  stateGate = null; openGate();
   const until = S().opening?.until ?? 0;
   const L = until - performance.now();
   if (Q > 0) await sleep(Math.max(0, L - Q)); else await sleep(L + 50);

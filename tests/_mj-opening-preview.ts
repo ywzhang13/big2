@@ -321,8 +321,8 @@ ok(TL.FLOWER_ROUND_MS === 900 && TL.FLOWER_EXTRA_ROUND_MS === 600, "R4 補花段
   ok((["none", "straight", "red"] as const).every((k) => diceArtSrcs(k).length === 0) && (["triple", "redtriple"] as const).every((k) => JSON.stringify(diceArtSrcs(k)) === JSON.stringify([DICE_ART.burst.src, DICE_ART.dust.src, DICE_ART.x2.src])),
     "M6 先載：豹子類只載爆光、金粉、「×2」金字；順子、全紅、沒中不用圖");
   const kb = Object.values(DICE_ART).map((a) => statSync(`public${a.src}`).size / 1024);
-  ok(Object.keys(DICE_ART).length === 3 && kb.every((x) => x <= 150) && !existsSync("public/mahjong-opening/mjo-leopard-gold.v1.webp") && !existsSync("public/mahjong-opening/mjo-leopard-red.v1.webp")
-    && DICE_ART.x2.src === "/mahjong-opening/mjo-x2-gold.v2.webp" && statSync("public/mahjong-opening/mjo-x2-gold.v2.webp").size <= 80 * 1024 && !existsSync("public/mahjong-opening/mjo-x2-gold.v1.webp"),
+  ok(Object.keys(DICE_ART).length === 3 && kb.every((x) => x <= 150) && !existsSync("public/mahjong-fx/opening/mjo-leopard-gold.v1.webp") && !existsSync("public/mahjong-fx/opening/mjo-leopard-red.v1.webp")
+    && DICE_ART.x2.src === "/mahjong-fx/opening/mjo-x2-gold.v2.webp" && statSync("public/mahjong-fx/opening/mjo-x2-gold.v2.webp").size <= 80 * 1024 && !existsSync("public/mahjong-fx/opening/mjo-x2-gold.v1.webp"),
     `M7 圖 3 張都在 150KB 內、合計 ${kb.reduce((a, b) => a + b, 0).toFixed(0)}KB；兩張豹頭圖已刪；×2 換成 v2（深咖啡粗描邊，80KB 內），舊的 v1 已刪`);
   const lab = readFileSync("app/mahjong/preview/opening/OpeningLab.tsx", "utf8") + readFileSync("app/mahjong/preview/opening/page.tsx", "utf8");
   ok(!/leopard|fx: "art"|"fx"|素材版|紅豹子(?<!全紅豹子)/.test(lab.replace(/全紅豹子/g, "")) && /redtriple: "全紅豹子"/.test(lab), "M8 預覽站：拿掉「素材版／程式版」切換和 fx=art；⚙ 選單寫「全紅豹子」");

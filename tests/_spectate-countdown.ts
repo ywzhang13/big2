@@ -38,8 +38,10 @@ const doc = Object.assign(new N(9, "#document"), { createElement: (t: string) =>
   documentElement: new N(1, "HTML"), head: new N(1, "HEAD"), body: new N(1, "BODY"), hidden: false, visibilityState: "visible", querySelector: () => null, querySelectorAll: () => [] });
 const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } }; };
 const href = "http://t/watch?code=1234";
+// 假裝手機橫拿：MjFixedRatio 才不會當成平板去套放大（決策 366 起只有手機橫拿／直拿不套），其他查詢照舊回 false
+const PHONE_LANDSCAPE = "(orientation: landscape) and (max-height: 500px)";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: globalThis, document: doc, HTMLIFrameElement: class {}, location: new URL(href), history: { state: null, replaceState() {} }, innerWidth: 852, innerHeight: 393,
-  localStorage: store(), sessionStorage: store(), addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => "" }) });
+  localStorage: store(), sessionStorage: store(), addEventListener() {}, removeEventListener() {}, matchMedia: (q: string) => ({ matches: q === PHONE_LANDSCAPE, addEventListener() {}, removeEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => "" }) });
 
 // ── 可以控制的時鐘、每秒重畫、每 2 秒查房 ──
 const realNow = Date.now.bind(Date), T0 = realNow();
