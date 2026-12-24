@@ -10,6 +10,7 @@
 //   B  老闆 2026-12-24 破圖：六個圓角面裡面墊一顆方角實心的芯
 //   Y  老闆 2026-12-24 音畫對齊：每一聲對到的畫面時間、同一個起點排程、扣掉音檔開頭空白
 //   M  老闆 2026-12-24 豹子／紅豹子素材版：停住前看不到、豹頭不出金框、檔案大小
+//   G  老闆 2026-12-24 第二次（沒圓角、拼接感、拉長）：整顆圓角骰子改用 WebGL 畫（diceGl），角度照舊由 .dz-cube 的動畫驅動；像素逐格量測在 .tmp/gl
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dealTiles, initGame } from "../lib/mahjong/gameLogic";
 import { buildTiles, isFlower, shuffle, sortTiles, type Tile } from "../lib/mahjong/tiles";
@@ -22,6 +23,7 @@ import { BADGE_SEEN_MS, DICE_ART, STAMP_HIT_MS, DICE_NAME, DICE_VALUES, DIE_STOP
 import { LAND_K, dealSfxCues, easeOut } from "../components/mahjong/opening/dealFrame";
 import { leadMs } from "../components/mahjong/opening/openingSfx";
 import { statSync } from "node:fs";
+import { DIE_GL_CSS, DIE_ROUND, faceOrder, localFromScreen } from "../components/mahjong/opening/diceGl";
 import { decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takeOrder, takerOf, takeable, dealerDrawnId, type SwapState } from "../components/mahjong/opening/swap";
 
 const results: string[] = [];
@@ -306,6 +308,25 @@ ok(TL.FLOWER_ROUND_MS === 900 && TL.FLOWER_EXTRA_ROUND_MS === 600, "R4 補花段
   ok(kb.every((x) => x <= 150) && kb.reduce((a, b) => a + b, 0) <= 600, `M6 素材 4 張都在 150KB 內、合計 ${kb.reduce((a, b) => a + b, 0).toFixed(0)}KB（上限 600KB）`);
   const longest = TL.diceMs("redtriple") + TL.openingTimeline(2).end; // 最長：紅豹子＋補花兩輪以上
   ok(TL.diceMs("redtriple") === 3450 && longest <= 7500, `M7 素材版不加長擲骰（紅豹子仍 3.45 秒）；整段開局最長 ${(longest / 1000).toFixed(2)} 秒（上限 7.5 秒）`);
+}
+
+// ---- G：整顆圓角骰子（老闆 2026-12-24 第二次）
+{
+  const roll = readFileSync("components/mahjong/opening/MjDiceRoll.tsx", "utf8"), css = readFileSync("components/mahjong/opening/dice.css", "utf8");
+  const gl = readFileSync("components/mahjong/opening/diceGl.ts", "utf8");
+  const fo = [1, 2, 3, 4, 5, 6].every((v) => { const f = dieFaces(v), o = faceOrder(f); return o[4] === v && o[0] === f.right && o[1] === f.left && o[2] === f.top && o[3] === f.bottom && o[5] === f.back; });
+  ok(fo, "G1 著色器的六面順序（右、左、上、下、朝自己、背面）和 dieFaces 一致：停住朝自己那面＝設定點數");
+  const id = localFromScreen("none"), near = (a: Float32Array, b: number[]) => b.every((x, i) => Math.abs(a[i] - x) < 1e-6);
+  const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+  // rotateZ(30deg) 的 CSS 矩陣＝matrix(c, s, -s, c, 0, 0)；畫面→骰子是它的轉置
+  ok(near(id, [1, 0, 0, 0, 1, 0, 0, 0, 1]) && near(localFromScreen(`matrix(${c}, ${sn}, ${-sn}, ${c}, 0, 0)`), [c, -sn, 0, sn, c, 0, 0, 0, 1])
+    && near(localFromScreen(`matrix3d(${c}, ${sn}, 0, 0, ${-sn}, ${c}, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)`), [c, -sn, 0, sn, c, 0, 0, 0, 1]), "G2 讀 .dz-cube 的 transform（none／matrix／matrix3d）換成旋轉矩陣");
+  ok(/getComputedStyle\(p\.cube\)\.transform/.test(roll) && /requestAnimationFrame/.test(roll) && /data-gl-die=\{i\}/.test(roll) && /pairs\.length < 3/.test(roll),
+    "G3 每一格讀骰子當下的角度重畫；三顆都建得起來才換成圓角骰子（不支援 WebGL 照舊 CSS 立方體）");
+  ok(/\[data-dz-gl\] \.dz-cube > \* \{ visibility: hidden; \}/.test(css) && /\[data-dz-gl\] \.dz-dicerow \{ filter: none; \}/.test(css) && /\[data-dz-gl\] \.dz-cube3d > \.dz-gl \{ filter: drop-shadow/.test(css),
+    "G4 圓角骰子時藏掉 CSS 六片和芯；陰影掛在畫布上、那一列不掛濾鏡（WebKit 會把彈高的骰子切平）");
+  ok(DIE_ROUND > 0.2 && DIE_ROUND < 0.4 && DIE_GL_CSS >= Math.ceil(44 * ((1 - DIE_ROUND) * Math.sqrt(3) + DIE_ROUND)) + 8 && /loseContext/.test(gl) && !/from "three"|require\("three"\)/.test(gl),
+    `G5 圓角半徑 ${DIE_ROUND}；畫布 ${DIE_GL_CSS}px 包得住轉到對角線的骰子；重播會釋放 WebGL；沒有引入立體套件`);
 }
 
 for (const r of results) console.log(r);

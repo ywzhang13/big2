@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { Die } from "@/components/mahjong/MjBoardMobile";
 import type { DiceKind } from "@/lib/mahjong/openingTimeline";
 import { DICE_VALUES, DIE_STOPS, dieFaces, diceScript, type Kf } from "./diceScript";
+import { createDieGl, type DieGl } from "./diceGl";
 import "./dice.css";
 
 type Rect = { l: number; t: number; w: number; h: number };
@@ -68,6 +69,26 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, orig
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, W, H, bx, by, speed, startAt, paused, origin, reduced, art]);
 
+  // 圓角骰子（diceGl）：每一格讀 .dz-cube 當下的角度畫出整顆骰子；三顆都建得起來才把 CSS 六片藏起來（不支援 WebGL 就照舊用 CSS 立方體）
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const vals = DICE_VALUES[kind];
+    const pairs: { gl: DieGl; cube: Element }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const cv = root.querySelector<HTMLCanvasElement>(`canvas[data-gl-die="${i}"]`), cube = root.querySelector(`[data-k="c${i}"]`);
+      const gl = cv && cube ? createDieGl(cv, dieFaces(vals[i])) : null;
+      if (!gl || !cube) break;
+      pairs.push({ gl, cube });
+    }
+    if (pairs.length < 3) { pairs.forEach((p) => p.gl.dispose()); return; }
+    const draw = () => { for (const p of pairs) p.gl.draw(getComputedStyle(p.cube).transform); };
+    draw();
+    root.dataset.dzGl = "1";
+    let raf = requestAnimationFrame(function loop() { draw(); raf = requestAnimationFrame(loop); });
+    return () => { cancelAnimationFrame(raf); delete root.dataset.dzGl; pairs.forEach((p) => p.gl.dispose()); };
+  }, [kind]);
+
   const vals = DICE_VALUES[kind];
   const abs = (x: number, y: number, w?: number, h?: number): CSSProperties => ({ position: "absolute", left: x, top: y, width: w, height: h });
   return (
@@ -89,6 +110,7 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, orig
                   {Object.entries(dieFaces(v)).map(([side, n]) => <i key={side} className={`f-${side}`}><Die value={n} size={44} /></i>)}
                   {CORE.map((side) => <b key={side} className={`f-${side}`} />)}
                 </span>
+                <canvas className="dz-gl" data-gl-die={i} aria-hidden />
               </span>
               {reduced && <i data-k={`blank${i}`} className="dz-blank" />}
               <i className="shadow" />

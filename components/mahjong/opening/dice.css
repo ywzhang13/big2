@@ -33,6 +33,13 @@
 .dz-cube > b.f-left { transform: rotateY(-90deg) translateZ(21px); }
 .dz-cube > b.f-top { transform: rotateX(90deg) translateZ(21px); }
 .dz-cube > b.f-bottom { transform: rotateX(-90deg) translateZ(21px); }
+/* 老闆 2026-12-24 第二次：整顆一體的圓角骰子（diceGl.ts 的 WebGL 畫布，80px 置中蓋在 44px 骰子上）；建得起來才藏 CSS 六片和芯，角度還是由 .dz-cube 的動畫驅動 */
+.dz-cube3d > .dz-gl { position: absolute; left: -18px; top: -18px; width: 80px; height: 80px; display: none; pointer-events: none; }
+[data-dz-gl] .dz-cube3d > .dz-gl { display: block; }
+[data-dz-gl] .dz-cube > * { visibility: hidden; }
+/* WebKit 的 filter 只畫在那一列自己的方框裡：骰子彈高超出就被切平。圓角骰子的陰影改掛在各自的畫布上（畫布 80px 包得住整顆），那一列不掛濾鏡 */
+[data-dz-gl] .dz-dicerow { filter: none; }
+[data-dz-gl] .dz-cube3d > .dz-gl { filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
 .dz-blank { position: absolute; inset: 0; z-index: 3; display: block; border-radius: 9px; background: linear-gradient(135deg, #fff, #e7e2d6); border: 1px solid rgba(120,100,70,.45); }
 /* 中央看板的骰子在擲骰時先藏起來（看板淡到 12% 還是看得到點數＝提前爆雷），大骰子飛回看板落定才出現 */
 .dz-lab.dz-dicefly [data-center-dice] svg { visibility: hidden; }
