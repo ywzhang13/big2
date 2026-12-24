@@ -158,8 +158,9 @@ eq([st().swap?.round, st().swap?.phase], [1, "pick"], "開局：美國麻將進�
     rooms.R.game_state = JSON.parse(JSON.stringify(base));
     const m = sent.length;
     const restore = fixCrypto(seed());
-    await how();
-    restore();
+    const realNow = Date.now;
+    Date.now = () => now; // 回放紀錄存檔時用 Date.now（四捨五入到 0.1 秒）：固定住，三條路才不會因為跑得快慢差一格（電腦很忙時觀戰那條較慢）
+    try { await how(); } finally { Date.now = realNow; restore(); }
     return { state: JSON.parse(JSON.stringify(st())), events: JSON.parse(JSON.stringify(sent.slice(m))) };
   };
   const byRead = await run(() => readState(2));
