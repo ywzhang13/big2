@@ -105,7 +105,7 @@ for (const [label, Board] of [["手機", M.default], ["電腦", MjBoard]] as con
   // 原本的情境照舊：看的這家自己摸牌
   ok(W.shouldStageEyeReveal(base, 2, 2, 1800, 0) && !W.shouldStageEyeReveal(base, 2, 2, 2800, 1), "E12 看的這家自己摸牌：沒疊補花才揭露（原本行為不變）");
   const src = readFileSync("app/mahjong/watch/page.tsx", "utf8");
-  ok(/if \(typeof seat === "number" && shouldStageEyeReveal\(cur, seat, viewSeat, ms, newFlowerN\)\) \{\s*void stagedEyeReveal\(seat, ms\);/.test(src)
+  ok(/if \(typeof seat === "number" && shouldStageEyeReveal\(cur, seat, seatRef\.current, ms, newFlowerN\)\) \{\s*void stagedEyeReveal\(seat, ms\);/.test(src)
     && /const mid = seat === oldView\.mySeat \? buildMidDrawView\(oldView, tile\) : buildMidOppDrawView\(oldView, newView, seat, tile\);/.test(src) && /if \(seat === oldView\.mySeat\) setSlowDraw\(/.test(src),
     "E13 mj_draw 用 shouldStageEyeReveal 決定；揭露放到摸牌那家；自己手上的翻牌動畫只給自己摸牌（自己摸牌照舊 buildMidDrawView）");
 }
@@ -179,7 +179,7 @@ for (const [label, Board] of [["手機", M.default], ["電腦", MjBoard]] as con
   ok(/useTableSounds\(\{\s*roomId: view && room \? `\$\{room\.roomId\}#\$\{view\.mySeat\}` : "",[\s\S]{0,120}focusDiscard: view\?\.status === "playing" \? view\.focusDiscard : null,\s*needsDiscard: false,/.test(src),
     "X13 B3 出牌聲接上；換視角第一眼只記不響；觀戰沒有提醒聲（needsDiscard 一律 false）");
   ok(/const v = withDiscardFocus\(toSpectateView\(r\.data, focusRef\.current\), discardEvtRef\.current\);/.test(src), "X14 B2 每次抓到資料都用最近打出事件補中間大牌");
-  ok(/if \(cur && seat === viewSeat && newFlowerN > 0 && flowers\) void stagedFlowerReveal\(cur, flowers, ms\);/.test(src) && /flowerGenRef\.current\+\+; setFlowerLabel\(false\);/.test(src),
+  ok(/if \(cur && seat === seatRef\.current && newFlowerN > 0 && flowers\) void stagedFlowerReveal\(cur, flowers, ms\);/.test(src) && /flowerGenRef\.current\+\+; setFlowerLabel\(false\);/.test(src),
     "X15 B7 被看那家自己補花才重演；抓到新資料／新摸牌就作廢舊的重演");
   // B7 重演的底：一般用補完的最終畫面（上一家打出、輪到他都對），只拿掉剛摸進那張
   const n9 = t(9, "九萬");
