@@ -200,9 +200,14 @@ class Screen {
   async unmount() { await act(async () => { this.root.unmount(); }); this.el.parentNode?.removeChild(this.el); await settle(); }
 }
 const hookView = (): View => ({ swap: S().swap ?? null, mine: S().swapMine ?? null, readyAt: S().swapReadyAt ?? 0, myHand: S().myHand, drawnTileId: S().drawnTileId });
+/** 觀戰最近一次換算的時刻和當時伺服器說的剩餘時間（W② 用自己的換算時刻比伺服器，不拿兩頁的換算結果互比：兩頁收到回應的時間不同，電腦忙時差超過 150ms） */
+let watchAt = 0, watchSrvLeft = NaN;
 const watchView = (seat: number): View => {
   const gs = toSpectatorGameState(st(), "p" + seat);
-  const w = watchSwapOf(gs, NO_WATCH_SWAP, false);
+  watchAt = performance.now();
+  const sw = (gs as { swap?: { deadline?: number; serverNow?: number } | null }).swap; // 換牌那一則自帶的伺服器時間（和本人收到的事件、讀狀態同一個換算）
+  watchSrvLeft = sw?.deadline != null && sw.serverNow != null ? sw.deadline - sw.serverNow : NaN;
+  const w = watchSwapOf(gs, NO_WATCH_SWAP, false, watchAt);
   return { swap: w.swap, mine: w.mine, readyAt: w.readyAt, myHand: safeHand(gs.hand), drawnTileId: gs.myDrawnTileId ?? null };
 };
 const ids = (ts: { id: number }[] | undefined) => (ts ?? []).map((t) => t.id).sort((a, b) => a - b).join(",");
@@ -239,7 +244,7 @@ async function checkWatch(tag: string, seat: number, player: Screen) {
   await player.hide();
   const scr = new Screen(seat, true);
   await scr.render(v);
-  const parts = { pub: pub(v.swap) === pub(S().swap ?? null), deadline: Math.abs((v.swap?.deadline ?? 0) - (S().swap?.deadline ?? 0)) < 150,
+  const parts = { pub: pub(v.swap) === pub(S().swap ?? null), deadline: !!v.swap === !!S().swap && (!v.swap || Math.abs(v.swap.deadline - watchAt - watchSrvLeft) < 150),
     mine: JSON.stringify(v.mine) === JSON.stringify(S().swapMine), hand: ids(scr.board?.hands[seat]) === ids(playerBoard?.hands[seat]),
     counts: JSON.stringify(scr.board?.counts) === JSON.stringify(playerBoard?.counts), turn: scr.board?.currentTurn === playerBoard?.currentTurn };
   const same = Object.values(parts).every(Boolean);
