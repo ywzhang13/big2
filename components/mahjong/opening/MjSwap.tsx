@@ -271,26 +271,55 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   );
 }
 
-/** 量真牌桌（牌桌、中間看板、動作列、我的手牌每一格、別家牌背條）：layoutKey 變了（手牌張數、別家張數）就重量 */
-export function useSwapAnchors(layoutKey: string, mySeat: number): Anchors | null {
+/** 量真牌桌（牌桌、中間看板、動作列、我的手牌每一格、別家牌背條）：layoutKey 變了（手牌張數、別家張數）就重量
+ *  poll（真牌局換牌用）：另外每 250ms、回到前景、visualViewport 變了也重量，數值有變才更新——
+ *  量的那一刻版面還在動（開局交接、iOS 回前景視窗高度還在調、字型晚到）時，疊層不會一直停在舊位置（正式站 12-24 手牌整排不見） */
+export function useSwapAnchors(layoutKey: string, mySeat: number, poll = false): Anchors | null {
   const [a, setA] = useState<Anchors | null>(null);
   useLayoutEffect(() => {
+    let last = "";
     const m = () => {
       const T = rc(document.querySelector("[data-mj-table]")), C = rc(document.querySelector(".mj-cb")), A = rc(document.querySelector(".mjm-action"));
-      if (!T || !C || !A) return;
+      if (!T || !C || !A) { if (last !== "none") { last = "none"; setA(null); } return; }
       const hand = [...document.querySelectorAll("[data-mj-myhand] .main > div, [data-mj-myhand] .drawn > div")].map((e) => rc(e)!);
       const strip = [0, 1, 2, 3].map((s) => {
         const rel = (s - mySeat + 4) % 4;
         return rel === 1 ? rc(document.querySelector(".mjm-side.right .mjm-sidehand")) : rel === 3 ? rc(document.querySelector(".mjm-side.left .mjm-sidehand"))
           : rel === 2 ? rc(document.querySelector(".mjm-topbacks")) : null;
       });
-      setA({ T, C, A, hand, strip });
+      const next = { T, C, A, hand, strip };
+      const sig = JSON.stringify(next, (_k, v) => (typeof v === "number" ? Math.round(v) : v));
+      if (sig === last) return;
+      last = sig;
+      setA(next);
     };
     m();
     window.addEventListener("resize", m);
-    return () => window.removeEventListener("resize", m);
-  }, [layoutKey, mySeat]);
+    if (!poll) return () => window.removeEventListener("resize", m);
+    const id = window.setInterval(m, 250);
+    const vv = window.visualViewport;
+    const onVis = () => { if (document.visibilityState === "visible") m(); };
+    vv?.addEventListener("resize", m);
+    window.addEventListener("pageshow", m);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("resize", m); window.clearInterval(id); vv?.removeEventListener("resize", m);
+      window.removeEventListener("pageshow", m); document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [layoutKey, mySeat, poll]);
   return a;
+}
+
+/** 量到的位置能不能拿來畫疊層：牌桌、看板、動作列、手牌 n 格都在畫面內、大小不是 0，看板在牌桌裡面。
+ *  不能用（量不到、量歪、落在畫面外）＝換牌畫面不藏牌桌本身的手牌和動作列（swap.css 的 dz-raw），玩家一定看得到牌 */
+export function anchorsUsable(a: Anchors | null, n: number, vw: number, vh: number): boolean {
+  if (!a) return false;
+  const inView = (r: Rc | null | undefined) => !!r && r.w > 0 && r.h > 0 && r.l >= -1 && r.t >= -1 && r.r <= vw + 1 && r.b <= vh + 1;
+  if (!inView(a.T) || !inView(a.C) || !inView(a.A)) return false;
+  if (a.C.cy < a.T.t || a.C.cy > a.T.b || a.C.cx < a.T.l || a.C.cx > a.T.r) return false;
+  if (a.hand.length < n) return false;
+  for (let i = 0; i < n; i++) if (!inView(a.hand[i])) return false;
+  return true;
 }
 
 /** 四家面前三張的位置：平常在看板和各家之間；輪到我拿時另外三家（還沒拿過的）放大可點 */

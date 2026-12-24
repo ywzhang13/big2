@@ -39,6 +39,10 @@
 .dz-lab:has(.dz-picking) .mj-cb { opacity: 0; transition: opacity .15s; }
 /* 換牌期間真手牌、動作列先佔位藏起來，由疊層在同一個位置重畫 */
 .dz-swap .mjm-hand .main > div, .dz-swap .mjm-hand .drawn > div, .dz-swap .mjm-action > * { visibility: hidden; }
+/* 量不到或量歪（dz-raw，MjSwapLive）：不藏，玩家直接看牌桌本身的手牌和動作列、點牌桌手牌選牌；選到的往上提 */
+.dz-swap.dz-raw .mjm-hand .main > div, .dz-swap.dz-raw .mjm-hand .drawn > div, .dz-swap.dz-raw .mjm-action > * { visibility: visible; }
+.dz-swap.dz-raw [data-mj-myhand] .dz-sel { translate: 0 -12px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.dz-bar-raw { height: 40px; }
 .dz-ht.sel { filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
 .dz-ht.shake { animation: dz-shake .2s linear; }
 @keyframes dz-shake { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }

@@ -57,15 +57,17 @@ function useDiceAnchors(key: string) {
  * 疊層的座標都是量 getBoundingClientRect 來的（畫面座標）。牌桌外層如果有 transform（例如觀戰頁 .spx-stage），裡面的 position: fixed
  * 會以那一層為原點，不是畫面左上角：先用一個 fixed 0,0 的小點量出原點，整層平移回去（本人牌桌原點就是 0,0，平移 0）
  */
-export function ViewportLayer({ children }: { children: ReactNode }) {
+export function ViewportLayer({ children, poll = false }: { children: ReactNode; poll?: boolean }) {
   const probe = useRef<HTMLElement>(null);
   const [o, setO] = useState({ x: 0, y: 0 });
   useLayoutEffect(() => {
     const m = () => { const r = probe.current?.getBoundingClientRect(); if (r) setO((p) => (p.x === r.left && p.y === r.top ? p : { x: r.left, y: r.top })); };
     m();
     window.addEventListener("resize", m);
-    return () => window.removeEventListener("resize", m);
-  }, []);
+    // poll（換牌畫面用）：原點也每 250ms 重量（同 useSwapAnchors poll）；開局動畫不開，照舊只在掛載、resize 量
+    const id = poll ? window.setInterval(m, 250) : 0;
+    return () => { window.removeEventListener("resize", m); if (id) window.clearInterval(id); };
+  }, [poll]);
   return (
     <>
       <i ref={probe} aria-hidden style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, pointerEvents: "none" }} />

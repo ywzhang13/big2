@@ -7,12 +7,12 @@
 // 這房沒開美國麻將就不會掛這個元件（app/mahjong/page.tsx），牌桌完全不變。
 // 觀戰（watch）：mySeat＝被看的那一家，畫面和他看到的一樣（手牌、面前三張、拿到的牌、倒數），但不能操作：
 //   選牌、拿牌、換／不換都不接；提示列改成「某某 換三張中／拿牌中／決定中」；不響輪到你、倒數提醒（拿牌的牌聲照響）
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import MjClaimBanner from "@/components/mahjong/MjClaimBanner";
 import { SWAP_FLASH_MS, SWAP_FLY_MS, SWAP_LAST_STAGGER_MS, SWAP_PLACE_MS, SWAP_PLACE_STAGGER_MS, SWAP_SLIDE_MS, SWAP_STOP_MS } from "@/lib/mahjong/openingTimeline";
 import type { Tile } from "@/lib/mahjong/tiles";
 import { REMIND_AT, REMIND_DOUBLE_AT } from "@/components/thirteen/sfx";
-import { BACK, pileGeoOf, SwapCountdown, SwapOverlay, useSwapAnchors, type Flash, type Incoming, type Placing, type SwapBoard, type SwapSound } from "./MjSwap";
+import { anchorsUsable, BACK, pileGeoOf, SwapCountdown, SwapOverlay, useSwapAnchors, type Flash, type Incoming, type Placing, type SwapBoard, type SwapSound } from "./MjSwap";
 import { swapCounts, swapTurn, swapUi, type MjSwapLive as SwapLiveState, type MjSwapMine } from "./swapLive";
 import { playOpeningSfx } from "./openingSfx";
 import { ViewportLayer } from "./MjOpeningStage";
@@ -85,7 +85,14 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
     return myHand.filter((t) => !hide.has(t.id));
   }, [myHand, pending, flies, mine, now, mySeat, F, S]);
   const counts = swap ? swapCounts(swap, dealer).map((c, s) => (s === mySeat ? settledHand.length : c - flies.filter((x) => x.to === s && now < x.t0 + F).length)) : null;
-  const a = useSwapAnchors(`${settledHand.map((t) => t.id).join(",")}|${counts?.join(",")}|${!!swap}`, mySeat);
+  // poll：換牌期間持續重量（量完版面才動也跟得上）；量不到、量歪、落在畫面外＝raw：不藏牌桌本身的手牌和動作列（swap.css dz-raw）
+  const a = useSwapAnchors(`${settledHand.map((t) => t.id).join(",")}|${counts?.join(",")}|${!!swap}`, mySeat, true);
+  const raw = typeof window !== "undefined" && !anchorsUsable(a, settledHand.length, window.innerWidth, window.innerHeight);
+  // raw 時選到的牌：牌桌本身的手牌那一格往上提（疊層不畫手牌）
+  useLayoutEffect(() => {
+    const els = [...document.querySelectorAll("[data-mj-myhand] .main > div, [data-mj-myhand] .drawn > div")];
+    els.forEach((el, i) => el.classList.toggle("dz-sel", raw && !!swap && sel.includes(settledHand[i]?.id ?? -1)));
+  }, [raw, swap, sel, settledHand]);
   const turn = swapTurn(swap, mySeat, now);
   const myTurnTake = turn === "take";
   const took = swap?.takenFrom[mySeat] ?? [];
@@ -148,9 +155,9 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
     else { setShake(id); setTimeout(() => setShake(null), 200); }
   };
   const cover = () => {
-    if (!pickOn || sel.length !== 3 || !a) return;
+    if (!pickOn || sel.length !== 3) return;
     const t0 = performance.now();
-    setPlacing(sel.map((id, i) => {
+    if (a && !raw) setPlacing(sel.map((id, i) => {
       const at = settledHand.findIndex((t) => t.id === id);
       const r = a.hand[at] ?? a.hand[a.hand.length - 1];
       return { tile: settledHand[at], slot: i, t0: t0 + i * SWAP_PLACE_STAGGER_MS, ox: r.cx, oy: r.cy - 12, w: r.w, h: r.h };
@@ -160,6 +167,16 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
     setPending(ids);
     setSel([]);
     void onPick(ids).then((ok) => { if (!ok) { setPending([]); setPlacing([]); } });
+  };
+  // raw：點牌桌本身的手牌選牌（第幾格＝settledHand 第幾張，和疊層畫手牌同一個對應）；不讓牌桌自己的點擊動作跑
+  const rawPick = (e: MouseEvent) => {
+    if (!raw || !pickOn) return;
+    const el = (e.target as Element | null)?.closest?.("[data-mj-myhand] .main > div, [data-mj-myhand] .drawn > div");
+    if (!el) return;
+    const i = [...document.querySelectorAll("[data-mj-myhand] .main > div, [data-mj-myhand] .drawn > div")].indexOf(el);
+    if (i < 0 || !settledHand[i]) return;
+    e.stopPropagation(); e.preventDefault();
+    toggle(settledHand[i].id);
   };
   const take = (from: number, slot: number) => {
     const k = `${swap?.round}-${from}`;
@@ -207,13 +224,16 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   }
 
   return (
-    <div className={`dz-swap${myTurnTake ? " dz-picking" : ""}`} data-dz-swap-root data-dz-live={swap?.phase ?? "done"} data-dz-watch={watch ? "" : undefined} style={{ display: "contents" }}>
+    <div className={`dz-swap${myTurnTake ? " dz-picking" : ""}${raw ? " dz-raw" : ""}`} data-dz-swap-root data-dz-live={swap?.phase ?? "done"} data-dz-watch={watch ? "" : undefined}
+      data-dz-raw={raw ? "" : undefined} style={{ display: "contents" }} onClickCapture={raw ? rawPick : undefined}>
       {renderBoard(board)}
-      {a && (
-        <ViewportLayer><SwapOverlay a={a} phase={swap?.phase ?? "end"} round={swap?.round ?? 1} taker={swap?.takerSeat ?? -1} mySeat={mySeat} piles={piles} pileGeo={pileGeo}
-          settled={settledHand} myIncoming={myIncoming} incoming={incoming} placing={placing} now={now} k={1} sel={sel} shake={shake}
-          onToggle={toggle} onTake={take} bar={bar} flash={showFlash} /></ViewportLayer>
-      )}
+      <ViewportLayer poll>
+        {a && <SwapOverlay a={a} phase={swap?.phase ?? "end"} round={swap?.round ?? 1} taker={swap?.takerSeat ?? -1} mySeat={mySeat} piles={piles} pileGeo={pileGeo}
+          settled={raw ? [] : settledHand} myIncoming={raw ? [] : myIncoming} incoming={incoming} placing={placing} now={now} k={1} sel={sel} shake={shake}
+          onToggle={toggle} onTake={take} bar={raw ? null : bar} flash={showFlash} />}
+        {/* 量不到／量歪：提示、倒數、換牌鈕固定在畫面上方（牌桌本身的手牌和動作列照常顯示） */}
+        {raw && bar && <div className="dz-bar dz-bar-raw" style={{ position: "fixed", left: 0, top: 6, width: "100vw", pointerEvents: "auto" }} data-dz-bar>{bar}</div>}
+      </ViewportLayer>
       {!watch && ui.bar === "decide" && !showFlash && sent !== "decide" && (
         <>
           <i data-dz-decide hidden />
