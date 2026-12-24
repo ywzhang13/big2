@@ -1,0 +1,10 @@
+麻將開局動畫音效（決策 344，老馬 2026-12-23；2026-12-24 從暫放的 public/mahjong-opening/ 搬到這裡，內容不變、檔名不變）
+
+骰子三個聲音都從 Kenney「Casino Audio」1.1（https://kenney.nl/assets/casino-audio ，CC0：可商用、可修改、不用署名）剪出，
+和 public/tiles/pickred/sfx、public/tiles/thirteen/sfx 用的是同一個音效包（2026-12-08 撿紅點挑音效時下載的那一份），
+授權全文見 public/tiles/pickred/sfx/Kenney-casino-audio-License.txt。
+加工：去開頭靜音、裁長度、尾巴淡出、峰值拉到 -2 dB、轉單聲道 128 kbps。同檔名不換內容（長期快取），重剪就升版本。
+
+- s/mjo-dice-roll.v1.mp3（0.54 秒，骰子滾動）：dice-throw-3.ogg，從 0.045 秒起取 0.55 秒，尾巴淡出 0.15 秒
+- s/mjo-die-land.v1.mp3（0.14 秒，每顆骰子停住）：die-throw-1.ogg，從 0.15 秒起取 0.14 秒，尾巴淡出 0.08 秒
+- s/mjo-dice-clash.v1.mp3（0.35 秒，豹子／全紅豹子三顆撞在一起）：dice-grab-1.ogg，從 0.265 秒起取 0.34 秒，尾巴淡出 0.12 秒

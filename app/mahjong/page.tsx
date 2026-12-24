@@ -26,6 +26,7 @@ import MjResultMobile from "@/components/mahjong/MjResultMobile";
 import MjFlowerFx from "@/components/mahjong/MjFlowerFx";
 import MjTile, { TILE_FACE_SRCS } from "@/components/mahjong/MjTile";
 import { warmImages } from "@/lib/perf/tableFirst";
+import { warmOpeningAssets } from "@/components/mahjong/opening/preload";
 import type { Tile } from "@/lib/mahjong/tiles";
 import RoomClosed from "@/components/RoomClosed";
 import GameToast from "@/components/gameLobby/GameToast";
@@ -122,7 +123,7 @@ function MahjongPageInner() {
   // 大廳背景圖和招牌字一開頁就抓（伺服器產生的 HTML 就帶 <link rel="preload">），不用等程式下載、執行完才由 <img> 去要（阿妍〈預先載入素材〉卡 A）
   preload(LOBBY_BG.mahjong.src, { as: "image", fetchPriority: "high" });
   preload(TITLE.mahjong.ink, { as: "image", fetchPriority: "high" });
-  useEffect(() => { warmImages(TILE_FACE_SRCS); }, []); // 牌優先：進麻將大廳就在背景先載全部牌面，開局時手牌不用一張張等（lib/perf/tableFirst.ts）
+  useEffect(() => { warmImages(TILE_FACE_SRCS); warmOpeningAssets(); }, []); // 牌優先：進麻將大廳就在背景先載全部牌面，開局時手牌不用一張張等（lib/perf/tableFirst.ts）；開局音效和豹子類的圖也一起先下載（opening/preload.ts）
   // 偏好設定跟著登入的人：LINE 帳號用帳號的、訪客和沒登入用這台的；換帳號、登出就換主人（不沿用上一個帳號的顏色）
   const prefsUserId = auth.status === "in" ? auth.user?.id ?? null : null;
   const prefsGuest = !!auth.user?.isGuest;

@@ -19,7 +19,7 @@ export type OpeningBoardStage = { shown: number[]; wall: number; plateFlowers: T
 const LATE_OK = 120;
 const keepImgs: HTMLImageElement[] = [];
 let preloaded = false;
-/** 牌桌一掛上就先載開局音效；骰規有開再載豹子類的圖（爆光、金粉、×2）。同一頁只載一次 */
+/** 牌桌一掛上就解碼開局音效、骰規有開再解碼豹子類的圖（爆光、金粉、×2）；檔案在大廳、等人畫面已經先下載（./preload.ts），這裡直接拿快取。同一頁只做一次 */
 function usePreloadOpening(art: boolean) {
   useEffect(() => {
     if (!preloaded) { preloaded = true; for (const src of openingSfxSrcs()) void loadOpeningSfx(src); }
