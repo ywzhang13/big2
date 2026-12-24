@@ -5,6 +5,8 @@
 //   ・自己的操作：選 3 張按「換牌」（先飛出去，伺服器確認後手牌照伺服器）、輪到自己時點放大的蓋牌、莊家換／不換
 //   ・倒數用伺服器期限（swap.deadline 已換成 performance.now）；時間到由 useMahjong 送 timeout
 // 這房沒開美國麻將就不會掛這個元件（app/mahjong/page.tsx），牌桌完全不變。
+// 觀戰（watch）：mySeat＝被看的那一家，畫面和他看到的一樣（手牌、面前三張、拿到的牌、倒數），但不能操作：
+//   選牌、拿牌、換／不換都不接；提示列改成「某某 換三張中／拿牌中／決定中」；不響輪到你、倒數提醒（拿牌的牌聲照響）
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import MjClaimBanner from "@/components/mahjong/MjClaimBanner";
 import { SWAP_FLASH_MS, SWAP_FLY_MS, SWAP_LAST_STAGGER_MS, SWAP_PLACE_MS, SWAP_PLACE_STAGGER_MS, SWAP_SLIDE_MS, SWAP_STOP_MS } from "@/lib/mahjong/openingTimeline";
@@ -21,22 +23,23 @@ type Fly = Omit<Incoming, "tile"> & { key: string; mine: number | null };
 const LIMIT = { pick: 20000, take: 10000, decide: 10000 } as const;
 const sfx = (k: SwapSound) => { void playOpeningSfx(k).catch(() => {}); };
 
-/** 前後兩份公開進度比對：哪一家哪一格被誰拿走（最後一家一次拿 3 張也拆得出來）。換完（cur＝null）時，上一份還在的位置都是最後一家拿的 */
+/** 前後兩份公開進度比對：哪一家哪一格被誰拿走（最後一家一次拿 3 張也拆得出來）。
+ *  伺服器一個請求只送一則進度：第三位拿最後一張時最後一家同時自動拿 3 張，同一家的牌可能一次少兩格，
+ *  照拿牌順序配給「這次新拿了這一家」的人（換完 cur＝null：配給還沒拿過這一家的人） */
 export function swapTakesBetween(prev: SwapLiveState | null, cur: SwapLiveState | null): { taker: number; from: number; slot: number }[] {
   if (!prev || prev.phase === "pick" && !cur) return [];
   if (cur && cur.round !== prev.round) return [];
   const out: { taker: number; from: number; slot: number }[] = [];
+  const order = prev.takeOrder.length ? prev.takeOrder : [0, 1, 2, 3];
   for (let from = 0; from < 4; from++) {
-    (prev.slots[from] ?? []).forEach((on, slot) => {
-      if (!on || (cur && cur.slots[from]?.[slot])) return;
-      const taker = cur ? [0, 1, 2, 3].find((t) => cur.takenFrom[t]?.includes(from) && !prev.takenFrom[t]?.includes(from)) : prev.takeOrder[3];
-      if (taker !== undefined) out.push({ taker, from, slot });
-    });
+    const gone = (prev.slots[from] ?? []).flatMap((on, slot) => (on && !(cur && cur.slots[from]?.[slot]) ? [slot] : []));
+    const takers = order.filter((t) => t !== from && !prev.takenFrom[t]?.includes(from) && (!cur || cur.takenFrom[t]?.includes(from)));
+    gone.forEach((slot, i) => { if (takers[i] !== undefined) out.push({ taker: takers[i], from, slot }); });
   }
   return out;
 }
 
-export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names, myHand, drawnTileId, onPick, onTake, onDecide, renderBoard }: {
+export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names, myHand, drawnTileId, onPick, onTake, onDecide, renderBoard, watch = false }: {
   swap: SwapLiveState | null;
   mine: MjSwapMine | null;
   /** 換完後莊家最早能打的時間（最後一家拿牌動畫播完） */
@@ -51,6 +54,8 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   onTake: (from: number, slot: number) => Promise<boolean>;
   onDecide: (again: boolean) => Promise<boolean>;
   renderBoard: (b: SwapBoard | null) => ReactNode;
+  /** 觀戰：只看不能操作（mySeat＝被看的那一家） */
+  watch?: boolean;
 }) {
   const [now, setNow] = useState(() => performance.now());
   const [flies, setFlies] = useState<Fly[]>([]);
@@ -62,7 +67,6 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   const [sent, setSent] = useState<string>(""); // 這一段已經送出的操作（避免連點）
   const [decideTry, setDecideTry] = useState(0); // 莊家決定送出失敗幾次：換 key 重掛按鈕（MjClaimBanner 按過同一組就不再顯示）
   const prevRef = useRef<SwapLiveState | null>(null);
-  const myTakes = useRef(0);
   const F = SWAP_FLY_MS, S = SWAP_STOP_MS, L = SWAP_SLIDE_MS;
   const animEnd = Math.max(0, ...flies.map((x) => x.t0 + (x.to === mySeat ? F + S + L + 400 : F)), ...placing.map((p) => p.t0 + SWAP_PLACE_MS), flash ? flash.t0 + SWAP_FLASH_MS : 0);
   const active = !!swap || now < Math.max(animEnd, readyAt);
@@ -93,14 +97,18 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
     prevRef.current = swap;
     const t0 = performance.now();
     const takes = swapTakesBetween(prev, swap);
-    if (prev && prev.round !== swap?.round && swap?.round === 2) { setFlash({ text: "再換一次", t0 }); sfx("hintSmall"); myTakes.current = 0; }
+    if (prev && prev.round !== swap?.round && swap?.round === 2) { setFlash({ text: "再換一次", t0 }); sfx("hintSmall"); }
     // 每一輪（含新的一局）開始選牌：上一段送出過的操作鎖、上一局殘留的閃字都清掉
-    if (swap?.phase === "pick" && prev?.phase !== "pick") { myTakes.current = 0; setPending([]); setSel([]); setSent(""); if (swap.round === 1) setFlash(null); }
+    if (swap?.phase === "pick" && prev?.phase !== "pick") { setPending([]); setSel([]); setSent(""); if (swap.round === 1) setFlash(null); }
     if (!takes.length) return;
     const batch = takes.length > 1;
+    // 我拿到的是這一輪第幾張（＝mine.received 的位置）：照伺服器 takenFrom 的順序算（received 和 takenFrom 同步加），
+    // 重新整理、中途進來觀戰時已經拿過的不會重算；換完（cur＝null，最後一家自動拿 3 張）接在上一份已拿的張數後面
+    let doneK = prev?.takenFrom[mySeat]?.length ?? 0;
+    const mineAt = (from: number) => (swap ? swap.takenFrom[mySeat]?.indexOf(from) ?? -1 : doneK++);
     const add = takes.map((x, i): Fly => {
       const g = pileGeoOf(a, mySeat, false, [], x.from)?.slot(x.slot) ?? { x: 0, y: 0 };
-      return { key: `${prev!.round}-${x.from}-${x.slot}`, to: x.taker, t0: t0 + (batch ? i * SWAP_LAST_STAGGER_MS : 0), ox: g.x, oy: g.y, mine: x.taker === mySeat ? myTakes.current++ : null };
+      return { key: `${prev!.round}-${x.from}-${x.slot}`, to: x.taker, t0: t0 + (batch ? i * SWAP_LAST_STAGGER_MS : 0), ox: g.x, oy: g.y, mine: x.taker === mySeat ? mineAt(x.from) : null };
     });
     setFlies((xs) => [...xs.filter((f) => t0 < f.t0 + F + S + L + 400), ...add]);
     add.forEach((f) => setTimeout(() => sfx(f.to === mySeat ? "tile" : "tileSoft"), f.t0 - t0 + F));
@@ -110,16 +118,16 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   // 按了換牌：伺服器確認（自己已選好）就不用再藏；手牌照伺服器
   useEffect(() => { if (swap?.picked[mySeat]) setPending([]); }, [swap, mySeat]);
   const turnKey = swap ? `${swap.round}-${swap.phase}-${swap.takerSeat}-${turn}` : "";
-  useEffect(() => { if (turn) sfx("turn"); setSent(""); }, [turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (turn && !watch) sfx("turn"); setSent(""); }, [turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 倒數提醒（和預覽一樣：剩 10 秒滴滴只給 20 秒的選牌段，剩 3、2、1 秒各一聲）
   const limit = swap ? LIMIT[swap.phase] : 0;
   const left = swap ? Math.max(0, Math.ceil((swap.deadline - now) / 1000)) : 0;
   const lastTick = useRef(-1);
   useEffect(() => {
-    if (turn && left !== lastTick.current && REMIND_AT.includes(left) && !(left === REMIND_DOUBLE_AT && limit <= REMIND_DOUBLE_AT * 1000)) sfx(left === REMIND_DOUBLE_AT ? "remind2" : "remind");
+    if (turn && !watch && left !== lastTick.current && REMIND_AT.includes(left) && !(left === REMIND_DOUBLE_AT && limit <= REMIND_DOUBLE_AT * 1000)) sfx(left === REMIND_DOUBLE_AT ? "remind2" : "remind");
     lastTick.current = left;
-  }, [left, limit, turn]);
+  }, [left, limit, turn, watch]);
 
   if (!active) return <div data-dz-swap-root style={{ display: "contents" }}>{renderBoard(null)}</div>; // 同一個 div：換完牌桌不重掛
 
@@ -132,7 +140,7 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   };
 
   // ---- 自己的操作
-  const pickOn = swapUi(swap, mySeat, now, pending.length > 0).bar === "pick";
+  const pickOn = !watch && swapUi(swap, mySeat, now, pending.length > 0).bar === "pick";
   const toggle = (id: number) => {
     if (!pickOn) return;
     if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
@@ -155,7 +163,7 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   };
   const take = (from: number, slot: number) => {
     const k = `${swap?.round}-${from}`;
-    if (!myTurnTake || sent.includes(`|${k}|`) || took.includes(from)) return;
+    if (watch || !myTurnTake || sent.includes(`|${k}|`) || took.includes(from)) return;
     setSent((x) => `${x}|${k}|`);
     void onTake(from, slot).then((ok) => { if (!ok) setSent((x) => x.replace(`|${k}|`, "")); });
   };
@@ -176,7 +184,11 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   // 「再換一次」只在播的那 1 秒多擋住別的提示；過期的閃字不影響之後（含下一局）
   const showFlash = flash && now < flash.t0 + SWAP_FLASH_MS ? flash : null;
   let bar: ReactNode = null;
-  if (swap && ui.bar === "pick") {
+  if (swap && watch && ui.bar === "pick") {
+    bar = <><span className="turn-pill on mjm-status">{names[mySeat]} 換三張中</span>{cd}</>;
+  } else if (swap && watch && ui.bar === "take") {
+    bar = <><span className="turn-pill on mjm-status">{names[mySeat]} 拿牌中　{took.length}/3</span>{cd}</>;
+  } else if (swap && ui.bar === "pick") {
     bar = (
       <>
         <span className="turn-pill on mjm-status">換三張　{sel.length}/3</span>{cd}
@@ -190,19 +202,19 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
     bar = <><span className="turn-pill on mjm-status">拿牌　{took.length}/3</span>{cd}</>;
   } else if (swap && ui.bar === "takeWait") {
     bar = <><span className="turn-pill mjm-status">{names[swap.takerSeat ?? dealer]} 拿牌中</span>{cd}</>;
-  } else if (swap && ui.bar === "decideWait" && !showFlash) {
+  } else if (swap && (ui.bar === "decideWait" || watch && ui.bar === "decide") && !showFlash) {
     bar = <><span className="turn-pill mjm-status">{names[swap.deciderSeat ?? dealer]} 決定中</span>{cd}</>;
   }
 
   return (
-    <div className={`dz-swap${myTurnTake ? " dz-picking" : ""}`} data-dz-swap-root data-dz-live={swap?.phase ?? "done"} style={{ display: "contents" }}>
+    <div className={`dz-swap${myTurnTake ? " dz-picking" : ""}`} data-dz-swap-root data-dz-live={swap?.phase ?? "done"} data-dz-watch={watch ? "" : undefined} style={{ display: "contents" }}>
       {renderBoard(board)}
       {a && (
         <ViewportLayer><SwapOverlay a={a} phase={swap?.phase ?? "end"} round={swap?.round ?? 1} taker={swap?.takerSeat ?? -1} mySeat={mySeat} piles={piles} pileGeo={pileGeo}
           settled={settledHand} myIncoming={myIncoming} incoming={incoming} placing={placing} now={now} k={1} sel={sel} shake={shake}
           onToggle={toggle} onTake={take} bar={bar} flash={showFlash} /></ViewportLayer>
       )}
-      {ui.bar === "decide" && !showFlash && sent !== "decide" && (
+      {!watch && ui.bar === "decide" && !showFlash && sent !== "decide" && (
         <>
           <i data-dz-decide hidden />
           <MjClaimBanner key={decideTry} actions={[{ type: "再換一次" }]} winLabel="" passLabel="不換"

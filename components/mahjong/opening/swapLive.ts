@@ -144,3 +144,39 @@ export function swapUi(sw: MjSwapLive | null, mySeat: number, now: number, picke
   if (sw.phase === "take") return turn === "take" ? { bar: "take", clickable: swapTakeable(sw, mySeat) } : { bar: "takeWait", clickable: [] };
   return { bar: turn === "decide" ? "decide" : "decideWait", clickable: [] };
 }
+
+/** 讀狀態（GET state／觀戰 spectate/view）帶的換牌欄位：swap 同公開 mj_swap、mySwap 同私人 mj_swap_hand；換完就沒有這兩欄 */
+export type SwapStateMsg = { swap?: SwapPublicMsg; mySwap?: SwapHandMsg; hand?: Tile[]; myDrawnTileId?: number; paceUntil?: number; serverNow?: number };
+
+/** 兩份換牌狀態內容一樣：伺服器只在內容變了（換段、拿了一張、換輪）才重設期限，內容一樣＝同一個期限；
+ *  讀狀態重算的期限只差在換算（收到時間）的誤差，沿用畫面上的（事件換算的），倒數計時器、畫面不用重來 */
+const sameSwap = (a: MjSwapLive | null, b: MjSwapLive | null) => !!a && !!b && a.round === b.round && a.phase === b.phase
+  && a.takerSeat === b.takerSeat && a.deciderSeat === b.deciderSeat && JSON.stringify([a.picked, a.slots, a.takeOrder, a.takenFrom, a.lastTake]) === JSON.stringify([b.picked, b.slots, b.takeOrder, b.takenFrom, b.lastTake]);
+
+/**
+ * 讀狀態（重新整理、斷線回來、保險輪詢、觀戰）→ 換牌畫面的欄位。at＝收到的時間（performance.now）。
+ *   換牌中：swap 照伺服器（期限用同一份的 serverNow 換算）、swapMine＝自己蓋出的牌和拿到的牌、手牌＝mySwap.hand（不含蓋出的，和伺服器張數一致）、
+ *           沒有摸牌格（莊家第 17 張併在手牌裡）、沒有任何動作（swapping＝true，呼叫端把動作、眼牌清空）
+ *   剛換完（畫面還在換牌中、狀態已經沒有 swap＝漏收 done）：收掉換牌畫面，莊家最早能打的時間照伺服器 paceUntil；摸牌格照伺服器
+ *   本來就不在換牌：swap 不動、摸牌格照伺服器（沒給就沿用）
+ */
+export function swapFromState(prev: Pick<SwapClientFields, "swap" | "swapMine" | "swapReadyAt" | "drawnTileId">, gs: SwapStateMsg, at: number): {
+  swap: MjSwapLive | null; swapMine: MjSwapMine | null; swapReadyAt: number; drawnTileId: number | null; myHand: Tile[] | null; swapping: boolean;
+} {
+  const cur = prev.swap ?? null;
+  const p = gs.swap?.phase;
+  if (gs.swap && (p === "pick" || p === "take" || p === "decide")) {
+    const next = applySwapPublic(cur, gs.swap, at).swap;
+    const m = gs.mySwap;
+    return {
+      swap: sameSwap(cur, next) ? cur : next,
+      swapMine: m ? { myPile: m.myPile ?? [], myPileSlots: m.myPileSlots ?? [], received: m.received ?? [] } : prev.swapMine ?? null,
+      swapReadyAt: 0, drawnTileId: null, myHand: m?.hand || gs.hand ? safeHand(m?.hand ?? gs.hand ?? []) : null, swapping: true,
+    };
+  }
+  if (cur) {
+    const left = gs.paceUntil && gs.serverNow ? gs.paceUntil - gs.serverNow : 0;
+    return { swap: null, swapMine: prev.swapMine ?? null, swapReadyAt: left > 0 ? at + left : 0, drawnTileId: gs.myDrawnTileId ?? null, myHand: null, swapping: false };
+  }
+  return { swap: null, swapMine: prev.swapMine ?? null, swapReadyAt: prev.swapReadyAt ?? 0, drawnTileId: gs.myDrawnTileId ?? prev.drawnTileId, myHand: null, swapping: false };
+}

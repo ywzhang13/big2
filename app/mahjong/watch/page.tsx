@@ -44,6 +44,9 @@ import "@/components/spectate/spectate.css";
 import { mjRuleTags } from "@/components/mahjong/mjLobbySections";
 import MjOpeningStage from "@/components/mahjong/opening/MjOpeningStage";
 import { openingDiceKind, openingFromState, type MjOpening } from "@/components/mahjong/opening/realDeal";
+import MjSwapLive from "@/components/mahjong/opening/MjSwapLive";
+import type { SwapBoard } from "@/components/mahjong/opening/MjSwap";
+import { swapFromState, type MjSwapLive as MjSwapState, type MjSwapMine, type SwapStateMsg } from "@/components/mahjong/opening/swapLive";
 
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
 function useMobileLandscape(): boolean {
@@ -60,6 +63,7 @@ function useMobileLandscape(): boolean {
 
 const WIND = ["東", "南", "西", "北"];
 const noop = () => {};
+const swapNoop = async () => false; // 觀戰換三張：不能操作
 /** 重新整理接回（阿妍〈麻將觀戰補強規劃〉M1）：正在看誰存在這個分頁，key 同其他款的做法、麻將自己一個 */
 export const MJ_WATCH_KEY = "mj_watch_target";
 const store = () => window.sessionStorage;
@@ -171,6 +175,26 @@ export function watchOpeningOf(gs: unknown, v: Pick<SpectateView, "status" | "pl
     flowers: [0, 1, 2, 3].map((s) => v.players.find((p) => p.seat === s)?.flowers ?? []), mySeat: v.mySeat, dealerSeat: v.dealerSeat,
     dice: v.dice, ruleOn: !!v.roomSettings?.diceRule, leftMs: left, at: now, origin: gameStartAt ?? undefined });
   return op && now < op.origin + op.total ? op : null;
+}
+
+/** 觀戰的換三張畫面（決策 334 第二批）：被看那一家的換牌狀態（swap 公開、mine＝他蓋出的牌和拿到的牌、readyAt＝換完後莊家最早能打的時間） */
+export type WatchSwap = { swap: MjSwapState | null; mine: MjSwapMine | null; readyAt: number };
+export const NO_WATCH_SWAP: WatchSwap = { swap: null, mine: null, readyAt: 0 };
+/** 觀戰拉到的狀態 → 換三張畫面（和本人讀狀態同一個換算 swapFromState，中途進來、重新整理都接得上；換完的狀態沒有 swap＝不顯示）。
+ *  開局動畫還在播（opening）就先不接，和本人一樣等動畫播完（播完會補拉一次）。
+ *  prevHand＝上一份畫面的手牌：換完那一刻狀態已經沒有 mySwap，最後一家自動拿的 3 張＝這次手牌多出來的（本人那邊由換完的私人事件給），
+ *  接在這一輪已拿到的後面，飛入的牌面才對得上 */
+export function watchSwapOf(gs: unknown, cur: WatchSwap, opening: boolean, at = performance.now(), prevHand: Tile[] = []): WatchSwap {
+  if (opening) return cur;
+  const g = (gs ?? {}) as SwapStateMsg;
+  const s = swapFromState({ swap: cur.swap, swapMine: cur.mine, swapReadyAt: cur.readyAt, drawnTileId: null }, g, at);
+  let mine = s.swapMine;
+  if (cur.swap && !s.swap && mine) {
+    const had = new Set(prevHand.map((t) => t.id));
+    const added = (g.hand ?? []).filter((t) => t.suit !== "f" && !had.has(t.id));
+    if (added.length) mine = { ...mine, received: [...mine.received, ...added] };
+  }
+  return s.swap === cur.swap && s.swapReadyAt === cur.readyAt && JSON.stringify(mine) === JSON.stringify(cur.mine) ? cur : { swap: s.swap, mine, readyAt: s.swapReadyAt };
 }
 
 /** pull() 要不要被「慢慢摸牌」關卡擋下來（老闆 2026-11-08）：不管是誰呼叫 pull()（定時輪詢、soonAfter
@@ -365,10 +389,14 @@ function MahjongWatchPageInner() {
   const openingSeqRef = useRef(0);
   const gameStartAtRef = useRef<number | null>(null); // 收到 mj_game_start 的時間（performance.now）：在場看開局時當動畫起點，和本人一樣
   const clearOpening = () => { clearTimeout(openingTimerRef.current); openingRef.current = null; setOpening(null); };
+  // 換三張（決策 334 第二批）：被看那一家的換牌畫面，每次拉到狀態照伺服器接上（watchSwapOf）
+  const [wsw, setWsw] = useState<WatchSwap>(NO_WATCH_SWAP);
+  const wswRef = useRef<WatchSwap>(NO_WATCH_SWAP);
+  const putWsw = (x: WatchSwap) => { if (x !== wswRef.current) { wswRef.current = x; setWsw(x); } };
   useEffect(() => () => clearTimeout(openingTimerRef.current), []);
   /** 換視角、離開觀戰：上面這幾樣都歸零 */
   const resetTableFx = () => {
-    clearOpening(); gameStartAtRef.current = null;
+    clearOpening(); gameStartAtRef.current = null; putWsw(NO_WATCH_SWAP);
     discardEvtRef.current = null; setNotice(null); clearTimeout(paceTimerRef.current); setPace(null); setFlowerLabel(false); flowerGenRef.current++;
   };
   // t=0 先拉已處理完的狀態、1800ms 才換成最終畫面（stagedEyeReveal，審伯必修②）：每次排一輪新的重播
@@ -552,6 +580,7 @@ function MahjongWatchPageInner() {
         }
         // 伺服器說特效還沒播完（剛進來、重新整理接回）：顯示「等待中…」（B5，同 useMahjong fetchState）
         if (!op) { const left = serverPaceLeft(r.data.gameState); if (left > 0) showPace({ seat: v.currentTurn, kind: "wait" }, left); }
+        putWsw(watchSwapOf(r.data.gameState, wswRef.current, !!op, performance.now(), viewRef.current?.myHand));
         const prevDrawnTileId = viewRef.current?.drawnTileId ?? null;
         viewRef.current = v;
         // 整場打完的最後一把：記下來，等一下房間被刪、拿到 404／410 時不要把結算清掉（老闆 2026-11-08）
@@ -888,10 +917,20 @@ function MahjongWatchPageInner() {
         {props && (mobile ? (
           <MjOpeningStage opening={v!.status === "playing" ? opening : null} mySeat={v!.mySeat}
             dk={v!.status === "playing" ? openingDiceKind(v!.dice, !!v!.roomSettings?.diceRule) : "none"} art={!!v!.roomSettings?.diceRule}
-            board={(st) => (
-              <MjBoardMobile {...props} {...(st ? { players: props.players.map((p) => ({ ...p, flowers: st.plateFlowers[p.seat] ?? [] })), wallRemaining: st.wall } : {})}
-                roomCode={room?.code ?? code} roundLabel={roundLabel} basePoints={v?.roomSettings?.basePoints} fanPoints={v?.roomSettings?.fanPoints} onLeave={leave} leaveLabel="離開觀戰" />
-            )} />
+            board={(st) => {
+              const table = (sw: SwapBoard | null) => (
+                <MjBoardMobile {...props} {...(st ? { players: props.players.map((p) => ({ ...p, flowers: st.plateFlowers[p.seat] ?? [] })), wallRemaining: st.wall } : {})}
+                  // 換三張中：手牌、各家張數、輪到誰拿、摸牌格照換牌畫面（同打牌頁）
+                  {...(sw ? { myHand: sw.hands[v!.mySeat], players: props.players.map((p) => ({ ...p, tileCount: sw.counts[p.seat] ?? p.tileCount })), currentTurn: sw.currentTurn, drawnTileId: sw.drawnTileId } : {})}
+                  roomCode={room?.code ?? code} roundLabel={roundLabel} basePoints={v?.roomSettings?.basePoints} fanPoints={v?.roomSettings?.fanPoints} onLeave={leave} leaveLabel="離開觀戰" />
+              );
+              // 美國麻將房才掛換三張（只看不能操作）；沒開的房牌桌完全不變
+              return v!.roomSettings?.americanMahjong ? (
+                <MjSwapLive watch swap={wsw.swap} mine={wsw.mine} readyAt={wsw.readyAt} mySeat={v!.mySeat} dealer={v!.dealerSeat}
+                  names={[0, 1, 2, 3].map((s) => v!.players.find((p) => p.seat === s)?.name ?? "")} myHand={v!.myHand} drawnTileId={v!.drawnTileId}
+                  onPick={swapNoop} onTake={swapNoop} onDecide={swapNoop} renderBoard={table} />
+              ) : table(null);
+            }} />
         ) : (
           <>
             {/* 桌機：左上 ☰（設定、房號、離開觀戰），和打牌時同一個選單 */}

@@ -14,7 +14,7 @@ import { EyeDrawGate, StateRequestGate, canDiscardNow, ownConcealedKongMelds, re
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
 import { OpeningSession, calibrateOpening, isDealRecord, openingActive, openingFromState, type MjOpening } from "@/components/mahjong/opening/realDeal";
-import { polledDrawnTileId, reduceSwapHand, swapActApplied, swapDonePlayers, reduceSwapPublic, type SwapActBody, type SwapAuthority, type MjSwapLive, type MjSwapMine, type SwapHandMsg, type SwapPublicMsg } from "@/components/mahjong/opening/swapLive";
+import { polledDrawnTileId, swapFromState, reduceSwapHand, swapActApplied, swapDonePlayers, reduceSwapPublic, type SwapActBody, type SwapAuthority, type MjSwapLive, type MjSwapMine, type SwapHandMsg, type SwapPublicMsg, type SwapStateMsg } from "@/components/mahjong/opening/swapLive";
 
 import type { HandStats, Meld, ScoreResult, RoomSettings, RoundInfo, Settlement, WaitTile, WinFx } from "@/lib/mahjong/gameState";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -715,11 +715,13 @@ export function useMahjong(
       const drawnSeatCaughtUp = syncRef.current.isAtLatest(stateSv);
       syncRef.current.noteVersion(stateSv, { fromState: true });
       // 牌局節奏：伺服器說特效還沒播完（重新整理、切回前景時接上），剩下的時間用伺服器的兩個時間相減，不用手機時鐘
+      let openingResumed = false;
       {
         const g = data.gameState as { paceUntil?: number; serverNow?: number; currentTurn?: number } | null;
         const left = g?.paceUntil && g.serverNow ? g.paceUntil - g.serverNow : 0;
         // 開局動畫播到一半重新整理／斷線回來（決策 334）：狀態有 myDeal（還沒人打牌）、伺服器期限還沒到 → 從該播到的那一格接著播；接上了就不顯示「等待中…」
         const resumed = left > 0 && resumeOpening(data.gameState as Parameters<typeof resumeOpening>[0], myId, left);
+        openingResumed = resumed;
         if (left > 0 && !resumed) showPace({ seat: g?.currentTurn ?? -1, kind: "wait" }, Math.min(left, PACE_NOTE_MAX_MS));
       }
 
@@ -799,7 +801,14 @@ export function useMahjong(
       // 回應），不是補花動畫自己發出的那次——這裡一律作廢本地還在播的補花動畫，接下來 setState 要套用的是
       // 快照本身的手牌／花數，不能讓舊動畫剩下的巢狀計時器晚一點又把畫面蓋回演到一半的樣子
       flowerAnimGuardRef.current.invalidate();
-      setState((prev) => ({
+      // 換三張中重新整理／斷線回來（決策 334 第二批）：開局動畫還在播就先不接換牌畫面（和事件一樣排隊），動畫播完再讀一次狀態接上
+      const swapGs = gs as SwapStateMsg;
+      const swapWait = openingResumed && !!swapGs.swap;
+      if (swapWait) holdRef.current.refetch = () => fetchStateRef.current?.(rid);
+      const swapAt = performance.now();
+      setState((prev) => {
+        const sw = swapWait ? null : swapFromState(prev, swapGs, swapAt);
+        return {
         ...prev,
         status: gs.status as MjClientState["status"],
         players: gs.players.map((p) => ({
@@ -814,7 +823,7 @@ export function useMahjong(
           ...(p.winFx ? { winFx: p.winFx } : {}),
           ...(p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}),
         })),
-        myHand: hand,
+        myHand: sw?.myHand ?? hand,
         mySeat,
         // 老闆 2026-11-08 必修②：上面剛呼叫 invalidate() 作廢了可能還在播的補花動畫，但那只擋得住「之後」的
         // 回呼，已經寫進 state 的 flowerAnimating／flowerLabel 不會自己變回 false。這裡跟著快照一起歸零，
@@ -836,8 +845,8 @@ export function useMahjong(
         pendingFlowerRob,
         robFlower: pendingFlowerRob != null && pendingFlowerRob.robberSeat === mySeat,
         // 輪到我且剛摸完牌：重新整理後把摸進的那張分開顯示
-        // 換三張中（決策 334 第二批）：莊家第 17 張併在手牌裡，保險輪詢拿到的 myDrawnTileId 不能把它分到摸牌格（swapLive polledDrawnTileId）
-        drawnTileId: polledDrawnTileId(prev, gs.myDrawnTileId),
+        // 換三張中（決策 334 第二批）：莊家第 17 張併在手牌裡，讀狀態拿到的 myDrawnTileId 不能把它分到摸牌格；換牌欄位照狀態接回（swapLive swapFromState）
+        ...(sw ? { drawnTileId: sw.drawnTileId, swap: sw.swap, swapMine: sw.swapMine, swapReadyAt: sw.swapReadyAt } : { drawnTileId: polledDrawnTileId(prev, gs.myDrawnTileId) }),
         // 審伯 2026-11-08 複審必修＋老闆 2026-11-08 必修：這裡拿到的是權威快照，不是靠事件一路推出來的；
         // 快照沒有「誰剛摸牌」這個欄位（吃碰槓待出牌也是 hasDrawn=true，沒辦法用 currentTurn 分辨），
         // 沒辦法自己判斷。drawnSeatCaughtUp 為 false（這段時間真的漏收了事件，例如重新整理、中途進房）
@@ -850,7 +859,7 @@ export function useMahjong(
         hasDrawn: gs.hasDrawn,
         // 請求送出時我的動作還在路上，或送出後已經有新進展（例如我按了過、上家已經打牌）：這份的按鈕是舊的，保留畫面上的。
         // 其他情況這份比收到的所有事件都新，以伺服器為準：漏接廣播時補出按鈕，畫面上殘留的舊按鈕（例如晚到的私人事件）也清掉
-        availableActions: actionInFlightAtSend || progressRef.current !== progressAtSend
+        availableActions: sw?.swapping ? [] : actionInFlightAtSend || progressRef.current !== progressAtSend
           ? prev.availableActions
           : turnKey != null && turnKey === dismissedOwnActionsRef.current
             ? []
@@ -859,8 +868,8 @@ export function useMahjong(
         eyeSeats: gs.eyeSeats ?? prev.eyeSeats,
         opponentHands: gs.status === "playing" ? gs.opponentHands ?? null : null,
         // 輪詢有帶（摸牌後）就用輪詢的；沒帶時（例如莊家開局沒摸牌）還是我的打牌回合就保留
-        eyeOptions: polledEyeIds ?? (gs.myAvailableActions ? [] : stillMyDiscard ? prev.eyeOptions : []),
-        eyeWithTing: polledEye ? polledEye.ting === true : gs.myAvailableActions ? false : stillMyDiscard ? prev.eyeWithTing : false,
+        eyeOptions: sw?.swapping ? [] : polledEyeIds ?? (gs.myAvailableActions ? [] : stillMyDiscard ? prev.eyeOptions : []),
+        eyeWithTing: sw?.swapping ? false : polledEye ? polledEye.ting === true : gs.myAvailableActions ? false : stillMyDiscard ? prev.eyeWithTing : false,
         // 吃牌限制：伺服器的牌局狀態為準（剛吃完、輪到我打牌時才有）
         chiForbidden: chiKinds((gs as { chiForbidden?: unknown }).chiForbidden),
         chiForbiddenBy: forbidBy((gs as { chiForbiddenBy?: unknown }).chiForbiddenBy),
@@ -891,7 +900,8 @@ export function useMahjong(
         doorSeat: (gs as Record<string, unknown>).doorSeat as number | undefined ?? prev.doorSeat,
         nextGameReady: (gs as Record<string, unknown>).nextGameReady as string[] | undefined ?? prev.nextGameReady,
         spectatorCounts: (gs as Record<string, unknown>).spectatorCounts as Record<string, number> | undefined ?? prev.spectatorCounts,
-      }));
+        };
+      });
     } catch (err) {
       // 房間已刪：410 附總結算；404 表示房間不在了但沒有紀錄（例如一局都沒打完就解散）
       const status = (err as { status?: number }).status;
