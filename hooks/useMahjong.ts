@@ -73,6 +73,15 @@ export function isClientOutdated(err: unknown): boolean {
   return (err as { status?: number } | null)?.status === 409 && /"client_outdated"/.test(String((err as Error | null)?.message ?? ""));
 }
 
+/** 伺服器的新玩法凍結開關（409 rules_frozen，回退用）：回伺服器給的中文提示；不是凍結＝null */
+export function rulesFrozenMessage(err: unknown): string | null {
+  if ((err as { status?: number } | null)?.status !== 409) return null;
+  try {
+    const b = JSON.parse(String((err as Error | null)?.message ?? "")) as { reason?: string; error?: string };
+    return b.reason === "rules_frozen" && b.error ? b.error : null;
+  } catch { return null; }
+}
+
 /** 補花特效的一顆膠囊：key 每次播放都換（同一家 1 秒內又補到時接續、重新播）；delay 秒 */
 export interface MjFlowerFx {
   key: number;
@@ -2037,6 +2046,8 @@ export function useMahjong(
       const m = (err as Error).message;
       if (/stale_confirm|"started"/.test(m)) return { ok: true };
       if (isClientOutdated(err)) return { ok: false, message: CLIENT_OUTDATED_MSG };
+      const frozen = rulesFrozenMessage(err);
+      if (frozen) return { ok: false, message: frozen };
       let body: unknown = null;
       try { body = JSON.parse(m); } catch { /* 不是 JSON */ }
       return { ok: false, body, message: /expired/.test(m) ? "時間到了，請房主重新開始" : /no_confirm/.test(m) ? "這次開局已經取消" : "送出失敗，請再按一次" };
@@ -2401,6 +2412,8 @@ export function useMahjong(
       const status = (err as { status?: number }).status;
       if (status === 401 || status === 403) return null;
       if (isClientOutdated(err)) return CLIENT_OUTDATED_MSG;
+      const frozen = rulesFrozenMessage(err);
+      if (frozen) return frozen;
       fetchStateRef.current?.(rid);
       let msg = "";
       try { msg = (JSON.parse((err as Error).message) as { error?: string }).error ?? ""; } catch {}

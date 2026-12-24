@@ -4,7 +4,7 @@ import MjFixedRatio from "@/components/mahjong/MjFixedRatio";
 import MjLeaveVote from "@/components/mahjong/MjLeaveVote";
 import { LeaveConfirm } from "@/components/gameLobby/LeaveVote";
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
-import { useMahjong, getMjId, isClientOutdated, CLIENT_OUTDATED_MSG, type MjJoinInfo, type MjConfirmInfo } from "@/hooks/useMahjong";
+import { useMahjong, getMjId, isClientOutdated, CLIENT_OUTDATED_MSG, rulesFrozenMessage, type MjJoinInfo, type MjConfirmInfo } from "@/hooks/useMahjong";
 import StartConfirm, { secondsLeftOf } from "@/components/gameLobby/StartConfirm";
 import { CreateRoomShell, InviteNamePrompt, JoinByCode, KickedNotice, KickNote, WaitingRoom } from "@/components/gameLobby/GameLobby";
 import { MJ_SECTIONS, MJ_TOGGLES, mjRuleTags } from "@/components/mahjong/mjLobbySections";
@@ -779,6 +779,8 @@ function RoomView({
         const b = blockedFrom(body, code);
         if (b) { setStartBlocked(b); return { ok: true }; } // 已經跳視窗說明，等人畫面不再另外寫錯誤
         if (isClientOutdated(e)) return { ok: false, message: CLIENT_OUTDATED_MSG }; // 美國麻將房、這個分頁是舊版
+        const frozen = rulesFrozenMessage(e); // 新玩法凍結中（回退用）：照伺服器的中文提示
+        if (frozen) return { ok: false, message: frozen };
         return { ok: false, message: "開局失敗，請再按一次" };
       }
     };

@@ -2,6 +2,8 @@
 // 沒重新整理的舊分頁（沒帶）收到 409 client_outdated，畫面提示「請重新整理網頁」。真的把 useMahjong 掛起來、開始和同意走真的伺服器路由。
 //   H 新版分頁：每個請求都帶標頭；房主開始、閒家同意都成功
 //   O 舊分頁（拿掉標頭）：開始、同意、下一局都回 409 client_outdated，hook 回「請重新整理網頁」；等人畫面的開始鈕也照這個提示
+//   F 新玩法凍結（MJ_NEW_RULES=freeze，回退用）：開始、同意、下一局回 409 rules_frozen，畫面照伺服器的中文提示（不是「請再按一次」）
+//   伺服器擋法全走真路由（d36ab50 合進來後，這支測試不再自己模仿伺服器判斷）
 // 執行：node --import ./tests/support/register.mjs tests/_mj-client-caps.ts
 import { register } from "node:module";
 import { createElement as h, useEffect } from "react";
@@ -78,7 +80,8 @@ g.__rt = {
 const { POST: startRoute } = await import("../app/api/mahjong/start/route");
 const { POST: confirmRoute } = await import("../app/api/mahjong/start-confirm/route");
 const { POST: nextRoute } = await import("../app/api/mahjong/next-game/route");
-const { MJ_CLIENT_HEADER, MJ_CLIENT_CAPS, clientCanSwap, OUTDATED_BODY } = await import("../lib/mahjong/clientCaps");
+const { MJ_CLIENT_HEADER, MJ_CLIENT_CAPS, OUTDATED_BODY } = await import("../lib/mahjong/clientCaps");
+const { FROZEN_ROOM_BODY } = await import("../lib/mahjong/rulesFreeze");
 const { GET: stateRoute } = await import("../app/api/mahjong/state/route");
 const { rooms } = await import("./support/stub-db");
 const { sent } = await import("./support/stub-broadcast");
@@ -113,8 +116,6 @@ g.fetch = (async (u: unknown, init?: RequestInit) => {
   if (path === "/api/mahjong/state") return stateRoute(req);
   const route = GATED[path];
   if (!route) return json(200, { ok: true });
-  // 伺服器規則（老柯 feat/mj-dice-rules：美國麻將房的開始／同意／下一局，沒帶標頭回 409 client_outdated）：合進老柯的 commit 後真路由自己會擋，這裡同一條判斷先擋，兩邊結果一樣
-  if (!clientCanSwap(req)) return json(409, OUTDATED_BODY);
   return route(req);
 }) as typeof fetch;
 
@@ -123,7 +124,7 @@ const { createRoot } = await import("react-dom/client");
 const { getSupabase } = await import("../lib/supabase");
 const session = { access_token: "t", refresh_token: "r", user: { id: "00000000-0000-4000-8000-000000000001", user_metadata: { name: "我" }, app_metadata: { provider: "custom:line" } } };
 Object.assign(getSupabase().auth, { getSession: async () => ({ data: { session }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) });
-const { useMahjong, isClientOutdated, CLIENT_OUTDATED_MSG } = await import("../hooks/useMahjong");
+const { useMahjong, isClientOutdated, CLIENT_OUTDATED_MSG, rulesFrozenMessage } = await import("../hooks/useMahjong");
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const settle = async (ms = 30) => { await act(async () => { await sleep(ms); }); for (let i = 0; i < 4; i++) await act(async () => { await sleep(2); }); };
@@ -147,6 +148,17 @@ async function mount() {
 }
 
 
+const { POST: startAll } = await import("./support/mj-start-all");
+/** 下一局要「這局打完」才走得到伺服器的檢查：用新前端把真房開起來（沒凍結），再把這局標成打完（第一局，圈數還沒完） */
+async function finishedHand(): Promise<number> {
+  const freeze = process.env.MJ_NEW_RULES;
+  delete process.env.MJ_NEW_RULES;
+  lobby();
+  const r = await startAll(new Request("http://x", { method: "POST", headers: asSeat({ roomId: "R", playerId: "p0" }), body: JSON.stringify({ roomId: "R", playerId: "p0" }) }));
+  (rooms.R.game_state as unknown as { status: string }).status = "finished";
+  if (freeze !== undefined) process.env.MJ_NEW_RULES = freeze;
+  return r.status;
+}
 const allCaps = (from: number) => seen.slice(from).length > 0 && seen.slice(from).every((x) => x.caps === MJ_CLIENT_CAPS);
 
 // ── H 新版分頁 ──
@@ -194,19 +206,53 @@ await act(async () => { r2 = await P.api!.confirmStart(); }); await settle();
 const ready2 = (rooms.R.game_state as unknown as { startConfirm?: { readyIds?: string[] } }).startConfirm?.readyIds ?? [];
 ok(hostStart.status === 200 && !r2.ok && r2.message === CLIENT_OUTDATED_MSG && !ready2.includes("p1"),
   `O 閒家（舊分頁）按同意：提示「${r2.message}」，不算進同意（${ready2.join(",")}）`, { status: hostStart.status, r2, ready2 });
+const finO = await finishedHand();
 let n2: string | null = null;
 await act(async () => { n2 = await P.api!.nextGame(); }); await settle();
-ok(n2 === CLIENT_OUTDATED_MSG, `O 舊分頁按下一局：提示「${n2}」`);
+ok(finO === 200 && n2 === CLIENT_OUTDATED_MSG && ((rooms.R.game_state as unknown as { nextGameReady?: string[] }).nextGameReady ?? []).length === 0, `O 舊分頁按下一局：提示「${n2}」`);
 await act(async () => { root.unmount(); }); await settle();
 oldTab = false;
+
+// ── F 新玩法凍結（新版分頁、美國麻將房）──
+lobby();
+ME = 0;
+process.env.MJ_NEW_RULES = "freeze";
+root = await mount();
+startErr = null;
+await act(async () => { try { await P.api!.startGame(); } catch (e) { startErr = e; } });
+await settle();
+ok(rulesFrozenMessage(startErr) === FROZEN_ROOM_BODY.error && !(rooms.R.game_state as unknown as { startConfirm?: unknown }).startConfirm,
+  `F 房主按開始（凍結中）：409 rules_frozen、沒有進入開局確認，等人畫面顯示「${rulesFrozenMessage(startErr)}」`, { startErr: String(startErr) });
+await act(async () => { root.unmount(); }); await settle();
+delete process.env.MJ_NEW_RULES;
+const hostStart3 = await startRoute(new Request("http://x", { method: "POST", headers: { ...asSeat({ roomId: "R", playerId: "p0" }), [MJ_CLIENT_HEADER]: MJ_CLIENT_CAPS }, body: JSON.stringify({ roomId: "R", playerId: "p0" }) }));
+process.env.MJ_NEW_RULES = "freeze";
+ME = 1;
+root = await mount();
+await act(async () => { P.api!.refreshState(); }); await settle();
+let r3: { ok: boolean; message?: string } = { ok: true };
+await act(async () => { r3 = await P.api!.confirmStart(); }); await settle();
+const ready3 = (rooms.R.game_state as unknown as { startConfirm?: { readyIds?: string[] } }).startConfirm?.readyIds ?? [];
+ok(hostStart3.status === 200 && !r3.ok && r3.message === FROZEN_ROOM_BODY.error && !ready3.includes("p1"),
+  `F 閒家按同意（凍結中）：提示「${r3.message}」，不算進同意（${ready3.join(",")}）`, { status: hostStart3.status, r3, ready3 });
+const finF = await finishedHand();
+let n3: string | null = null;
+await act(async () => { n3 = await P.api!.nextGame(); }); await settle();
+ok(finF === 200 && n3 === FROZEN_ROOM_BODY.error && ((rooms.R.game_state as unknown as { nextGameReady?: string[] }).nextGameReady ?? []).length === 0, `F 按下一局（凍結中）：提示「${n3}」`);
+await act(async () => { root.unmount(); }); await settle();
+delete process.env.MJ_NEW_RULES;
 
 // ── 判斷本身：只有 409＋client_outdated 才算；別的 409（舊一輪、已開局）照原本處理 ──
 const e = (status: number, body: object) => Object.assign(new Error(JSON.stringify(body)), { status });
 ok(isClientOutdated(e(409, OUTDATED_BODY)) && !isClientOutdated(e(409, { error: "stale_confirm" })) && !isClientOutdated(e(400, OUTDATED_BODY)) && !isClientOutdated(null) && !isClientOutdated(new Error("x")),
   "I isClientOutdated：只認 409 client_outdated（stale_confirm、400、沒有 status 都不算）");
+ok(rulesFrozenMessage(e(409, FROZEN_ROOM_BODY)) === FROZEN_ROOM_BODY.error && rulesFrozenMessage(e(409, OUTDATED_BODY)) === null && rulesFrozenMessage(e(400, FROZEN_ROOM_BODY)) === null
+  && rulesFrozenMessage(Object.assign(new Error("not json"), { status: 409 })) === null && rulesFrozenMessage(null) === null,
+  "I rulesFrozenMessage：只認 409 rules_frozen（client_outdated、400、不是 JSON、null 都回 null）");
 const { readFileSync } = await import("node:fs");
 const page = readFileSync("app/mahjong/page.tsx", "utf8");
 ok(/if \(isClientOutdated\(e\)\) return \{ ok: false, message: CLIENT_OUTDATED_MSG \}/.test(page), "P 等人畫面的開始鈕：收到 client_outdated 顯示「請重新整理網頁」（不是「開局失敗，請再按一次」）");
+ok(/const frozen = rulesFrozenMessage\(e\);[^\n]*\n\s*if \(frozen\) return \{ ok: false, message: frozen \}/.test(page), "P 等人畫面的開始鈕：收到 rules_frozen 顯示伺服器的中文提示");
 
 const fail = results.filter((r) => r.startsWith("❌")).length;
 console.log(results.join("\n"));
