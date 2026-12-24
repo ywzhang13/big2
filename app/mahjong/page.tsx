@@ -62,16 +62,32 @@ import { ViewersZone, WaitingSpectateCard } from "@/components/spectate/WaitingS
 
 // 手機橫向（小宜規格）：高度 ≤ 500px 的橫向畫面改用手機版牌桌
 const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
-function useMobileLandscape(): boolean {
+// 手機直拿（一定蓋著「請把手機轉成橫向」：globals.css .mjm-portrait 是直向、寬 ≤ 820、觸控）
+const PHONE_PORTRAIT_QUERY = "(orientation: portrait) and (max-width: 500px) and (pointer: coarse)";
+function useMedia(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
-      const mql = window.matchMedia(MOBILE_LANDSCAPE_QUERY);
+      const mql = window.matchMedia(query);
       mql.addEventListener("change", onChange);
       return () => mql.removeEventListener("change", onChange);
     },
-    () => window.matchMedia(MOBILE_LANDSCAPE_QUERY).matches,
+    () => window.matchMedia(query).matches,
     () => false
   );
+}
+function useMobileLandscape(): boolean {
+  return useMedia(MOBILE_LANDSCAPE_QUERY);
+}
+/** 要不要掛手機牌桌：手機橫拿；或手機橫拿過、現在轉成直拿（只蓋轉向提示，手機牌桌、開局動畫、換牌畫面留著，
+ *  轉回橫向直接接續，不整個重建、不清掉選好的牌）。一開始就直拿進來的照舊（電腦牌桌墊在提示底下）；電腦、平板不會符合直拿這條 */
+function mobileBoardWanted(landscape: boolean, phonePortrait: boolean, seenLandscape: boolean): boolean {
+  return landscape || (phonePortrait && seenLandscape);
+}
+function useMobileBoard(landscape: boolean): boolean {
+  const portrait = useMedia(PHONE_PORTRAIT_QUERY);
+  const [seen, setSeen] = useState(landscape);
+  if (landscape && !seen) setSeen(true);
+  return mobileBoardWanted(landscape, portrait, seen || landscape);
 }
 
 
@@ -648,9 +664,18 @@ function RoomView({
   // 觀戰（老馬 2026-10-30）：牌局進行中、我有座位、房間還開著才收申請、管觀戰；遊客房也照樣收（觀戰者一定是 LINE 登入，伺服器檢查）
   const spectateActive = !!roomId && state.status === "playing" && state.mySeat >= 0 && !closed;
   const spectateManage = useSpectateManage(roomId, state.myId, state.spectateTick, spectateActive);
-  const isMobileLandscape = useMobileLandscape();
+  const phoneLandscape = useMobileLandscape();
   // 手機橫拿：在 <html> 標動態島在哪一邊，沒有動態島那一側的安全區收到 10px（和觀戰頁共用 components/gameTable/useNotchSide.ts）
-  useNotchSide(isMobileLandscape);
+  useNotchSide(phoneLandscape);
+  // 手機牌桌（含轉成直拿時留著不卸）；以下版面分流都看這個
+  const isMobileLandscape = useMobileBoard(phoneLandscape);
+  // 剛轉方向的 0.4 秒：<html data-mj-rot>，手牌位置直接跳到新版面，不要從直拿時的位置滑過來（globals.css）
+  useEffect(() => {
+    const h = document.documentElement;
+    h.setAttribute("data-mj-rot", "");
+    const id = window.setTimeout(() => h.removeAttribute("data-mj-rot"), 400);
+    return () => { window.clearTimeout(id); h.removeAttribute("data-mj-rot"); };
+  }, [phoneLandscape]);
   // 本場聊天清單：進房、重新整理時用歷史補齊（hook 要在下面任何 return 之前）
   const chatRetry = useMjChatFeed({ account: accountId, roomId: closed ? "" : roomId, roomCode: code, me: state.myId || null });
 

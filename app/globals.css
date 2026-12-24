@@ -71,6 +71,8 @@
 @media (orientation: portrait) and (max-width: 820px) and (pointer: coarse) {
   .mjm-portrait { display: flex; }
 }
+/* 手機轉方向後 0.4 秒（app/mahjong/page.tsx 標 data-mj-rot）：手機牌桌轉直拿時留著不卸，轉回來換牌畫面的牌直接到新位置，不從直拿版面滑回來 */
+html[data-mj-rot] .dz-ht, html[data-mj-rot] .dz-pile { transition: none !important; }
 
 /* 麻將手機橫拿：iOS 左右安全區一樣寬（約 59），但動態島／瀏海只在一邊（老闆 2026-11-29 IMG_2529「右側空空的」）。
    app/mahjong/page.tsx 依轉向角度在 <html> 標 data-mj-notch＝動態島在哪邊；沒有動態島那一側最多只留 10px，多出的寬度給牌桌。
