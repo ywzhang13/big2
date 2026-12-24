@@ -5,6 +5,10 @@
 import { loadRoom, loadPlayers, retryOnConflict } from "@/lib/mahjong/db";
 import { seatOwnerError } from "@/lib/account/access";
 import { agreeMj } from "@/lib/mahjong/startConfirm";
+import { swapWillRun } from "@/lib/mahjong/swap";
+import { clientCanSwap, OUTDATED_BODY } from "@/lib/mahjong/clientCaps";
+import { FROZEN_ROOM_BODY, frozenRoom } from "@/lib/mahjong/rulesFreeze";
+import type { MahjongGameState } from "@/lib/mahjong/gameState";
 
 export async function POST(request: Request) {
   const acceptedAt = Date.now(); // 受理時刻：之後查資料庫、衝突重試花的時間不算（比照審伯 R3）
@@ -19,6 +23,10 @@ export async function POST(request: Request) {
     if (!me) return Response.json({ error: "not_your_seat" }, { status: 403 });
     const denied = await seatOwnerError(request, room.status === "waiting" ? null : room.game_state, playerId, room.status === "waiting" ? me.user_id ?? null : undefined);
     if (denied) return denied;
+    // 新玩法凍結中：凍結前已經在倒數的開局確認，同意一律不算，這一輪開不成
+    if (room.status === "waiting" && frozenRoom(room.game_state as MahjongGameState | null)) return Response.json(FROZEN_ROOM_BODY, { status: 409 });
+    // 美國麻將：舊前端不能按同意（不算進四家同意），這一輪就開不成；他重新整理換新版後，房主再按一次開始（lib/mahjong/clientCaps.ts）
+    if (room.status === "waiting" && swapWillRun(room.game_state as MahjongGameState | null) && !clientCanSwap(request)) return Response.json(OUTDATED_BODY, { status: 409 });
     return agreeMj(room, players, playerId, confirmId, acceptedAt);
   });
 }

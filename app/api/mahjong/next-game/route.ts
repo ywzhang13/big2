@@ -12,7 +12,9 @@ import { startNextGame, isAllRoundsComplete, eyeDiscardOptions, canDeclareTingNo
 import { MahjongGameState } from "@/lib/mahjong/gameState";
 import { closeMahjongIfOver } from "@/lib/records/close";
 import { applyPace, paceClock } from "@/lib/mahjong/pace";
-import { beginSwap, swapPublic } from "@/lib/mahjong/swap";
+import { beginSwap, swapPublic, swapWillRun } from "@/lib/mahjong/swap";
+import { clientCanSwap, OUTDATED_BODY } from "@/lib/mahjong/clientCaps";
+import { FROZEN_ROOM_BODY, frozenRoom } from "@/lib/mahjong/rulesFreeze";
 import { openingDealOf, openingPaceMs } from "@/lib/mahjong/opening";
 import { chargeMahjongHand } from "@/lib/roomCard/charge";
 import { mahjongChargeHand } from "@/lib/roomCard/rules";
@@ -67,6 +69,10 @@ async function handleNextGame(request: Request, body: unknown, fresh: boolean): 
   if (!player) {
     return Response.json({ error: "玩家不在此房間" }, { status: 403 });
   }
+  // 新玩法凍結中（回退用，lib/mahjong/rulesFreeze.ts）：這一局打完就停，不開下一局（凍結前已按的同意也不會湊齊）
+  if (frozenRoom(state)) return Response.json(FROZEN_ROOM_BODY, { status: 409 });
+  // 美國麻將：下一局也會換牌，看不懂換牌的舊前端不能按同意（lib/mahjong/clientCaps.ts）
+  if (swapWillRun(state) && !clientCanSwap(request)) return Response.json(OUTDATED_BODY, { status: 409 });
 
   // Single-phase: each player clicks 同意 once. When all 4 have clicked,
   // next game starts immediately.
