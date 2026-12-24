@@ -71,12 +71,29 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   const animEnd = Math.max(0, ...flies.map((x) => x.t0 + (x.to === mySeat ? F + S + L + 400 : F)), ...placing.map((p) => p.t0 + SWAP_PLACE_MS), flash ? flash.t0 + SWAP_FLASH_MS : 0);
   const active = !!swap || now < Math.max(animEnd, readyAt);
 
-  // 時鐘：換牌中、動畫還沒播完才跑
+  // 時鐘：換牌中、動畫還沒播完才跑。飛牌／蓋牌／閃字播放中每格更新；其他時候（選牌、等人）最多 0.25 秒一次，
+  // 而且剛好在倒數跳秒、這一段可以操作（readyAt）、換完可以打（readyAt）那一刻醒來，數字、提示、提醒聲不會晚
+  // （每格重畫整個換牌畫面＋牌桌，舊手機換牌時很鈍；倒數圓環自己每格轉，見 SwapCountdown live）
+  const anim = now < animEnd;
+  const swDeadline = swap?.deadline, swReady = swap?.readyAt;
   useEffect(() => {
     if (!active) return;
-    let raf = requestAnimationFrame(function tick(t) { setNow(t); raf = requestAnimationFrame(tick); });
-    return () => cancelAnimationFrame(raf);
-  }, [active]);
+    if (anim) {
+      let raf = requestAnimationFrame(function tick(t) { setNow(t); raf = requestAnimationFrame(tick); });
+      return () => cancelAnimationFrame(raf);
+    }
+    let id = 0;
+    const tick = () => {
+      const t = performance.now();
+      setNow(t);
+      let wait = 250;
+      if (swDeadline !== undefined && swDeadline > t) wait = Math.min(wait, ((swDeadline - t) % 1000) + 1);
+      for (const at of [swReady, readyAt]) if (at !== undefined && at > t) wait = Math.min(wait, at - t + 1);
+      id = window.setTimeout(tick, wait);
+    };
+    tick();
+    return () => window.clearTimeout(id);
+  }, [active, anim, swDeadline, swReady, readyAt]);
 
   // ---- 量牌桌（和預覽同一套）
   const settledHand = useMemo(() => {
@@ -184,7 +201,7 @@ export default function MjSwapLive({ swap, mine, readyAt, mySeat, dealer, names,
   const incoming: Incoming[] = flies.map((f) => ({ ...f, tile: f.mine != null ? mine?.received[f.mine] ?? { ...BACK, id: -100 - f.mine } : { ...BACK, id: -1000 - flies.indexOf(f) } }));
   const myIncoming = incoming.filter((x) => x.to === mySeat && x.tile.id >= 0);
 
-  const cd = swap && limit ? <SwapCountdown left={left} frac={(swap.deadline - now) / limit} /> : null;
+  const cd = swap && limit ? <SwapCountdown left={left} frac={(swap.deadline - now) / limit} live={{ deadline: swap.deadline, limit }} /> : null;
   const ui = swapUi(swap, mySeat, now, pending.length > 0);
   // 「再換一次」只在播的那 1 秒多擋住別的提示；過期的閃字不影響之後（含下一局）
   const showFlash = flash && now < flash.t0 + SWAP_FLASH_MS ? flash : null;

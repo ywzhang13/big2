@@ -356,9 +356,21 @@ export function pileGeoOf(a: Anchors | null, mySeat: number, myTurnTake: boolean
   return { x, y, w, h, big, slot: (j: number) => ({ x: x + (j - 1) * (w + gap), y }) };
 }
 
-/** 倒數圓環（最後 5 秒變紅）；frac＝剩下的比例 */
-export function SwapCountdown({ left, frac }: { left: number; frac: number }) {
-  return <span className={`dz-cd${left <= 5 ? " hot" : ""}`} style={{ "--p": `${(clamp01(frac) * 100).toFixed(1)}%` } as CSSProperties} data-cd><b>{left}</b></span>;
+/** 倒數圓環（最後 5 秒變紅）；frac＝剩下的比例。
+ *  live（真牌局）：外層不是每格重畫（約 0.25 秒一次），圓環自己每格只改 --p，看起來和每格重畫一樣順；數字、變紅照外層 */
+export function SwapCountdown({ left, frac, live }: { left: number; frac: number; live?: { deadline: number; limit: number } }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const deadline = live?.deadline, limit = live?.limit;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || deadline === undefined || !limit) return;
+    let raf = requestAnimationFrame(function tick(t) {
+      el.style.setProperty("--p", `${(clamp01((deadline - t) / limit) * 100).toFixed(1)}%`);
+      raf = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [deadline, limit]);
+  return <span ref={ref} className={`dz-cd${left <= 5 ? " hot" : ""}`} style={{ "--p": `${(clamp01(frac) * 100).toFixed(1)}%` } as CSSProperties} data-cd><b>{left}</b></span>;
 }
 
 // 滑進手牌時從哪裡出發（停在最右邊那一格），跨格保存
