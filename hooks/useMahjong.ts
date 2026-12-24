@@ -75,6 +75,8 @@ export interface MjFlowerFx {
   holdMs: number;
 }
 
+/** 開局動畫認局用：本人發牌順序（牌的 id，每局洗牌都不同） */
+const dealKeyOf = (d: { order: Tile[] }) => d.order.map((t) => t.id).join(",");
 /** 慢慢摸牌時也照常即時處理的事件：摸到的牌本身、剩餘張數和補花。
  *  mj_opponent_hands 不在這裡：它是別家（可能是正在慢慢摸牌的那家）打出後的權威快照，要跟著排隊，
  *  不能搶先套用、提早洩漏「這家已經打出了」（見 pendingEyeRevealSeatRef 的說明） */
@@ -520,6 +522,10 @@ export function useMahjong(
   useEffect(() => () => clearTimeout(paceTimerRef.current), []);
   // 開局動畫（決策 334／350）：同一局的 mj_game_start 和本人的 mj_deal_hand（帶 deal）都到了才開始播（OpeningSession）
   const openingSessionRef = useRef(new OpeningSession());
+  // 同一局的開局動畫只播一次：用本人發牌順序認局（每局洗牌都不同）。讀狀態先接上動畫、開局事件後到（排隊到動畫播完才處理）時，
+  // 不能再用處理當下的時間重播一次（莊家會多被擋一整段動畫）；反過來事件先開始播、讀狀態後到也一樣不重來
+  const shownDealRef = useRef<string | null>(null); // 已經開始播過的那一局
+  const dealKeyRef = useRef<string | null>(null); // 最近一次 mj_deal_hand 的那一局（開局事件那條路的 op 屬於它）
   const openingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(openingTimerRef.current), []);
   /** 開局動畫（或校準後的新版本）生效：莊家擋到 op.until、事件排隊到 op.until、時間到清掉 opening */
@@ -530,9 +536,12 @@ export function useMahjong(
     openingTimerRef.current = setTimeout(() => setState((prev) => (prev.opening?.key === op.key ? { ...prev, opening: null } : prev)), Math.max(0, left));
   }, [holdFor]);
   const startOpening = useCallback((op: MjOpening) => {
+    const dk = dealKeyRef.current;
+    if (dk && shownDealRef.current === dk) return; // 這一局已經播過（讀狀態先接上了）
     if (op.origin + op.total - performance.now() <= 0 || document.hidden) return; // 在背景（看不到）就不播，照舊打
     if (openingActive(stateRef.current.opening, performance.now())) return; // 讀狀態已經接上同一局的動畫（狀態比私人事件先到）：不重來
     // 開局補花改由動畫演（別家補花膠囊在動畫裡）：舊的開局補花膠囊收掉
+    shownDealRef.current = dk;
     clearFlowerFx();
     applyOpening(op);
     setState((prev) => ({ ...prev, opening: op, flowerFx: [] }));
@@ -556,11 +565,14 @@ export function useMahjong(
     dealerSeat?: number; dice?: [number, number, number]; roomSettings?: RoomSettings } | null, pid: string, leftMs: number): boolean => {
     if (!gs?.myDeal || gs.status !== "playing" || !gs.players || document.hidden) return false;
     if (openingActive(stateRef.current.opening, performance.now())) return true;
+    const dk = isDealRecord(gs.myDeal) ? dealKeyOf(gs.myDeal) : null;
+    if (dk && shownDealRef.current === dk) return true; // 這一局已經由開局事件播過：不重來
     const mySeat = gs.players.find((p) => p.id === pid)?.seat ?? -1;
     const op = openingFromState({ key: -(++resumeSeqRef.current), deal: gs.myDeal, hand: safeHand(gs.hand ?? []), drawnTileId: gs.myDrawnTileId ?? null,
       flowers: [0, 1, 2, 3].map((s) => gs.players!.find((p) => p.seat === s)?.flowers ?? []), mySeat, dealerSeat: gs.dealerSeat ?? -1, dice: gs.dice,
       ruleOn: !!gs.roomSettings?.diceRule, leftMs, at: performance.now() });
     if (!op || op.origin + op.total <= performance.now()) return false;
+    shownDealRef.current = dk;
     clearFlowerFx();
     applyOpening(op);
     setState((prev) => ({ ...prev, opening: op, flowerFx: [] }));
@@ -951,6 +963,7 @@ export function useMahjong(
           ),
         }));
         if (isDealRecord(deal)) {
+          dealKeyRef.current = dealKeyOf(deal);
           const op = openingSessionRef.current.onDeal({ deal, hand: safeHand(hand), drawnTileId: dealtDrawn, flowers: flowers ?? [], at: performance.now() });
           if (op) startOpening(op);
         }

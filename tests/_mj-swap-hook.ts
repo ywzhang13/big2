@@ -103,7 +103,7 @@ const json = (status: number, b: unknown) => new Response(JSON.stringify(b), { s
 let fault: null | "net" | "400" | "lost" = null;
 let swapPosts = 0;
 /** Q 用：開局後、開局事件送到前，讀狀態的回應先壓著（廣播先到、輪詢後回）。
- *  不壓的話，高負載時保險輪詢會剛好落在這段空檔、先從狀態接上開局動畫，排隊的開局事件放行後又重播一次（另案回報），Q 量的就不是換牌期限 */
+ *  不壓的話，高負載時保險輪詢會剛好落在這段空檔、先從狀態接上開局動畫，Q 量的就變成另一種順序（那種順序只播一次另有 _mj-opening-once.ts 驗） */
 let stateGate: Promise<void> | null = null;
 const swapBodies: { action?: string }[] = [];
 g.fetch = (async (u: unknown, init?: RequestInit) => {
