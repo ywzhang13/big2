@@ -104,7 +104,11 @@ export function ThRoundResult({ rv, names, mySeat, secondsLeft, confirmed, sendi
 }
 
 /** 整場累計（伺服器的 stats：讀狀態、410 紀錄、th_room_closed 都有），依座位 */
-export interface MatchStat { guns: number; gunned: number; homeRuns: number; homeRunned: number; total: number }
+export interface MatchStat {
+  guns: number; gunned: number; homeRuns: number; homeRunned: number; total: number;
+  /** 鬼牌房：整場發到幾張鬼（17 張都算）；null＝有局沒紀錄（不完整）、彩金房沒有這欄——兩種都不顯示 */
+  ghosts?: number | null;
+}
 
 export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScore = null, watching = false }: {
   players: { seat: number; playerName: string; totalScore: number }[];
@@ -134,6 +138,7 @@ export function ThFinalResult({ players, mySeat, hands, stats, onLobby, baseScor
             { label: "打槍", value: st.guns, attrs: { "data-th-fin-guns": st.guns } },
             { label: "被打槍", value: st.gunned, attrs: { "data-th-fin-gunned": st.gunned } },
             { label: "全壘打", value: st.homeRuns, attrs: { "data-th-fin-hr": st.homeRuns } },
+            ...(typeof st.ghosts === "number" ? [{ label: "鬼牌", value: st.ghosts, attrs: { "data-th-fin-ghosts": st.ghosts } }] : []),
           ] : undefined,
         };
       })}
