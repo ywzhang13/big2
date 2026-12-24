@@ -92,8 +92,8 @@ const one = win(0, [["門清", 1], ["莊家", 1], ["平胡", 1]]);
 }
 {
   const h = R({ winner: one, dice: [4, 4, 4], settlement: st({ kind: "red_triple", dice: [4, 4, 4], addFan: 2, multiplier: 2 }, 5) });
-  ok(/data-mj-dice-kind="red_triple">紅豹子</.test(h) && /骰規・紅豹子<\/span><b class="v plain">2 台<\/b>/.test(h) && /共<\/span><b class="v plain">5 台<\/b><\/div><div class="gr-item note"[^>]*><span class="n">紅豹子<\/span><b class="v plain">×2</.test(h),
-    "D4 紅豹子：「骰規・紅豹子 2 台」、共 5 台、「紅豹子 ×2」");
+  ok(/data-mj-dice-kind="red_triple">全紅豹子</.test(h) && /骰規・全紅豹子<\/span><b class="v plain">2 台<\/b>/.test(h) && /共<\/span><b class="v plain">5 台<\/b><\/div><div class="gr-item note"[^>]*><span class="n">全紅豹子<\/span><b class="v plain">×2</.test(h),
+    "D4 全紅豹子：「骰規・全紅豹子 2 台」、共 5 台、「全紅豹子 ×2」");
 }
 {
   const h = R({ winner: one, dice: [2, 5, 6], settlement: st(undefined, 3) });
@@ -104,8 +104,8 @@ const one = win(0, [["門清", 1], ["莊家", 1], ["平胡", 1]]);
 {
   const w1 = win(1, [["門清", 1], ["花牌", 1]]), w2 = win(3, [["平胡", 1]]);
   const h = R({ winner: w1, winners: [w1, w2], dice: [1, 1, 1], fromName: "老王", settlement: { deltas: [0, 40, -60, 20], reason: "win", fanTotal: 7, paymentPerPlayer: 30, diceRule: { kind: "red_triple", dice: [1, 1, 1], addFan: 2, multiplier: 2 } } });
-  ok(/class="ln">胡 4 台：門清、花牌、骰規・紅豹子、紅豹子 ×2</.test(h) && /class="ln">胡 3 台：平胡、骰規・紅豹子、紅豹子 ×2</.test(h) && !/gr-items/.test(h),
-    "D7 一炮多響：每個人那一行接「骰規・紅豹子、紅豹子 ×2」，台數含加台");
+  ok(/class="ln">胡 4 台：門清、花牌、骰規・全紅豹子、全紅豹子 ×2</.test(h) && /class="ln">胡 3 台：平胡、骰規・全紅豹子、全紅豹子 ×2</.test(h) && !/gr-items/.test(h),
+    "D7 一炮多響：每個人那一行接「骰規・全紅豹子、全紅豹子 ×2」，台數含加台");
   const s = R({ winner: w1, winners: [w1, w2], dice: [6, 6, 6], fromName: "老王", settlement: { deltas: [0, 40, -60, 20], reason: "win", fanTotal: 3, paymentPerPlayer: 30, diceRule: { kind: "triple", dice: [6, 6, 6], addFan: 0, multiplier: 2 } } });
   ok(/class="ln">胡 2 台：門清、花牌、豹子 ×2</.test(s) && !/骰規・/.test(s), "D8 一炮多響豹子：只接「豹子 ×2」");
 }
@@ -136,16 +136,16 @@ const one = win(0, [["門清", 1], ["莊家", 1], ["平胡", 1]]);
   const ws = { celebrationMode: "ron", flowerWinName: undefined, winShowLive: null, winStage: null, handKey: "", endWinShow: () => {}, nextWinStage: () => {}, zfxToCele: () => {} } as unknown as Parameters<typeof WinShowLayer>[0]["ws"];
   const big = (s: Settlement | undefined, w = one) => clean(renderToStaticMarkup(createElement(WinShowLayer, { ws, winner: w, settlement: s, mySeat: 0, mobile: true }))).match(/共 (\d+) 台/)?.[1];
   const detail = (s: Settlement | undefined) => clean(R({ winner: one, settlement: s })).match(/共<\/span><b class="v plain">(\d+) 台/)?.[1];
-  const cases: [string, [number, number, number]][] = [["順子", [2, 3, 4]], ["全紅", [1, 1, 4]], ["豹子", [3, 3, 3]], ["紅豹子", [4, 4, 4]], ["沒中", [1, 3, 6]]];
+  const cases: [string, [number, number, number]][] = [["順子", [2, 3, 4]], ["全紅", [1, 1, 4]], ["豹子", [3, 3, 3]], ["全紅豹子", [4, 4, 4]], ["沒中", [1, 3, 6]]];
   const rows = cases.map(([n, d]) => { const b = diceRuleBonus(d) ?? undefined; const s = st(b, 3 + (b?.addFan ?? 0)); return { n, big: big(s), det: detail(s), srv: String(s.fanTotal), html: clean(renderToStaticMarkup(createElement(WinShowLayer, { ws, winner: one, settlement: s, mySeat: 0, mobile: true }))) }; });
   ok(rows.every((r) => r.big && r.big === r.det && r.big === r.srv), `W1 大字＝明細＝伺服器 fanTotal：${rows.map((r) => `${r.n} ${r.big}/${r.det}/${r.srv}`).join("、")}`);
-  ok(rows.every((r) => !/×2/.test(r.html)), "W2 豹子、紅豹子的 ×2 不進胡牌大字");
+  ok(rows.every((r) => !/×2/.test(r.html)), "W2 豹子、全紅豹子的 ×2 不進胡牌大字");
   ok(big(undefined) === "3" && big(st()) === "3", "W3 骰規關、舊房（沒有 diceRule）：大字照基本台數，和原本一樣");
   const two = [win(0, [["門清", 1], ["花牌", 1]]), win(2, [["平胡", 1]])];
   const rt = diceRuleBonus([1, 1, 1])!;
   const s2: Settlement = { ...st(rt, 0), fanTotal: two.reduce((n, w) => n + w.score.totalFan + rt.addFan, 0) };
   const mh = clean(R({ winner: two[0], winners: two, settlement: s2 }));
-  ok(two.every((w) => mh.includes(`class="ln">胡 ${big(s2, w)} 台：`)) && big(s2, two[0]) === "4" && big(s2, two[1]) === "3", "W4 一炮多響：每位胡家的大字台數和自己那一行「胡 N 台」一樣（紅豹子 4、3）");
+  ok(two.every((w) => mh.includes(`class="ln">胡 ${big(s2, w)} 台：`)) && big(s2, two[0]) === "4" && big(s2, two[1]) === "3", "W4 一炮多響：每位胡家的大字台數和自己那一行「胡 N 台」一樣（全紅豹子 4、3）");
   const lay = src("hooks/useWinShow.tsx");
   ok(/totalFan=\{winFanTotal\(winner\.score\.totalFan, settlement\)\}/.test(lay) && /<WinShowLayer ws=\{ws\} winner=\{state\.winner\} settlement=\{state\.settlement\}/.test(src("app/mahjong/page.tsx"))
     && /<WinShowLayer ws=\{ws\} winner=\{v\.winner\} settlement=\{v\.settlement\}/.test(src("app/mahjong/watch/page.tsx")), "W5 打牌頁、觀戰頁都把這局 settlement 交給胡牌大字，用和結算同一個 winFanTotal");
@@ -159,8 +159,8 @@ const one = win(0, [["門清", 1], ["莊家", 1], ["平胡", 1]]);
   ok(MJ_DICE_RULE.every((r) => r.examples.every((d) => { const x = diceRuleBonus(d); return x?.kind === r.kind && x.addFan === r.addFan && x.multiplier === r.multiplier; }))
     && hit.every((d) => MJ_DICE_RULE.some((r) => r.examples.some((e) => [...e].sort().join() === [...d].sort().join()))),
     "G1 說明列的四種骰型、例子、加台、倍數和伺服器 diceRuleBonus 一致；伺服器有效果的骰型說明都有列到");
-  ok(JSON.stringify(MJ_DICE_RULE.map((r) => [r.name, r.value])) === JSON.stringify([["順子", "＋1 台"], ["全紅", "＋2 台"], ["豹子", "×2"], ["紅豹子", "＋2 台再 ×2"]]) && MJ_LIGU_SWITCH.name === "嚦咕嚦咕關掉",
-    "G2 名稱和數值牌：順子＋1 台、全紅＋2 台、豹子 ×2、紅豹子＋2 台再 ×2；嚦咕嚦咕關掉那一列");
+  ok(JSON.stringify(MJ_DICE_RULE.map((r) => [r.name, r.value])) === JSON.stringify([["順子", "＋1 台"], ["全紅", "＋2 台"], ["豹子", "×2"], ["全紅豹子", "＋2 台再 ×2"]]) && MJ_LIGU_SWITCH.name === "嚦咕嚦咕關掉",
+    "G2 名稱和數值牌：順子＋1 台、全紅＋2 台、豹子 ×2、全紅豹子＋2 台再 ×2；嚦咕嚦咕關掉那一列");
   const panel = src("components/gameRules/GameRulesPanel.tsx");
   ok(/<Sec title="不重複算的情況">[^]*<Sec title="骰規">[^]*data-grp-mj-dice[^]*<Sec title="嚦咕嚦咕開關">[^]*data-grp-mj-ligu[^]*<Sec title="離開房間">/.test(panel), "G3 麻將玩法說明：「不重複算的情況」後面多「骰規」「嚦咕嚦咕開關」兩節");
 }

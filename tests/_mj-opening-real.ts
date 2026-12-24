@@ -199,7 +199,11 @@ const phaseAt = (op: MjOpening, seat: number, t: number) => (t < diceMs(op.kind)
   const page = readFileSync(new URL("../app/mahjong/page.tsx", import.meta.url), "utf8");
   ok(!/lib\/mahjong\/opening"|gameLogic"/.test(real + readFileSync(new URL("../components/mahjong/opening/MjOpeningStage.tsx", import.meta.url), "utf8")) && !/lib\/mahjong\/opening"/.test(page + src),
     "D6 前端沒有 import lib/mahjong/opening.ts、gameLogic");
-  ok(/MjDiceRoll key=\{op\.key\}[^>]*art \/>/.test(readFileSync(new URL("../components/mahjong/opening/MjOpeningStage.tsx", import.meta.url), "utf8")), "D7 豹子／紅豹子用素材版（art）");
+  // 決策 359：豹子類只剩一版（爆光、金粉、×2），沒有素材版參數；圓角骰子（WebGL）要畫伺服器的點數，不是預覽的示範點數
+  const stage = readFileSync(new URL("../components/mahjong/opening/MjOpeningStage.tsx", import.meta.url), "utf8"), roll = readFileSync(new URL("../components/mahjong/opening/MjDiceRoll.tsx", import.meta.url), "utf8");
+  ok(/<MjDiceRoll key=\{op\.key\}[^>]*values=\{op\.values\}[^>]*reduced=\{reduced\} \/>/.test(stage) && !/\bart\b[^>]*\/>/.test(stage.slice(stage.indexOf("<MjDiceRoll"))) && !/art\??:/.test(roll)
+    && /diceArtSrcs\("triple"\), \.\.\.diceArtSrcs\("redtriple"\)/.test(stage) && /const vals = values \?\? DICE_VALUES\[kind\]; \/\/ 真牌局畫伺服器的點數\s*const pairs/.test(roll),
+    "D7 真牌局：擲骰帶伺服器點數、不帶素材版參數；圓角骰子畫伺服器點數；骰規開先載豹子類的圖（爆光、金粉、×2）");
   ok(/<MjOpeningStage opening=\{state\.status === "playing" \? state\.opening \?\? null : null\}/.test(page), "D8 牌桌頁（手機、電腦固定比例同一個牌桌）掛上開局動畫");
 }
 

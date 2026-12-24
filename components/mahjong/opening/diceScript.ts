@@ -33,7 +33,7 @@ export const DICE_VALUES: Record<DiceKind, [number, number, number]> = { none: [
 /** 骰型名（決策 339／340：擲骰的大膠囊、看板骰子旁邊都只寫骰型名，不寫「＋幾台」「×2」） */
 export const DICE_NAME: Record<DiceKind, string | null> = { none: null, straight: "順子", red: "全紅", triple: "豹子", redtriple: "全紅豹子" }; // 決策 359：紅豹子改名全紅豹子（代號 redtriple 不動）
 
-/** 星點數：v2 規格紅豹子 20；手機掉格就降到 12（驗收④） */
+/** 星點數：v2 規格全紅豹子 20；手機掉格就降到 12（驗收④） */
 export const SPARKS: Record<DiceKind, number> = { none: 0, straight: 8, red: 0, triple: 16, redtriple: 20 };
 const EMBERS: Record<DiceKind, number> = { none: 0, straight: 0, red: 10, triple: 0, redtriple: 6 };
 const POP = "cubic-bezier(.2,.8,.3,1)";
@@ -65,11 +65,11 @@ export function diceSfxCues(kind: DiceKind): { at: number; k: DiceSfx }[] {
 }
 
 /** 豹子、全紅豹子用的圖（老闆 2026-12-24 給的圖，去背壓縮後放 public/mahjong-opening/；原圖只讀）：ratio＝寬÷高。
- *  決策 359：豹頭拿掉，主角換成「×2」金字（小宜 work/x2.py 轉的 560×424） */
+ *  決策 359：豹頭拿掉，主角換成「×2」金字；老闆 12-24 換成深咖啡粗描邊那張（v2，去黑底後等比放進同一個 560×424 框，大小、位置不變） */
 export const DICE_ART = {
   burst: { src: "/mahjong-opening/mjo-burst.v1.webp", ratio: 812 / 450 },
   dust: { src: "/mahjong-opening/mjo-dust.v1.webp", ratio: 1185 / 697 },
-  x2: { src: "/mahjong-opening/mjo-x2-gold.v1.webp", ratio: 560 / 424 },
+  x2: { src: "/mahjong-opening/mjo-x2-gold.v2.webp", ratio: 560 / 424 },
 } as const;
 /** 這個骰型要先載的圖；順子、全紅、沒中是程式特效，不用圖 */
 export function diceArtSrcs(kind: DiceKind): string[] {
@@ -229,7 +229,7 @@ export function diceScript(kind: DiceKind, W: number, H: number, back: { x: numb
   return { total, dcy, els, dice, cubes, spans, row };
 }
 
-/** 骰子是哪一種骰型（照規則定案：順子 123/234/345/456、全紅只有 1 和 4、豹子三顆一樣、111／444 是紅豹子） */
+/** 骰子是哪一種骰型（照規則定案：順子 123/234/345/456、全紅只有 1 和 4、豹子三顆一樣、111／444 是全紅豹子） */
 export function diceKindOf(d: readonly number[]): DiceKind {
   const s = [...d].sort((a, b) => a - b);
   if (s[0] === s[2]) return s[0] === 1 || s[0] === 4 ? "redtriple" : "triple";

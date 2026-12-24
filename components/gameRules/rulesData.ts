@@ -116,7 +116,7 @@ export const MJ_DICE_RULE: MjDiceRow[] = [
   { kind: "straight", name: "順子", value: "＋1 台", note: "123、234、345、456", addFan: 1, multiplier: 1, examples: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6]] },
   { kind: "all_red", name: "全紅", value: "＋2 台", note: "三顆只有 1 和 4（114、144）", addFan: 2, multiplier: 1, examples: [[1, 1, 4], [1, 4, 4]] },
   { kind: "triple", name: "豹子", value: "×2", note: "三顆一樣（222、333、555、666），這局每一筆都 ×2", addFan: 0, multiplier: 2, examples: [[2, 2, 2], [3, 3, 3], [5, 5, 5], [6, 6, 6]] },
-  { kind: "red_triple", name: "紅豹子", value: "＋2 台再 ×2", note: "111、444。先加 2 台，這局每一筆再 ×2", addFan: 2, multiplier: 2, examples: [[1, 1, 1], [4, 4, 4]] },
+  { kind: "red_triple", name: "全紅豹子", value: "＋2 台再 ×2", note: "111、444。先加 2 台，這局每一筆再 ×2", addFan: 2, multiplier: 2, examples: [[1, 1, 1], [4, 4, 4]] },
 ];
 export const MJ_DICE_NOTES: RuleRow[] = [
   { name: "看哪三顆", note: "每局開門擲的那三顆骰子，不另外擲，不看三顆的順序" },

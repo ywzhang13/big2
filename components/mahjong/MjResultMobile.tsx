@@ -18,7 +18,7 @@ import { signed } from "@/components/gameResult/signed";
 
 const FLOWER_WIN_NAMES = ["八仙過海", "七搶一"];
 /** 骰規骰型名（決策 334；小宜 v2 §6＋v2.1 §3：骰子後面只寫名字，加幾台、×2 只寫在明細） */
-const DICE_KIND_NAME: Record<DiceRuleKind, string> = { straight: "順子", all_red: "全紅", triple: "豹子", red_triple: "紅豹子" };
+const DICE_KIND_NAME: Record<DiceRuleKind, string> = { straight: "順子", all_red: "全紅", triple: "豹子", red_triple: "全紅豹子" };
 const TILE = { w: 14, ht: 19, ww: 12, wh: 16 }; // 844×390 基準；桌機靠整塊放大，不另外換尺寸
 
 interface MjResultMobileProps {
