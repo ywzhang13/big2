@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { POST as start } from "./support/mj-start-all";
 import { POST as nextGame } from "../app/api/mahjong/next-game/route";
+import { MJ_CLIENT_CAPS, MJ_CLIENT_HEADER } from "../lib/mahjong/clientCaps"; // 照新前端 api() 帶能力標頭（美國麻將房開始／下一局沒帶會 409）
 import { POST as discard } from "../app/api/mahjong/discard/route";
 import { POST as swapRoute } from "../app/api/mahjong/swap/route";
 import { rooms } from "./support/stub-db";
@@ -41,7 +42,7 @@ const C = 80_000; // 前端 performance.now 和伺服器時鐘的差（兩邊時
 const perf = () => C + (now - T0);
 
 async function call(fn: (r: Request) => Promise<Response>, body: object) {
-  const r = await fn(new Request("http://x", { method: "POST", headers: asSeat({ roomId: "R", ...body }), body: JSON.stringify({ roomId: "R", ...body }) }));
+  const r = await fn(new Request("http://x", { method: "POST", headers: { ...asSeat({ roomId: "R", ...body }), [MJ_CLIENT_HEADER]: MJ_CLIENT_CAPS }, body: JSON.stringify({ roomId: "R", ...body }) }));
   return { status: r.status, body: await r.json() };
 }
 const swap = (seat: number, body: object) => call(swapRoute, { playerId: "p" + seat, ...body });

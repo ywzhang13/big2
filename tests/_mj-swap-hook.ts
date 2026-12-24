@@ -8,6 +8,7 @@
 // 執行：node --import ./tests/support/register.mjs tests/_mj-swap-hook.ts
 import { register } from "node:module";
 import { createElement as h, useEffect } from "react";
+import { MJ_CLIENT_CAPS, MJ_CLIENT_HEADER } from "../lib/mahjong/clientCaps"; // 照新前端 api() 帶能力標頭（美國麻將房開始／下一局沒帶會 409）
 
 const FAKE_RT = "data:text/javascript," + encodeURIComponent("export const getRealtimeClient = () => globalThis.__rt;");
 register("data:text/javascript," + encodeURIComponent(`export const resolve = (s, c, n) => s === "@/lib/realtime/client" ? { url: ${JSON.stringify(FAKE_RT)}, shortCircuit: true } : n(/^next\\/(navigation|link|image|dynamic)$/.test(s) ? s + ".js" : s, c);`));
@@ -123,7 +124,7 @@ g.fetch = (async (u: unknown, init?: RequestInit) => {
   }
   return json(200, { ok: true });
 }) as typeof fetch;
-const call = async (fn: (r: Request) => Promise<Response>, body: object) => fn(new Request("http://x", { method: "POST", headers: asSeat({ roomId: "R", ...body }), body: JSON.stringify({ roomId: "R", ...body }) }));
+const call = async (fn: (r: Request) => Promise<Response>, body: object) => fn(new Request("http://x", { method: "POST", headers: { ...asSeat({ roomId: "R", ...body }), [MJ_CLIENT_HEADER]: MJ_CLIENT_CAPS }, body: JSON.stringify({ roomId: "R", ...body }) }));
 const swapAs = (seat: number, body: object) => call(swapRoute, { playerId: "p" + seat, ...body });
 
 const { act } = await import("react");

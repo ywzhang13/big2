@@ -13,6 +13,7 @@ import { AutoDrawer, canAutoDraw, classifyDrawError, type DrawOutcome } from "@/
 import { EyeDrawGate, StateRequestGate, canDiscardNow, ownConcealedKongMelds, readyAfterNextGame } from "@/lib/realtime/stateSync";
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
+import { MJ_CLIENT_HEADER, MJ_CLIENT_CAPS } from "@/lib/mahjong/clientCaps";
 import { OpeningSession, calibrateOpening, isDealRecord, openingActive, openingFromState, type MjOpening } from "@/components/mahjong/opening/realDeal";
 import { polledDrawnTileId, swapFromState, reduceSwapHand, swapActApplied, swapDonePlayers, reduceSwapPublic, type SwapActBody, type SwapAuthority, type MjSwapLive, type MjSwapMine, type SwapHandMsg, type SwapPublicMsg, type SwapStateMsg } from "@/components/mahjong/opening/swapLive";
 
@@ -53,7 +54,8 @@ function ownTurnKey(roundInfo: RoundInfo | undefined, wallCount: number, drawnTi
 
 async function api<T>(method: "GET" | "POST", path: string, body?: Record<string, unknown>): Promise<T> {
   // 登入房每個動作都要帶登入 token（上線前的舊房不檢查，帶了也沒關係）
-  const opts: RequestInit = { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) } };
+  // 前端能力標頭（決策 334）：美國麻將房的開始、同意、下一局，伺服器只放行看得懂換三張的新前端（沒帶＝舊分頁，回 409 client_outdated）
+  const opts: RequestInit = { method, headers: { "Content-Type": "application/json", [MJ_CLIENT_HEADER]: MJ_CLIENT_CAPS, ...(await authHeaders()) } };
   if (body && method === "POST") opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   if (!res.ok) {
@@ -63,6 +65,12 @@ async function api<T>(method: "GET" | "POST", path: string, body?: Record<string
     throw err;
   }
   return res.json();
+}
+
+/** 伺服器說這個分頁是舊版（409 client_outdated：美國麻將房要新版才能開始／同意／下一局）→ 畫面提示 CLIENT_OUTDATED_MSG */
+export const CLIENT_OUTDATED_MSG = "請重新整理網頁";
+export function isClientOutdated(err: unknown): boolean {
+  return (err as { status?: number } | null)?.status === 409 && /"client_outdated"/.test(String((err as Error | null)?.message ?? ""));
 }
 
 /** 補花特效的一顆膠囊：key 每次播放都換（同一家 1 秒內又補到時接續、重新播）；delay 秒 */
@@ -2028,6 +2036,7 @@ export function useMahjong(
     } catch (err) {
       const m = (err as Error).message;
       if (/stale_confirm|"started"/.test(m)) return { ok: true };
+      if (isClientOutdated(err)) return { ok: false, message: CLIENT_OUTDATED_MSG };
       let body: unknown = null;
       try { body = JSON.parse(m); } catch { /* 不是 JSON */ }
       return { ok: false, body, message: /expired/.test(m) ? "時間到了，請房主重新開始" : /no_confirm/.test(m) ? "這次開局已經取消" : "送出失敗，請再按一次" };
@@ -2391,6 +2400,7 @@ export function useMahjong(
       console.error("[mj] next-game failed:", err);
       const status = (err as { status?: number }).status;
       if (status === 401 || status === 403) return null;
+      if (isClientOutdated(err)) return CLIENT_OUTDATED_MSG;
       fetchStateRef.current?.(rid);
       let msg = "";
       try { msg = (JSON.parse((err as Error).message) as { error?: string }).error ?? ""; } catch {}
