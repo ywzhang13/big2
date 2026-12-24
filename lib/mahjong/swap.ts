@@ -17,9 +17,20 @@ export const SWAP_TAKE_MS = 10_000;   // 每拿一張
 export const SWAP_TAKE_FX_MS = 1_200; // 拿一張的動畫（設計規格 v2：飛 0.3＋停 0.6＋滑進去 0.3）；最後一家自動拿 3 張，要等它播完才往下（莊家決定／莊家打牌）
 export const SWAP_DECIDE_MS = 10_000; // 第一輪換完：莊家決定要不要換第二輪（從最後一家的動畫播完開始算）
 
+/** 換三張的總開關（回退用，見 .tmp 上線步驟）：環境變數 MJ_AMERICAN_SWAP=off → 新開的局（含下一局）都不換牌、也不檢查前端版本；
+ *  已經在換的照常換完。沒設＝開 */
+export function swapEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.MJ_AMERICAN_SWAP !== "off";
+}
+
 /** 這房有沒有開美國麻將（開房設定；沒設＝關） */
-export function americanOn(s: MahjongGameState): boolean {
+export function americanOn(s: Pick<MahjongGameState, "roomSettings">): boolean {
   return s.roomSettings?.americanMahjong === true;
+}
+
+/** 這房開局（含下一局）會不會換牌：開了美國麻將、而且總開關沒關 → 四家都要是看得懂換牌的新前端（lib/mahjong/clientCaps.ts） */
+export function swapWillRun(s: Pick<MahjongGameState, "roomSettings"> | null | undefined): boolean {
+  return !!s && americanOn(s) && swapEnabled();
 }
 
 /** 換牌中？（有 swap 就是） */
@@ -30,7 +41,7 @@ export function inSwap(s: Pick<MahjongGameState, "swap">): boolean {
 /** 開局（含下一局）發完牌後呼叫：開了美國麻將、而且這局沒有開局花胡，就進入換牌。startAt＝開局動畫播完的時間（選牌倒數從這時開始） */
 export function beginSwap(s: MahjongGameState, startAt: number): void {
   delete s.swapDone;
-  if (!americanOn(s) || s.status !== "playing") return;
+  if (!swapWillRun(s) || s.status !== "playing") return;
   const d = s.dealerSeat;
   s.swap = {
     round: 1, phase: "pick", deadline: startAt + SWAP_PICK_MS, startAt,

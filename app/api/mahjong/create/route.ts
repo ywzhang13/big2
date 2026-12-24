@@ -6,6 +6,7 @@ import { sweepIdleRooms } from "@/lib/records/close";
 import { suspendedError } from "@/lib/roomCard/guard";
 import { secureRandomInt } from "@/lib/cards/deck";
 import { BAD_IS_PUBLIC, markRoomPublic, parseIsPublic } from "@/lib/lobby/routes";
+import { FROZEN_CREATE_BODY, rulesFrozen, usesNewRules } from "@/lib/mahjong/rulesFreeze";
 
 function generateCode(): string {
   return String(1000 + secureRandomInt(9000));
@@ -32,6 +33,8 @@ export async function POST(request: Request) {
     if (!hostId) {
       return Response.json({ error: "缺少 hostId" }, { status: 400 });
     }
+    // 回退用的新玩法凍結開關（lib/mahjong/rulesFreeze.ts）：凍結中不能開新玩法的房
+    if (rulesFrozen() && usesNewRules(ruleFlags)) return Response.json(FROZEN_CREATE_BODY, { status: 409 });
     // 大廳：isPublic 沒帶＝公開；遊客房一律私人（下面建好房才判斷）
     const wantPublic = parseIsPublic(body);
     if (wantPublic === null) return Response.json(BAD_IS_PUBLIC, { status: 400 });

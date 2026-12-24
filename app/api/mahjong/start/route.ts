@@ -7,6 +7,10 @@ import { loadRoom, loadPlayers, retryOnConflict } from "@/lib/mahjong/db";
 import { seatOwnerError } from "@/lib/account/access";
 import { startBlockedError } from "@/lib/roomCard/guard";
 import { beginMjConfirm } from "@/lib/mahjong/startConfirm";
+import { swapWillRun } from "@/lib/mahjong/swap";
+import { clientCanSwap, OUTDATED_BODY } from "@/lib/mahjong/clientCaps";
+import { FROZEN_ROOM_BODY, frozenRoom } from "@/lib/mahjong/rulesFreeze";
+import type { MahjongGameState } from "@/lib/mahjong/gameState";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -55,6 +59,10 @@ async function handleStart(request: Request, body: unknown, fresh: boolean): Pro
   // 房卡：房裡有人被暫停就不能開局（403 player_suspended，回那個人的座位和名字）
   const blocked = await startBlockedError(players.map((p) => ({ userId: p.user_id ?? null, name: p.name, seat: p.seat })));
   if (blocked) return blocked;
+  // 新玩法凍結中（回退用，lib/mahjong/rulesFreeze.ts）：用了新玩法的房不能開局
+  if (frozenRoom(room.game_state as MahjongGameState | null)) return Response.json(FROZEN_ROOM_BODY, { status: 409 });
+  // 美國麻將：開局會換三張，看不懂換牌的舊前端（沒重新整理的分頁）不能發起（lib/mahjong/clientCaps.ts）
+  if (swapWillRun(room.game_state as MahjongGameState | null) && !clientCanSwap(request)) return Response.json(OUTDATED_BODY, { status: 409 });
 
   // 2026-11-20 起（老闆定案）不直接發牌：發起開局確認，四家都同意才發牌（lib/mahjong/startConfirm.ts → lib/mahjong/startGame.ts）
   return beginMjConfirm(room, players, playerId);

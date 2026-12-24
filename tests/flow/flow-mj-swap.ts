@@ -15,6 +15,7 @@ import { POST as swapRoute } from "../../app/api/mahjong/swap/route";
 import { rooms } from "../support/stub-db";
 import { sent } from "../support/stub-broadcast";
 import { asSeat } from "../support/stub-auth";
+import { MJ_CLIENT_CAPS, MJ_CLIENT_HEADER } from "../../lib/mahjong/clientCaps";
 import { paceClock } from "../../lib/mahjong/pace";
 import { declareWin, discardTile, executeConcealedKong, ownTurnActions, seatRng } from "../../lib/mahjong/gameLogic";
 import { SWAP_PICK_MS, SWAP_TAKE_MS, SWAP_TAKE_FX_MS, SWAP_DECIDE_MS } from "../../lib/mahjong/swap";
@@ -33,7 +34,7 @@ paceClock.sleep = async (ms: number) => { now += ms; };
 seatRng.next = () => 0.999999; // 不打亂座位：座位 i＝p{i}
 
 async function call(fn: (r: Request) => Promise<Response>, body: object) {
-  const r = await fn(new Request("http://x", { method: "POST", headers: asSeat({ roomId: "R", ...body }), body: JSON.stringify({ roomId: "R", ...body }) }));
+  const r = await fn(new Request("http://x", { method: "POST", headers: { ...asSeat({ roomId: "R", ...body }), [MJ_CLIENT_HEADER]: MJ_CLIENT_CAPS }, body: JSON.stringify({ roomId: "R", ...body }) }));
   return { status: r.status, body: await r.json() };
 }
 const swap = (seat: number, body: object) => call(swapRoute, { playerId: "p" + seat, ...body });
