@@ -32,7 +32,7 @@ function play(el: Element, frames: Kf[], total: number, speed: number, startAt: 
   return a;
 }
 
-export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, origin = null, reduced, art = false }: {
+export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, origin = null, reduced }: {
   T: Rect; // 金框
   back: { x: number; y: number } | null; // 中央看板骰子格中心（畫面座標）
   kind: DiceKind;
@@ -42,12 +42,10 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, orig
   /** 動畫第 0 毫秒在 performance.now 的哪一刻（document.timeline 同一個時間基準）；和聲音排程同一個起點 */
   origin?: number | null;
   reduced: boolean;
-  /** 豹子、紅豹子用素材版（圖要先載好，見預覽頁 usePreload） */
-  art?: boolean;
 }) {
   const W = T.w - 4, H = T.h - 4;
   const bx = back ? back.x - (T.l + 2) : W / 2, by = back ? back.y - (T.t + 2) : H / 2;
-  const sc = diceScript(kind, W, H, { x: bx, y: by }, reduced, art);
+  const sc = diceScript(kind, W, H, { x: bx, y: by }, reduced);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = ref.current;
@@ -67,7 +65,7 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, orig
     return () => anims.forEach((a) => a?.cancel());
     // 劇本由 kind、尺寸決定；只在這些變了才重掛（同一次播放不重來）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, W, H, bx, by, speed, startAt, paused, origin, reduced, art]);
+  }, [kind, W, H, bx, by, speed, startAt, paused, origin, reduced]);
 
   // 圓角骰子（diceGl）：每一格讀 .dz-cube 當下的角度畫出整顆骰子；三顆都建得起來才把 CSS 六片藏起來（不支援 WebGL 就照舊用 CSS 立方體）
   useLayoutEffect(() => {
@@ -95,8 +93,13 @@ export default function MjDiceRoll({ T, back, kind, speed, startAt, paused, orig
     <div ref={ref} className={`dz-stage ${kind}`} style={{ left: T.l + 2, top: T.t + 2, width: W, height: H, background: "none" }} data-dz-stage data-dz-dice={kind}>
       {sc.els.map((e) => {
         const style = e.cls.startsWith("dz-veil") || e.cls === "dz-edge" ? undefined : abs(e.x, e.y, e.w, e.h);
-        if (e.cls.startsWith("dz-badge")) return <div key={e.key} data-k={e.key} className={e.cls} style={style} data-dice-badge><b>{e.text}</b></div>;
-        if (e.cls.startsWith("dz-stamp")) return <b key={e.key} data-k={e.key} className={e.cls} style={style}>{e.text}</b>;
+        // 決策 359：「×2」金字（骰型名不上舞台，只在中央看板）
+        if (e.cls.startsWith("dz-reveal")) return (
+          <div key={e.key} data-k={e.key} className={e.cls} style={{ ...style, ...(e.vars as CSSProperties) }} data-dice-reveal>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 素材已經壓好、先載過，不經過 next/image */}
+            <img className="dz-x2" src={e.src} alt="×2" draggable={false} />
+          </div>
+        );
         // eslint-disable-next-line @next/next/no-img-element -- 素材已經壓好、先載過，不經過 next/image（要 WAAPI 直接動這一層）
         if (e.cls.startsWith("dz-art")) return <img key={e.key} data-k={e.key} className={e.cls} style={style} src={e.src} alt="" draggable={false} data-dz-art />;
         return <i key={e.key} data-k={e.key} className={e.cls} style={style} />;
