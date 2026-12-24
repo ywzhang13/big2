@@ -32,7 +32,7 @@ ok(mjmEnvLR.length === 0, `N4 .mjm-* 規則裡沒有直接寫 env(safe-area-inse
 // N5 接線（2026-12-09 搬到 components/gameTable/useNotchSide.ts，打牌頁和觀戰頁共用；行為照舊，細節在 _mj-notch-watch W1）
 const hook = readFileSync("components/gameTable/useNotchSide.ts", "utf8");
 ok(/useEffect\(\(\) => \(active \? attachNotchSide\(window, document\.documentElement\) : undefined\), \[active\]\);/.test(hook) && /root\.dataset\.mjNotch = side;/.test(hook) && /delete root\.dataset\.mjNotch;/.test(hook)
-  && /useNotchSide\(isMobileLandscape\);/.test(readFileSync("app/mahjong/page.tsx", "utf8")), "N5 只在手機版橫拿時標，離開就拿掉（打牌頁 useNotchSide(isMobileLandscape)）");
+  && /const phoneLandscape = useMobileLandscape\(\);\n(?:\s*\/\/[^\n]*\n)*\s*useNotchSide\(phoneLandscape\);/.test(readFileSync("app/mahjong/page.tsx", "utf8")), "N5 只在手機真的橫拿時標，轉直拿就拿掉（打牌頁 useNotchSide(phoneLandscape)；轉直拿時手機牌桌留著但被提示蓋住，不標）");
 ok(["change", "orientationchange", "resize"].every((t) => new RegExp(`addEventListener\\?\\.\\("${t}", apply\\)`).test(hook) && new RegExp(`removeEventListener\\?\\.\\("${t}", apply\\)`).test(hook)), "N5 轉向事件三種都聽（screen.orientation change、orientationchange、resize），拆的時候都拆");
 
 for (const r of results) console.log(r);

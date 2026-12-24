@@ -41,7 +41,7 @@ const watch = src("app/mahjong/watch/page.tsx");
 const play = src("app/mahjong/page.tsx");
 ok(/import \{ useNotchSide \} from "@\/components\/gameTable\/useNotchSide";/.test(watch) && /const mobile = useMobileLandscape\(\);\n(?:\s*\/\/[^\n]*\n)*\s*useNotchSide\(mobile\);/.test(watch),
   "W2 觀戰頁：手機橫拿時也標動態島在哪邊（useNotchSide(mobile)），右側填滿和打牌一樣");
-ok(/useNotchSide\(isMobileLandscape\);/.test(play) && !/root\.dataset\.mjNotch/.test(play), "W2 打牌頁改用同一個 useNotchSide（不再各寫一份）");
+ok(/useNotchSide\(phoneLandscape\);/.test(play) && !/root\.dataset\.mjNotch/.test(play), "W2 打牌頁改用同一個 useNotchSide（不再各寫一份；跟手機真的橫拿 phoneLandscape 走，轉直拿留著的牌桌不標）");
 
 // ---- W3 ----
 const MjResultMobile = (await import("../components/mahjong/MjResultMobile")).default;
