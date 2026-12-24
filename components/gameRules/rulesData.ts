@@ -114,15 +114,29 @@ export const MJ_NO_DOUBLE: RuleRow[] = [
 export interface MjDiceRow extends RuleRow { kind: "straight" | "all_red" | "triple" | "red_triple"; addFan: number; multiplier: number; examples: [number, number, number][] }
 export const MJ_DICE_RULE: MjDiceRow[] = [
   { kind: "straight", name: "順子", value: "＋1 台", note: "123、234、345、456", addFan: 1, multiplier: 1, examples: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5, 6]] },
-  { kind: "all_red", name: "全紅", value: "＋2 台", note: "三顆只有 1 和 4（114、144）", addFan: 2, multiplier: 1, examples: [[1, 1, 4], [1, 4, 4]] },
+  { kind: "all_red", name: "全紅", value: "＋2 台", note: "1 和 4 混著出（114、144）", addFan: 2, multiplier: 1, examples: [[1, 1, 4], [1, 4, 4]] },
   { kind: "triple", name: "豹子", value: "×2", note: "三顆一樣（222、333、555、666），這局每一筆都 ×2", addFan: 0, multiplier: 2, examples: [[2, 2, 2], [3, 3, 3], [5, 5, 5], [6, 6, 6]] },
-  { kind: "red_triple", name: "全紅豹子", value: "＋2 台再 ×2", note: "111、444。先加 2 台，這局每一筆再 ×2", addFan: 2, multiplier: 2, examples: [[1, 1, 1], [4, 4, 4]] },
+  { kind: "red_triple", name: "全紅豹子", value: "＋2 台再 ×2", note: "三顆都是 1 或都是 4（111、444）。全紅加上豹子：先加 2 台，這局每一筆再 ×2", addFan: 2, multiplier: 2, examples: [[1, 1, 1], [4, 4, 4]] },
 ];
 export const MJ_DICE_NOTES: RuleRow[] = [
   { name: "看哪三顆", note: "每局開門擲的那三顆骰子，不另外擲，不看三顆的順序" },
   { name: "×2 怎麼算", note: "（底＋台數×每台）×2" },
   { name: "誰都算", note: "放槍、自摸（三家都照加、照乘）、好幾家同時胡（每一家各自算）、七搶一、八仙過海都算" },
   { name: "流局", note: "不算" },
+];
+/** 美國麻將（換三張）（決策 334 第二批、規則定案第 3 節；文字照小宜〈麻將-美國麻將-介面文字稿〉§1） */
+export const MJ_SWAP: RuleRow[] = [
+  { name: "什麼時候換", note: "每局大家補完花之後、莊家出第一張牌之前" },
+  { name: "蓋 3 張", value: "限 20 秒", note: "四家各選 3 張手牌，蓋在自己面前。時間到還沒選，系統隨機選 3 張" },
+  { name: "輪流拿牌", value: "每次限 10 秒", note: "從莊家開始照出牌順序，向另外三家各拿 1 張。看不到牌面，只能選第幾張；時間到隨機拿" },
+  { name: "最後一家", note: "輪到莊家的上家時，每家面前剛好剩 1 張，直接拿走" },
+  { name: "張數", note: "每人給 3 張、拿 3 張，手牌張數不變" },
+  { name: "再換一次", value: "限 10 秒", note: "換完一次，莊家決定要不要再換。莊家要換，四家都一定要換；時間到就是不換" },
+  { name: "最多幾次", value: "2 次", note: "換完第二次就開始打，沒有第三次" },
+  { name: "開局大牌", note: "天胡、MIGI、開局眼牌都看全部換完之後的手牌。一拿到牌就能胡，也要先換" },
+  { name: "七搶一、八仙過海", note: "補完花就湊成，馬上結束，這一局不換牌" },
+  { name: "斷線或離開", note: "照時間到處理，不會卡住整桌" },
+  { name: "觀戰", note: "看到的和被看的那一家一樣" },
 ];
 export const MJ_LIGU_SWITCH: RuleRow = { name: "嚦咕嚦咕關掉", note: "7 個對子＋1 組三張一樣的牌不能胡，也不會提示聽這種牌" };
 

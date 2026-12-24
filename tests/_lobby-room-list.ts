@@ -41,6 +41,13 @@ ok(settingsParts(by("9026")).join("・") === "底分 10・2 輪・130 加倍" &&
   ok(settingsParts(m, false).join("・") === "底 100・台 20・4 圈" && settingsParts(m).join("・") === "底 100・台 20・4 圈・骰規・無嚦咕", "玩法標示：列表的設定不含標示；預設（觀戰前房間資訊）照舊含");
   ok(JSON.stringify([ruleParts(m), ruleParts(by("6244")), ruleParts(by("7079")), ruleParts(by("3518")), ruleParts(by("9026"))]) === JSON.stringify([["骰規", "無嚦咕"], [], [], [], []]),
     "玩法標示：ruleParts 麻將回 mjRuleTags，沒開玩法和其他三款是空的");
+  // 美國麻將（決策 334 第二批）：「美麻」排在骰規、無嚦咕中間；沒開（false／沒帶）不顯示；API 回應轉換不會把欄位丟掉
+  const a3 = { ...m, settings: { ...(m.settings as object), americanMahjong: true } } as LobbyRoom;
+  const aOff = { ...m, settings: { totalRounds: 4, basePoints: 100, fanPoints: 20, americanMahjong: false } } as LobbyRoom;
+  const parsed = toLobbyRooms({ rooms: [{ game: "mahjong", code: "1207", status: "playing", seats: [], settings: { totalRounds: 8, basePoints: 100, fanPoints: 20, americanMahjong: true }, progress: null, viewers: { n: 0, cap: 10 } }] });
+  ok(ruleParts(a3).join("・") === "骰規・美麻・無嚦咕" && settingsParts(a3).join("・") === "底 100・台 20・4 圈・骰規・美麻・無嚦咕" && settingsParts(a3, false).join("・") === "底 100・台 20・4 圈"
+    && ruleParts(aOff).length === 0 && ruleParts(parsed[0]).join() === "美麻",
+    "玩法標示：美國麻將房列表標示「骰規・美麻・無嚦咕」、觀戰前房間資訊也接上；沒開不顯示；API 回應轉換保留 americanMahjong");
   ok(/set = settingsParts\(r, false\), rules = ruleParts\(r\)/.test(src("components/lobby/RoomList.tsx")) && /<b className="rl-no">\{r\.code\}<\/b>\s*\{rules\.length > 0 && <span className="rl-rule" data-rl-rule>/.test(src("components/lobby/RoomList.tsx")),
     "玩法標示：RoomRow 標示接在房號後面（.rl-rule），設定那一行不含標示");
 }

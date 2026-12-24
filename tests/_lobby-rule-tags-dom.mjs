@@ -1,5 +1,5 @@
 // 大廳列表麻將玩法標示（決策 350，小宜〈大廳列表-玩法標示-設計規格-增補-2026-12-24〉）：真瀏覽器量版面
-//   T1 標示 [data-rl-rule] 接在房號後面、文字就是 mjRuleTags（骰規・無嚦咕），不含「…」
+//   T1 標示 [data-rl-rule] 接在房號後面、文字就是 mjRuleTags（骰規・美麻・無嚦咕），不含「…」
 //   T2 標示完整顯示：自己 scrollWidth ≤ clientWidth、右緣不超出 .rl-info、.rl-id／.rl-info 都沒有溢出
 //   T3 設定那一行只剩底、台、圈（不含標示），也沒被截（scrollWidth ≤ clientWidth）
 //   T4 沒有標示的列表（十三支、大老二、撿紅點、麻將沒開玩法）：頁面上沒有 .rl-rule，資訊欄寬度和改前一樣
@@ -21,6 +21,11 @@ const MJ_TAGGED = [
   mj("1203", "waiting", 4, { ...base, liguLigu: false }), // 1 個（滿房）
   mj("1204", "playing", 4, { ...base, diceRule: true, liguLigu: false }, { round: 2, game: 1, totalRounds: 8 }), // 2 個、開打中
   mj("1205", "playing", 4, { totalRounds: 16, basePoints: 30000, fanPoints: 5000, diceRule: true, liguLigu: false }, { round: 12, game: 3, totalRounds: 16 }), // 2 個、大底分
+  // 美國麻將（決策 334 第二批）：「美麻」排在骰規、無嚦咕中間；三個同時出現也不能截
+  mj("1206", "waiting", 3, { ...base, americanMahjong: true }), // 1 個
+  mj("1207", "playing", 4, { ...base, diceRule: true, americanMahjong: true, liguLigu: false }, { round: 2, game: 1, totalRounds: 8 }), // 3 個、開打中
+  mj("1208", "playing", 4, { totalRounds: 16, basePoints: 30000, fanPoints: 5000, diceRule: true, americanMahjong: true, liguLigu: false }, { round: 12, game: 3, totalRounds: 16 }), // 3 個、大底分
+  mj("1209", "waiting", 1, { ...base, americanMahjong: false }), // 沒開＝不顯示
 ];
 const OTHERS = [
   { game: "thirteen", code: "7079", status: "waiting", seats: seats(3), settings: { baseScore: 100, mode: "ghost", totalHands: 16 }, progress: null, viewers: { n: 0, cap: 10 } },
@@ -65,16 +70,17 @@ for (const [w, h] of SIZES) {
   for (const [pn, url] of PAGES) {
     const tag = `${w}×${h} ${pn}`;
     const rows = await measure(ctx, url, [...MJ_TAGGED, ...OTHERS]);
-    const want = { "mahjong-1201": null, "mahjong-1202": "骰規", "mahjong-1203": "無嚦咕", "mahjong-1204": "骰規無嚦咕", "mahjong-1205": "骰規無嚦咕" };
+    const want = { "mahjong-1201": null, "mahjong-1202": "骰規", "mahjong-1203": "無嚦咕", "mahjong-1204": "骰規無嚦咕", "mahjong-1205": "骰規無嚦咕",
+      "mahjong-1206": "美麻", "mahjong-1207": "骰規美麻無嚦咕", "mahjong-1208": "骰規美麻無嚦咕", "mahjong-1209": null };
     const mjRows = rows.filter((r) => r.room.startsWith("mahjong-"));
-    ok(mjRows.length === 5 && mjRows.every((r) => (r.rule?.text ?? null) === want[r.room]) && rows.filter((r) => !r.room.startsWith("mahjong-")).every((r) => !r.rule),
-      `T1 ${tag}：標示文字照 mjRuleTags（0／1／2 個），其他三款沒有標示`);
+    ok(mjRows.length === 9 && mjRows.every((r) => (r.rule?.text ?? null) === want[r.room]) && rows.filter((r) => !r.room.startsWith("mahjong-")).every((r) => !r.rule),
+      `T1 ${tag}：標示文字照 mjRuleTags（0／1／2／3 個，順序 骰規・美麻・無嚦咕；美國麻將沒開不顯示），其他三款沒有標示${mjRows.every((r) => (r.rule?.text ?? null) === want[r.room]) ? "" : " " + JSON.stringify(mjRows.map((r) => [r.room, r.rule?.text]))}`);
     const tagged = mjRows.filter((r) => r.rule);
     const bad = tagged.filter((r) => r.rule.sw > r.rule.cw || r.rule.right > r.rule.infoRight + 0.5 || r.id[0] > r.id[1] || r.info[0] > r.info[1] || /…/.test(r.rule.text));
-    ok(tagged.length === 4 && bad.length === 0, `T2 ${tag}：4 間有標示的房，標示完整（scrollWidth ≤ clientWidth、不超出資訊欄、沒有「…」）${bad.length ? " 壞：" + JSON.stringify(bad) : ""}`);
+    ok(tagged.length === 7 && bad.length === 0, `T2 ${tag}：7 間有標示的房（含 2 間三個標示），標示完整（scrollWidth ≤ clientWidth、不超出資訊欄、沒有「…」）${bad.length ? " 壞：" + JSON.stringify(bad) : ""}`);
     const after = tagged.every((r) => r.rule.left >= r.rule.noRight - 0.5 || r.rule.top > r.rule.noTop + 1); // 房號右邊（直拿換到房號下面一行）
     ok(after, `T2b ${tag}：標示在房號後面（直拿是房號下面一行）`);
-    const setBad = mjRows.filter((r) => /骰規|嚦咕/.test(r.setText) || r.set[0] > r.set[1]);
+    const setBad = mjRows.filter((r) => /骰規|美麻|嚦咕/.test(r.setText) || r.set[0] > r.set[1]);
     ok(setBad.length === 0, `T3 ${tag}：設定只剩底、台、圈，沒被截${setBad.length ? " 壞：" + JSON.stringify(setBad.map((r) => [r.room, r.setText, r.set])) : ""}`);
     // T4：只放沒標示的房（麻將沒開玩法＋其他三款）→ 沒有 .rl-rule；首頁資訊欄寬度和完全沒有麻將的列表一樣（新規則沒生效）
     const plain = await measure(ctx, url, [MJ_TAGGED[0], ...OTHERS]);

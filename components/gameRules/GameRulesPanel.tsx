@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/ui/MjIcons";
 import {
-  BIG2_MATCH, BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_DICE_NOTES, MJ_DICE_RULE, MJ_LIGU_SWITCH, MJ_MONEY, MJ_NO_DOUBLE, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
+  BIG2_MATCH, BIG2_PENALTY, BIG2_RANKS, BIG2_SUITS, big2Penalty, MJ_DICE_NOTES, MJ_DICE_RULE, MJ_LIGU_SWITCH, MJ_MONEY, MJ_NO_DOUBLE, MJ_SWAP, MJ_TAI_GROUPS, PR, PR_POINTS, RULES_SHOWN, rulesShown, TH_BONUS, TH_EXTRA, TH_GHOST, TH_RANKING,
   type MjTai, type RuleRow, type RulesGame,
 } from "./rulesData";
 import "./gameRules.css";
@@ -379,6 +379,9 @@ function MahjongRules() {
           <Rows rows={MJ_DICE_RULE} />
           <Rows rows={MJ_DICE_NOTES} />
         </div>
+      </Sec>
+      <Sec title="美國麻將（換三張）">
+        <div data-grp-mj-swap><Rows rows={MJ_SWAP} /></div>
       </Sec>
       <Sec title="嚦咕嚦咕開關">
         <Plain>開房時可以把「嚦咕嚦咕」關掉，沒關就和上面一樣。</Plain>

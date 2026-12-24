@@ -318,7 +318,7 @@ function MahjongPageInner() {
       const res = await mjFetch("/api/mahjong/create", {
         method: "POST",
         body: JSON.stringify({ hostId: myId, totalRounds: values.rounds, basePoints: values.base, fanPoints: values.fan, isPublic,
-          diceRule: flags.diceRule === true, liguLigu: flags.liguLigu !== false }),
+          diceRule: flags.diceRule === true, americanMahjong: flags.americanMahjong === true, liguLigu: flags.liguLigu !== false }),
       });
       const data = await res.json();
       if (res.status === 401) {

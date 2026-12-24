@@ -6,6 +6,7 @@
 //   P 面板：牌桌打開停在那一款、大廳打開停在第一個（大老二 2026-12-13 接回）；有關閉鈕
 //   U 外觀改版（小宜〈賭坊暗木金色改版規格〉）：畫面上的規則文字和 6e921dd 一字不差（指紋）；大牌金底、注意紅印章、三墩小牌、橫式兩欄、沒有綠底、老闆底圖九宮格；麻將不寫「門風＝圈風」
 //   L 遊戲大廳入口：大老二、麻將、十三支的大廳首頁左上角有「玩法說明」，打開停在那一款；建立／加入／等人畫面沒有
+//   A 美國麻將（換三張）一節 11 列、骰規全紅／全紅豹子兩列：畫面逐列和小宜文字稿一字不差
 //   C 小宜稿標「待確認」的三處：八仙過海三家都付、一砲多響放槍的人付每一家、彩金每一墩分開算
 import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -187,9 +188,50 @@ const finger = (h: string, cut = "") => { const t = bodyText(h).replace(cut, "")
 const MJ_LEAVE = "離開房間誰要同意其他玩家都同意才能離開，這場就結束。有一家不同意，就繼續打不計票輪到他超過3分鐘沒動作的人不計票";
 // 決策 236（12-17）「槓上開花」那條加上明槓例外：換回原句後其他文字照舊
 const MJ_KONG = "暗槓、加槓補到自摸才算。明槓別人的牌補到能胡也不能胡（過水），打出不是聽的牌解除";
-// 決策 334（12-23）「不重複算的情況」後面多「骰規」「嚦咕嚦咕開關」兩節：整節拿掉以後其他文字照舊（內容由 tests/_mj-dice-ui.ts 核對）
-const MJ_334 = /<section class="grp-sec"><h3>骰規<\/h3>[\s\S]*?<\/section><section class="grp-sec"><h3>嚦咕嚦咕開關<\/h3>[\s\S]*?<\/section>/;
-ok(MJ_334.test(mj), "U 麻將多了「骰規」「嚦咕嚦咕開關」兩節（決策 334）");
+// 決策 334（12-23）「不重複算的情況」後面多「骰規」「美國麻將（換三張）」「嚦咕嚦咕開關」三節：整節拿掉以後其他文字照舊（內容由 tests/_mj-dice-ui.ts 和下面 A 核對）
+const MJ_334 = /<section class="grp-sec"><h3>骰規<\/h3>[\s\S]*?<\/section><section class="grp-sec"><h3>美國麻將（換三張）<\/h3>[\s\S]*?<\/section><section class="grp-sec"><h3>嚦咕嚦咕開關<\/h3>[\s\S]*?<\/section>/;
+ok(MJ_334.test(mj), "U 麻將多了「骰規」「美國麻將（換三張）」「嚦咕嚦咕開關」三節（決策 334），順序照文字稿：骰規後面、嚦咕嚦咕前面");
+
+// ── A 美國麻將（換三張）一節＋骰規全紅、全紅豹子（小宜〈麻將-美國麻將-介面文字稿-2026-12-24〉§1、§2）：畫面上逐列和文字稿一字不差 ──
+const unesc = (t: string) => t.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'");
+/** 畫面上一節裡的每一列 → [名稱, 數值, 說明]（數值沒有＝""） */
+const rowsOf = (html: string, title: string) => {
+  const sec = new RegExp(`<section class="grp-sec"><h3>${title.replace(/[()（）]/g, "\\$&")}</h3>([\\s\\S]*?)</section>`).exec(html)?.[1] ?? "";
+  return [...sec.matchAll(/<div class="grp-row" data-grp-row="[^"]*"><dt><b>([^<]*)<\/b>(?:<span[^>]*>([^<]*)<\/span>)?<\/dt><dd>([^<]*)<\/dd><\/div>/g)].map((m) => [unesc(m[1]), unesc(m[2] ?? ""), unesc(m[3])]);
+};
+// 文字稿原文（§1 程式區塊、§2 兩列）；文字稿檔案在的話也直接讀檔比對，確認這裡抄的和檔案一樣
+const SPEC_SWAP: [string, string, string][] = [
+  ["什麼時候換", "", "每局大家補完花之後、莊家出第一張牌之前"],
+  ["蓋 3 張", "限 20 秒", "四家各選 3 張手牌，蓋在自己面前。時間到還沒選，系統隨機選 3 張"],
+  ["輪流拿牌", "每次限 10 秒", "從莊家開始照出牌順序，向另外三家各拿 1 張。看不到牌面，只能選第幾張；時間到隨機拿"],
+  ["最後一家", "", "輪到莊家的上家時，每家面前剛好剩 1 張，直接拿走"],
+  ["張數", "", "每人給 3 張、拿 3 張，手牌張數不變"],
+  ["再換一次", "限 10 秒", "換完一次，莊家決定要不要再換。莊家要換，四家都一定要換；時間到就是不換"],
+  ["最多幾次", "2 次", "換完第二次就開始打，沒有第三次"],
+  ["開局大牌", "", "天胡、MIGI、開局眼牌都看全部換完之後的手牌。一拿到牌就能胡，也要先換"],
+  ["七搶一、八仙過海", "", "補完花就湊成，馬上結束，這一局不換牌"],
+  ["斷線或離開", "", "照時間到處理，不會卡住整桌"],
+  ["觀戰", "", "看到的和被看的那一家一樣"],
+];
+const SPEC_RED: [string, string, string][] = [
+  ["全紅", "＋2 台", "1 和 4 混著出（114、144）"],
+  ["全紅豹子", "＋2 台再 ×2", "三顆都是 1 或都是 4（111、444）。全紅加上豹子：先加 2 台，這局每一筆再 ×2"],
+];
+const SPEC_FILE = new URL("../../.tmp/mj-dice-american-2026-12-23/design/麻將-美國麻將-介面文字稿-2026-12-24.md", import.meta.url);
+let specTxt = ""; try { specTxt = readFileSync(SPEC_FILE, "utf8"); } catch { /* 別的機器沒有文字稿：只比抄下來的 */ }
+if (specTxt) {
+  const fromFile = [...specTxt.matchAll(/\{ name: "([^"]+)",(?: value: "([^"]+)",)? note: "([^"]+)" \}/g)].map((m) => [m[1], m[2] ?? "", m[3]]);
+  const redFile = [...specTxt.matchAll(/\{ kind: "(?:all_red|red_triple)",\s*name: "([^"]+)",\s*value: "([^"]+)",\s*note: "([^"]+)"/g)].map((m) => [m[1], m[2], m[3]]);
+  ok(JSON.stringify(fromFile) === JSON.stringify(SPEC_SWAP) && JSON.stringify(redFile) === JSON.stringify(SPEC_RED), `A0 測試裡抄的 13 列和文字稿檔案一字不差（讀到 ${fromFile.length}＋${redFile.length} 列）`);
+}
+const swapRows = rowsOf(mj, "美國麻將（換三張）");
+const swapBad = swapRows.map((r, i) => (JSON.stringify(r) === JSON.stringify(SPEC_SWAP[i]) ? null : { i, got: r, want: SPEC_SWAP[i] })).filter(Boolean);
+ok(swapRows.length === 11 && swapBad.length === 0, `A1 玩法說明「美國麻將（換三張）」一節 ${swapRows.length} 列，逐列名稱／數值／說明和文字稿一致${bad.length ? " " + JSON.stringify(bad).slice(0, 300) : ""}`);
+const diceRows = rowsOf(mj, "骰規");
+const red = diceRows.filter((r) => r[0] === "全紅" || r[0] === "全紅豹子");
+ok(JSON.stringify(red) === JSON.stringify(SPEC_RED) && JSON.stringify(diceRows.slice(0, 4).map((r) => r[0])) === JSON.stringify(["順子", "全紅", "豹子", "全紅豹子"]),
+  `A2 骰規「全紅」「全紅豹子」兩列和文字稿新寫法一致，四列順序仍是 順子、全紅、豹子、全紅豹子${JSON.stringify(red) === JSON.stringify(SPEC_RED) ? "" : " " + JSON.stringify(red)}`);
+ok(!/三顆只有 1 和 4/.test(mj), "A3 舊寫法「三顆只有 1 和 4」已經拿掉");
 const mjOld = mj.replace(MJ_334, "").replace(MJ_KONG, "槓完補牌，補到的牌剛好自摸");
 ok(mj.includes(MJ_KONG) && bodyText(mj).includes(MJ_LEAVE) && finger(mjOld, MJ_LEAVE) === "1243:a29bb63c90447dda", `U 麻將文字和 9955439 一字不差，只少「門風＝圈風」那一條、多「離開房間」一段、槓上開花補明槓例外（${finger(mjOld, MJ_LEAVE)}）`);
 ok(!mj.includes("門風＝圈風") && !items.some((t) => t.name.includes("門風＝圈風")), "U 麻將說明裡沒有「門風＝圈風」（老闆 12-08）");

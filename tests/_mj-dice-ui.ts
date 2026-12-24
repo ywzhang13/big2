@@ -31,25 +31,24 @@ const MjResultMobile = (await import("../components/mahjong/MjResultMobile")).de
   const h = shell({ toggles: MJ_TOGGLES });
   const grp = h.slice(h.indexOf('class="gl-opts dz-toggles"'), h.indexOf('data-gl-go="create"'));
   ok(/class="gl-opts dz-toggles" role="group" aria-label="玩法"/.test(h), "L1 容器 .gl-opts.dz-toggles、role=group、aria-label=玩法");
-  ok(/>骰規<.*>嚦咕嚦咕</.test(grp) && (grp.match(/data-gl-tgl=/g) ?? []).length === 2 && !/美國麻將|americanMahjong/.test(h), "L2 只有兩顆：骰規、嚦咕嚦咕（美國麻將這一批不放）");
-  ok(/class="gl-opt" data-gl-tgl="diceRule" aria-pressed="false"/.test(grp) && /class="gl-opt on" data-gl-tgl="liguLigu" aria-pressed="true"/.test(grp), "L3 預設：骰規關、嚦咕嚦咕開（.on＋aria-pressed）");
+  ok(/>骰規<.*>美國麻將<.*>嚦咕嚦咕</.test(grp) && (grp.match(/data-gl-tgl=/g) ?? []).length === 3 && !/開局四家|互換|換三張|換 3 張/.test(h), "L2 三顆：骰規｜美國麻將｜嚦咕嚦咕，畫面上沒有「開局四家互換」這類說明字");
+  ok(/class="gl-opt" data-gl-tgl="diceRule" aria-pressed="false"/.test(grp) && /class="gl-opt" data-gl-tgl="americanMahjong" aria-pressed="false"/.test(grp) && /class="gl-opt on" data-gl-tgl="liguLigu" aria-pressed="true"/.test(grp), "L3 預設：骰規關、美國麻將關、嚦咕嚦咕開（.on＋aria-pressed）");
   ok(h.indexOf("gl-pub") < h.indexOf("dz-toggles") && h.indexOf("dz-toggles") < h.indexOf('data-gl-go="create"') && h.indexOf("gl-col") < h.indexOf("dz-toggles"),
     "L4 在右欄：「公開／私人」後面、「建立房間」前面");
   ok(!shell({}).includes("dz-toggles"), "L5 不給 toggles（十三支、撿紅點、大老二）就沒有這一列");
   const css = src("components/gameLobby/gameLobby.css");
-  ok(/\.dz-toggles \{ grid-template-columns: 1fr 1fr; gap: 6px; \}/.test(css) && /\.dz-toggles > \.gl-opt \{ padding: 0 4px; white-space: nowrap; \}/.test(css) && css.includes(".gl.has-set .dz-toggles { order: 3; }"),
-    "L6 樣式：兩顆 1fr 1fr、gap 6、內距 0 4、不換行；直拿跟公開私人同一組 order 3");
+  ok(/\.dz-toggles \{ grid-template-columns: 5fr 8fr 8fr; gap: 6px; \}/.test(css) && /\.dz-toggles > \.gl-opt \{ padding: 0 4px; white-space: nowrap; \}/.test(css) && css.includes(".gl.has-set .dz-toggles { order: 3; }"),
+    "L6 樣式：三顆 5fr 8fr 8fr、gap 6、內距 0 4、不換行；直拿跟公開私人同一組 order 3");
   const page = src("app/mahjong/page.tsx");
-  ok(/toggles=\{MJ_TOGGLES\}/.test(page) && /fanPoints: values\.fan, isPublic,\s*diceRule: flags\.diceRule === true, liguLigu: flags\.liguLigu !== false \}\)/.test(page)
-    && !/americanMahjong/.test(page.slice(page.indexOf('"/api/mahjong/create"'), page.indexOf("});", page.indexOf('"/api/mahjong/create"'))))
-    && (page.match(/americanMahjong/g) ?? []).length === 1 && /return state\.roomSettings\?\.americanMahjong \? \(/.test(page),
-    "L7 建房 body 只多 diceRule、liguLigu（只會是 true／false），沒有 americanMahjong（頁面只讀房間設定決定掛不掛換三張）");
+  ok(/toggles=\{MJ_TOGGLES\}/.test(page) && /fanPoints: values\.fan, isPublic,\s*diceRule: flags\.diceRule === true, americanMahjong: flags\.americanMahjong === true, liguLigu: flags\.liguLigu !== false \}\)/.test(page)
+    && (page.match(/americanMahjong/g) ?? []).length === 3 && /return state\.roomSettings\?\.americanMahjong \? \(/.test(page),
+    "L7 建房 body 帶 diceRule、americanMahjong、liguLigu（只會是 true／false；美國麻將沒按＝false）");
 }
 
 // ---- S 房間玩法 ----
 {
-  ok(JSON.stringify([mjRuleTags(undefined), mjRuleTags({}), mjRuleTags({ diceRule: false, liguLigu: true }), mjRuleTags({ diceRule: true }), mjRuleTags({ liguLigu: false }), mjRuleTags({ diceRule: true, liguLigu: false })])
-    === JSON.stringify([[], [], [], ["骰規"], ["無嚦咕"], ["骰規", "無嚦咕"]]), "S1 mjRuleTags：舊房／預設＝空；只列開的骰規、關掉的嚦咕；順序固定");
+  ok(JSON.stringify([mjRuleTags(undefined), mjRuleTags({}), mjRuleTags({ diceRule: false, liguLigu: true }), mjRuleTags({ diceRule: true }), mjRuleTags({ liguLigu: false }), mjRuleTags({ diceRule: true, liguLigu: false }), mjRuleTags({ americanMahjong: true }), mjRuleTags({ americanMahjong: false }), mjRuleTags({ diceRule: true, americanMahjong: true, liguLigu: false })])
+    === JSON.stringify([[], [], [], ["骰規"], ["無嚦咕"], ["骰規", "無嚦咕"], ["美麻"], [], ["骰規", "美麻", "無嚦咕"]]), "S1 mjRuleTags：舊房／預設＝空；只列開的骰規、美麻、關掉的嚦咕；順序固定 骰規・美麻・無嚦咕");
   const menu = (p: Record<string, unknown>) => renderToStaticMarkup(createElement(MjTableMenu, { roomCode: "1234", basePoints: 100, fanPoints: 20, onLeave: () => {}, ...p }));
   ok(!menu({}).includes("data-mj-rules") && !menu({ ruleTags: [] }).includes("data-mj-rules"), "S2 牌桌選單：沒有玩法就沒有那一行（舊房一樣）");
   const page = src("app/mahjong/page.tsx"), watch = src("app/mahjong/watch/page.tsx"), board = src("components/mahjong/MjBoardMobile.tsx");
@@ -162,7 +161,7 @@ const one = win(0, [["門清", 1], ["莊家", 1], ["平胡", 1]]);
   ok(JSON.stringify(MJ_DICE_RULE.map((r) => [r.name, r.value])) === JSON.stringify([["順子", "＋1 台"], ["全紅", "＋2 台"], ["豹子", "×2"], ["全紅豹子", "＋2 台再 ×2"]]) && MJ_LIGU_SWITCH.name === "嚦咕嚦咕關掉",
     "G2 名稱和數值牌：順子＋1 台、全紅＋2 台、豹子 ×2、全紅豹子＋2 台再 ×2；嚦咕嚦咕關掉那一列");
   const panel = src("components/gameRules/GameRulesPanel.tsx");
-  ok(/<Sec title="不重複算的情況">[^]*<Sec title="骰規">[^]*data-grp-mj-dice[^]*<Sec title="嚦咕嚦咕開關">[^]*data-grp-mj-ligu[^]*<Sec title="離開房間">/.test(panel), "G3 麻將玩法說明：「不重複算的情況」後面多「骰規」「嚦咕嚦咕開關」兩節");
+  ok(/<Sec title="不重複算的情況">[^]*<Sec title="骰規">[^]*data-grp-mj-dice[^]*<Sec title="美國麻將（換三張）">[^]*data-grp-mj-swap[^]*<Sec title="嚦咕嚦咕開關">[^]*data-grp-mj-ligu[^]*<Sec title="離開房間">/.test(panel), "G3 麻將玩法說明：「不重複算的情況」後面多「骰規」「美國麻將（換三張）」「嚦咕嚦咕開關」三節");
 }
 
 for (const r of results) console.log(r);
