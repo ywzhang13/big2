@@ -311,7 +311,7 @@ export function useSwapAnchors(layoutKey: string, mySeat: number, poll = false):
 }
 
 /** 量到的位置能不能拿來畫疊層：牌桌、看板、動作列、手牌 n 格都在畫面內、大小不是 0，看板在牌桌裡面。
- *  不能用（量不到、量歪、落在畫面外）＝換牌畫面不藏牌桌本身的手牌和動作列（swap.css 的 dz-raw），玩家一定看得到牌 */
+ *  不能用（量不到、量歪、落在畫面外）＝改用 fallbackAnchors（照畫面大小排的位置），玩家一定看得到、點得到 */
 export function anchorsUsable(a: Anchors | null, n: number, vw: number, vh: number): boolean {
   if (!a) return false;
   const inView = (r: Rc | null | undefined) => !!r && r.w > 0 && r.h > 0 && r.l >= -1 && r.t >= -1 && r.r <= vw + 1 && r.b <= vh + 1;
@@ -320,6 +320,24 @@ export function anchorsUsable(a: Anchors | null, n: number, vw: number, vh: numb
   if (a.hand.length < n) return false;
   for (let i = 0; i < n; i++) if (!inView(a.hand[i])) return false;
   return true;
+}
+
+const box = (l: number, t: number, w: number, h: number): Rc => ({ l, t, w, h, cx: l + w / 2, cy: t + h / 2, r: l + w, b: t + h });
+
+/** 量不到能用的位置時的備用排法（只看畫面大小，不靠牌桌）：提示列在最上面、手牌 n 格排在最下面置中
+ *  （右邊留 3 格給拿到的牌停住）、中間當牌桌放四家面前三張；別家拿到的牌飛向畫面左、上、右邊 */
+export function fallbackAnchors(vw: number, vh: number, n: number, mySeat: number): Anchors {
+  const tw = Math.max(16, Math.min(40, Math.floor((vw - 24) / (Math.max(n, 1) + 3.5)) - 2)), th = Math.round(tw * 1.35);
+  const A = box(0, 6, vw, 40);
+  const hy = vh - th - 8, x0 = Math.max(8, (vw - n * (tw + 2) - 3 * (tw + 2) - 10) / 2);
+  const hand = Array.from({ length: n }, (_, i) => box(x0 + i * (tw + 2), hy, tw, th));
+  const T = box(0, A.b + 6, vw, Math.max(120, hy - 8 - (A.b + 6)));
+  const C = box(T.cx - 60, T.cy - 40, 120, 80);
+  const strip = [0, 1, 2, 3].map((s) => {
+    const rel = (s - mySeat + 4) % 4;
+    return rel === 1 ? box(vw - 30, T.cy - 30, 20, 60) : rel === 3 ? box(10, T.cy - 30, 20, 60) : rel === 2 ? box(T.cx - 30, T.t, 60, 20) : null;
+  });
+  return { T, C, A, hand, strip };
 }
 
 /** 四家面前三張的位置：平常在看板和各家之間；輪到我拿時另外三家（還沒拿過的）放大可點 */
