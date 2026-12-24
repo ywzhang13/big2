@@ -19,6 +19,8 @@ import MjRecords from "@/components/mahjong/MjRecords";
 import MjBoard from "@/components/mahjong/MjBoard";
 import MjBoardMobile from "@/components/mahjong/MjBoardMobile";
 import MjOpeningStage from "@/components/mahjong/opening/MjOpeningStage";
+import MjSwapLive from "@/components/mahjong/opening/MjSwapLive";
+import type { SwapBoard } from "@/components/mahjong/opening/MjSwap";
 import { openingDiceKind } from "@/components/mahjong/opening/realDeal";
 import MjResultMobile from "@/components/mahjong/MjResultMobile";
 import MjFlowerFx from "@/components/mahjong/MjFlowerFx";
@@ -613,6 +615,9 @@ function RoomView({
     voteLeave,
     drawTile,
     discardTile,
+    swapPick,
+    swapTake,
+    swapDecide,
     doAction,
     applyJoin,
     closed,
@@ -908,18 +913,29 @@ function RoomView({
         {/* 開局動畫（決策 334／350）：擲骰→抓牌→補花→理牌疊在牌桌上；動畫中看板張數、名牌旁的花照動畫這一刻顯示 */}
         <MjOpeningStage opening={state.status === "playing" ? state.opening ?? null : null} mySeat={state.mySeat}
           dk={state.status === "playing" ? openingDiceKind(state.dice, !!state.roomSettings?.diceRule) : "none"} art={!!state.roomSettings?.diceRule}
-          board={(st) => (
-            <MjBoardMobile
-              {...boardProps}
-              {...(st ? { players: state.players.map((p) => ({ ...p, flowers: st.plateFlowers[p.seat] ?? [] })), wallRemaining: st.wall } : {})}
-              roomCode={code}
-              roundLabel={roundLabel}
-              basePoints={state.roomSettings?.basePoints}
-              fanPoints={state.roomSettings?.fanPoints}
-              onLeave={handleLeave}
-              spectateMenu={spectateMenu}
-            />
-          )} />
+          board={(st) => {
+            const table = (sw: SwapBoard | null) => (
+              <MjBoardMobile
+                {...boardProps}
+                {...(st ? { players: state.players.map((p) => ({ ...p, flowers: st.plateFlowers[p.seat] ?? [] })), wallRemaining: st.wall } : {})}
+                // 換三張中（決策 334 第二批）：手牌、各家張數、輪到誰拿、摸牌格照換牌畫面；換牌中不能打
+                {...(sw ? { myHand: sw.hands[state.mySeat], players: playersWithViewers.map((p) => ({ ...p, tileCount: sw.counts[p.seat] ?? p.tileCount })),
+                  currentTurn: sw.currentTurn, drawnTileId: sw.drawnTileId, needsDiscard: false, isMyTurn: sw.currentTurn === state.mySeat } : {})}
+                roomCode={code}
+                roundLabel={roundLabel}
+                basePoints={state.roomSettings?.basePoints}
+                fanPoints={state.roomSettings?.fanPoints}
+                onLeave={handleLeave}
+                spectateMenu={spectateMenu}
+              />
+            );
+            // 美國麻將房才掛換三張（沒開的房牌桌完全不變）；換完、結算時也掛著（同一個外層，牌桌不重掛）
+            return state.roomSettings?.americanMahjong ? (
+              <MjSwapLive swap={state.swap ?? null} mine={state.swapMine ?? null} readyAt={state.swapReadyAt ?? 0} mySeat={state.mySeat} dealer={state.dealerSeat}
+                names={[0, 1, 2, 3].map((s) => state.players.find((p) => p.seat === s)?.name ?? "")} myHand={state.myHand} drawnTileId={state.drawnTileId}
+                onPick={swapPick} onTake={swapTake} onDecide={swapDecide} renderBoard={table} />
+            ) : table(null);
+          }} />
         {chatBox}
         </>
       ) : (

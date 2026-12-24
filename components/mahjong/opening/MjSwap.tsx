@@ -17,25 +17,26 @@ import { REMIND_AT, REMIND_DOUBLE_AT } from "@/components/thirteen/sfx";
 import { dealerDrawnId, decide, initSwap, isLastTaker, place, randomIds, randomTakes, take, takerOf, type SwapState } from "./swap";
 import "./swap.css";
 
-type Rc = { l: number; t: number; w: number; h: number; cx: number; cy: number; r: number; b: number };
+export type Rc = { l: number; t: number; w: number; h: number; cx: number; cy: number; r: number; b: number };
 const rc = (e: Element | null | undefined): Rc | null => {
   if (!e) return null;
   const r = e.getBoundingClientRect();
   return { l: r.left, t: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, r: r.right, b: r.bottom };
 };
-type Anchors = { T: Rc; C: Rc; A: Rc; hand: Rc[]; strip: (Rc | null)[] };
+export type Anchors = { T: Rc; C: Rc; A: Rc; hand: Rc[]; strip: (Rc | null)[] };
 
 /** remind／remind2＝倒數提醒（十三支同一聲：剩 3、2、1 秒「滴」、剩 10 秒「滴滴」），hintSmall＝「再換一次」 */
 export type SwapSound = "tile" | "tileSoft" | "turn" | "remind" | "remind2" | "hintSmall";
 export type SwapBoard = { hands: Tile[][]; counts: number[]; currentTurn: number; drawnTileId: number | null; done: boolean };
 
 /** 每一家拿到的一張（動畫用）：t0＝開始飛的時間，ox／oy＝從哪裡飛 */
-type Incoming = { tile: Tile; to: number; t0: number; ox: number; oy: number };
+export type Incoming = { tile: Tile; to: number; t0: number; ox: number; oy: number };
 /** 我蓋牌時飛出去的三張 */
-type Placing = { tile: Tile; slot: number; t0: number; ox: number; oy: number; w: number; h: number };
-type Flash = { text: string; t0: number };
+export type Placing = { tile: Tile; slot: number; t0: number; ox: number; oy: number; w: number; h: number };
+export type Flash = { text: string; t0: number };
+export type PileGeo = { x: number; y: number; w: number; h: number; big: boolean; slot: (j: number) => { x: number; y: number } };
 
-const BACK: Tile = { id: -1, suit: "m", rank: 1, display: "" };
+export const BACK: Tile = { id: -1, suit: "m", rank: 1, display: "" };
 const ease = (p: number) => 1 - (1 - p) ** 3;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -77,7 +78,7 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   const timers = useRef<{ at: number; fn: () => void }[]>([]);
   const later = useCallback((ms: number, fn: () => void) => timers.current.push({ at: performance.now() + ms, fn }), []);
   const k = 1 / speed; // 動畫時間倍率（倒數照真實秒數）
-  const F = SWAP_FLY_MS * k, S = SWAP_STOP_MS * k, L = SWAP_SLIDE_MS * k, FD = SWAP_MARK_FADE_MS * k;
+  const F = SWAP_FLY_MS * k, S = SWAP_STOP_MS * k, L = SWAP_SLIDE_MS * k;
 
   // ---- 時鐘：每一格更新時間、跑到期的排程
   useEffect(() => {
@@ -101,40 +102,11 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   const settled = sim.hands[mySeat].filter((t) => settledIds.has(t.id));
   const counts = sim.hands.map((h, s) => (s === mySeat ? settled.length : h.length - incoming.filter((x) => x.to === s && now < x.t0 + F).length));
   const layoutKey = `${settled.map((t) => t.id).join(",")}|${counts.join(",")}|${done}`;
-  const [a, setA] = useState<Anchors | null>(null);
-  useLayoutEffect(() => {
-    const m = () => {
-      const T = rc(document.querySelector("[data-mj-table]")), C = rc(document.querySelector(".mj-cb")), A = rc(document.querySelector(".mjm-action"));
-      if (!T || !C || !A) return;
-      const hand = [...document.querySelectorAll("[data-mj-myhand] .main > div, [data-mj-myhand] .drawn > div")].map((e) => rc(e)!);
-      const strip = [0, 1, 2, 3].map((s) => {
-        const rel = (s - mySeat + 4) % 4;
-        return rel === 1 ? rc(document.querySelector(".mjm-side.right .mjm-sidehand")) : rel === 3 ? rc(document.querySelector(".mjm-side.left .mjm-sidehand"))
-          : rel === 2 ? rc(document.querySelector(".mjm-topbacks")) : null;
-      });
-      setA({ T, C, A, hand, strip });
-    };
-    m();
-    window.addEventListener("resize", m);
-    return () => window.removeEventListener("resize", m);
-  }, [layoutKey, mySeat]);
+  const a = useSwapAnchors(layoutKey, mySeat);
 
   const taker = sim.phase === "take" ? takerOf(sim) : -1;
   const myTurnTake = taker === mySeat && !isLastTaker(sim);
-  const pileGeo = useCallback((seat: number) => {
-    if (!a) return null;
-    const rel = (seat - mySeat + 4) % 4;
-    const big = myTurnTake && seat !== mySeat && !simRef.current.took.includes(seat);
-    let x: number, y: number;
-    if (myTurnTake) {
-      const dx = Math.min(170, a.T.w / 2 - 77);
-      [x, y] = rel === 0 ? [a.T.cx, a.T.b - 23] : rel === 2 ? [a.T.cx, a.T.t + 37] : [rel === 1 ? a.T.cx + dx : a.T.cx - dx, a.T.cy + 6];
-    } else {
-      [x, y] = rel === 0 ? [a.T.cx, (a.C.b + a.T.b) / 2] : rel === 2 ? [a.T.cx, (a.T.t + a.C.t) / 2] : rel === 1 ? [(a.C.r + a.T.r) / 2, a.C.cy] : [(a.T.l + a.C.l) / 2, a.C.cy];
-    }
-    const [w, h, gap] = big ? [34, 46, 10] : [22, 30, 3];
-    return { x, y, w, h, big, slot: (j: number) => ({ x: x + (j - 1) * (w + gap), y }) };
-  }, [a, mySeat, myTurnTake]);
+  const pileGeo = useCallback((seat: number) => pileGeoOf(a, mySeat, myTurnTake, simRef.current.took, seat), [a, mySeat, myTurnTake]);
 
   // ---- 動作
   const doPlace = useCallback((seat: number, ids: number[]) => {
@@ -255,14 +227,6 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   };
   if (done) return <div data-dz-swap-root data-dz-swap-done>{renderBoard(board)}</div>; // 外層同一個 div：牌桌不重掛
 
-  const at = (x: number, y: number, extra?: CSSProperties): CSSProperties => ({ position: "fixed", left: x, top: y, ...extra });
-  const handR = a?.hand.length ? a.hand[a.hand.length - 1] : null;
-  const tw = handR?.w ?? 40, th = handR?.h ?? 54;
-  const queue = myIncoming.filter((x) => now < x.t0 + F + S).sort((p, q) => p.t0 - q.t0);
-  const qPos = (x: Incoming) => {
-    const i = queue.indexOf(x);
-    return { x: (handR ? handR.r : a?.T.cx ?? 0) + 10 + i * (tw + 2), y: handR?.t ?? 0 };
-  };
   const pickOn = sim.phase === "pick" && !sim.piles[mySeat];
   const toggle = (id: number) => {
     if (!pickOn) return;
@@ -272,7 +236,7 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   };
 
   const waitingFor = [0, 1, 2, 3].filter((s) => !sim.piles[s] && s !== mySeat);
-  const cd = limit ? <span className={`dz-cd${left <= 5 ? " hot" : ""}`} style={{ "--p": `${(clamp01((phaseAt + limit - now) / limit) * 100).toFixed(1)}%` } as CSSProperties} data-cd><b>{left}</b></span> : null;
+  const cd = limit ? <SwapCountdown left={left} frac={(phaseAt + limit - now) / limit} /> : null;
   let bar: ReactNode = null;
   if (sim.phase === "pick") {
     bar = pickOn ? (
@@ -289,12 +253,92 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
   }
 
   const overlay = a && (
-    <div className="dz-ov" data-dz-swap={sim.phase} data-dz-round={sim.round} data-dz-taker={taker}>
+    <SwapOverlay a={a} phase={sim.phase} round={sim.round} taker={taker} mySeat={mySeat} piles={sim.piles} pileGeo={pileGeo} settled={settled} myIncoming={myIncoming}
+      incoming={incoming} placing={placing} now={now} k={k} sel={sel} shake={shake} onToggle={toggle} onTake={doTake} bar={bar} flash={flash} />
+  );
+
+  return (
+    <div className={`dz-swap${myTurnTake ? " dz-picking" : ""}`} data-dz-swap-root>
+      {renderBoard(board)}
+      {overlay}
+      {decideOpen && sim.phase === "decide" && !flash && (
+        <>
+          <i data-dz-decide hidden />
+          <MjClaimBanner actions={[{ type: "再換一次" }]} winLabel="" passLabel="不換" onAction={(type) => { setDecideOpen(false); finish(type !== "pass"); }} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 量真牌桌（牌桌、中間看板、動作列、我的手牌每一格、別家牌背條）：layoutKey 變了（手牌張數、別家張數）就重量 */
+export function useSwapAnchors(layoutKey: string, mySeat: number): Anchors | null {
+  const [a, setA] = useState<Anchors | null>(null);
+  useLayoutEffect(() => {
+    const m = () => {
+      const T = rc(document.querySelector("[data-mj-table]")), C = rc(document.querySelector(".mj-cb")), A = rc(document.querySelector(".mjm-action"));
+      if (!T || !C || !A) return;
+      const hand = [...document.querySelectorAll("[data-mj-myhand] .main > div, [data-mj-myhand] .drawn > div")].map((e) => rc(e)!);
+      const strip = [0, 1, 2, 3].map((s) => {
+        const rel = (s - mySeat + 4) % 4;
+        return rel === 1 ? rc(document.querySelector(".mjm-side.right .mjm-sidehand")) : rel === 3 ? rc(document.querySelector(".mjm-side.left .mjm-sidehand"))
+          : rel === 2 ? rc(document.querySelector(".mjm-topbacks")) : null;
+      });
+      setA({ T, C, A, hand, strip });
+    };
+    m();
+    window.addEventListener("resize", m);
+    return () => window.removeEventListener("resize", m);
+  }, [layoutKey, mySeat]);
+  return a;
+}
+
+/** 四家面前三張的位置：平常在看板和各家之間；輪到我拿時另外三家（還沒拿過的）放大可點 */
+export function pileGeoOf(a: Anchors | null, mySeat: number, myTurnTake: boolean, took: number[], seat: number): PileGeo | null {
+  if (!a) return null;
+  const rel = (seat - mySeat + 4) % 4;
+  const big = myTurnTake && seat !== mySeat && !took.includes(seat);
+  let x: number, y: number;
+  if (myTurnTake) {
+    const dx = Math.min(170, a.T.w / 2 - 77);
+    [x, y] = rel === 0 ? [a.T.cx, a.T.b - 23] : rel === 2 ? [a.T.cx, a.T.t + 37] : [rel === 1 ? a.T.cx + dx : a.T.cx - dx, a.T.cy + 6];
+  } else {
+    [x, y] = rel === 0 ? [a.T.cx, (a.C.b + a.T.b) / 2] : rel === 2 ? [a.T.cx, (a.T.t + a.C.t) / 2] : rel === 1 ? [(a.C.r + a.T.r) / 2, a.C.cy] : [(a.T.l + a.C.l) / 2, a.C.cy];
+  }
+  const [w, h, gap] = big ? [34, 46, 10] : [22, 30, 3];
+  return { x, y, w, h, big, slot: (j: number) => ({ x: x + (j - 1) * (w + gap), y }) };
+}
+
+/** 倒數圓環（最後 5 秒變紅）；frac＝剩下的比例 */
+export function SwapCountdown({ left, frac }: { left: number; frac: number }) {
+  return <span className={`dz-cd${left <= 5 ? " hot" : ""}`} style={{ "--p": `${(clamp01(frac) * 100).toFixed(1)}%` } as CSSProperties} data-cd><b>{left}</b></span>;
+}
+
+// 滑進手牌時從哪裡出發（停在最右邊那一格），跨格保存
+const slideFrom = { current: new Map<number, { x: number; y: number }>() };
+
+/** 換三張的疊層（預覽 MjSwap、真牌局 MjSwapLive 共用）：四家面前的三張、我的手牌（重畫）、拿到的牌飛進來停住再滑進去、別家拿到的牌、我蓋牌、動作列、閃字 */
+export function SwapOverlay({ a, phase, round, taker, mySeat, piles, pileGeo, settled, myIncoming, incoming, placing, now, k, sel, shake, onToggle, onTake, bar, flash }: {
+  a: Anchors; phase: string; round: number; taker: number; mySeat: number; piles: ((Tile | null)[] | null)[]; pileGeo: (seat: number) => PileGeo | null;
+  settled: Tile[]; myIncoming: Incoming[]; incoming: Incoming[]; placing: Placing[]; now: number; k: number; sel: number[]; shake: number | null;
+  onToggle: (id: number) => void; onTake: (seat: number, slot: number) => void; bar: ReactNode; flash: Flash | null;
+}) {
+  const F = SWAP_FLY_MS * k, S = SWAP_STOP_MS * k, L = SWAP_SLIDE_MS * k, FD = SWAP_MARK_FADE_MS * k;
+  const at = (x: number, y: number, extra?: CSSProperties): CSSProperties => ({ position: "fixed", left: x, top: y, ...extra });
+  const handR = a?.hand.length ? a.hand[a.hand.length - 1] : null;
+  const tw = handR?.w ?? 40, th = handR?.h ?? 54;
+  const queue = myIncoming.filter((x) => now < x.t0 + F + S).sort((p, q) => p.t0 - q.t0);
+  const qPos = (x: Incoming) => {
+    const i = queue.indexOf(x);
+    return { x: (handR ? handR.r : a?.T.cx ?? 0) + 10 + i * (tw + 2), y: handR?.t ?? 0 };
+  };
+  return (
+    <div className="dz-ov" data-dz-swap={phase} data-dz-round={round} data-dz-taker={taker}>
       {/* 四家面前的三張 */}
-      {(sim.phase === "pick" || sim.phase === "take") && [0, 1, 2, 3].map((seat) => {
+      {(phase === "pick" || phase === "take") && [0, 1, 2, 3].map((seat) => {
         const g = pileGeo(seat);
         if (!g) return null;
-        const p = sim.piles[seat];
+        const p = piles[seat];
         return (
           <div key={seat} className={`dz-pile${g.big ? " big" : ""}${seat === mySeat ? " mine" : ""}`} style={at(g.x, g.y)} data-pile={seat}>
             {[0, 1, 2].map((j) => {
@@ -304,7 +348,7 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
               const can = g.big && st === 1;
               return (
                 <span key={j} className={`slot s${st}${st === 1 && seat !== mySeat ? " in" : ""}`} style={{ width: g.w, height: g.h, pointerEvents: can ? "auto" : undefined, cursor: can ? "pointer" : undefined }}
-                  onClick={can ? () => doTake(seat, j) : undefined} data-take={can ? `${seat}-${j}` : undefined}>
+                  onClick={can ? () => onTake(seat, j) : undefined} data-take={can ? `${seat}-${j}` : undefined}>
                   {st === 1 && <MjTile tile={BACK} width={g.w} height={g.h} faceDown />}
                 </span>
               );
@@ -330,7 +374,7 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
         const up = sel.includes(t.id);
         return (
           <div key={t.id} className={`dz-ht hand${up ? " sel" : ""}${shake === t.id ? " shake" : ""}${fading ? " mark fade" : ""}`} style={at(r.l, r.t - (up ? 12 : 0), { width: r.w, height: r.h, pointerEvents: "auto" })}
-            onClick={() => toggle(t.id)} data-dz-hand={t.id}>
+            onClick={() => onToggle(t.id)} data-dz-hand={t.id}>
             <MjTile tile={t} width={r.w} height={r.h} />
           </div>
         );
@@ -375,20 +419,4 @@ export default function MjSwap({ hands, dealer, mySeat, names, again, speed, see
       </>}
     </div>
   );
-
-  return (
-    <div className={`dz-swap${myTurnTake ? " dz-picking" : ""}`} data-dz-swap-root>
-      {renderBoard(board)}
-      {overlay}
-      {decideOpen && sim.phase === "decide" && !flash && (
-        <>
-          <i data-dz-decide hidden />
-          <MjClaimBanner actions={[{ type: "再換一次" }]} winLabel="" passLabel="不換" onAction={(type) => { setDecideOpen(false); finish(type !== "pass"); }} />
-        </>
-      )}
-    </div>
-  );
 }
-
-// 滑進手牌時從哪裡出發（停在最右邊那一格），跨格保存
-const slideFrom = { current: new Map<number, { x: number; y: number }>() };

@@ -40,8 +40,10 @@ const MjResultMobile = (await import("../components/mahjong/MjResultMobile")).de
   ok(/\.dz-toggles \{ grid-template-columns: 1fr 1fr; gap: 6px; \}/.test(css) && /\.dz-toggles > \.gl-opt \{ padding: 0 4px; white-space: nowrap; \}/.test(css) && css.includes(".gl.has-set .dz-toggles { order: 3; }"),
     "L6 樣式：兩顆 1fr 1fr、gap 6、內距 0 4、不換行；直拿跟公開私人同一組 order 3");
   const page = src("app/mahjong/page.tsx");
-  ok(/toggles=\{MJ_TOGGLES\}/.test(page) && /fanPoints: values\.fan, isPublic,\s*diceRule: flags\.diceRule === true, liguLigu: flags\.liguLigu !== false \}\)/.test(page) && !/americanMahjong/.test(page),
-    "L7 建房 body 只多 diceRule、liguLigu（只會是 true／false），沒有 americanMahjong");
+  ok(/toggles=\{MJ_TOGGLES\}/.test(page) && /fanPoints: values\.fan, isPublic,\s*diceRule: flags\.diceRule === true, liguLigu: flags\.liguLigu !== false \}\)/.test(page)
+    && !/americanMahjong/.test(page.slice(page.indexOf('"/api/mahjong/create"'), page.indexOf("});", page.indexOf('"/api/mahjong/create"'))))
+    && (page.match(/americanMahjong/g) ?? []).length === 1 && /return state\.roomSettings\?\.americanMahjong \? \(/.test(page),
+    "L7 建房 body 只多 diceRule、liguLigu（只會是 true／false），沒有 americanMahjong（頁面只讀房間設定決定掛不掛換三張）");
 }
 
 // ---- S 房間玩法 ----

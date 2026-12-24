@@ -57,7 +57,7 @@ function useDiceAnchors(key: string) {
  * 疊層的座標都是量 getBoundingClientRect 來的（畫面座標）。牌桌外層如果有 transform（例如觀戰頁 .spx-stage），裡面的 position: fixed
  * 會以那一層為原點，不是畫面左上角：先用一個 fixed 0,0 的小點量出原點，整層平移回去（本人牌桌原點就是 0,0，平移 0）
  */
-function ViewportLayer({ children }: { children: ReactNode }) {
+export function ViewportLayer({ children }: { children: ReactNode }) {
   const probe = useRef<HTMLElement>(null);
   const [o, setO] = useState({ x: 0, y: 0 });
   useLayoutEffect(() => {

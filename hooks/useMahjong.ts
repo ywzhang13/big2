@@ -14,6 +14,7 @@ import { EyeDrawGate, StateRequestGate, canDiscardNow, ownConcealedKongMelds, re
 import { POLL_TICK_MS, SyncPolicy } from "@/lib/realtime/syncPolicy";
 import { EYE_DRAW_MS, FLOWER_FX_MS, FLOWER_STAGGER_MS } from "@/lib/mahjong/pace";
 import { OpeningSession, calibrateOpening, isDealRecord, openingActive, openingFromState, type MjOpening } from "@/components/mahjong/opening/realDeal";
+import { polledDrawnTileId, reduceSwapHand, swapActApplied, swapDonePlayers, reduceSwapPublic, type SwapActBody, type SwapAuthority, type MjSwapLive, type MjSwapMine, type SwapHandMsg, type SwapPublicMsg } from "@/components/mahjong/opening/swapLive";
 
 import type { HandStats, Meld, ScoreResult, RoomSettings, RoundInfo, Settlement, WaitTile, WinFx } from "@/lib/mahjong/gameState";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -241,7 +242,16 @@ export interface MjClientState {
   spectateTick?: number;
   /** 開局動畫（決策 334／350，本人視角）：伺服器帶了原始發牌（mj_deal_hand.deal）才有；播完清成 null。播完前莊家不能打牌（openingActive） */
   opening?: MjOpening | null;
+  /** 美國麻將換三張（決策 334 第二批，components/mahjong/opening/swapLive.ts）：換牌中才有；換完清成 null。換牌中不能打牌 */
+  swap?: MjSwapLive | null;
+  /** 換三張：自己蓋出、拿到的牌（私人 mj_swap_hand） */
+  swapMine?: MjSwapMine | null;
+  /** 換完後莊家最早能打的時間（performance.now；最後一家拿牌的動畫播完，和伺服器 paceUntil 一致）；0＝不擋 */
+  swapReadyAt?: number;
 }
+
+/** 換牌中、或換完但最後一家拿牌的動畫還沒播完：不能打牌（伺服器換牌中回 409） */
+export const swapBlocking = (s: Pick<MjClientState, "swap" | "swapReadyAt">, now: number) => !!s.swap || now < (s.swapReadyAt ?? 0);
 
 export { getMjId };
 
@@ -529,7 +539,7 @@ export function useMahjong(
     // 用伺服器的開局期限校準（mj_game_start 沒帶 paceUntil；別家補幾輪花看不到）：另外讀一次 state，只取 paceUntil、serverNow，
     // 不套用其他欄位（排隊中的輪詢照舊等 hold 結束）。讀不到就維持保守的 until（見 realDeal MjOpening）
     const rid = roomIdRef.current, pid = myIdRef.current;
-    if (!rid) return;
+    if (!rid || op.calibrated) return; // 開局事件已經帶了 paceUntil、對準過：不用再讀
     void api<{ gameState?: { paceUntil?: number; serverNow?: number } | null }>("GET", `/api/mahjong/state?roomId=${rid}&playerId=${pid}`).then((data) => {
       const g = data.gameState;
       if (!g?.paceUntil || !g.serverNow) return;
@@ -578,7 +588,7 @@ export function useMahjong(
   // 即時推播為主、輪詢只當保險：頻道是否訂閱上、上次抓完整狀態的時間、看過的最新牌局版本號（見 syncPolicy）
   const syncRef = useRef(new SyncPolicy());
   /** 訂閱廣播事件；慢慢摸牌期間，除了摸牌本身的事件以外都先排隊 */
-  const onHeld = useCallback((ch: RealtimeChannel, event: string, fn: (msg: { payload: Record<string, unknown> }) => void) => {
+  const onHeld = useCallback((ch: RealtimeChannel, event: string, fn: (msg: { payload: Record<string, unknown>; at: number }) => void) => {
     ch.on("broadcast", { event }, (msg) => {
       // 亂序晚到、比看過的最新版本還舊的牌局事件：不套用，免得畫面被蓋回舊狀態；內容還沒被完整狀態涵蓋（例如晚到的手牌）就補抓一次（見 syncPolicy）
       const sv = (msg.payload as Record<string, unknown> | undefined)?.sv;
@@ -595,7 +605,8 @@ export function useMahjong(
       if (mine && event === "mj_draw_tile") { myRecvRef.current.draw++; myRecvRef.current.drawTileId = (msg.payload as { tile?: { id?: number } }).tile?.id ?? -1; }
       progressRef.current++;
       stateGateRef.current.noteLocalChange(); // 牌局變了：在這之前送出的 state 請求回來時不能整份蓋掉（老闆 2026-10-25 打出去畫面回朔）
-      const m = { payload: (msg.payload ?? {}) as Record<string, unknown> };
+      // at＝實際收到的時間：排隊到開局動畫播完才執行的事件（換牌倒數）要用這個換算期限，不能把排隊時間加回去
+      const m = { payload: (msg.payload ?? {}) as Record<string, unknown>, at: performance.now() };
       const h = holdRef.current;
       if (h.on && !SLOW_DRAW_PASS.has(event)) h.queue.push(() => {
         // 排隊期間可能已經套用了更新的事件或狀態：已經比畫面舊就不改畫面，完整狀態還沒涵蓋它才補抓一次（見 syncPolicy.checkQueued）
@@ -825,7 +836,8 @@ export function useMahjong(
         pendingFlowerRob,
         robFlower: pendingFlowerRob != null && pendingFlowerRob.robberSeat === mySeat,
         // 輪到我且剛摸完牌：重新整理後把摸進的那張分開顯示
-        drawnTileId: gs.myDrawnTileId ?? prev.drawnTileId,
+        // 換三張中（決策 334 第二批）：莊家第 17 張併在手牌裡，保險輪詢拿到的 myDrawnTileId 不能把它分到摸牌格（swapLive polledDrawnTileId）
+        drawnTileId: polledDrawnTileId(prev, gs.myDrawnTileId),
         // 審伯 2026-11-08 複審必修＋老闆 2026-11-08 必修：這裡拿到的是權威快照，不是靠事件一路推出來的；
         // 快照沒有「誰剛摸牌」這個欄位（吃碰槓待出牌也是 hasDrawn=true，沒辦法用 currentTurn 分辨），
         // 沒辦法自己判斷。drawnSeatCaughtUp 為 false（這段時間真的漏收了事件，例如重新整理、中途進房）
@@ -932,6 +944,16 @@ export function useMahjong(
           const op = openingSessionRef.current.onDeal({ deal, hand: safeHand(hand), drawnTileId: dealtDrawn, flowers: flowers ?? [], at: performance.now() });
           if (op) startOpening(op);
         }
+      });
+
+      // --- mj_swap_hand (private)：換三張中自己的手牌、蓋出的牌、拿到的牌；全部換完那一則帶開局選項（眼牌、天胡、暗槓，用換完的手牌判定） ---
+      onHeld(ch, "mj_swap_hand", ({ payload }) => {
+        const m = payload as unknown as SwapHandMsg;
+        if (m.playerId !== myId || !Array.isArray(m.hand)) return;
+        setState((prev) => {
+          const next = reduceSwapHand(prev, m);
+          return { ...next, players: next.players.map((p) => (p.id === myId ? { ...p, tileCount: m.hand.length } : p)) };
+        });
       });
 
       // --- mj_draw_tile (private) ---
@@ -1358,7 +1380,10 @@ export function useMahjong(
         playerScores?: number[];
         dice?: [number, number, number];
         doorSeat?: number;
+        paceUntil?: number | null; // 開局動畫的伺服器期限（老柯第二段起有，搭配 serverNow 換算）
+        serverNow?: number;
       };
+      const gsAt = performance.now();
       const mySeat = msg.players.find((p) => p.id === myId)?.seat ?? -1;
       setState((prev) => ({
         ...prev,
@@ -1418,14 +1443,26 @@ export function useMahjong(
         nextGameReady: [],
         nextGameAllReady: false,
         opening: null,
+        swap: null,
+        swapMine: null,
+        swapReadyAt: 0,
       }));
       // 開局補花：每家開局的花都是剛補的；依座位順序（自己→下家→對家→上家）每隔 0.12 秒出現
       const opening = flowerTrackerRef.current.onGameStart(msg.players.map((p) => ({ seat: p.seat, flowers: p.flowers || [] })), msg.roundInfo);
       // 開局動畫：本人的原始發牌先到了就從這裡開始播（開局補花由動畫演，不放舊的膠囊）
       const op = openingSessionRef.current.onGameStart({ dealerSeat: msg.dealerSeat, mySeat, dice: msg.dice, ruleOn: !!stateRef.current.roomSettings?.diceRule,
-        flowers: [0, 1, 2, 3].map((s) => msg.players.find((p) => p.seat === s)?.flowers ?? []), at: performance.now() });
+        flowers: [0, 1, 2, 3].map((s) => msg.players.find((p) => p.seat === s)?.flowers ?? []), at: gsAt,
+        ...(msg.paceUntil && msg.serverNow ? { leftMs: msg.paceUntil - msg.serverNow } : {}) });
       if (op) startOpening(op);
       else for (const p of opening) playFlowerFx(p.seat, p.flowers, mySeat < 0 ? 0 : ((p.seat - mySeat + 4) % 4) * 0.12);
+    });
+
+    // --- mj_swap (public)：美國麻將換三張的進度（決策 334 第二批；沒有牌面）。換完（done）記下莊家最早能打的時間 ---
+    onHeld(channel, "mj_swap", ({ payload, at }) => {
+      setState((prev) => {
+        const next = reduceSwapPublic(prev, payload as SwapPublicMsg, at);
+        return prev.swap && !next.swap ? { ...next, players: swapDonePlayers(next.players, next.dealerSeat, next.mySeat) } : next;
+      });
     });
 
     bindPrivateEvents(channel, myId, roomCode);
@@ -2071,11 +2108,59 @@ export function useMahjong(
     return "ok";
   }, [myId, call, holdFor, releaseHold, backfillDraw]);
 
+  /** 換三張（POST /api/mahjong/swap）：pick 蓋 3 張、take 從某家拿第幾個位置、decide 莊家換不換、timeout 倒數到 0。
+   *  伺服器說已經換完（done）但這裡還在換牌中（漏收事件）：收掉換牌畫面、重抓狀態 */
+  const swapAct = useCallback(async (body: SwapActBody | { action: "timeout" }): Promise<boolean> => {
+    const rid = roomIdRef.current;
+    if (!rid) return false;
+    const handBefore = stateRef.current.myHand.length;
+    try {
+      const r = (await call("/api/mahjong/swap", { roomId: rid, playerId: myId, ...body })) as { phase?: string } | undefined;
+      if (r?.phase === "done" && stateRef.current.swap) {
+        setState((prev) => ({ ...prev, swap: null, swapReadyAt: 0 }));
+        fetchState(rid);
+      }
+      return true;
+    } catch (err) {
+      console.error("[mj] swap failed:", body.action, err);
+      fetchState(rid);
+      if (body.action === "timeout") return false;
+      const status = (err as { status?: number }).status;
+      if (status != null && status >= 400 && status < 500) return false;
+      // 網路斷或 5xx：可能已經生效、只是回應遺失 → 先問伺服器現在的狀態再決定要不要解鎖（見 swapActApplied）
+      const still: SwapAuthority = await (body.action === "decide"
+        ? api<{ phase?: string }>("POST", "/api/mahjong/swap", { roomId: rid, playerId: myId, action: "timeout" }).then((r) => ({ phase: r.phase }))
+        : api<{ gameState?: { hand?: Tile[] } | null }>("GET", `/api/mahjong/state?roomId=${rid}&playerId=${myId}`).then((d) => ({ hand: d.gameState?.hand }))
+      ).catch(() => null);
+      return swapActApplied(body, status, handBefore, still);
+    }
+  }, [myId, call, fetchState]);
+  const swapPick = useCallback((tileIds: number[]) => swapAct({ action: "pick", tileIds }), [swapAct]);
+  const swapTake = useCallback((fromSeat: number, index: number) => swapAct({ action: "take", fromSeat, index }), [swapAct]);
+  const swapDecide = useCallback((again: boolean) => swapAct({ action: "decide", again }), [swapAct]);
+  // 倒數到 0 送一次 timeout（伺服器沒有計時器，靠請求結算過期的步驟）；沒動靜（時鐘差）就每 2 秒再送，直到換段
+  useEffect(() => {
+    const sw = state.swap;
+    if (!sw) return;
+    let id: ReturnType<typeof setTimeout>;
+    const fire = () => { void swapAct({ action: "timeout" }); id = setTimeout(fire, 2000); };
+    id = setTimeout(fire, Math.max(0, sw.deadline - performance.now()) + 150);
+    return () => clearTimeout(id);
+  }, [state.swap, swapAct]);
+  // 換完、等最後一家拿牌的動畫：時間到重畫一次（needsDiscard 才會變 true）
+  useEffect(() => {
+    const left = (state.swapReadyAt ?? 0) - performance.now();
+    if (!(left > 0)) return;
+    const id = setTimeout(() => setState((prev) => ({ ...prev, swapReadyAt: 0 })), left);
+    return () => clearTimeout(id);
+  }, [state.swapReadyAt]);
+
   const discardTile = useCallback(
     async (tileId: number, declareEye?: boolean) => {
       const rid = roomIdRef.current;
       if (!rid) return;
       if (openingActive(stateRef.current.opening, performance.now())) return; // 開局動畫還沒播完
+      if (swapBlocking(stateRef.current, performance.now())) return; // 換三張中（決策 334 第二批）
       // Bug #16: prevent double-discard race condition
       if (discardingRef.current) return;
       discardingRef.current = true;
@@ -2316,7 +2401,7 @@ export function useMahjong(
   const needsDraw = isMyTurn && !state.hasDrawn && state.status === "playing";
   // 輪到我打牌（lib/realtime/stateSync.ts canDiscardNow）：摸到的牌真的進手牌、沒在翻牌／補花／搶槓窗口
   // 開局動畫播完前（決策 334：伺服器只等 4 秒，前端要自己擋）莊家不能打第一張
-  const needsDiscard = canDiscardNow(state) && !openingActive(state.opening, performance.now());
+  const needsDiscard = canDiscardNow(state) && !openingActive(state.opening, performance.now()) && !swapBlocking(state, performance.now());
 
   // Auto-draw: when it's my turn and I need to draw, do it automatically
   // BUT NOT if there are pending actions OR I just discarded (pending
@@ -2381,6 +2466,9 @@ export function useMahjong(
     voteLeave,
     drawTile: drawTileAction,
     discardTile,
+    swapPick,
+    swapTake,
+    swapDecide,
     doAction,
     setRoomId: setRoomIdExternal,
     applyJoin,

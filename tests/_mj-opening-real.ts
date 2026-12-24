@@ -123,7 +123,7 @@ const phaseAt = (op: MjOpening, seat: number, t: number) => (t < diceMs(op.kind)
   ok(gate(end) && gate(end + 5000), "B3 動畫播完、期限到那一刻起就能打");
   ok(!openingActive(null, 0) && !openingActive(undefined, 0), "B4 沒有開局動畫＝不擋");
   const src = readFileSync(new URL("../hooks/useMahjong.ts", import.meta.url), "utf8");
-  ok(/const needsDiscard = canDiscardNow\(state\) && !openingActive\(state\.opening, performance\.now\(\)\);/.test(src), "B5 牌桌的 needsDiscard 有加上開局動畫的擋");
+  ok(/const needsDiscard = canDiscardNow\(state\) && !openingActive\(state\.opening, performance\.now\(\)\)( && [^;]+)?;/.test(src), "B5 牌桌的 needsDiscard 有加上開局動畫的擋");
   const disc = src.slice(src.indexOf("const discardTile = useCallback"), src.indexOf("const discardTile = useCallback") + 400);
   ok(/if \(openingActive\(stateRef\.current\.opening, performance\.now\(\)\)\) return;/.test(disc), "B6 discardTile 本身也擋（不只靠按鈕）");
   ok(/setTimeout\(\(\) => setState\(\(prev\) => \(prev\.opening\?\.key === op\.key \? \{ \.\.\.prev, opening: null \}/.test(src), "B7 播完會清掉 opening（畫面重畫、莊家直接能打，沒有額外的「開打」）");

@@ -81,7 +81,9 @@ const EXTRA_ROUND_MS = flowerPhaseMs(2) - flowerPhaseMs(1);
  *   ambiguous＝別家有花、自己補不到兩輪：別家補了幾輪看不到，補花段可能多 600ms，要等讀狀態的 paceUntil 校準（calibrateOpening）；
  *   還沒校準前 until 先保守多算 600ms，一定不會早於伺服器期限。
  */
-export type MjOpening = { key: number; seat: number; trace: DealTrace; kind: DiceKind; values: [number, number, number]; origin: number; total: number; until: number; ambiguous: boolean };
+export type MjOpening = { key: number; seat: number; trace: DealTrace; kind: DiceKind; values: [number, number, number]; origin: number; total: number; until: number; ambiguous: boolean;
+  /** 已經用伺服器期限校準過（calibrateOpening）：不用再另外讀 state */
+  calibrated?: boolean };
 
 /** 莊家還不能打牌（動畫沒播完或伺服器期限沒到；useMahjong needsDiscard、discardTile 都看這個） */
 export const openingActive = (op: MjOpening | null | undefined, now: number) => !!op && now < op.until;
@@ -101,7 +103,7 @@ export function calibrateOpening(op: MjOpening, leftMs: number, at: number): MjO
     trace = { ...trace, flowerRounds: trace.flowerRounds.map((r, s) => (s !== op.seat && r.length > 0 ? [[], []] : r)) };
     total = openingTotalMs(trace, op.kind);
   }
-  return { ...op, trace, total, ambiguous: false, until: Math.max(op.origin + total, deadline) };
+  return { ...op, trace, total, ambiguous: false, calibrated: true, until: Math.max(op.origin + total, deadline) };
 }
 
 /** 別家有花、自己補不到兩輪＝別家補了幾輪看不到（補花段可能多 600ms，見 MjOpening ambiguous） */
@@ -131,7 +133,8 @@ export function openingFromState(a: { key: number; deal: unknown; hand: Tile[]; 
   return { ...base, origin: deadline - total, until: deadline, ambiguous: false };
 }
 
-type GameStartInfo = { dealerSeat: number; mySeat: number; dice?: [number, number, number]; flowers: Tile[][]; ruleOn: boolean; at: number };
+/** leftMs：mj_game_start 帶的 paceUntil − serverNow（老柯第二段起有；舊伺服器沒有＝之後另外讀 state 校準） */
+type GameStartInfo = { dealerSeat: number; mySeat: number; dice?: [number, number, number]; flowers: Tile[][]; ruleOn: boolean; at: number; leftMs?: number };
 type DealInfo = { deal: DealRecord; hand: Tile[]; drawnTileId: number | null; flowers: Tile[]; at: number };
 
 /**
@@ -154,6 +157,8 @@ export class OpeningSession {
     const kind = openingDiceKind(g.dice, g.ruleOn);
     const origin = Math.min(g.at, d.at), total = openingTotalMs(trace, kind);
     const ambiguous = roundsAmbiguous(trace, g.mySeat);
-    return { key: ++this.seq, seat: g.mySeat, trace, kind, values: g.dice ?? [1, 2, 4], origin, total, until: origin + total + (ambiguous ? EXTRA_ROUND_MS : 0), ambiguous };
+    const op: MjOpening = { key: ++this.seq, seat: g.mySeat, trace, kind, values: g.dice ?? [1, 2, 4], origin, total, until: origin + total + (ambiguous ? EXTRA_ROUND_MS : 0), ambiguous };
+    // 開局事件帶了伺服器期限：直接對準（期限＝收到開局事件的時間＋剩下的等待時間）
+    return typeof g.leftMs === "number" && g.leftMs > 0 ? calibrateOpening(op, g.leftMs, g.at) : op;
   }
 }

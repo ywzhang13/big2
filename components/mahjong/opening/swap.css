@@ -49,3 +49,6 @@
 .dz-veil.fixed { position: fixed; z-index: 41; }
 /* 莊家決定要不要再換：金色橫幅上緣倒數改 10 秒（只在換三張決定時；不動牌桌吃碰槓的 6 秒） */
 body:has([data-dz-decide]) .mjm-claimbar .cd { animation-duration: 10s; }
+
+/* 真牌局（MjSwapLive）：輪到我拿時看板讓位給放大的三家蓋牌（同預覽的 .dz-lab:has(.dz-picking)） */
+.dz-swap.dz-picking .mj-cb { opacity: 0; transition: opacity .15s; }
