@@ -2,11 +2,10 @@
 // 只在本機開發或 THIRTEEN_PREVIEW=1 的預覽站開得到（見 app/thirteen/preview/gate.ts），正式站一律 404。
 //   /mahjong/preview/opening?seat=0&dealer=0&flowers=many&speed=1
 //   seat：我坐哪一家 0～3　dealer：莊家 0～3　flowers：many／few／none　speed：1／0.5／0.25（慢放）　deck：換一副（0、1、2…）
-//   dice：none（沒中）／straight（順子）／red（全紅）／triple（豹子）／redtriple（紅豹子）　again=0：電腦莊家換完不再換　rm=1：減少動態（沒有粒子、光芒）
+//   dice：none（沒中）／straight（順子）／red（全紅）／triple（豹子）／redtriple（全紅豹子）　again=0：電腦莊家換完不再換　rm=1：減少動態（沒有粒子、光芒）
 //   fd=1：中央放一張「剛打出的大牌」（量骰型名有沒有蓋到它用）
 //   preload=0：不先載聲音和牌面（量首播載入的反證用；預設會先載好才開始播）
 //   at=毫秒：停在那個時間點（截圖、逐格看用；從擲骰開始算）
-//   fx=art：豹子、紅豹子用素材版（老闆 2026-12-24 的豹頭、爆光、金粉）；不帶＝程式版（原樣）。順子、全紅兩版一樣
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { previewAllowed } from "@/app/thirteen/preview/gate";
@@ -35,9 +34,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const again = one("again") !== "0";
   const fd = one("fd") === "1";
   const preload = one("preload") !== "0";
-  const art = one("fx") === "art";
   const base = makeCase(seat, dealer, flowers, deck);
   const dv = DICE_VALUES[dice];
   const c = { ...base, dice: dv, doorSeat: (dealer + ((dv[0] + dv[1] + dv[2] - 1) % 4)) % 4 }; // 骰子照骰規，開門和 dealTiles 同一個算法
-  return <OpeningLab key={`${seat}-${dealer}-${flowers}-${deck}-${dice}-${again}-${rm}-${fd}-${preload}-${art}`} c={c} seat={seat} dealer={dealer} flowers={flowers} deck={deck} speed={speed} at={at} dice={dice} rm={rm} again={again} fd={fd} preload={preload} art={art} />;
+  return <OpeningLab key={`${seat}-${dealer}-${flowers}-${deck}-${dice}-${again}-${rm}-${fd}-${preload}`} c={c} seat={seat} dealer={dealer} flowers={flowers} deck={deck} speed={speed} at={at} dice={dice} rm={rm} again={again} fd={fd} preload={preload} />;
 }

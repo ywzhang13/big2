@@ -114,7 +114,7 @@ function useDiceAnchors(key: string) {
   return a;
 }
 
-function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, preload, art }: Props) {
+function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, preload }: Props) {
   const tl = useMemo(() => timelineOf(c.trace), [c]);
   const diceEnd = diceMs(dice);
   const total = diceEnd + tl.end;
@@ -131,8 +131,8 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
   }, [rm]);
 
   // 素材（聲音、牌面）先載好才開始播，聲音和畫面才會對得上（決策 344）
-  // 素材版的圖也算「一開始就要用」：載好、解碼好才開始播，第一次播就不會只有聲音沒有圖
-  const first = useMemo(() => [...(art ? diceArtSrcs(dice) : []), ...firstFaces(c, seat)], [c, seat, art, dice]);
+  // 豹子類的圖（爆光、金粉、×2）也算「一開始就要用」：載好、解碼好才開始播，第一次播就不會只有聲音沒有圖
+  const first = useMemo(() => [...diceArtSrcs(dice), ...firstFaces(c, seat)], [c, seat, dice]);
   const ready = usePreload(preload, first);
   // 時鐘：重播就從 0 開始；慢放＝時間乘倍率；at＝停在那一格
   useEffect(() => {
@@ -163,7 +163,7 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
   const o = origin && origin.run === run ? origin.at : null;
 
   const q = (patch: Record<string, string | number | null>) => {
-    const base: Record<string, string | number | null> = { seat, dealer, flowers, deck, speed: speed === 1 ? null : speed, dice: dice === "none" ? null : dice, again: again ? null : 0, rm: rm ? 1 : null, fx: art ? "art" : null };
+    const base: Record<string, string | number | null> = { seat, dealer, flowers, deck, speed: speed === 1 ? null : speed, dice: dice === "none" ? null : dice, again: again ? null : 0, rm: rm ? 1 : null };
     const sp = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...base, ...patch })) if (v != null && !(k === "deck" && v === 0)) sp.set(k, String(v));
     return `?${sp.toString()}`;
@@ -204,7 +204,7 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
         <MjDealAnim a={anchors} frame={frame} mySeat={seat} flowers={c.trace.flowers} pillMs={(tl.flowerEnd - tl.flowerStart) / speed} />
       )}
       {rolling && da && (at != null || o != null) && (
-        <MjDiceRoll key={run} T={da.T} back={da.back} kind={dice} speed={speed} startAt={at ?? 0} paused={at != null} origin={o} reduced={reduced} art={art} />
+        <MjDiceRoll key={run} T={da.T} back={da.back} kind={dice} speed={speed} startAt={at ?? 0} paused={at != null} origin={o} reduced={reduced} />
       )}
       <div style={S.bar} data-opening-ctl>
         <button type="button" style={S.btn} onClick={() => { setSound(true); setT(0); setRun((r) => r + 1); }} data-replay>↻ 重播</button>
@@ -213,8 +213,7 @@ function Lab({ c, seat, dealer, flowers, deck, speed, at, dice, rm, again, fd, p
       {panel && (
         <div style={S.panel} className="dz-lab-panel">
           <style>{`.dz-lab-panel a{display:inline-block;padding:4px 9px;margin:2px;border-radius:8px;border:1px solid rgba(240,214,138,.5);color:#F0D68A;text-decoration:none;font-size:13px}.dz-lab-panel a.on{background:var(--btn-gold);color:var(--gold-ink)}.dz-lab-panel b{display:inline-block;width:3.2em;color:#C9A96E;font-size:12px}`}</style>
-          <div><b>骰規</b>{(["none", "straight", "red", "triple", "redtriple"] as const).map((k) => opt(k, { none: "沒中", straight: "順子", red: "全紅", triple: "豹子", redtriple: "紅豹子" }[k], q({ dice: k === "none" ? null : k }), k === dice))}</div>
-          <div><b>豹子</b>{opt("fx0", "程式版", q({ fx: null }), !art)}{opt("fx1", "素材版", q({ fx: "art" }), art)}</div>
+          <div><b>骰規</b>{(["none", "straight", "red", "triple", "redtriple"] as const).map((k) => opt(k, { none: "沒中", straight: "順子", red: "全紅", triple: "豹子", redtriple: "全紅豹子" }[k], q({ dice: k === "none" ? null : k }), k === dice))}</div>
           <div><b>我是</b>{([["莊家", seat], ["第二家", (seat + 3) % 4], ["最後一家", (seat + 1) % 4]] as const).map(([n, d]) => opt(n, n, q({ dealer: d }), role(dealer) === n))}</div>
           <div><b>再換</b>{opt("a1", "莊家再換一次", q({ again: null }), again)}{opt("a0", "莊家不換", q({ again: 0 }), !again)}
             {opt("rm", "減少動態", q({ rm: rm ? null : 1 }), rm)}</div>
@@ -235,7 +234,7 @@ const S: Record<string, CSSProperties> = {
   panel: { position: "fixed", right: 6, top: 42, zIndex: 80, padding: "8px 10px", borderRadius: 12, background: "rgba(20,16,10,.94)", border: "1px solid rgba(240,214,138,.5)", maxWidth: "calc(100vw - 12px)" },
 };
 
-type Props = { c: OpeningCase; seat: number; dealer: number; flowers: FlowerMode; deck: number; speed: number; at: number | null; dice: DiceKind; rm: boolean; again: boolean; fd: boolean; preload: boolean; art: boolean };
+type Props = { c: OpeningCase; seat: number; dealer: number; flowers: FlowerMode; deck: number; speed: number; at: number | null; dice: DiceKind; rm: boolean; again: boolean; fd: boolean; preload: boolean };
 
 export default function OpeningLab(p: Props) {
   return <MjFixedRatio><Lab {...p} /></MjFixedRatio>;

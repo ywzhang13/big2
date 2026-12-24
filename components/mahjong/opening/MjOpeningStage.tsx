@@ -19,7 +19,7 @@ export type OpeningBoardStage = { shown: number[]; wall: number; plateFlowers: T
 const LATE_OK = 120;
 const keepImgs: HTMLImageElement[] = [];
 let preloaded = false;
-/** 牌桌一掛上就先載開局音效；骰規有開再載豹子素材圖（素材版）。同一頁只載一次 */
+/** 牌桌一掛上就先載開局音效；骰規有開再載豹子類的圖（爆光、金粉、×2）。同一頁只載一次 */
 function usePreloadOpening(art: boolean) {
   useEffect(() => {
     if (!preloaded) { preloaded = true; for (const src of openingSfxSrcs()) void loadOpeningSfx(src); }
@@ -90,7 +90,7 @@ function hideBacksCss(seat: number, shown: number[]): string {
 
 /**
  * opening：useMahjong 的 state.opening（沒在播＝null）；dk：這一局的骰型（骰規沒開＝none），播完後看板骰子旁的骰型名照樣留著（決策 340）。
- * art：骰規有開（先載豹子素材圖）。播與不播都是同一層外框＋同一個牌桌，開始、結束時牌桌不會重新掛載。
+ * art：骰規有開（先載豹子類的圖）。播與不播都是同一層外框＋同一個牌桌，開始、結束時牌桌不會重新掛載。
  */
 export default function MjOpeningStage({ opening, mySeat, dk, art, board }: {
   opening: MjOpening | null;
@@ -160,7 +160,7 @@ export default function MjOpeningStage({ opening, mySeat, dk, art, board }: {
             <MjDealAnim a={anchors} frame={frame} mySeat={mySeat} flowers={op.trace.flowers} pillMs={timelineOf(op.trace).flowerEnd - timelineOf(op.trace).flowerStart} />
           )}
           {rolling && da && (
-            <MjDiceRoll key={op.key} T={da.T} back={da.back} kind={op.kind} values={op.values} speed={1} startAt={0} paused={false} origin={op.origin} reduced={reduced} art />
+            <MjDiceRoll key={op.key} T={da.T} back={da.back} kind={op.kind} values={op.values} speed={1} startAt={0} paused={false} origin={op.origin} reduced={reduced} />
           )}
         </ViewportLayer>
       )}
