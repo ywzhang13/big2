@@ -6,7 +6,9 @@
 // 觀戰中牌桌用一般牌桌元件畫，但所有操作都不接（不出牌、不吃碰槓胡、不眼牌）。
 // 聊天、語音、互動（2026-11-13）：看得到、聽得到（名牌旁泡泡、互動動畫、聊天室），不能說、不能丟，聊天室寫「觀戰中，僅能觀看」。
 import MjFixedRatio from "@/components/mahjong/MjFixedRatio";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMobileBoard, useMobileLandscape, useRotateSnap } from "@/components/mahjong/useMobileBoard";
+import { PortraitHint } from "@/components/gameLobby/MjLobbyAuth";
 import type { Tile } from "@/lib/mahjong/tiles";
 import type { MjHandReveal } from "@/hooks/useMahjong";
 import type { WinFx } from "@/lib/mahjong/gameState";
@@ -47,19 +49,6 @@ import { openingDiceKind, openingFromState, type MjOpening } from "@/components/
 import MjSwapLive from "@/components/mahjong/opening/MjSwapLive";
 import type { SwapBoard } from "@/components/mahjong/opening/MjSwap";
 import { swapFromState, type MjSwapLive as MjSwapState, type MjSwapMine, type SwapStateMsg } from "@/components/mahjong/opening/swapLive";
-
-const MOBILE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
-function useMobileLandscape(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const mql = window.matchMedia(MOBILE_LANDSCAPE_QUERY);
-      mql.addEventListener("change", onChange);
-      return () => mql.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(MOBILE_LANDSCAPE_QUERY).matches,
-    () => false
-  );
-}
 
 const WIND = ["東", "南", "西", "北"];
 const noop = () => {};
@@ -330,9 +319,12 @@ export function flowerSteps(base: Tile[], added: Tile[], paceMs = FLOWER_FX_MS):
 
 function MahjongWatchPageInner() {
   const auth = useMjAuth();
-  const mobile = useMobileLandscape();
+  const phoneLandscape = useMobileLandscape();
   // 手機橫拿：和打牌頁一樣標動態島在哪邊，沒有動態島那一側只留 10px（右側填滿，老闆 2026-11-29；觀戰漏套 2026-12-09）
-  useNotchSide(mobile);
+  useNotchSide(phoneLandscape);
+  // 手機牌桌（和打牌頁一樣：橫拿過再轉直拿時留著不卸，只蓋轉向提示）；以下版面分流都看這個
+  const mobile = useMobileBoard(phoneLandscape);
+  useRotateSnap(phoneLandscape);
   const lineIn = auth.status === "in" && !!auth.user && !auth.user.isGuest;
   const [code, setCode] = useState("");
   const [room, setRoom] = useState<SpectateRoom | null>(null);
@@ -949,6 +941,8 @@ function MahjongWatchPageInner() {
         </div>
         {/* 四家快速切換（小宜〈觀戰與回放-視角切換設計規格〉）：桌機四家常駐在牌桌下方；手機收成名牌列上的「視角」鈕（見 props.chatButton） */}
         {!mobile && seatSwitch(false)}
+        {/* 手機橫拿過再轉直拿：手機牌桌留著，蓋轉向提示（點不到底下的牌桌）；一開始就直拿進來的照舊看電腦牌桌、不蓋 */}
+        {mobile && !phoneLandscape && <PortraitHint label="離開觀戰" onClick={() => void leave()} />}
         {/* 別家補花：觀戰畫面照玩家本人視角一樣用補花膠囊（老闆 2026-11-07 第三次更正：拿掉上一輪的摸牌格亮正面） */}
         <MjFlowerFx fx={flowerFx} mySeat={viewSeat ?? -1} desk={!mobile} />
         {/* 胡牌演出（一般胡的浮層、大牌段、隕石）：和玩家本人看到的一樣 */}
