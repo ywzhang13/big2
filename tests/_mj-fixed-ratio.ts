@@ -59,8 +59,50 @@ ok(rewriteKeyframes(kfC) === kfC && rewriteKeyframes(null) === null, "R2 沒有�
 const play = readFileSync("app/mahjong/page.tsx", "utf8"), watch = readFileSync("app/mahjong/watch/page.tsx", "utf8"), comp = readFileSync("components/mahjong/MjFixedRatio.tsx", "utf8");
 ok(/export default function MahjongPage\(\) \{\s*return <MjFixedRatio><MahjongPageInner \/><\/MjFixedRatio>;/.test(play) && /export default function MahjongWatchPage\(\) \{\s*return <MjFixedRatio><MahjongWatchPageInner \/><\/MjFixedRatio>;/.test(watch),
   "F4 打牌頁（含大廳、歷史紀錄的回放）、觀戰頁都包 MjFixedRatio");
-ok(/\(hover: hover\) and \(pointer: fine\)/.test(comp) && /\(any-pointer: coarse\)/.test(comp) && /maxTouchPoints > 0/.test(comp) && /get\("fr"\) === "off"/.test(comp), "F4 只有電腦（滑鼠或觸控板、沒有觸控）才套；?fr=off 關掉");
-ok(/return ready \? <>\{children\}<\/> : null;/.test(comp) && /return \(\) => off\?\.\(\);/.test(comp), "F4 先套好再畫子元件；卸載時還原");
+ok(/\(hover: hover\) and \(pointer: fine\)/.test(comp) && /\(any-pointer: coarse\)/.test(comp) && /maxTouchPoints > 0/.test(comp) && /get\("fr"\) === "off"/.test(comp), "F4 電腦（滑鼠或觸控板、沒有觸控）一律套；?fr=off 關掉");
+ok(/return on !== null && on === want \? <Fragment key=\{on \? "fr" : "raw"\}>\{children\}<\/Fragment> : null;/.test(comp) && /return \(\) => off\?\.\(\);/.test(comp), "F4 先套好再畫子元件（切換中先不畫、切換後重掛）；卸載時還原");
+
+// ── T（決策 366）：平板也走放大；手機、電腦分流和改前一樣 ──
+{
+  const { frWantedBy } = await import("../components/mahjong/MjFixedRatio");
+  type Dev = { w: number; h: number; touch: boolean };
+  /** 模擬一台裝置的 matchMedia：大小條件照視窗算（evalMedia），指標條件照裝置（觸控＝coarse、沒 hover；電腦＝fine＋hover） */
+  const mm = (d: Dev) => (q: string) => {
+    const leaf = (f: string) => {
+      const t = f.replace(/[()\s]/g, "");
+      if (t === "hover:hover") return !d.touch;
+      if (t === "pointer:fine") return !d.touch;
+      if (t === "any-pointer:coarse" || t === "pointer:coarse") return d.touch;
+      return false;
+    };
+    const v = evalMedia(q, d.w, d.h, leaf);
+    return v ?? q.split(/\s+and\s+/).every(leaf);
+  };
+  const want = (d: Dev, search = "") => frWantedBy(mm(d), d.touch ? 5 : 0, search);
+  /** 改前的規則（a413131～e18fa74）：只有電腦套 */
+  const before = (d: Dev) => !d.touch;
+  /** 改前、改後的分流結果：走哪一張牌桌（放大＝手機牌桌放大；不放大時照真的視窗判斷手機橫拿） */
+  const board = (d: Dev, fr: boolean) => {
+    if (fr) { const st = frStage(d.w, d.h); return evalMedia(ML, st.w, st.h, () => false) ? "手機牌桌放大" : "??"; }
+    if (evalMedia(ML, d.w, d.h, () => false)) return "手機牌桌";
+    if (d.touch && d.h > d.w && d.w <= 820) return "轉向提示";
+    return "平板牌桌 MjBoard";
+  };
+  for (const [name, d] of [["手機 844×390", { w: 844, h: 390, touch: true }], ["小手機 667×375", { w: 667, h: 375, touch: true }], ["手機直拿 390×844", { w: 390, h: 844, touch: true }],
+    ["電腦 1280×720", { w: 1280, h: 720, touch: false }], ["電腦 1920×1080", { w: 1920, h: 1080, touch: false }]] as [string, Dev][]) {
+    const a = board(d, before(d)), b = board(d, want(d));
+    ok(a === b && want(d) === before(d), `T④ ${name}：分流和改前相同（${b}）`);
+  }
+  for (const [name, d] of [["平板橫拿 1024×768", { w: 1024, h: 768, touch: true }], ["平板橫拿 1180×820", { w: 1180, h: 820, touch: true }], ["大平板直拿 1024×1366", { w: 1024, h: 1366, touch: true }]] as [string, Dev][]) {
+    const st = frStage(d.w, d.h);
+    const padTB = st.oy * st.s, padLR = (d.w - st.w * st.s) / 2;
+    const fits = st.w * st.s <= d.w + 0.01 && (st.h + 2 * st.oy) * st.s <= d.h + 0.01 && padTB >= -0.01;
+    ok(board(d, before(d)) === "平板牌桌 MjBoard" && want(d) && board(d, true) === "手機牌桌放大" && fits,
+      `T① ${name}：改前走平板牌桌、改後走手機牌桌放大；倍率 ${st.s.toFixed(3)}、虛擬 ${st.w.toFixed(0)}×${st.h.toFixed(0)}、上下各補 ${padTB.toFixed(1)}px、左右各補 ${padLR.toFixed(1)}px，不超出畫面`);
+  }
+  ok(!want({ w: 1024, h: 768, touch: true }, "?fr=off") && want({ w: 768, h: 1024, touch: true }) === false && want({ w: 1366, h: 1024, touch: true }),
+    "T 平板 ?fr=off 照舊關掉；iPad 一般尺寸直拿 768×1024 照舊轉向提示；iPad Pro 橫拿 1366×1024 也放大");
+}
 ok(!/<iframe/.test(comp), "F4 沒有 iframe（只載入一份程式）");
 ok(/alive = false/.test(comp) && /cancelAnimationFrame\(raf\)/.test(comp) && /ac\.abort\(\)/.test(comp) && /signal: ac\.signal/.test(comp), "R1 卸載：擋殘留回呼、取消 rAF、拿掉 link load 監聽（瀏覽器實測在 _mj-fixed-ratio-dom.mjs）");
 

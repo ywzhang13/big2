@@ -1,5 +1,7 @@
 "use client";
-// 麻將電腦版固定比例（老闆決策 80）：電腦上把整頁當成手機橫拿的「虛擬視窗」排，再整塊放大；手機、平板完全不動
+// 麻將電腦版固定比例（老闆決策 80）：電腦上把整頁當成手機橫拿的「虛擬視窗」排，再整塊放大；手機完全不動
+//   平板（決策 366）：橫拿（高 > 500）、大平板直拿（寬 > 820）也套，和電腦同一張手機牌桌；手機橫拿（高 ≤ 500）、直拿（寬 ≤ 820，轉向提示）照舊
+//   平板轉方向跨過門檻（例：iPad Air 直拿轉橫拿）：先收掉子元件、切換放大、再重掛（等同重新整理，牌局會從狀態接回）
 //   規則（算法在 lib/mahjong/fixedRatio.ts）：倍率＝視窗高÷424、寬跟著視窗延伸；比 16:9 窄時寬 754、高最多 500，再多上下補背景
 //   做法（同一份程式，不用 iframe）：
 //     1. <html> zoom＝倍率；<body> 變成虛擬視窗大小的框（transform 讓 position: fixed 的東西都以它為準，彈窗、特效也在裡面）
@@ -9,27 +11,45 @@
 //        特效、聊天、選單照手機的算法定位就會對；canvas 用 倍率×原 dpr 畫，放大後不糊
 //   Ctrl＋滾輪：視窗的 CSS 寬高跟著變，倍率重算，兩個抵銷，螢幕上大小不變
 //   離開麻將頁（卸載）全部還原；?fr=off 可以關掉（對照現況用）
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { evalMedia, frStage, hasViewportUnits, rewriteKeyframes, rewriteViewportUnits, type FrStage } from "@/lib/mahjong/fixedRatio";
 
 const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const LETTERBOX = "#06140c";
 
-/** 電腦＝主要指標是滑鼠或觸控板、而且完全沒有觸控（iPad 接觸控板、觸控筆電都照舊） */
+/** 套不套固定比例（q＝真的 matchMedia，不能用放大後換算過的）：
+ *   電腦＝主要指標是滑鼠或觸控板、而且完全沒有觸控 → 套
+ *   其他（有觸控）：手機橫拿（高 ≤ 500）、手機直拿（寬 ≤ 820，顯示轉向提示）不套；其餘＝平板橫拿、大平板直拿 → 套（決策 366） */
+export function frWantedBy(q: (query: string) => boolean, maxTouchPoints: number, search: string): boolean {
+  if (new URLSearchParams(search).get("fr") === "off") return false;
+  if (q("(hover: hover) and (pointer: fine)") && !q("(any-pointer: coarse)") && !(maxTouchPoints > 0)) return true;
+  return !q("(orientation: landscape) and (max-height: 500px)") && !q("(orientation: portrait) and (max-width: 820px)");
+}
+// 放大中 window.matchMedia 會被換成照虛擬視窗算的版本：判斷要不要放大一律用載入時記下的原版
+const nativeMM = typeof window === "undefined" ? null : window.matchMedia.bind(window);
 export function frWanted(win: Window = window): boolean {
-  if (new URLSearchParams(win.location.search).get("fr") === "off") return false;
-  return win.matchMedia("(hover: hover) and (pointer: fine)").matches && !win.matchMedia("(any-pointer: coarse)").matches && !(win.navigator.maxTouchPoints > 0);
+  const mm = win === window && nativeMM ? nativeMM : win.matchMedia.bind(win);
+  return frWantedBy((s) => mm(s).matches, win.navigator.maxTouchPoints, win.location.search);
 }
 
 export default function MjFixedRatio({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
+  const [want, setWant] = useState<boolean | null>(null);
+  const [on, setOn] = useState<boolean | null>(null);
+  // 視窗大小、方向變了重新判斷（只有平板轉方向會跨過門檻；電腦、手機怎麼拉都不會變）
   useIsoLayout(() => {
-    const off = frWanted() ? activateFixedRatio() : null;
-    setReady(true);
-    return () => off?.();
+    const check = () => setWant(frWanted());
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
   }, []);
-  // 先套好再畫子元件：子元件第一次 render 就讀到虛擬視窗（手機橫拿版面），不會先畫一次電腦版再跳
-  return ready ? <>{children}</> : null;
+  useIsoLayout(() => {
+    if (want === null) return;
+    const off = want ? activateFixedRatio() : null;
+    setOn(want);
+    return () => off?.();
+  }, [want]);
+  // 先套好再畫子元件：子元件第一次 render 就讀到虛擬視窗（手機橫拿版面），不會先畫一次別的版面再跳；切換中先不畫
+  return on !== null && on === want ? <Fragment key={on ? "fr" : "raw"}>{children}</Fragment> : null;
 }
 
 type Getter = { obj: object; key: string; desc: PropertyDescriptor | undefined };

@@ -15,7 +15,7 @@ const tx = (file) => ts.transpileModule(readFileSync(path.join(root, file), "utf
 const files = {
   "/fr/lib.js": tx("lib/mahjong/fixedRatio.ts"),
   "/fr/comp.js": tx("components/mahjong/MjFixedRatio.tsx"),
-  "/fr/react.js": "export const useEffect=()=>{},useLayoutEffect=()=>{},useState=(v)=>[v,()=>{}];",
+  "/fr/react.js": "export const useEffect=()=>{},useLayoutEffect=()=>{},useState=(v)=>[v,()=>{}],Fragment=Symbol('F');",
   "/fr/jsx.js": "export const jsx=()=>null,jsxs=()=>null,Fragment=Symbol('F');",
 };
 let releaseLink;
