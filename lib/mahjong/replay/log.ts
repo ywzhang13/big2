@@ -37,7 +37,8 @@ export interface SeatDelta {
 /**
  * 一步（＝一次存檔）。tags：這一步發生了什麼，可能同時好幾個（例如眼牌自動摸打＝draw＋discard）：
  *   draw 摸牌（含補牌）、flower 補花、discard 打牌、chi 吃、pong 碰、kong 明槓、concealed_kong 暗槓、add_kong 加槓、
- *   eye 宣告眼牌、ting 地聽、win 胡（放槍、搶槓）、zimo 自摸、draw_game 流局
+ *   eye 宣告眼牌、ting 地聽、win 胡（放槍、搶槓）、zimo 自摸、draw_game 流局、
+ *   swap 美國麻將換三張（蓋出＝手牌少了、拿到＝手牌多了；換到一半的手牌會少掉蓋出去的牌，換完那一步就是換完的手牌）
  */
 export interface ReplayEvent {
   t: number;        // 距離這局開始幾毫秒
@@ -83,6 +84,8 @@ export interface ReplayRecord {
   events: CompactEvent[];   // 存檔用的精簡格式；decodeRecord 換成 ReplayEvent
   result: ReplayResult;
   durationMs: number;
+  /** 美國麻將換三張（決策 334）：換了幾輪、每一輪換完四家的手牌（座位 0～3，id 由小到大）。沒換牌的局、舊紀錄都沒有這欄 */
+  swap?: { rounds: number; hands: number[][][] };
 }
 
 /** API 回給前端的樣子：events 已解開成 ReplayEvent */
@@ -104,7 +107,7 @@ export interface ReplaySummary {
 
 /** 進行中的紀錄（牌局狀態 replayLog）；done＝這局已經交出去了，只留標記避免重複 */
 export type ReplayLog =
-  | { v: number; n: number; done?: false; at: number; init: ReplayRecord["init"]; head: Omit<ReplayRecord, "v" | "hand" | "init" | "events" | "result" | "durationMs">; ev: CompactEvent[]; eye: number[]; ting: number[] }
+  | { v: number; n: number; done?: false; at: number; init: ReplayRecord["init"]; head: Omit<ReplayRecord, "v" | "hand" | "init" | "events" | "result" | "durationMs">; ev: CompactEvent[]; eye: number[]; ting: number[]; sw?: number[][][] }
   | { v: number; n: number; done: true };
 
 
@@ -249,7 +252,7 @@ function append(log: Extract<ReplayLog, { done?: false }>, s: MahjongGameState, 
   const eye = (s.eyeSeats ?? []).filter((x) => !log.eye.includes(x));
   const ting = (s.tingSeats ?? []).filter((x) => !log.ting.includes(x));
   const k = [...tagsOf(a, b, lastWall(log), s.wall.length), ...(eye.length ? ["eye"] : []), ...(ting.length ? ["ting"] : []), ...extra];
-  if (p.length === 0 && k.length === 0) return; // pass、等待中的動作：牌沒有動，不記
+  if (p.length === 0 && k.every((x) => x === "swap")) return; // pass、等待中的動作、換牌中莊家決定：牌沒有動，不記
   const ev: ReplayEvent = { t: Math.max(0, now - log.at), k, c: s.currentTurn, w: s.wall.length, p };
   if (eye.length) { ev.e = eye; log.eye.push(...eye); }
   if (ting.length) { ev.ti = ting; log.ting.push(...ting); }
@@ -305,7 +308,7 @@ export function stepReplay(s: MahjongGameState, now: number = Date.now()): Repla
 
   if (s.status === "playing") {
     const n = done + 1;
-    if (log && log.n === n && !log.done) { append(log, s, now); return null; }
+    if (log && log.n === n && !log.done) { append(log, s, now, swapTag(log, s)); recordSwap(log, s); return null; }
     if (log && log.n === n && log.done) return null;
     // 新的一局：剛發完牌才開始記；打到一半才遇到（上線當下）就不記這局
     if (isFreshDeal(s)) s.replayLog = startLog(s, n, now);
@@ -325,11 +328,27 @@ export function stepReplay(s: MahjongGameState, now: number = Date.now()): Repla
     const rec: ReplayRecord = {
       v: REPLAY_VERSION, hand: done, ...live.head, init: live.init, events: live.ev, result,
       durationMs: Math.max(0, now - live.at),
+      ...(live.sw?.length ? { swap: { rounds: live.sw.length, hands: live.sw } } : {}),
     };
     s.replayLog = { v: REPLAY_VERSION, n: done, done: true };
     return rec;
   }
   return null;
+}
+
+/** 這一步是不是換三張（換牌中，或剛換完的那一步） */
+function swapTag(log: Extract<ReplayLog, { done?: false }>, s: MahjongGameState): string[] {
+  return s.swap || (s.swapDone && (log.sw?.length ?? 0) < s.swapDone.rounds) ? ["swap"] : [];
+}
+
+/** 換完一輪：記下四家換完的手牌（第一輪換完＝莊家決定中或第二輪開始；全部換完＝swapDone） */
+function recordSwap(log: Extract<ReplayLog, { done?: false }>, s: MahjongGameState): void {
+  const rounds = s.swap ? (s.swap.phase === "decide" || s.swap.round === 2 ? 1 : 0) : s.swapDone?.rounds ?? 0;
+  const sw = log.sw ?? [];
+  if (rounds <= sw.length) return;
+  const hands = snapshot(s).map((x) => x.h);
+  while (sw.length < rounds) sw.push(hands);
+  log.sw = sw;
 }
 
 export function summaryOf(rec: ReplayRecord): ReplaySummary {

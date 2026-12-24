@@ -8,6 +8,8 @@ import { opponentHands } from "./events";
 import { recordZimoWins } from "./donate/record";
 import { afterSave as saveReplayAfter, beforeSave as stepReplayBefore } from "./replay/record";
 import { selfDrawWinFx } from "./winFx";
+import { swapPrivate, swapPublic } from "./swap";
+import { paceClock } from "./pace";
 
 // ---------------------------------------------------------------------------
 // Types for DB rows
@@ -378,6 +380,8 @@ export interface PublicGameState {
   eyeSeats?: MahjongGameState["eyeSeats"];
   // 只有一局結束後（含流局）才有：四家手牌、吃碰槓（暗槓含牌面）、花牌，格式同 mj_game_over 的 allHands
   allHands?: ReturnType<typeof allHands>;
+  // 美國麻將換三張中才有（決策 334）：和公開事件 mj_swap 同一份（階段、輪到誰、期限、各家前面剩哪幾個位置），沒有任何牌面
+  swap?: ReturnType<typeof swapPublic>;
 }
 
 export function toPublicGameState(state: MahjongGameState): PublicGameState {
@@ -422,7 +426,14 @@ export function toPublicGameState(state: MahjongGameState): PublicGameState {
     eyeSeats: state.eyeSeats ?? [],
     // 牌局進行中絕不帶別家手牌；結束後才攤牌
     ...(state.status === "finished" ? { allHands: allHands(state) } : {}),
+    ...(state.swap ? { swap: swapPublic(state, paceClock.now()) } : {}),
   };
+}
+
+/** 換三張中，本人（或觀戰者看的那一家）的換牌資料：和私人事件 mj_swap_hand 同一份（手牌、自己蓋出還沒被拿走的牌、這一輪拿到的牌）。
+ *  hand 不含自己蓋出的牌（和事件一致），hand＋myPile 就是這家現在的全部牌 */
+function mySwapOf(state: MahjongGameState, seat: number) {
+  return state.swap ? { mySwap: swapPrivate(state, seat) } : {};
 }
 
 /** Build state view for a specific player (includes their hand and any
@@ -441,6 +452,7 @@ export function toPlayerGameState(
   chiForbidden?: string[];
   chiForbiddenBy?: "chi" | "pong" | null;
   myDeal?: DealRecord;
+  mySwap?: ReturnType<typeof swapPrivate>;
 } {
   const pub = toPublicGameState(state);
   const player = state.players.find((p) => p.id === playerId);
@@ -502,6 +514,8 @@ export function toPlayerGameState(
     chiForbiddenBy: player ? chiForbiddenBy(state, player.seat) : null,
     // 開局動畫（決策 334）：剛發完牌、還沒人打牌時，本人那一份原始發牌（重新整理後接得上動畫）；之後沒有這欄
     ...(player && openingDealOf(state, player.seat) ? { myDeal: openingDealOf(state, player.seat) } : {}),
+    // 美國麻將換三張中（重新整理後接得上）：自己蓋出的牌、這一輪拿到的牌
+    ...(player ? mySwapOf(state, player.seat) : {}),
     // 眼牌的人才看得到三家手牌（只在本人的 state 裡）
     ...(player && state.status === "playing" && state.eyeSeats?.includes(player.seat)
       ? { opponentHands: opponentHands(state, player.seat) }
@@ -515,7 +529,7 @@ export function toPlayerGameState(
 export function toSpectatorGameState(
   state: MahjongGameState,
   targetPlayerId: string
-): PublicGameState & { hand: Tile[]; myDrawnTileId?: number; spectating: string; opponentHands?: ReturnType<typeof opponentHands>; myDeal?: DealRecord } {
+): PublicGameState & { hand: Tile[]; myDrawnTileId?: number; spectating: string; opponentHands?: ReturnType<typeof opponentHands>; myDeal?: DealRecord; mySwap?: ReturnType<typeof swapPrivate> } {
   const pub = toPublicGameState(state);
   const target = state.players.find((p) => p.id === targetPlayerId);
   if (!target) throw new Error("觀戰目標不在這桌");
@@ -527,6 +541,8 @@ export function toSpectatorGameState(
     spectating: target.id,
     // 開局動畫（決策 334）：被看的那一家的原始發牌，和他本人拿到的同一份；別家的不給
     ...(openingDealOf(state, target.seat) ? { myDeal: openingDealOf(state, target.seat) } : {}),
+    // 美國麻將換三張中：被看的那一家的換牌資料，和他本人拿到的同一份；別家蓋出的牌面不給
+    ...mySwapOf(state, target.seat),
     ...(state.status === "playing" && state.eyeSeats?.includes(target.seat) ? { opponentHands: opponentHands(state, target.seat) } : {}),
   };
 }

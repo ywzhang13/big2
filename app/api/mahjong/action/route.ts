@@ -30,7 +30,9 @@ import {
   claimBlockReason,
   chiForbiddenBy,
   chiForbiddenKeys,
+  liguOn,
 } from "@/lib/mahjong/gameLogic";
+import { isWinningHand } from "@/lib/mahjong/winCheck";
 import { MahjongGameState } from "@/lib/mahjong/gameState";
 import { closeMahjongIfOver as closeMahjongIfOverRaw } from "@/lib/records/close";
 import { applyPace, paceMs, newPaceBudget, waitPaceOnce as waitPaceOnceRaw, type PaceBudget } from "@/lib/mahjong/pace";
@@ -279,6 +281,12 @@ async function handleAction(request: Request, body: unknown, fresh: boolean, bud
     // 過水中不能胡（自摸也一樣）。放槍／搶槓在上面已因不在窗口名單被擋下
     if (isGuoShui(state, seat)) {
       return Response.json({ error: "現在不能胡" }, { status: 400 });
+    }
+    // 手牌沒胡卻送胡：回 400（原本 declareWin 丟錯變成 500）。檢查和 declareWin 相同：自摸看手牌、胡別人看手牌＋那張
+    const me = state.players[seat];
+    const concealed = isSelfDraw ? me.hand : state.lastDiscard ? [...me.hand, state.lastDiscard.tile] : null;
+    if (!concealed || !isWinningHand(concealed, me.revealed.length, liguOn(state))) {
+      return Response.json({ error: "這手牌不能胡", reason: "not_winning" }, { status: 400 });
     }
     newState = declareWin(state, seat, isSelfDraw);
 
