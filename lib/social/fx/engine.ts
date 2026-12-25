@@ -10,15 +10,18 @@ import { ALL_VOICE_KEYS, voiceUrl, type VoiceKey, type VoicePlayback } from "@/l
 import { whenScreenImagesLoaded } from "@/lib/perf/tableFirst";
 import { registerAudioContext } from "@/lib/gameAudioSession";
 
-export type FxKind = "love" | "cash" | "egg" | "slipper" | "punch" | "clap";
+export type FxKind = "love" | "cash" | "egg" | "slipper" | "punch" | "clap" | "dog" | "stamp";
 export type FxView = "sender" | "victim" | "bystander";
-export const FX_KINDS: FxKind[] = ["love", "cash", "egg", "slipper", "punch", "clap"];
-export const FX_LABEL: Record<FxKind, string> = { love: "愛心", cash: "砸錢", egg: "丟雞蛋", slipper: "飛拖鞋", punch: "拳擊", clap: "拍手" };
+export const FX_KINDS: FxKind[] = ["love", "cash", "egg", "slipper", "punch", "clap", "dog", "stamp"];
+export const FX_LABEL: Record<FxKind, string> = { love: "愛心", cash: "砸錢", egg: "丟雞蛋", slipper: "飛拖鞋", punch: "拳擊", clap: "拍手", dog: "狗叫", stamp: "蓋章" };
+/** 認得的種類（舊版／新版混著開時，收到不認得的就安靜略過） */
+export const isFxKind = (k: unknown): k is FxKind => typeof k === "string" && (FX_KINDS as string[]).includes(k);
 // 分兩組（老闆 2026-10-21）：輕組（愛心、砸錢、拍手）可以同時播、也能疊在重組上；重組（雞蛋、飛拖鞋（取代潑水，2026-12-07）、拳擊）一次只播一個、排隊。
 // 發送冷卻每組共用：輕組 3.5 秒、重組 5 秒（決策 325、329；伺服器擋，畫面倒數只是提示）。拍手是第 6 種（老闆 2026-10-22 定案「D-五下」），歸輕組
-export const FX_LIGHT: readonly FxKind[] = ["love", "cash", "clap"];
+// 狗叫（輕組）、蓋章（重組）是第 7、8 種（老闆 2026-12-26，小宜〈互動-狗叫-蓋章-設計規格〉）
+export const FX_LIGHT: readonly FxKind[] = ["love", "cash", "clap", "dog"];
 export const isLightFx = (k: FxKind) => FX_LIGHT.includes(k);
-export const FX_COOLDOWN: Record<FxKind, number> = { love: 3500, cash: 3500, egg: 5000, slipper: 5000, punch: 5000, clap: 3500 };
+export const FX_COOLDOWN: Record<FxKind, number> = { love: 3500, cash: 3500, egg: 5000, slipper: 5000, punch: 5000, clap: 3500, dog: 3500, stamp: 5000 };
 
 const BASE = "/mahjong-fx/";
 const IMG = {
@@ -38,8 +41,22 @@ const IMG = {
   slipperTop: "slipper-top.webp", slipperSole: "slipper-sole.webp", slipperPrint: "slipper-print.webp", star: "slipper-star.webp",
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
   clap: "clap-fluent.png",
+  // 狗叫、蓋章：正式動畫下一張卡才做，這張先用選單圖示（小宜轉好的 icon-dog／icon-stamp）飛到名牌當暫代
+  dogIcon: "icon-dog.webp", stampIcon: "icon-stamp.webp",
 } as const;
 type ImgKey = keyof typeof IMG;
+// 選配的圖：不進「互動準備好了沒」的任何一批（載不到、卡住都不連累原本 6 款），只有那一款退回只亮名牌
+const OPTIONAL_IMG: readonly ImgKey[] = ["dogIcon", "stampIcon"];
+const NEEDED_IMG = (Object.keys(IMG) as ImgKey[]).filter((k) => !OPTIONAL_IMG.includes(k));
+/** 選配的圖另外在背景載、不等（同雞蛋影片 kickEggVideo）：同一張同時只抓一次，失敗了下次預載或播放再試 */
+const optLoading = new Set<ImgKey>();
+function kickOptionalImgs() {
+  for (const k of OPTIONAL_IMG) {
+    if (MASTER[k] || optLoading.has(k)) continue;
+    optLoading.add(k);
+    void loadImg(k).catch(() => {}).finally(() => optLoading.delete(k));
+  }
+}
 // 圖檔的高寬比（畫的時候照比例，不拉變形）
 const SLIPPER_TOP_AR = 384 / 172, SLIPPER_SOLE_AR = 1280 / 690, STAR_AR = 121 / 128;
 /** 圖的高寬比，從預載好的圖讀（換圖不用改程式） */
@@ -517,8 +534,9 @@ export function preloadFx(): Promise<boolean> {
     const until = loadUntil();
     try {
       await whenScreenReady();
-      const art = crossed ? loadAll(until) : Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k)), loadEgg(), loadClap(), loadSounds()]);
+      const art = crossed ? loadAll(until) : Promise.all([...NEEDED_IMG.map((k) => loadImg(k)), loadEgg(), loadClap(), loadSounds()]);
       kickEggVideo(); // 圖先開始抓，雞蛋影片接在後面背景下載，不等
+      kickOptionalImgs(); // 狗叫、蓋章的圖示：背景載、不等
       await art;
       ready = true;
       return true;
@@ -602,11 +620,11 @@ async function waitSounds(run: Promise<unknown>, until: number) {
   cap.stop();
 }
 /** 圖和動畫都好了沒（不管音效） */
-const hasArt = () => !!eggLottie && !!clapAnim && (Object.keys(IMG) as ImgKey[]).every((k) => MASTER[k]);
+const hasArt = () => !!eggLottie && !!clapAnim && NEEDED_IMG.every((k) => MASTER[k]);
 /** 還沒有的一次全載，有上限 */
 async function loadAll(until: number) {
   const run = runSounds(() => loadBatch((w) => loadSounds(SOUNDS, w), until));
-  const art = loadBatch((w) => Promise.all([...(Object.keys(IMG) as ImgKey[]).map((k) => loadImg(k, w)), loadEgg(w), loadClap(w)]), until);
+  const art = loadBatch((w) => Promise.all([...NEEDED_IMG.map((k) => loadImg(k, w)), loadEgg(w), loadClap(w)]), until);
   kickEggVideo(); // 雞蛋影片在背景抓，不等、不算進上限
   await art;
   await waitSounds(run, until);
@@ -639,7 +657,7 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
         cap.stop();
       }
       const batches: ((w: Watch) => Promise<unknown>)[] = [
-        ...chunk(Object.keys(IMG) as ImgKey[], GENTLE_IMGS).map((ks) => (w: Watch) => Promise.all(ks.map((k) => loadImg(k, w)))),
+        ...chunk(NEEDED_IMG, GENTLE_IMGS).map((ks) => (w: Watch) => Promise.all(ks.map((k) => loadImg(k, w)))),
         loadEgg, loadClap,
       ];
       while (batches.length) {
@@ -649,6 +667,7 @@ export function preloadFxGently(before: Promise<unknown>): Promise<boolean> {
         if (!rush) until = loadUntil(); // 整批載完才重新算；切進麻將後不再延長
       }
       kickEggVideo(); // 圖都載好了才開始在背景抓雞蛋影片，不等（切進麻將的話 preloadFx 已經抓了，不會重抓）
+      kickOptionalImgs(); // 狗叫、蓋章的圖示：背景載、不等
       if (rush) await loadAll(until);
       else await waitSounds(runSounds(async () => {
         for (const ns of chunk(SOUNDS, GENTLE_SOUNDS)) {
@@ -1431,6 +1450,36 @@ async function clap(c: Ctx) {
   URL.revokeObjectURL(url);
 }
 
+/** 狗叫、蓋章的暫代表現（正式動畫下一張卡換）：選單圖示從丟的人的名牌飛到目標名牌、名牌發光、圖示放大淡出。
+ *  圖示沒載到：只亮目標名牌，並在背景補載下次用 */
+export const ICON_FLY_MS = 600, ICON_FADE_MS = 500;
+async function iconFly(c: Ctx, k: "dogIcon" | "stampIcon", sound: SoundKey) {
+  const { run, A, B } = c;
+  if (!MASTER[k]) { kickOptionalImgs(); glow(run, B.el, "mjfx-glow-cash", ICON_FLY_MS + ICON_FADE_MS); return; }
+  const w = z(48);
+  const f = mk(run, k, w, w);
+  f.style.opacity = "1";
+  snd(run, sound, 1, 0.5);
+  await flyPath(run, f, A, B, { dur: ICON_FLY_MS, bend: 40, s0: 0.6, s1: 1, w, h: w, ease: "cubic-bezier(.3,.1,.4,1)" });
+  if (run.aborted) return;
+  glow(run, B.el, k === "stampIcon" ? "mjfx-glow-hit" : "mjfx-glow-cash", 900);
+  await anim(run, f, [{ transform: T(B.x, B.y, 1, 0, w, w), opacity: 1 }, { transform: T(B.x, B.y, 1.4, 0, w, w), opacity: 0 }], { duration: ICON_FADE_MS, easing: "ease-out" });
+}
+/** 每一種明寫播哪一支；不認得的（舊版、新版混著開）回 null＝不播 */
+function workOf(kind: FxKind, c: Ctx, crack: boolean): Promise<unknown> | null {
+  switch (kind) {
+    case "love": return stream(c);
+    case "cash": return cash(c);
+    case "egg": return egg(c);
+    case "slipper": return slipper(c);
+    case "punch": return punch(c, crack);
+    case "clap": return clap(c);
+    case "dog": return iconFly(c, "dogIcon", "heart-tick");
+    case "stamp": return iconFly(c, "stampIcon", "punch1");
+    default: return null;
+  }
+}
+
 // ---------------- 播放：重組一次只播一個、排隊；輕組馬上播、可以同時好幾則；切到背景就收掉 ----------------
 /** fromId：丟的人（十三支關閉互動時，用來找出他還在排隊的） */
 export interface FxJob { kind: FxKind; from: number; to: number; mySeat: number; crack: boolean; muted: boolean; fromId?: string }
@@ -1519,6 +1568,7 @@ export function dropQueuedFx(drop: (job: FxJob) => boolean) {
 
 /** 排一個特效；回傳 false＝沒播（素材還沒好、分頁在背景、重組排太多、輕組同時太多），會記在 fxLog（dropped） */
 export function enqueueFx(job: FxJob): boolean {
+  if (!isFxKind(job.kind)) return false; // 不認得的種類：安靜略過（不記 fxLog、不排隊）
   const light = isLightFx(job.kind);
   const drop = dropReason(job.kind);
   if (drop) {
@@ -1548,9 +1598,8 @@ async function play(job: FxJob, start: (r: Run) => void, end: (r: Run) => void) 
   const view = viewOf(job);
   SC = fxScale(); // 每次播放開始時照當下的畫面大小重算
   const c: Ctx = { run, A: plate(job.from), B: plate(job.to), view };
-  const work = job.kind === "love" ? stream(c) : job.kind === "cash" ? cash(c)
-    : job.kind === "egg" ? egg(c) : job.kind === "slipper" ? slipper(c) : job.kind === "clap" ? clap(c) : punch(c, job.crack);
-  run.p.push(work.catch(() => {}));
+  const work = workOf(job.kind, c, job.crack);
+  if (work) run.p.push(work.catch(() => {}));
   // 保險：任何情況 4 秒內一定收尾
   const guard = setTimeout(() => run.stop(), 4000);
   let seen = 0;

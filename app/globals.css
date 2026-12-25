@@ -1036,8 +1036,9 @@ body {
 @keyframes mjfx-shk-s { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 /* 互動特效選單：點對方名牌後在名牌旁邊跳出（2026-10-21）。按鈕沿用原本面板的圖示和樣式；手機上每顆至少 44×44 */
 .mjfx-menu { position: fixed; z-index: 60; padding: 6px; border-radius: 12px; color: var(--wood-ink); background: var(--wood-bg); border: var(--wood-line); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
-.mjfx-menu .kinds { display: grid; grid-template-columns: repeat(6, 48px); gap: 4px; }
-.mjfx-menu.d .kinds { grid-template-columns: repeat(6, 54px); }
+/* 8 款（2026-12-26 加狗叫、蓋章，小宜規格 1-2）：手機橫排（麻將對家）8 顆 × 44、間距 2（667 才放得下）；電腦橫排 8 顆 × 54（保留） */
+.mjfx-menu .kinds { display: grid; grid-template-columns: repeat(8, 44px); gap: 2px; }
+.mjfx-menu.d .kinds { grid-template-columns: repeat(8, 54px); gap: 4px; }
 .mjfx-menu .kinds button { position: relative; height: 52px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #fff; cursor: pointer; }
 .mjfx-menu.d .kinds button { height: 56px; }
 .mjfx-menu .kinds button:active { transform: scale(.95); }
@@ -1046,14 +1047,16 @@ body {
 .mjfx-menu .kinds img { width: 26px; height: 26px; object-fit: contain; }
 .mjfx-menu .kinds span { font-size: 10px; color: rgba(255,255,255,.7); }
 .mjfx-menu .kinds .cd { position: absolute; inset: 0; border-radius: 10px; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; font-size: 18px; color: #f0d68a; }
-/* 左右家：直排（名牌旁邊比較窄，不往海底伸）；手機按鈕 44×44（2 欄）、對家橫排 48×46 */
-.mjfx-menu.m.row .kinds button { height: 46px; }
-.mjfx-menu.col .kinds { grid-template-columns: 54px; }
+/* 左右家：直排（名牌旁邊比較窄，不往海底伸）；手機按鈕 44×44（2 欄）、對家橫排 44×44、左右留白 4（整條 376 寬） */
+.mjfx-menu.m.row .kinds button { height: 44px; }
+.mjfx-menu.m.row { padding: 6px 4px; }
+/* 電腦直排（大老二、十三支、撿紅點）：2 欄 × 4 列、直向排滿再換欄（1 欄 8 列會高到約 540，矮視窗放不下） */
+.mjfx-menu.d.col .kinds { grid-template-columns: repeat(2, 54px); grid-template-rows: repeat(4, auto); grid-auto-flow: column; }
 .mjfx-menu.m.col { padding: 3px; }
-/* 手機左右家：6 種排成 2 欄×3 列（單欄 6×44 會超過牌桌底，蓋到動作列和手牌；拍手加入後改，2026-10-22） */
+/* 手機左右家：8 種排成 2 欄×4 列（單欄會超過牌桌底，蓋到動作列和手牌；拍手加入後改 2 欄 2026-10-22，狗叫、蓋章加入後 4 列 2026-12-26） */
 .mjfx-menu.m.col .kinds { grid-template-columns: repeat(2, 44px); gap: 2px; }
-/* 一欄排一組（老闆 2026-10-23）：直向排滿 3 個再換欄＝第一欄愛心、砸錢、拍手，第二欄丟雞蛋、潑水桶、拳擊 */
-.mjfx-menu.m.col .kinds { grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
+/* 一欄排一組（老闆 2026-10-23）：直向排滿 4 個再換欄＝第一欄愛心、砸錢、拍手、狗叫，第二欄丟雞蛋、飛拖鞋、拳擊、蓋章 */
+.mjfx-menu.m.col .kinds { grid-template-rows: repeat(4, auto); grid-auto-flow: column; }
 .mjfx-menu.m.col .kinds button { height: 44px; gap: 0; }
 .mjfx-menu.m.col .kinds img { width: 22px; height: 22px; }
 /* 小箭頭指著名牌（轉 45° 的方塊，只畫朝外的兩條邊） */

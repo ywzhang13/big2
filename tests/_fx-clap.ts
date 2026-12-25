@@ -63,7 +63,7 @@ const layer = el();
 E.setFxLayer(layer as unknown as HTMLElement);
 
 // ---------- C1 ----------
-ok(E.FX_KINDS.length === 6 && E.FX_KINDS.at(-1) === "clap" && E.FX_LABEL.clap === "拍手", "C1 特效有 6 種，第 6 種是「拍手」");
+ok(E.FX_KINDS.length === 8 && E.FX_KINDS[5] === "clap" && E.FX_LABEL.clap === "拍手", "C1 第 6 種是「拍手」（2026-12-26 起共 8 種，後面是狗叫、蓋章）");
 ok(E.isLightFx("clap") && E.FX_COOLDOWN.clap === E.FX_COOLDOWN.love && E.FX_COOLDOWN.clap === 3500, "C1 拍手歸輕組，冷卻 3.5 秒（和愛心、砸錢共用；決策 325、329）");
 
 // ---------- C2、C3 ----------

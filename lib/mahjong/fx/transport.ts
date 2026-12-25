@@ -8,8 +8,10 @@ import { isFxReady, isLightFx, type FxKind } from "../../social/fx/engine";
 
 /** 伺服器的特效名稱 ↔ 前端的 */
 // 飛拖鞋（2026-12-07 取代潑水）在伺服器上沿用 "water" 這個名字：後端、冷卻規則都不用改；還開著舊版的人收到 "water" 會播他那版的潑水，不會壞
-const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
-const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "slipper", slipper: "slipper", punch: "punch", clap: "clap" };
+const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap", dog: "dog", stamp: "stamp" };
+const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "slipper", slipper: "slipper", punch: "punch", clap: "clap", dog: "dog", stamp: "stamp" };
+/** 伺服器名稱 → 前端種類；不認得的（含 toString 這類物件內建名稱）回 undefined＝安靜略過 */
+const kindOf = (effect: unknown): FxKind | undefined => (typeof effect === "string" && Object.hasOwn(FROM_API, effect) ? FROM_API[effect] : undefined);
 
 /** 伺服器送來的特效（mj_effect 的 effect，也是 API 回應裡的 effect） */
 export interface FxEvent { id: string; effect: string; from: string; fromName: string; fromSeat: number; to: string; toName: string; toSeat: number; ts: number }
@@ -24,7 +26,7 @@ export function subscribeFx(l: Listener) { listeners.add(l); return () => { list
 const seen = new Set<string>();
 /** 收到伺服器的特效（廣播或 API 回應）；同一則只處理一次 */
 export function receiveFx(e: FxEvent) {
-  const kind = FROM_API[e?.effect];
+  const kind = kindOf(e?.effect);
   if (!kind || !e.id || seen.has(e.id)) return;
   seen.add(e.id);
   if (seen.size > 300) seen.delete(seen.values().next().value!);

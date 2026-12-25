@@ -9,8 +9,10 @@ import type { EffectEvent } from "../events";
 
 /** 伺服器的特效名稱 ↔ 前端的 */
 // 飛拖鞋（2026-12-07 取代潑水）在伺服器上沿用 "water" 這個名字：後端、冷卻規則都不用改；還開著舊版的人收到 "water" 會播他那版的潑水，不會壞
-export const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
-const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "slipper", slipper: "slipper", punch: "punch", clap: "clap" };
+export const API_NAME: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap", dog: "dog", stamp: "stamp" };
+const FROM_API: Record<string, FxKind> = { heart: "love", money: "cash", egg: "egg", water: "slipper", slipper: "slipper", punch: "punch", clap: "clap", dog: "dog", stamp: "stamp" };
+/** 伺服器名稱 → 前端種類；不認得的（含 toString 這類物件內建名稱）回 undefined＝安靜略過 */
+const kindOf = (effect: unknown): FxKind | undefined => (typeof effect === "string" && Object.hasOwn(FROM_API, effect) ? FROM_API[effect] : undefined);
 
 export interface SocialFxMessage { id: string; kind: FxKind; from: number; to: number; fromId: string; fromName: string; toName: string }
 export type SendFxResult = { ok: true }
@@ -47,7 +49,7 @@ export function receiveSocialFx(e: EffectEvent): void {
   deliver(e);
 }
 function deliver(e: EffectEvent): void {
-  const kind = FROM_API[e?.effect];
+  const kind = kindOf(e?.effect);
   if (!kind || !e.id || seen.has(e.id)) return;
   see(e.id);
   const m: SocialFxMessage = { id: e.id, kind, from: e.fromSeat, to: e.toSeat, fromId: e.from, fromName: e.fromName, toName: e.toName };

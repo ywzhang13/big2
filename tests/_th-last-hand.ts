@@ -163,7 +163,7 @@ const viewOf = (over: Partial<ThGameView> = {}): ThGameView => ({ status: "playi
   players: NAMES.map((name, seat) => ({ id: `p${seat}`, name, seat, submitted: seat !== 3 })), me: { seat: 0, hand: [], arrangement: { front: [], middle: [], back: [] } as never }, reveal: null, ...over });
 const finalOf = (name: string, at = now) => { const rv = buildCase(name)!, end = buildTimeline(rv).end; return { ...rv, handNo: 8, over: true, playerScores: [1, 2, -1, -2], revealedAt: at, settleAt: at + end, nextHandAt: null }; };
 const closed = (rv: ReturnType<typeof finalOf> | null, endReason: ThFinalRecord["endReason"] = "completed"): Res => ({ status: 410, body: { error: "room_closed", record: { endReason, players: NAMES.map((playerName, seat) => ({ seat, playerName, totalScore: 0 })), finalHand: rv, stats: null, handsPlayed: 8 } } });
-const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
+const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap", dog: "dog", stamp: "stamp" };
 let evNo = 0;
 const ev = (k: string, from: number, to: number) => ({ id: `e${++evNo}`, effect: k, from: `p${from}`, fromName: NAMES[from], fromSeat: from, to: `p${to}`, toName: NAMES[to], toSeat: to, ts: now });
 const okSend = (b: { effect: string; to: string }): Res => ({ status: 200, body: { ok: true, effect: ev(b.effect, 0, Number(b.to.slice(1))), cooldownMs: 5000 } });

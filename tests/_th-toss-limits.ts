@@ -123,7 +123,7 @@ const { ASSET_WAIT_MS } = await import("../lib/social/fx/replay");
 type Res = { status: number; body: Record<string, unknown> };
 const posts: { body: Record<string, unknown>; resolve: (r: Res) => void }[] = [];
 F.__testSocialFx({ now: () => now, post: (_u, b) => new Promise((resolve) => posts.push({ body: b as Record<string, unknown>, resolve })) });
-const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap" };
+const API: Record<FxKind, string> = { love: "heart", cash: "money", egg: "egg", slipper: "water", punch: "punch", clap: "clap", dog: "dog", stamp: "stamp" };
 let evNo = 0;
 const ev = (kind: FxKind, from = 1, to = 0): EffectEvent => ({ id: `e${++evNo}`, effect: API[kind], from: `p${from}`, fromName: "", fromSeat: from, to: `p${to}`, toName: "", toSeat: to, ts: now }) as EffectEvent;
 const recv = (kind: FxKind, from = 1, to = 0) => act(async () => { F.receiveSocialFx(ev(kind, from, to)); await flush(); });
@@ -201,7 +201,8 @@ if (way === "x-before" || way === "x-batch" || way === "x-back") {
   ok(!E.isFxReady() && (way === "x-before" ? asked.length === 0 : count(re) > 0), `${name}：切換時還沒載好`);
   const m = E.preloadFx(), r = await settle(m, sound ? E.SOUNDS_WAIT_MS + 3000 : LIMIT + (way === "x-back" ? E.BEFORE_MAX_MS : 0)); // 音效卡住：圖好了之後最多再等 10 秒
   ok(r === sound && E.isFxReady() === sound && await settle(g, 100) === sound, sound ? `${name}：音效不擋，動畫照播` : `${name}：時間到就結束（${r}）`);
-  const n = count(re), others = asked.filter((u) => !re.test(u)).length;
+  const fresh = (u: string) => !re.test(u) && !/\/icon-(dog|stamp)\.webp$/.test(u); // 狗叫、蓋章的選單圖示是選配、背景載，網路恢復後才第一次抓，不算重抓
+  const n = count(re), others = asked.filter(fresh).length;
   await step(sound ? E.BEFORE_MAX_MS : 1000);
   // 還是卡住時再進麻將：一樣會結束
   const again = await settle(E.preloadFx(), LIMIT);
@@ -210,7 +211,7 @@ if (way === "x-before" || way === "x-batch" || way === "x-back") {
   mode = () => "ok";
   const snd = count(/\/s\//);
   ok(await settle(E.preloadFx(), 10_000) === true && E.isFxReady(), `${name}：網路恢復後再呼叫就載好`);
-  ok(what === "all" || asked.filter((u) => !re.test(u)).length === others, `${name}：已經載好的沒有重抓`);
+  ok(what === "all" || asked.filter(fresh).length === others, `${name}：已經載好的沒有重抓`);
   const l = await plays();
   ok(!!l && l.sounds > 0 && (!sound || count(/\/s\//) > snd), `${name}：之後收到的愛心照播、有聲音`);
   // 舊的請求這時才全部回來
