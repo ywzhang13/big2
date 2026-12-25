@@ -41,14 +41,14 @@ const IMG = {
   slipperTop: "slipper-top.webp", slipperSole: "slipper-sole.webp", slipperPrint: "slipper-print.webp", star: "slipper-star.webp",
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
   clap: "clap-fluent.png",
-  // 狗叫：正式動畫下一張卡才做，先用選單圖示（小宜轉好的 icon-dog）飛到名牌當暫代
-  dogIcon: "icon-dog.webp",
+  // 狗叫（小宜〈互動-狗叫-蓋章-設計規格〉v3 2-5、v4 第 9 節）：吉娃娃連續圖，橫排一列、每格等寬、臉朝右、腳底在格子下緣
+  dogRun: "dog-run.webp", dogBarkSide: "dog-bark-side.webp", dogBarkFront: "dog-bark-front.webp",
   // 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4）：被蓋的人看印章底面朝自己飛來、留下滿版印痕；其他人看玉獅側面蓋在名牌上、留下小章
   stampBottom: "stamp-bottom.webp", stampPrint: "stamp-print.webp", stampBody: "stamp-body.webp", stampPrintS: "stamp-print-s.webp",
 } as const;
 type ImgKey = keyof typeof IMG;
 // 選配的圖：不進「互動準備好了沒」的任何一批（載不到、卡住都不連累原本 6 款），只有那一款退回只亮名牌
-const OPTIONAL_IMG: readonly ImgKey[] = ["dogIcon", "stampBottom", "stampPrint", "stampBody", "stampPrintS"];
+const OPTIONAL_IMG: readonly ImgKey[] = ["dogRun", "dogBarkSide", "dogBarkFront", "stampBottom", "stampPrint", "stampBody", "stampPrintS"];
 const NEEDED_IMG = (Object.keys(IMG) as ImgKey[]).filter((k) => !OPTIONAL_IMG.includes(k));
 /** 選配的圖另外在背景載、不等（同雞蛋影片 kickEggVideo）：同一張同時只抓一次，失敗了下次預載或播放再試 */
 const optLoading = new Set<ImgKey>();
@@ -58,7 +58,9 @@ function kickOptionalImgs() {
     optLoading.add(k);
     void loadImg(k).catch(() => {}).finally(() => optLoading.delete(k));
   }
+  if (!optSndLoading && OPT_SOUNDS.some((n) => !BUF[n])) { optSndLoading = true; void loadSounds(OPT_SOUNDS).finally(() => { optSndLoading = false; }); }
 }
+let optSndLoading = false;
 // 圖檔的高寬比（畫的時候照比例，不拉變形）
 const SLIPPER_TOP_AR = 384 / 172, SLIPPER_SOLE_AR = 1280 / 690, STAR_AR = 121 / 128;
 /** 圖的高寬比，從預載好的圖讀（換圖不用改程式） */
@@ -71,7 +73,9 @@ const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bi
   "egg-crack1", "punch1", "punch2", "shatter1", "glass-heavy",
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
   "tile", "turn-remind"] as const;
-type SoundKey = (typeof SOUNDS)[number];
+/** 選配的音效：同選配的圖，背景載、不等，載不到那一款就沒聲音（狗叫 7 聲亂吠，一個檔，v4 9-1） */
+const OPT_SOUNDS = ["dog-bark-frenzy"] as const;
+type SoundKey = (typeof SOUNDS)[number] | (typeof OPT_SOUNDS)[number];
 // 剪掉開頭靜音的版本（老闆 2026-12-07：聲音對上畫面；egg-crack1 約 0.08 秒、coin-1 0.07、coin-3 0.11；coin-2 本來就幾乎沒有）。長期快取不能同檔名換內容，所以用新檔名
 const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2", "coin-1": "coin-1.v2", "coin-3": "coin-3.v2" };
 
@@ -1452,20 +1456,168 @@ async function clap(c: Ctx) {
   URL.revokeObjectURL(url);
 }
 
-/** 狗叫的暫代表現（正式動畫下一張卡換）：選單圖示從丟的人的名牌飛到目標名牌、名牌發光、圖示放大淡出。
- *  圖示沒載到：只亮目標名牌，並在背景補載下次用 */
-export const ICON_FLY_MS = 600, ICON_FADE_MS = 500;
-async function iconFly(c: Ctx, k: "dogIcon", sound: SoundKey) {
+// ---------------- 狗叫（小宜〈互動-狗叫-蓋章-設計規格〉v3 2-2～2-5、v4 第 9 節） ----------------
+// 吉娃娃從丟的人的名牌衝到目標旁邊、狂吠 7 聲、退後淡出（全長 2.6 秒）。
+// 被叫的人（和看他的觀戰者）看正面：狗停在自己名牌朝畫面中央那一側、腳踩在手牌上緣上面 4，轉成正面對著螢幕吠；
+// 丟的人和其他人看側面：狗站在目標名牌朝畫面中央那一側、臉朝名牌吠。素材臉朝右，朝左就水平翻面
+/** 時間表（毫秒，2-5）：跑 0～600（前 120 從 0.6 倍長大）、煞車／轉身 600～700、吠 700～2100、喘 2100～2200、退後淡出 2200～2600 */
+export const DOG_T = { pop: 120, run: 600, turn: 100, bark: 1400, rest: 100, out: 400 };
+export const DOG_END = DOG_T.run + DOG_T.turn + DOG_T.bark + DOG_T.rest + DOG_T.out;
+/** 7 聲的時間點（間隔故意不一樣才像亂叫）；叫聲檔（7 聲疊成一個）在第一聲那一刻播 */
+export const DOG_BARKS = [700, 880, 1040, 1260, 1400, 1620, 1840];
+/** 每一聲撲出去再回來多久 */
+export const DOG_LUNGE_MS = 140;
+/** 連續圖每格多久（v4 9-1：跑步 1.9 倍速、瘋吠 1.25 倍速）和格數 */
+export const DOG_FRAME = { dogRun: 35, dogBarkSide: 33, dogBarkFront: 33 } as const;
+export const DOG_CELLS = { dogRun: 8, dogBarkSide: 9, dogBarkFront: 10 } as const;
+/** 狗的大小（× 縮放）：側面 64、正面 112 */
+export const DOG_SIDE = 64, DOG_FRONT = 112;
+/** 正面狗同時最多放幾隻：3 個固定位置，往畫面中央每格差 0.5 個狗寬；新來的佔第一個空位、播完（或中止）只還自己那格；都滿了就退回側面 */
+export const DOG_FRONT_MAX = 3;
+const dogSlots: boolean[] = Array(DOG_FRONT_MAX).fill(false);
+type DogKey = keyof typeof DOG_CELLS;
+/** 畫面下方那一家（自己；觀戰時是看的那一家）的手牌，正面狗的腳踩在這排上緣上面。只認那一家的標記，別家的牌不算：
+ *  麻將＝[data-mj-myhand] 裡的牌（換三張時手牌換成 [data-dz-hand]）；大老二＝[data-b2-hand]（只有自己的手牌有）；
+ *  十三支＝沒轉向（rotate 0）的那一家座位裡的牌背（四家座位都有 [data-th-hand]，只有下方那家不轉）；
+ *  撿紅點＝自己的手牌（z-index 20、抬起 26；海底 10～11、飛行中 40 起、底牌 5） */
+const qa = (sel: string, root: ParentNode = document) => Array.from(root.querySelectorAll<HTMLElement>(sel));
+const MY_HAND: Record<StampGame, () => HTMLElement[]> = {
+  mahjong: () => { const sw = qa("[data-dz-hand]"); if (sw.length) return sw; const t = qa("[data-mj-myhand] .main > div, [data-mj-myhand] .drawn > div"); return t.length ? t : qa("[data-mj-myhand]"); },
+  big2: () => qa("[data-b2-hand]"),
+  thirteen: () => qa(".th-seat2").filter((e) => e.style.transform === "rotate(0deg)").flatMap((e) => qa("[data-th-hand] img", e)),
+  pickred: () => qa(".pr-card[data-card]").filter((e) => e.style.zIndex === "20" || e.style.zIndex === "26"),
+};
+/** 那一排的上緣；沒有手牌（例如十三支牌都出完了）回 null，改用名牌下緣當備援 */
+export function myHandTop(g: StampGame = stampGame()): number | null {
+  const rs = MY_HAND[g]().map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+  return rs.length ? Math.min(...rs.map((r) => r.top)) : null;
+}
+/** 狗的位置：腳底中點在 (x, y)、橫向 sx（負＝翻面）、縱向 sy、歪 r 度（transform-origin 50% 100%） */
+const DT = (x: number, y: number, sx: number, sy: number, r: number, w: number) => `translate(${x - w / 2}px,${y - w}px) rotate(${r}deg) scale(${sx},${sy})`;
+/** 連續圖：一個 div 用圖當背景，換格＝移背景位置 */
+function sheet(run: Run, k: DogKey, w: number): HTMLDivElement {
+  const d = document.createElement("div");
+  d.className = "p";
+  d.dataset.k = k;
+  d.style.cssText = `width:${w}px;height:${w}px;background:url(${URL_OF[k] ?? BASE + IMG[k]}) 0 0/${DOG_CELLS[k] * 100}% 100% no-repeat;transform-origin:50% 100%;opacity:0`;
+  run.layer.appendChild(d);
+  run.stats.imgs++;
+  return d;
+}
+/** 連續圖從第一格起循環 dur 毫秒（delay 之前停在第一格） */
+function cycle(run: Run, d: HTMLElement, k: DogKey, dur: number, delay = 0) {
+  const n = DOG_CELLS[k], one = n * DOG_FRAME[k];
+  return step(run, d, [{ backgroundPosition: "0% 0" }, { backgroundPosition: `${(n / (n - 1)) * 100}% 0` }], { duration: one, iterations: dur / one, delay, easing: `steps(${n}, end)`, fill: "none" });
+}
+/** 名牌朝畫面中央那一側：狗寬 w、離名牌 gap 時狗的中心 x */
+function dogBeside(B: Pt, w: number, gap: number) {
+  const r = B.el?.getBoundingClientRect?.() ?? { left: B.x - z(44), right: B.x + z(44), top: B.y - z(22), bottom: B.y + z(22) };
+  const toRight = (r.left + r.right) / 2 < innerWidth / 2;
+  return { x: toRight ? r.right + gap + w / 2 : r.left - gap - w / 2, r, toRight };
+}
+/** 腳底點收進畫面（整隻離邊 4） */
+const dogFit = (x: number, y: number, w: number): Pt => ({
+  x: Math.min(innerWidth - w / 2 - 4, Math.max(w / 2 + 4, x)), y: Math.min(innerHeight - 4, Math.max(w + 4, y)),
+});
+/** 每一聲撲出去的量（0～1）：聲音那一刻起 DOG_LUNGE_MS 內出去再回來 */
+const lunge = (ms: number) => DOG_BARKS.reduce((v, b) => (ms >= b && ms < b + DOG_LUNGE_MS ? Math.sin((Math.PI * (ms - b)) / DOG_LUNGE_MS) : v), 0);
+/** 叫聲線：從嘴 m 朝 base 度散開，每道 0.6 → 1.15 倍、往外推 6、淡出（220） */
+function barkLines(run: Run, m: Pt, base: number, angles: number[], len: number, thick: number, from: number) {
+  for (const a of angles) {
+    const d = document.createElement("div");
+    d.className = "p";
+    d.dataset.k = "barkLine";
+    d.style.cssText = `width:${len}px;height:${thick}px;border-radius:${thick}px;background:#fff3c4;box-shadow:0 0 0 1px rgba(60,30,0,.7);opacity:0`;
+    run.layer.appendChild(d);
+    const rad = ((base + a) * Math.PI) / 180, at = (k: number, s: number) => T(m.x + Math.cos(rad) * (k + len / 2), m.y + Math.sin(rad) * (k + len / 2), s, base + a, len, thick);
+    anim(run, d, [{ transform: at(from, 0.6), opacity: 1 }, { transform: at(from + z(6), 1.15), opacity: 0 }], { duration: 220, easing: "ease-out" });
+  }
+}
+/** 名牌往遠離狗的方向被頂開 3 再回來（120）：用 translate 疊在名牌原本的 transform 上 */
+function nudge(run: Run, el: HTMLElement | null | undefined, dx: number) {
+  if (!el?.animate) return;
+  run.stats.anims++;
+  run.track(el.animate([{ translate: "0 0" }, { translate: `${dx}px 0`, offset: 0.4 }, { translate: "0 0" }], { duration: 120, easing: "ease-out" }).finished.then(() => { run.stats.done++; }, () => {}));
+}
+
+async function dog(c: Ctx) {
   const { run, A, B } = c;
-  if (!MASTER[k]) { kickOptionalImgs(); glow(run, B.el, "mjfx-glow-cash", ICON_FLY_MS + ICON_FADE_MS); return; }
-  const w = z(48);
-  const f = mk(run, k, w, w);
-  f.style.opacity = "1";
-  snd(run, sound, 1, 0.5);
-  await flyPath(run, f, A, B, { dur: ICON_FLY_MS, bend: 40, s0: 0.6, s1: 1, w, h: w, ease: "cubic-bezier(.3,.1,.4,1)" });
+  const slot = c.view === "victim" ? dogSlots.indexOf(false) : -1, front = slot >= 0;
+  if (!MASTER.dogRun || !MASTER[front ? "dogBarkFront" : "dogBarkSide"]) { kickOptionalImgs(); glow(run, B.el, "mjfx-glow-cash", 1200); return; }
+  if (OPT_SOUNDS.some((n) => !BUF[n])) kickOptionalImgs(); // 圖都有了但叫聲上次沒載到：背景補載（正在載的不重抓），這次先沒聲音
+  const t0 = performance.now(), at = (ms: number) => Math.max(0, t0 + ms - performance.now()), t = DOG_T;
+  const ws = z(DOG_SIDE), wf = z(DOG_FRONT);
+  let end: Pt, face = 1;
+  if (front) {
+    const f = dogBeside(B, wf, z(8));
+    end = dogFit(f.x + (f.toRight ? 1 : -1) * slot * wf * 0.5, (myHandTop() ?? f.r.bottom) - z(4), wf);
+  } else {
+    const s = dogBeside(B, ws, z(4));
+    face = s.toRight ? -1 : 1; // 站在名牌右邊就臉朝左
+    end = dogFit(s.x, s.r.bottom + z(4), ws);
+  }
+  if (front) dogSlots[slot] = true; // 佔住這格，finally 一定還（播完、中止都一樣）
+  try {
+    snd(run, "dog-bark-frenzy", 1, 0.7, at(DOG_BARKS[0]));
+    // 跑：側面跑步連續圖，直線從丟的人的名牌到終點，每一步上下 4；往左跑整隻翻面（不會倒退跑）
+    const start = { x: A.x, y: A.y + ws / 2 }, rf = end.x < start.x ? -1 : 1;
+    const r = sheet(run, "dogRun", ws);
+    r.style.opacity = "1";
+    cycle(run, r, "dogRun", t.run);
+    await step(run, r, sampled(t.run, (ms) => {
+      const u = ms / t.run, s = 0.6 + 0.4 * smooth(ms / t.pop);
+      return { transform: DT(start.x + (end.x - start.x) * u, start.y + (end.y - start.y) * u - z(4) * Math.abs(Math.sin((Math.PI * ms) / 140)), rf * s, s, 0, ws) };
+    }), { duration: t.run, easing: "linear" });
+    if (run.aborted) return;
+    if (front) await dogFront(c, r, end, rf, wf, at); else await dogSide(c, r, end, rf, face, ws, at);
+  } finally {
+    if (front) dogSlots[slot] = false;
+  }
+}
+/** 側面：煞車衝過頭 6 再彈回、轉成臉朝名牌，吠 7 聲（每聲撲向名牌 5、叫聲線 3 道、名牌被頂開 3），喘一下，退後 6 淡出 */
+async function dogSide(c: Ctx, r: HTMLElement, end: Pt, rf: number, face: number, w: number, at: (ms: number) => number) {
+  const { run, B } = c, t = DOG_T, from = t.run, len = DOG_END - from;
+  const d = sheet(run, "dogBarkSide", w);
+  d.style.opacity = "1";
+  r.remove();
+  cycle(run, d, "dogBarkSide", t.bark + t.rest, t.turn);
+  const mouth = { x: end.x + face * (0.96 - 0.5) * w + face * z(4), y: end.y - w + 0.38 * w };
+  DOG_BARKS.forEach((b) => void run.later(at(b), () => { barkLines(run, mouth, face > 0 ? 0 : 180, [-28, 0, 28], z(11), z(3), 0); nudge(run, B.el, face * z(3)); }));
+  await anim(run, d, sampled(len, (ms) => {
+    const abs = from + ms, outAt = DOG_END - t.out;
+    let dx = 0, o = 1;
+    if (abs < from + t.turn) dx = rf * z(6) * Math.sin((Math.PI * (abs - from)) / t.turn);
+    else if (abs < outAt) dx = face * z(5) * lunge(abs);
+    else { const u = (abs - outAt) / t.out; dx = -face * z(6) * u; o = 1 - u; }
+    return { transform: DT(end.x + dx, end.y, abs < from + t.turn / 2 ? rf : face, 1, 0, w), opacity: o };
+  }), { duration: len, easing: "linear" });
+}
+/** 正面：側面狗橫向壓扁到 0（50），換成正面狗從 0.5 倍彈到 1.1 再回 1（50＋80）；
+ *  吠 7 聲（每聲放大到 1.14 倍、隨機歪 −8～＋8 度、叫聲線 5 道，第 3、6 聲畫面震一下），喘一下，縮到 0.8 倍淡出 */
+async function dogFront(c: Ctx, r: HTMLElement, end: Pt, rf: number, w: number, at: (ms: number) => number) {
+  const { run } = c, t = DOG_T, from = t.run + 50, len = DOG_END - from, ws = z(DOG_SIDE);
+  anim(run, r, [{ transform: DT(end.x, end.y, rf, 1, 0, ws) }, { transform: DT(end.x, end.y, 0, 1, 0, ws) }], { duration: 50, easing: "ease-in" });
+  await run.wait(at(from));
   if (run.aborted) return;
-  glow(run, B.el, "mjfx-glow-cash", 900);
-  await anim(run, f, [{ transform: T(B.x, B.y, 1, 0, w, w), opacity: 1 }, { transform: T(B.x, B.y, 1.4, 0, w, w), opacity: 0 }], { duration: ICON_FADE_MS, easing: "ease-out" });
+  const d = sheet(run, "dogBarkFront", w);
+  d.style.filter = "drop-shadow(0 5px 7px rgba(0,0,0,.55))";
+  d.style.opacity = "1";
+  cycle(run, d, "dogBarkFront", t.bark + t.rest, t.run + t.turn - from);
+  const tilt = DOG_BARKS.map(() => rand(-8, 8));
+  const mouth = { x: end.x, y: end.y - w + 0.45 * w };
+  DOG_BARKS.forEach((b, i) => void run.later(at(b), () => {
+    barkLines(run, mouth, -90, [-50, -25, 0, 25, 50], z(16), z(4), w * 0.32);
+    if (i === 2 || i === 5) shake(run, document.querySelector("[data-mj-shake]"));
+  }));
+  await anim(run, d, sampled(len, (ms) => {
+    const abs = from + ms, outAt = DOG_END - t.out;
+    let s = 1, rot = 0, o = 1;
+    if (abs < from + 50) s = 0.5 + 0.6 * ((abs - from) / 50);
+    else if (abs < from + 130) s = 1.1 - 0.1 * ((abs - from - 50) / 80);
+    else if (abs < outAt) { const L = lunge(abs), i = DOG_BARKS.findIndex((b) => abs >= b && abs < b + DOG_LUNGE_MS); s = 1 + 0.14 * L; rot = i >= 0 ? tilt[i] * L : 0; }
+    else { const u = (abs - outAt) / t.out; s = 1 - 0.2 * u; o = 1 - u; }
+    return { transform: DT(end.x, end.y, s, s, rot, w), opacity: o };
+  }), { duration: len, easing: "linear" });
 }
 // ---------------- 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4：3-2、3-3、3-4、9-2、9-3） ----------------
 /** 滿版印痕：邊長（紅框外緣）＝min(畫面高 × 該款比例, 畫面寬 × 50%)，中心在畫面寬 50%、高 cy（3-3 v3；各款數字 v5 第 10 節，讓停留的印痕壓手牌 ≤ 1/3） */
@@ -1617,7 +1769,7 @@ function workOf(kind: FxKind, c: Ctx, crack: boolean): Promise<unknown> | null {
     case "slipper": return slipper(c);
     case "punch": return punch(c, crack);
     case "clap": return clap(c);
-    case "dog": return iconFly(c, "dogIcon", "heart-tick");
+    case "dog": return dog(c);
     case "stamp": return c.view === "victim" ? stampFull(c) : stampSmall(c);
     default: return null;
   }

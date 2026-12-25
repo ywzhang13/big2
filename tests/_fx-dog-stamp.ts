@@ -1,9 +1,9 @@
-// 互動加兩款「狗叫 dog」「蓋章 stamp」的前端接線（老闆 2026-12-26；小宜〈互動-狗叫-蓋章-設計規格〉；阿妍程式地圖）。狗叫播暫代（圖示飛到目標名牌），蓋章的正式動畫另見 _fx-stamp.ts：
+// 互動加兩款「狗叫 dog」「蓋章 stamp」的前端接線（老闆 2026-12-26；小宜〈互動-狗叫-蓋章-設計規格〉；阿妍程式地圖）。狗叫、蓋章的正式動畫另見 _fx-dog.ts、_fx-stamp.ts：
 //   K1 種類、名稱、輕重組、冷卻：狗叫輕組 3.5 秒、蓋章重組 5 秒
 //   K2 兩份選單（三款共用 lib/social/fx/index.ts、麻將自己 components/mahjong/MjFx.tsx）都是 8 款、順序照規格 1-1，圖示檔都在
 //   K3 兩份名稱對照（共用、麻將）都認得 dog／stamp；不認得的種類（unicorn、toString 這類內建名稱）安靜略過：不通知、不丟錯
-//   K4 播放：狗叫走輕組（暫代圖示）、蓋章走重組（正式動畫），不會被當成拳擊；不認得的種類 enqueueFx 回 false、不記紀錄、不排隊
-//   K5 新圖示載不到（狗的圖示 404）：互動照樣準備好，原本 6 款照常播；狗叫只亮名牌、不留東西；蓋章照常
+//   K4 播放：狗叫走輕組、蓋章走重組（正式動畫），不會被當成拳擊；不認得的種類 enqueueFx 回 false、不記紀錄、不排隊
+//   K5 新素材載不到（狗的跑步圖 404）：互動照樣準備好，原本 6 款照常播；狗叫只亮名牌、不留東西；蓋章照常
 import { readFileSync, existsSync } from "node:fs";
 import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom } from "./support/fake-dom";
@@ -11,7 +11,7 @@ import { el, installFakeDom } from "./support/fake-dom";
 const failed: string[] = []; // 假 fetch 回 404 的檔
 installFakeDom({
   fetch: async (url: string) => {
-    const bad = String(url).includes("icon-dog");
+    const bad = String(url).includes("dog-run.webp");
     if (bad) failed.push(String(url));
     return { ok: !bad, status: bad ? 404 : 200, blob: async () => new Blob(["x"]), text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }), arrayBuffer: async () => new ArrayBuffer(8) };
   },
@@ -73,8 +73,8 @@ ok(ORDER.every((k) => existsSync(new URL(`../public${SI.FX_ICON[k as FxKind]}`, 
 }
 
 // ---------- K4、K5 ----------
-ok(await E.preloadFx() && E.isFxReady(), "K5 狗的圖示 404：互動照樣準備好（新圖示是選配，不連累原本 6 款）");
-ok(failed.some((u) => u.includes("icon-dog")), "K5 （確認假 fetch 真的讓狗的圖示載失敗）");
+ok(await E.preloadFx() && E.isFxReady(), "K5 狗的跑步圖 404：互動照樣準備好（新素材是選配，不連累原本 6 款）");
+ok(failed.some((u) => u.includes("dog-run.webp")), "K5 （確認假 fetch 真的讓狗的跑步圖載失敗）");
 const layer = el();
 E.setFxLayer(layer as unknown as HTMLElement);
 {
@@ -101,7 +101,7 @@ E.setFxLayer(layer as unknown as HTMLElement);
   clearInterval(watch);
   const dg = E.fxLog.slice(n1)[0];
   ok(dg?.kind === "dog" && dg.lane === "light" && dg.view === "bystander" && !dg.dropped && !dg.aborted && dg.left === 0 && dg.imgs === 0,
-    `K4／K5 狗叫走輕組；圖示沒載到時只亮名牌、不放圖、不留東西（imgs ${dg?.imgs}、left ${dg?.left}）`);
+    `K4／K5 狗叫走輕組；狗的圖沒載到時只亮名牌、不放圖、不留東西（imgs ${dg?.imgs}、left ${dg?.left}）`);
   const n2 = E.fxLog.length;
   const r = E.enqueueFx({ ...job("punch"), kind: "unicorn" as FxKind });
   await sleep(50);

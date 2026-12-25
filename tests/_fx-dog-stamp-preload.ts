@@ -22,7 +22,7 @@ if (!one) {
 }
 
 const [path, stuck, tgt] = one.split(":") as ["mj" | "th" | "th-mj", "hang" | "fail" | "decode", "dog" | "stamp" | "both"];
-const DOG_RE = /\/icon-dog\.webp$/, STAMP_RE = /\/stamp-(bottom|print|body|print-s)\.webp$/;
+const DOG_RE = /\/dog-(run|bark-side|bark-front)\.webp$|\/s\/dog-bark-frenzy\.mp3$/, STAMP_RE = /\/stamp-(bottom|print|body|print-s)\.webp$/;
 const TARGET = { test: (u: string) => (tgt !== "stamp" && DOG_RE.test(u)) || (tgt !== "dog" && STAMP_RE.test(u)) };
 const stuckDog = tgt !== "stamp", stuckStamp = tgt !== "dog";
 let broken = true;
@@ -96,17 +96,18 @@ for (const k of ["love", "cash", "clap", "egg", "slipper", "punch"] as FxKind[])
 ok(six.every(clean), `D2 原本 6 款照播、完整收尾（${six.map((x) => `${x?.kind}${clean(x) ? "✓" : "✗"}`).join(" ")}）`);
 await sleep(50); // 沒卡的那張在背景載好
 const dog = await play("dog", 2), stamp = await play("stamp", 0);
-ok(clean(dog) && clean(stamp) && dog!.imgs === (stuckDog ? 0 : 1) && stamp!.imgs === (stuckStamp ? 0 : 2), `D3 卡住的退回只亮名牌、沒卡的照飛圖示，都完整收尾（狗 imgs ${dog?.imgs}、印章 imgs ${stamp?.imgs}）`);
+ok(clean(dog) && clean(stamp) && dog!.imgs === (stuckDog ? 0 : 2) && stamp!.imgs === (stuckStamp ? 0 : 2), `D3 卡住的退回只亮名牌、沒卡的照飛圖示，都完整收尾（狗 imgs ${dog?.imgs}、印章 imgs ${stamp?.imgs}）`);
 await play("dog", 3); await play("stamp", 2);
-const nStuck = (stuckDog ? 1 : 0) + (stuckStamp ? 4 : 0); // 蓋章 4 張（底面、印痕、玉獅、小章）
-ok(stuck === "fail" || (held.length === nStuck && iconFetches === nStuck), `D4 卡住時連播好幾次，同一張圖示同時只抓一次（掛著 ${held.length}、抓過 ${iconFetches} 次）`);
+// 狗 3 張連續圖＋叫聲（叫聲不經過圖片解碼，所以「解碼卡住」時只掛 3 張、叫聲照常載好）、蓋章 4 張（底面、印痕、玉獅、小章）
+const nHeld = (stuckDog ? (stuck === "decode" ? 3 : 4) : 0) + (stuckStamp ? 4 : 0), nFetch = (stuckDog ? 4 : 0) + (stuckStamp ? 4 : 0);
+ok(stuck === "fail" || (held.length === nHeld && iconFetches === nFetch), `D4 卡住時連播好幾次，同一張圖示同時只抓一次（掛著 ${held.length}、抓過 ${iconFetches} 次）`);
 // 之後下載成功：卡住的放行（晚到照樣用）／網路恢復後下一次播放時重抓
 broken = false;
 held.splice(0).forEach((go) => go());
 if (stuck === "fail") { await play("dog", 2); await play("stamp", 0); } // 這兩次觸發重抓（仍只亮名牌）
 await sleep(50);
 const dog2 = await play("dog", 2), stamp2 = await play("stamp", 0);
-ok(clean(dog2) && dog2!.imgs === 1, `D5 圖示晚到／恢復後，狗叫改飛圖示（imgs ${dog2?.imgs}）`);
+ok(clean(dog2) && dog2!.imgs === 2, `D5 素材晚到／恢復後，狗叫改播正式動畫（跑步＋側面瘋吠，imgs ${dog2?.imgs}）`);
 ok(clean(stamp2) && stamp2!.imgs === 2, `D5 素材晚到／恢復後，蓋章改播正式動畫（底面＋印痕，imgs ${stamp2?.imgs}）`);
 console.log(out.join("\n"));
 process.exit(0);
