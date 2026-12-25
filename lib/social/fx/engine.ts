@@ -41,12 +41,14 @@ const IMG = {
   slipperTop: "slipper-top.webp", slipperSole: "slipper-sole.webp", slipperPrint: "slipper-print.webp", star: "slipper-star.webp",
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
   clap: "clap-fluent.png",
-  // 狗叫、蓋章：正式動畫下一張卡才做，這張先用選單圖示（小宜轉好的 icon-dog／icon-stamp）飛到名牌當暫代
-  dogIcon: "icon-dog.webp", stampIcon: "icon-stamp.webp",
+  // 狗叫：正式動畫下一張卡才做，先用選單圖示（小宜轉好的 icon-dog）飛到名牌當暫代
+  dogIcon: "icon-dog.webp",
+  // 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4）：被蓋的人看印章底面朝自己飛來、留下滿版印痕；其他人看玉獅側面蓋在名牌上、留下小章
+  stampBottom: "stamp-bottom.webp", stampPrint: "stamp-print.webp", stampBody: "stamp-body.webp", stampPrintS: "stamp-print-s.webp",
 } as const;
 type ImgKey = keyof typeof IMG;
 // 選配的圖：不進「互動準備好了沒」的任何一批（載不到、卡住都不連累原本 6 款），只有那一款退回只亮名牌
-const OPTIONAL_IMG: readonly ImgKey[] = ["dogIcon", "stampIcon"];
+const OPTIONAL_IMG: readonly ImgKey[] = ["dogIcon", "stampBottom", "stampPrint", "stampBody", "stampPrintS"];
 const NEEDED_IMG = (Object.keys(IMG) as ImgKey[]).filter((k) => !OPTIONAL_IMG.includes(k));
 /** 選配的圖另外在背景載、不等（同雞蛋影片 kickEggVideo）：同一張同時只抓一次，失敗了下次預載或播放再試 */
 const optLoading = new Set<ImgKey>();
@@ -1450,10 +1452,10 @@ async function clap(c: Ctx) {
   URL.revokeObjectURL(url);
 }
 
-/** 狗叫、蓋章的暫代表現（正式動畫下一張卡換）：選單圖示從丟的人的名牌飛到目標名牌、名牌發光、圖示放大淡出。
+/** 狗叫的暫代表現（正式動畫下一張卡換）：選單圖示從丟的人的名牌飛到目標名牌、名牌發光、圖示放大淡出。
  *  圖示沒載到：只亮目標名牌，並在背景補載下次用 */
 export const ICON_FLY_MS = 600, ICON_FADE_MS = 500;
-async function iconFly(c: Ctx, k: "dogIcon" | "stampIcon", sound: SoundKey) {
+async function iconFly(c: Ctx, k: "dogIcon", sound: SoundKey) {
   const { run, A, B } = c;
   if (!MASTER[k]) { kickOptionalImgs(); glow(run, B.el, "mjfx-glow-cash", ICON_FLY_MS + ICON_FADE_MS); return; }
   const w = z(48);
@@ -1462,9 +1464,150 @@ async function iconFly(c: Ctx, k: "dogIcon" | "stampIcon", sound: SoundKey) {
   snd(run, sound, 1, 0.5);
   await flyPath(run, f, A, B, { dur: ICON_FLY_MS, bend: 40, s0: 0.6, s1: 1, w, h: w, ease: "cubic-bezier(.3,.1,.4,1)" });
   if (run.aborted) return;
-  glow(run, B.el, k === "stampIcon" ? "mjfx-glow-hit" : "mjfx-glow-cash", 900);
+  glow(run, B.el, "mjfx-glow-cash", 900);
   await anim(run, f, [{ transform: T(B.x, B.y, 1, 0, w, w), opacity: 1 }, { transform: T(B.x, B.y, 1.4, 0, w, w), opacity: 0 }], { duration: ICON_FADE_MS, easing: "ease-out" });
 }
+// ---------------- 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4：3-2、3-3、3-4、9-2、9-3） ----------------
+/** 滿版印痕：邊長（紅框外緣）＝min(畫面高 × 該款比例, 畫面寬 × 50%)，中心在畫面寬 50%、高 cy（3-3 v3；各款數字 v5 第 10 節，讓停留的印痕壓手牌 ≤ 1/3） */
+export type StampGame = "mahjong" | "big2" | "thirteen" | "pickred";
+export const STAMP_GAME: Record<StampGame, { h: number; cy: number }> = {
+  mahjong: { h: 0.76, cy: 0.44 },
+  big2: { h: 0.6, cy: 0.36 },
+  thirteen: { h: 0.72, cy: 0.42 },
+  pickred: { h: 0.64, cy: 0.37 },
+};
+export const STAMP_SIDE_W = 0.5;
+/** 看網址第一段是哪一款（/big2、/thirteen、/pickred…，觀戰頁、試玩頁也在各自底下）；認不出來照麻將 */
+export function stampGame(path = globalThis.location?.pathname ?? ""): StampGame {
+  const g = path.split("/")[1];
+  return g === "big2" || g === "thirteen" || g === "pickred" ? g : "mahjong";
+}
+export const stampSide = (w = innerWidth, h = innerHeight, g: StampGame = "mahjong") => Math.min(h * STAMP_GAME[g].h, w * STAMP_SIDE_W);
+/** 印痕圖顯示＝邊長 × 1.098（圖四周有白邊和暈，紅框在正中、邊長＝顯示寬 / 1.098） */
+export const STAMP_PRINT_IMG = 1.098;
+/** 印章底面圖：寬＝印痕邊長 × 1.134；錨點（圖裡印痕方框的中心）在圖寬 50%、圖高 60.38%；方框在圖裡左上 (35.8, 196.3)、邊長 534.8（606×768 圖，9-2） */
+export const STAMP_BOTTOM_W = 1.134, STAMP_BOTTOM_OY = 0.6038, STAMP_BOTTOM_BOX = { x: 35.8 / 606, y: 196.3 / 768, s: 534.8 / 606 };
+/** 名牌小章邊長、玉獅寬（×縮放，3-3、3-4） */
+export const STAMP_SMALL = 72, STAMP_BODY_W = 56;
+/** 滿版時間表（毫秒，9-3）：飛來、砸中、壓住、彈開；印痕在「飛來＋砸中」那一刻出現、停 HOLD、淡出 FADE */
+export const STAMP_T = { fly: 380, slam: 90, press: 60, pop: 220, hold: 1500, fade: 400 };
+/** 名牌小章時間表（毫秒，3-2）：飛到名牌上方、砸下、玉獅抬起淡出；小章停 HOLD、淡出 FADE */
+export const STAMP_ST = { fly: 340, slam: 90, lift: 200, hold: 1500, fade: 400 };
+const STAMP_SHADOW = "drop-shadow(0 0 2.5px rgba(255,236,190,.6)) drop-shadow(0 8px 10px rgba(0,0,0,.5))";
+/** 這一次印痕歪幾度（負往左、正往右，不會剛好正的）：滿版 3～6 度、小章 4～10 度 */
+export function nextStampTilt(big: boolean, rnd: () => number = Math.random): number {
+  const [lo, hi] = big ? [3, 6] : [4, 10];
+  return (rnd() < 0.5 ? -1 : 1) * (lo + rnd() * (hi - lo));
+}
+/** 把圖裡 (50%, oy) 那一點放在 (x, y)，繞它轉 r 度、縮放 s（圖要設 transform-origin: 50% oy） */
+const AT = (x: number, y: number, s: number, r: number, w: number, h: number, oy: number) =>
+  `translate(${x - w / 2}px,${y - h * oy}px) rotate(${r}deg) scale(${s})`;
+/** 同一個元素接著播下一段（不拿掉；最後一段用 anim 拿掉） */
+function step(run: Run, el: HTMLElement, frames: Keyframe[], opt: KeyframeAnimationOptions) {
+  run.stats.anims++;
+  return run.track(el.animate(frames, { fill: "forwards", ...opt }).finished.then(() => { run.stats.done++; }, () => {}));
+}
+/** 印痕和墨點停留、淡出（從出現那一刻算） */
+const holdFade = (hold: number, fade: number): [Keyframe[], KeyframeAnimationOptions] =>
+  [[{ opacity: 1 }, { opacity: 1, offset: hold / (hold + fade) }, { opacity: 0 }], { duration: hold + fade, easing: "linear" }];
+/** 素材沒載到：只亮目標名牌（不連累別的互動），背景補載下次用 */
+function stampMissing(c: Ctx, keys: ImgKey[]) {
+  if (keys.every((k) => MASTER[k])) return false;
+  kickOptionalImgs();
+  glow(c.run, c.B.el, "mjfx-glow-hit", 1000);
+  return true;
+}
+
+/** 被蓋的人（和看他的觀戰者）：底面朝自己飛來、放大 → 砸中疊齊印痕 → 壓住（震動、墨點）→ 彈開露出印痕，印痕停 1.5 秒 */
+async function stampFull(c: Ctx) {
+  const { run, A } = c;
+  if (stampMissing(c, ["stampBottom", "stampPrint"])) return;
+  const g = stampGame(), S = stampSide(innerWidth, innerHeight, g), C = { x: innerWidth / 2, y: innerHeight * STAMP_GAME[g].cy }, tilt = nextStampTilt(true), t = STAMP_T;
+  // 印痕先建＝排在底面下面；砸中後才出現（被底面蓋著），彈開時露出來，位置不動
+  const pw = S * STAMP_PRINT_IMG;
+  const pr = mk(run, "stampPrint", pw, pw);
+  pr.style.transform = T(C.x, C.y, 1, tilt, pw, pw);
+  const bw = S * STAMP_BOTTOM_W, bh = bw * (768 / 606); // 對齊數字是照這張 606×768 的圖算的，高寬比固定（換圖要一起重算 STAMP_BOTTOM_*）
+  const b = mk(run, "stampBottom", bw, bh);
+  b.style.transformOrigin = `50% ${STAMP_BOTTOM_OY * 100}%`;
+  b.style.filter = STAMP_SHADOW;
+  const at = (x: number, y: number, s: number, r: number) => AT(x, y, s, r, bw, bh, STAMP_BOTTOM_OY);
+  snd(run, "bill-swish", 0.8, 0.7); // 破風（還沒有專用音效，先用現有的）
+  // 飛來：錨點從丟的人的名牌到印痕中心、越來越快；0.12 → 1.35 倍、角度從歪斜 −18° 轉到歪斜；前 80 淡入
+  step(run, b, [{ opacity: 0 }, { opacity: 1 }], { duration: 80 });
+  await step(run, b, [{ transform: at(A.x, A.y, 0.12, tilt - 18) }, { transform: at(C.x, C.y, 1.35, tilt) }], { duration: t.fly, easing: "cubic-bezier(.55,0,.9,.55)" });
+  if (run.aborted) return;
+  snd(run, "punch2", 0.8, 1); // 重擊
+  await step(run, b, [{ transform: at(C.x, C.y, 1.35, tilt) }, { transform: at(C.x, C.y, 1, tilt) }], { duration: t.slam, easing: "cubic-bezier(.6,0,1,1)" });
+  if (run.aborted) return;
+  // 壓住：印痕出現（被底面蓋著）、畫面震動、墨點噴出
+  pr.style.opacity = "1";
+  anim(run, pr, ...holdFade(t.hold, t.fade));
+  shake(run, document.querySelector("[data-mj-shake]"));
+  inkDots(run, C, S);
+  await step(run, b, [{ transform: at(C.x, C.y, 1, tilt) }, { transform: at(C.x, C.y, 0.97, tilt), offset: 0.5 }, { transform: at(C.x, C.y, 1, tilt) }], { duration: t.press });
+  if (run.aborted) return;
+  // 彈開：往觀眾方向放大、淡出，再多轉 8°、錨點往上 20
+  await anim(run, b, [{ transform: at(C.x, C.y, 1, tilt), opacity: 1 }, { transform: at(C.x, C.y - z(20), 1.45, tilt + 8), opacity: 0 }], { duration: t.pop, easing: "ease-out" });
+}
+/** 6～8 顆紅墨點從印痕四周噴出去、250 內停住，跟印痕一起停留、淡出 */
+function inkDots(run: Run, C: Pt, S: number) {
+  const n = 6 + Math.floor(Math.random() * 3), t = STAMP_T, all = t.hold + t.fade;
+  for (let i = 0; i < n; i++) {
+    const a = ((i + rand(-0.3, 0.3)) / n) * Math.PI * 2, r1 = S * rand(0.6, 0.75), d = z(rand(5, 11));
+    const dot = document.createElement("div");
+    dot.className = "p";
+    dot.dataset.k = "inkDot";
+    dot.style.cssText = `width:${d}px;height:${d}px;border-radius:50%;background:rgba(209,50,31,.92);box-shadow:0 0 0 1.5px rgba(255,243,214,.9)`;
+    run.layer.appendChild(dot);
+    const p = (r: number, s: number) => T(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r, s, 0, d, d);
+    anim(run, dot, [
+      { transform: p(S * 0.45, 0.4), opacity: 1 }, { transform: p(r1, 1), opacity: 1, offset: 250 / all },
+      { transform: p(r1, 1), opacity: 1, offset: t.hold / all }, { transform: p(r1, 1), opacity: 0 },
+    ], { duration: all, easing: "linear" });
+  }
+}
+
+/** 丟的人和其他人：玉獅側面沿弧線飛到目標名牌上方 → 砸下 → 名牌抖、紅框亮、留下小章 → 玉獅抬起淡出，小章停 1.5 秒 */
+async function stampSmall(c: Ctx) {
+  const { run, A, B } = c;
+  if (stampMissing(c, ["stampBody", "stampPrintS"])) return;
+  const side = z(STAMP_SMALL), pw = side * STAMP_PRINT_IMG, tilt = nextStampTilt(false), t = STAMP_ST;
+  // 小章在目標名牌正中；會超出畫面時整顆收進畫面、離邊 2（照歪著時看得到的白邊外框算）
+  const rad = (Math.abs(tilt) * Math.PI) / 180, half = (side * 1.036 * (Math.cos(rad) + Math.sin(rad))) / 2 + 2;
+  const fit = (v: number, max: number) => Math.min(max - half, Math.max(half, v));
+  const P = { x: fit(B.x, innerWidth), y: fit(B.y, innerHeight) };
+  const pr = mk(run, "stampPrintS", pw, pw);
+  pr.style.transform = T(P.x, P.y, 1, tilt, pw, pw);
+  // 玉獅：下緣中點當錨點，砸下時下緣對齊小章下緣、和小章同角度
+  const bw = z(STAMP_BODY_W), bh = bw * arOf("stampBody", 1024 / 738);
+  const b = mk(run, "stampBody", bw, bh);
+  b.style.transformOrigin = "50% 100%";
+  b.style.filter = STAMP_SHADOW;
+  b.style.opacity = "1";
+  const at = (x: number, y: number, s: number, r: number) => AT(x, y, s, r, bw, bh, 1);
+  const land = { x: P.x, y: P.y + side / 2 }, top = { x: land.x, y: land.y - z(34) };
+  snd(run, "bill-swish", 0.9, 0.35);
+  // 沿弧線飛到名牌上方（同 flyPath 的弧），一路轉到小章的角度
+  const dx = top.x - A.x, dy = top.y - A.y, len = Math.hypot(dx, dy) || 1, bd = z(50);
+  const k = { x: (A.x + top.x) / 2 + (-dy / len) * bd, y: (A.y + top.y) / 2 + (dx / len) * bd - bd * 0.4 };
+  const fr: Keyframe[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const u = i / 12, v = 1 - u;
+    fr.push({ transform: at(v * v * A.x + 2 * v * u * k.x + u * u * top.x, v * v * A.y + 2 * v * u * k.y + u * u * top.y, 0.6 + 0.4 * u, tilt * u) });
+  }
+  await step(run, b, fr, { duration: t.fly, easing: "cubic-bezier(.3,.1,.4,1)" });
+  if (run.aborted) return;
+  snd(run, "punch1", 0.85, 0.6); // 比滿版小聲
+  await step(run, b, [{ transform: at(top.x, top.y, 1, tilt) }, { transform: at(land.x, land.y, 1, tilt) }], { duration: t.slam, easing: "cubic-bezier(.6,0,1,1)" });
+  if (run.aborted) return;
+  pr.style.opacity = "1";
+  anim(run, pr, ...holdFade(t.hold, t.fade));
+  glow(run, B.el, "mjfx-glow-hit", 1300);
+  shake(run, B.el);
+  await anim(run, b, [{ transform: at(land.x, land.y, 1, tilt), opacity: 1 }, { transform: at(land.x, land.y - z(30), 1, tilt), opacity: 0 }], { duration: t.lift, easing: "ease-out" });
+}
+
 /** 每一種明寫播哪一支；不認得的（舊版、新版混著開）回 null＝不播 */
 function workOf(kind: FxKind, c: Ctx, crack: boolean): Promise<unknown> | null {
   switch (kind) {
@@ -1475,7 +1618,7 @@ function workOf(kind: FxKind, c: Ctx, crack: boolean): Promise<unknown> | null {
     case "punch": return punch(c, crack);
     case "clap": return clap(c);
     case "dog": return iconFly(c, "dogIcon", "heart-tick");
-    case "stamp": return iconFly(c, "stampIcon", "punch1");
+    case "stamp": return c.view === "victim" ? stampFull(c) : stampSmall(c);
     default: return null;
   }
 }

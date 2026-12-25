@@ -1,8 +1,8 @@
-// 互動加兩款「狗叫 dog」「蓋章 stamp」的前端接線（老闆 2026-12-26；小宜〈互動-狗叫-蓋章-設計規格〉；阿妍程式地圖）。這張只接線，播放先用暫代（圖示飛到目標名牌）：
+// 互動加兩款「狗叫 dog」「蓋章 stamp」的前端接線（老闆 2026-12-26；小宜〈互動-狗叫-蓋章-設計規格〉；阿妍程式地圖）。狗叫播暫代（圖示飛到目標名牌），蓋章的正式動畫另見 _fx-stamp.ts：
 //   K1 種類、名稱、輕重組、冷卻：狗叫輕組 3.5 秒、蓋章重組 5 秒
 //   K2 兩份選單（三款共用 lib/social/fx/index.ts、麻將自己 components/mahjong/MjFx.tsx）都是 8 款、順序照規格 1-1，圖示檔都在
 //   K3 兩份名稱對照（共用、麻將）都認得 dog／stamp；不認得的種類（unicorn、toString 這類內建名稱）安靜略過：不通知、不丟錯
-//   K4 播放：狗叫走輕組、蓋章走重組，各自播自己的暫代（圖示），不會被當成拳擊；不認得的種類 enqueueFx 回 false、不記紀錄、不排隊
+//   K4 播放：狗叫走輕組（暫代圖示）、蓋章走重組（正式動畫），不會被當成拳擊；不認得的種類 enqueueFx 回 false、不記紀錄、不排隊
 //   K5 新圖示載不到（狗的圖示 404）：互動照樣準備好，原本 6 款照常播；狗叫只亮名牌、不留東西；蓋章照常
 import { readFileSync, existsSync } from "node:fs";
 import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
@@ -92,9 +92,9 @@ E.setFxLayer(layer as unknown as HTMLElement);
   ok(E.enqueueFx(job("stamp")), "K4 蓋章：收下");
   await idle();
   const st = E.fxLog.slice(n0)[0];
-  ok(st?.kind === "stamp" && st.lane === "heavy" && st.view === "victim" && clean(st) && st.imgs === 1 && st.ms >= E.ICON_FLY_MS && st.ms < 4000,
-    `K4 蓋章走重組、播自己的暫代（1 張圖示，${st?.ms}ms 收完、沒留東西；拳擊會用好幾張圖＋裂痕）`);
-  ok(seenKinds.includes("stampIcon") && !seenKinds.some((k) => /glove|crack/.test(k)), `K4 蓋章畫面上是印章圖示、沒有拳套和裂痕（看到 ${seenKinds.filter(Boolean).join("、") || "無"}）`);
+  ok(st?.kind === "stamp" && st.lane === "heavy" && st.view === "victim" && clean(st) && st.imgs === 2 && st.ms >= 2300 && st.ms < 4000,
+    `K4 蓋章走重組、播自己的動畫（底面＋印痕 2 張圖，${st?.ms}ms 收完、沒留東西；拳擊會用好幾張圖＋裂痕）`);
+  ok(seenKinds.includes("stampBottom") && seenKinds.includes("stampPrint") && !seenKinds.some((k) => /glove|crack/.test(k)), `K4 蓋章畫面上是印章底面和印痕、沒有拳套和裂痕（看到 ${seenKinds.filter(Boolean).join("、") || "無"}）`);
   const n1 = E.fxLog.length;
   ok(E.enqueueFx(job("dog", 2, 3)), "K4 狗叫：收下");
   await idle();

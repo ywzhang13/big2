@@ -201,7 +201,7 @@ if (way === "x-before" || way === "x-batch" || way === "x-back") {
   ok(!E.isFxReady() && (way === "x-before" ? asked.length === 0 : count(re) > 0), `${name}：切換時還沒載好`);
   const m = E.preloadFx(), r = await settle(m, sound ? E.SOUNDS_WAIT_MS + 3000 : LIMIT + (way === "x-back" ? E.BEFORE_MAX_MS : 0)); // 音效卡住：圖好了之後最多再等 10 秒
   ok(r === sound && E.isFxReady() === sound && await settle(g, 100) === sound, sound ? `${name}：音效不擋，動畫照播` : `${name}：時間到就結束（${r}）`);
-  const fresh = (u: string) => !re.test(u) && !/\/icon-(dog|stamp)\.webp$/.test(u); // 狗叫、蓋章的選單圖示是選配、背景載，網路恢復後才第一次抓，不算重抓
+  const fresh = (u: string) => !re.test(u) && !/\/(icon-dog|stamp-(bottom|print|body|print-s))\.webp$/.test(u); // 狗叫的圖示、蓋章的 4 張圖是選配、背景載，網路恢復後才第一次抓，不算重抓
   const n = count(re), others = asked.filter(fresh).length;
   await step(sound ? E.BEFORE_MAX_MS : 1000);
   // 還是卡住時再進麻將：一樣會結束

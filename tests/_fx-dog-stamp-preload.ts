@@ -1,4 +1,4 @@
-// 狗叫、蓋章的選單圖示卡住、失敗都不能擋住原本 6 款的預載（審伯 2026-12-26 選單卡 R1 必修 1）：
+// 狗叫、蓋章的選配圖（狗的圖示、蓋章的底面／印痕／玉獅／小章 4 張）卡住、失敗都不能擋住原本 6 款的預載（審伯 2026-12-26 選單卡 R1 必修 1；蓋章正式動畫沿用）：
 //   三種情境 × 卡哪張（狗、印章、兩張）× 三條預載路徑，每種組合各開一個子程序（引擎的「載好了沒」是模組層級的狀態，要乾淨的起點）
 //   情境：hang＝圖示請求一直不回、fail＝404、decode＝下載好了但解碼一直不結束
 //   路徑：mj＝麻將首次預載（preloadFx）、th＝十三支分批預載（preloadFxGently）、th-mj＝十三支載到一半切進麻將
@@ -22,7 +22,8 @@ if (!one) {
 }
 
 const [path, stuck, tgt] = one.split(":") as ["mj" | "th" | "th-mj", "hang" | "fail" | "decode", "dog" | "stamp" | "both"];
-const TARGET = tgt === "both" ? /\/icon-(dog|stamp)\.webp$/ : new RegExp(`/icon-${tgt}\\.webp$`);
+const DOG_RE = /\/icon-dog\.webp$/, STAMP_RE = /\/stamp-(bottom|print|body|print-s)\.webp$/;
+const TARGET = { test: (u: string) => (tgt !== "stamp" && DOG_RE.test(u)) || (tgt !== "dog" && STAMP_RE.test(u)) };
 const stuckDog = tgt !== "stamp", stuckStamp = tgt !== "dog";
 let broken = true;
 const held: (() => void)[] = [];
@@ -95,9 +96,9 @@ for (const k of ["love", "cash", "clap", "egg", "slipper", "punch"] as FxKind[])
 ok(six.every(clean), `D2 原本 6 款照播、完整收尾（${six.map((x) => `${x?.kind}${clean(x) ? "✓" : "✗"}`).join(" ")}）`);
 await sleep(50); // 沒卡的那張在背景載好
 const dog = await play("dog", 2), stamp = await play("stamp", 0);
-ok(clean(dog) && clean(stamp) && dog!.imgs === (stuckDog ? 0 : 1) && stamp!.imgs === (stuckStamp ? 0 : 1), `D3 卡住的退回只亮名牌、沒卡的照飛圖示，都完整收尾（狗 imgs ${dog?.imgs}、印章 imgs ${stamp?.imgs}）`);
+ok(clean(dog) && clean(stamp) && dog!.imgs === (stuckDog ? 0 : 1) && stamp!.imgs === (stuckStamp ? 0 : 2), `D3 卡住的退回只亮名牌、沒卡的照飛圖示，都完整收尾（狗 imgs ${dog?.imgs}、印章 imgs ${stamp?.imgs}）`);
 await play("dog", 3); await play("stamp", 2);
-const nStuck = (stuckDog ? 1 : 0) + (stuckStamp ? 1 : 0);
+const nStuck = (stuckDog ? 1 : 0) + (stuckStamp ? 4 : 0); // 蓋章 4 張（底面、印痕、玉獅、小章）
 ok(stuck === "fail" || (held.length === nStuck && iconFetches === nStuck), `D4 卡住時連播好幾次，同一張圖示同時只抓一次（掛著 ${held.length}、抓過 ${iconFetches} 次）`);
 // 之後下載成功：卡住的放行（晚到照樣用）／網路恢復後下一次播放時重抓
 broken = false;
@@ -106,6 +107,6 @@ if (stuck === "fail") { await play("dog", 2); await play("stamp", 0); } // 這�
 await sleep(50);
 const dog2 = await play("dog", 2), stamp2 = await play("stamp", 0);
 ok(clean(dog2) && dog2!.imgs === 1, `D5 圖示晚到／恢復後，狗叫改飛圖示（imgs ${dog2?.imgs}）`);
-ok(clean(stamp2) && stamp2!.imgs === 1, `D5 圖示晚到／恢復後，蓋章改飛圖示（imgs ${stamp2?.imgs}）`);
+ok(clean(stamp2) && stamp2!.imgs === 2, `D5 素材晚到／恢復後，蓋章改播正式動畫（底面＋印痕，imgs ${stamp2?.imgs}）`);
 console.log(out.join("\n"));
 process.exit(0);
