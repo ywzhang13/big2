@@ -19,7 +19,7 @@ export interface ChatMessage {
 /** 一次互動特效 */
 export interface EffectEvent {
   id: string;
-  effect: string;             // heart、money、egg、water、punch、clap
+  effect: string;             // heart、money、egg、water、punch、clap、dog、stamp
   from: string; fromName: string; fromSeat: number;
   to: string; toName: string; toSeat: number;
   ts: number;

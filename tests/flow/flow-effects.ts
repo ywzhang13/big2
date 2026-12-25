@@ -5,6 +5,8 @@
 //   C 冷卻（2026-10-21 老闆定案，2026-12-22 決策 325、329 縮短）：輕組（愛心、砸錢）共用 3.5 秒、重組（雞蛋、潑水、拳擊）共用 5 秒、兩組互不影響；
 //     重組有接收保護 5 秒（任何人都不能再用重組打他，輕組照常）；被擋下的不扣冷卻、不刷新保護期；三家同時打同一人只成功一個
 //   K 拍手（2026-10-22）：可以送、廣播 effect="clap"；和愛心、砸錢共用輕組 3.5 秒；不受重組接收保護影響；不影響重組冷卻
+//   D 狗叫、蓋章（2026-12-26）：狗叫 dog 歸輕組（3.5 秒、和愛心等共用、不保護目標）；蓋章 stamp 歸重組（5 秒、和拳擊等共用、目標保護 5 秒）；
+//     其他名字（大小寫不同、相近的字）照樣 400 unknown_effect
 //   G 訪客：送任何特效（含拍手）都 403 guest_not_allowed，什麼都不寫、不廣播
 //   X 關房：冷卻紀錄刪掉、之後再送 404
 import { POST as effectApi } from "../../app/api/mahjong/effect/route";
@@ -196,6 +198,43 @@ tokens.outsider = { id: "u:zz", displayName: "路人", pictureUrl: null, isGuest
   fresh();
   eq(await seq([[0, "p1", "clap", "p0"], [0, "p1", "punch", "p2"], [0, "p1", "clap", "p3"]]), [200, 200, "429:cooldown:3500"],
     "K4 拍手只佔輕組：拍手後馬上可以用重組；重組不會讓拍手的冷卻重算");
+}
+
+// ---------- D 狗叫、蓋章 ----------
+{
+  const fresh = () => tick(60000);
+  const seq = async (steps: [number, string, string, string][]) => {
+    const out: (string | number)[] = [];
+    for (const [dt, pid, effect, to] of steps) { tick(dt); out.push(st(await send(pid, effect, to))); }
+    return out;
+  };
+  for (const [k, ms] of [["dog", 3500], ["stamp", 5000]] as const) {
+    fresh(); sent.length = 0;
+    const r = await send("p3", k, "p0");
+    const got = fx().map((e) => (e.payload.effect as { effect: string }).effect);
+    eq([r.status, r.body.effect?.effect, r.body.cooldownMs, got.length, got.every((x) => x === k)], [200, k, ms, 4, true],
+      `D1 ${k} 可以送：200、回應和廣播的 effect 都是 ${k}（同桌四人各一份），冷卻長度 ${ms}`);
+  }
+  fresh();
+  eq(await seq([[0, "p3", "dog", "p0"], [1000, "p3", "heart", "p1"], [0, "p3", "clap", "p2"], [0, "p3", "stamp", "p2"], [2499, "p3", "money", "p1"], [1, "p3", "dog", "p1"]]),
+    [200, "429:cooldown:2500", "429:cooldown:2500", 200, "429:cooldown:1", 200], "D2 狗叫歸輕組：狗叫後愛心、拍手要等 3.5 秒；重組（蓋章）不受影響；3.5 秒後才能再叫");
+  fresh();
+  eq(await seq([[0, "p0", "heart", "p1"], [1500, "p0", "dog", "p2"]]), [200, "429:cooldown:2000"], "D2b 反過來：愛心後 1.5 秒狗叫還要 2000ms");
+  fresh();
+  eq(await seq([[0, "p0", "dog", "p1"], [0, "p2", "punch", "p1"], [0, "p3", "dog", "p1"]]), [200, 200, 200],
+    "D3 狗叫不保護目標：p1 剛被狗叫，p2 照樣能用拳擊打他；p1 在拳擊保護期中，p3 照樣能對他狗叫");
+  fresh();
+  eq(await seq([[0, "p1", "stamp", "p0"], [0, "p1", "egg", "p2"], [0, "p1", "heart", "p3"], [4999, "p1", "punch", "p2"], [1, "p1", "punch", "p2"]]),
+    [200, "429:cooldown:5000", 200, "429:cooldown:1", 200], "D4 蓋章歸重組：蓋章後雞蛋、拳擊要等 5 秒；輕組（愛心）照常");
+  fresh();
+  eq(await seq([[0, "p0", "stamp", "p1"], [0, "p2", "egg", "p1"], [0, "p3", "stamp", "p1"], [0, "p2", "dog", "p1"], [5000, "p3", "stamp", "p1"]]),
+    [200, "429:target_protected:5000", "429:target_protected:5000", 200, 200], "D5 蓋章會保護目標 5 秒：其他人的雞蛋、蓋章都被擋，狗叫照常；5 秒後可以再蓋");
+  fresh();
+  eq([await seq([[0, "p1", "punch", "p0"], [0, "p2", "stamp", "p0"]])], [[200, "429:target_protected:5000"]], "D5b 反過來：被拳擊打中的人 5 秒內也不能被蓋章");
+  fresh(); sent.length = 0;
+  const bad: (string | number)[] = [];
+  for (const k of ["Dog", "STAMP", "dogs", "seal", "bark", "unicorn"]) bad.push(st(await send("p0", k, "p1")));
+  eq([bad, fx().length], [Array(6).fill("400:unknown_effect"), 0], "D6 不認得的名字（大小寫不同、相近的字）都 400 unknown_effect，什麼都沒送出");
 }
 
 // ---------- G 訪客 ----------

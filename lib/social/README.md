@@ -40,7 +40,7 @@
 格式和原本一樣：
 
 ```ts
-{ id, effect: "heart"|"money"|"egg"|"water"|"punch"|"clap", from, fromName, fromSeat, to, toName, toSeat, ts }
+{ id, effect: "heart"|"money"|"egg"|"water"|"punch"|"clap"|"dog"|"stamp", from, fromName, fromSeat, to, toName, toSeat, ts }
 ```
 
 ## 2. 即時事件（Realtime broadcast）
