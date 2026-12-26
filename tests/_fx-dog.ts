@@ -1,11 +1,12 @@
-// 狗叫正式動畫（老闆 2026-12-26；小宜〈互動-狗叫-蓋章-設計規格〉v3 2-2～2-5、v4 第 9 節）：
+// 狗叫正式動畫（老闆 2026-12-26；小宜〈互動-狗叫-蓋章-設計規格〉v3 2-2～2-5、v4 第 9 節、v6 第 11 節）：
 //   G1 視角：被叫的人（和看他的觀戰者）看正面狗（dogBarkFront）；丟的人、其他人看側面狗（dogBarkSide）；兩種都先跑（dogRun）
 //   G2 時間表：跑 0～600、吠叫圖（側面、正面都一樣）從 600 到 2600 結束、最後 400 淡出；全長約 2.6 秒、播完不留東西
-//   G3 連續圖：跑步 8 格 × 35、側面瘋吠 9 格 × 33、正面瘋吠 10 格 × 33，steps 換格；瘋吠從 700 開始動
+//   G3 連續圖：跑步 8 格 × 35、側面瘋吠 14 格 × 83.33、正面瘋吠 15 格 × 83.33，steps 換格；瘋吠從 700 開始動、一路換格到 2600（淡出時也繼續換）
 //   G4 朝向：往左跑整隻翻面（scale 第一個數是負的）、往右跑不翻；側面停下時臉朝名牌（站名牌右邊就翻面）
-//   G5 大小、位置：側面 64、正面 112（× 縮放）；側面站名牌朝畫面中央那一側、離名牌 4、腳在名牌下緣往下 4；
-//      正面站自己名牌朝中央那一側、離 8，腳在手牌上緣往上 4
-//   G6 叫聲：dog-bark-frenzy 在吠叫圖開始動（700）那一刻播一次；靜音、音量 0 都不播
+//   G5 大小、位置：跑步 64、側面格子 104、正面格子 139（× 縮放）；腳底線在格子 95.95%／98.01%（transform-origin 也在那）；
+//      側面狗身（格子 60.54%）站名牌朝畫面中央那一側、離名牌 4、腳在名牌下緣往下 4；
+//      正面狗身（格子 63.92%）站自己名牌朝中央那一側、離 20（＝v4 離 8＋格子留白，位置和換圖前一樣），腳在手牌上緣往上 4
+//   G6 叫聲：看側面播 dog-bark-side、看正面播 dog-bark-front，在吠叫圖開始動（700）那一刻播一次、不循環；靜音、音量 0 都不播
 //   G7 同時好幾則：正面狗最多 3 隻、往畫面中央每隻差 0.5 個狗寬排，第 4 隻退回側面
 //   G8 正面狗的位置逐格管理（審伯 R1 必修 2）：0、1000、2000、3500 毫秒依序進場，還在播的狗不共用位置（3500 那隻拿回最早空出的第 1 格）；
 //      中止之後位置照樣還回去
@@ -30,15 +31,20 @@ let t0 = Date.now();
   g.Image = wrap(g.Image) as typeof g.Image;
   g.document.createElement = wrap(el);
 }
-const starts: number[] = []; // 叫聲排在音訊時鐘的哪一刻（秒）
-const BUF_DOG = { duration: 1.5, dog: true };
+const starts: number[] = [], startNames: string[] = []; // 叫聲排在音訊時鐘的哪一刻（秒）、是哪個檔
+type Buf = { duration: number; dog?: string };
+{ // 音訊資料帶著檔名，解碼後就知道播的是哪個檔
+  const g = globalThis as unknown as { fetch: (u: string) => Promise<unknown> };
+  const f0 = g.fetch;
+  g.fetch = async (u: string) => { const m = /\/s\/(dog-bark-[a-z]+)\.mp3$/.exec(String(u)); return m ? { ok: true, arrayBuffer: async () => ({ dog: m[1] }) } : f0(u); };
+}
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = class {
   currentTime = 0; state = "running"; destination = {};
   resume() { return Promise.resolve(); }
   createDynamicsCompressor() { const p = () => ({ value: 0, setTargetAtTime() {} }); return { connect: (x: unknown) => x, threshold: p(), knee: p(), ratio: p(), attack: p(), release: p() }; }
   createGain() { return { connect: (x: unknown) => x, gain: { value: 1, setTargetAtTime() {} } }; }
-  async decodeAudioData() { return BUF_DOG; }
-  createBufferSource() { const s = { buffer: null as unknown, playbackRate: { value: 1 }, connect: (x: unknown) => x, start(t: number) { if ((s.buffer as typeof BUF_DOG)?.dog) starts.push(t); }, stop() {}, addEventListener() {} }; return s; }
+  async decodeAudioData(ab: { dog?: string }): Promise<Buf> { return { duration: 1.4, dog: ab?.dog }; }
+  createBufferSource() { const s = { buffer: null as unknown, loop: false, playbackRate: { value: 1 }, connect: (x: unknown) => x, start(t: number) { const b = s.buffer as Buf; if (b?.dog) { starts.push(t); startNames.push(b.dog + (s.loop ? "（循環）" : "")); } }, stop() {}, addEventListener() {} }; return s; }
 };
 // 名牌：自己左下、右家、對家、左家（844×390 麻將的大概位置）；手牌上緣 318
 type R = { left: number; top: number; width: number; height: number };
@@ -69,7 +75,7 @@ const layer = el();
 E.setFxLayer(layer as unknown as HTMLElement);
 
 async function play(from: number, to: number, muted = true) {
-  recs.length = 0; starts.length = 0; touched.length = 0; t0 = Date.now();
+  recs.length = 0; starts.length = 0; startNames.length = 0; touched.length = 0; t0 = Date.now();
   const n0 = E.fxLog.length;
   E.enqueueFx({ kind: "dog" as FxKind, from, to, mySeat: 0, crack: true, muted });
   for (let i = 0; i < 300 && E.isFxBusy(); i++) await sleep(20);
@@ -90,6 +96,8 @@ const parse = (t: string): Tf => {
 const tfs = (r?: Rec) => !r ? [] : r.frames.some((f) => "transform" in f) ? r.frames.map((f) => parse(String(f.transform))) : [parse(styleOf(r.e).transform)];
 /** 只動不透明度：位置大小角度整段不變，最後 out 毫秒淡出 */
 const fadeOnly = (r: Rec | undefined, out: number) => !!r && r.frames.every((f) => !("transform" in f)) && r.frames.length === 3 && r.frames[2].opacity === 0 && near(Number(r.frames[1].offset), (r.dur - out) / r.dur, 1e-9);
+/** 正面狗第 1 格的 tx：自己名牌右緣 98＋離 20＋狗身半寬 − 格子半寬 */
+const FX0 = 98 + 20 + (139 * 0.6392) / 2 - 139 / 2;
 const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Record<string, string>).cssText))?.[1]); // 連續圖用 cssText 一次設好
 
 // ---------- 側面（右家叫左家：往左跑；我是旁觀） ----------
@@ -104,17 +112,17 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
   ok(!of("barkLine").length && !touched.length, `G10 側面：沒有叫聲線、畫面不震、名牌沒被頂（${touched.join("、") || "都沒有"}）`);
   const rs = sheets("dogRun")[0], bs = sheets("dogBarkSide")[0];
   ok(rs?.dur === 8 * 35 && near(Number(rs.opt.iterations), 600 / 280, 1e-6) && rs.opt.easing === "steps(8, end)", `G3 跑步 8 格 × 35、跑 600（${rs?.dur}×${rs?.opt.iterations}、${rs?.opt.easing}）`);
-  ok(bs?.dur === 9 * 33 && bs.opt.delay === 100 && near(Number(bs.opt.iterations), 1500 / 297, 1e-6) && bs.opt.easing === "steps(9, end)", `G3 側面瘋吠 9 格 × 33、700 才開始動（delay ${bs?.opt.delay}）`);
+  ok(near(bs?.dur, 14 * 1000 / 12, 1e-6) && bs.opt.delay === 100 && near(Number(bs.opt.iterations), 1900 / (14 * 1000 / 12), 1e-6) && bs.opt.easing === "steps(14, end)", `G3 側面瘋吠 14 格 × 83.33、700 才開始動、換到 2600（${bs?.dur}×${bs?.opt.iterations}、delay ${bs?.opt.delay}）`);
   const rt = run ? tfs(run) : [];
   ok(rt.length === 2 && rt.every((f) => f.sx === -1 && f.sy === 1), "G4 往左跑：整隻翻面（不會倒退跑）");
   ok(rt.length === 2 && run?.opt.easing === "linear" && rt.every((f) => f.r === 0), `G10 跑步：只有起點、終點兩格、等速直線、1 倍、不歪不彈跳（${rt.length} 格、${run?.opt.easing}）`);
   const bt = tfs(bark);
   ok(bt[0]?.sx === -1, "G4 停在左家名牌右邊（朝畫面中央那一側）→ 臉朝左（翻面）");
   ok(fadeOnly(bark, 400) && bt[0]?.sy === 1 && bt[0]?.r === 0, "G10 側面吠叫：位置、大小、角度全程不動（沒有撲、煞車、後退），只有最後 400 淡出");
-  // 位置：左家名牌 10～98、下緣 194；狗 64：中心 x＝98＋4＋32＝134，腳 y＝194＋4＝198 → translate(102, 134)
-  ok(bt.every((f) => near(f.ty, 198 - 64)) && !!bark && !!run && widthOf(bark.e) === 64 && widthOf(run.e) === 64, `G5 側面 64、腳在名牌下緣往下 4（ty ${bt[0]?.ty}、寬 ${bark && widthOf(bark.e)}）`);
+  // 位置：左家名牌 10～98、下緣 194；格子 104、狗身 104×60.54%＝62.96：中心 x＝98＋4＋31.48＝133.48，腳 y＝194＋4＝198 → translate(81.48, 198－99.79)
+  ok(bt.every((f) => near(f.ty, 198 - 104 * 0.9595, 0.01)) && !!bark && !!run && widthOf(bark.e) === 104 && widthOf(run.e) === 64 && /transform-origin:50% 95\.95%/.test(String(styleOf(bark.e).cssText)), `G5 側面格子 104（跑步 64）、腳底線 95.95% 在名牌下緣往下 4（ty ${bt[0]?.ty}、寬 ${bark && widthOf(bark.e)}）`);
   const xs = bt.map((f) => f.tx);
-  ok(xs.length === 1 && near(xs[0], 102), `G5 站名牌右邊、離 4（中心 134；tx ${xs[0]?.toFixed(2)}）`);
+  ok(xs.length === 1 && near(xs[0], 98 + 4 + 104 * 0.6054 / 2 - 52, 0.01), `G5 狗身站名牌右邊、離 4（中心 133.48；tx ${xs[0]?.toFixed(2)}）`);
   ok(layer.children.length === 0, "G2 播完特效層沒有留東西");
 }
 // ---------- 側面往右跑（左家叫右家） ----------
@@ -123,8 +131,8 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
   const rt = tfs(moves("dogRun")[0]), bt = tfs(moves("dogBarkSide")[0]);
   ok(rt.every((f) => f.sx > 0), "G4 往右跑：不翻面");
   ok(bt[0]?.sx > 0, "G4 停在右家名牌左邊 → 臉朝右（不翻）");
-  // 右家名牌 746～834：中心 x＝746－4－32＝710 → tx 678
-  ok(near(bt[0]?.tx, 678), `G5 站右家名牌左邊、離 4（tx ${bt[0]?.tx}）`);
+  // 右家名牌 746～834：中心 x＝746－4－31.48＝710.52 → tx 658.52
+  ok(near(bt[0]?.tx, 746 - 4 - 104 * 0.6054 / 2 - 52, 0.01), `G5 狗身站右家名牌左邊、離 4（tx ${bt[0]?.tx}）`);
 }
 // ---------- 正面（右家叫我） ----------
 {
@@ -134,17 +142,20 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
   ok(front?.dur === 2000 && near(front.at, 600, 40), `G2 正面狗 600 出現到 2600（${front?.at}＋${front?.dur}）`);
   ok(moves("dogRun").length === 1, `G10 沒有壓扁轉身：跑步圖只有跑那一段（${moves("dogRun").map((x) => x.dur).join("、")}）`);
   const fs = sheets("dogBarkFront")[0];
-  ok(fs?.dur === 10 * 33 && fs.opt.delay === 100 && fs.opt.easing === "steps(10, end)", `G3 正面瘋吠 10 格 × 33、700 才開始動（delay ${fs?.opt.delay}）`);
+  ok(near(fs?.dur, 15 * 1000 / 12, 1e-6) && fs.opt.delay === 100 && near(Number(fs.opt.iterations), 1900 / 1250, 1e-6) && fs.opt.easing === "steps(15, end)", `G3 正面瘋吠 15 格 × 83.33、700 才開始動、換到 2600（${fs?.dur}×${fs?.opt.iterations}、delay ${fs?.opt.delay}）`);
   ok(!of("barkLine").length && !touched.length, `G10 正面：沒有叫聲線、畫面不震（原本第 3、6 聲會震）、名牌沒動（${touched.join("、") || "都沒有"}）`);
   const ft = tfs(front);
-  // 自己名牌 10～98，正面 112：中心 x＝98＋8＋56＝162、腳 y＝318－4＝314 → translate(106, 202)
-  ok(ft.every((f) => near(f.tx, 106) && near(f.ty, 202)) && !!front && widthOf(front.e) === 112, `G5 正面 112、自己名牌右邊離 8、腳在手牌上緣往上 4（${ft[0]?.tx}, ${ft[0]?.ty}）`);
+  // 自己名牌 10～98，格子 139、狗身 139×63.92%＝88.85：中心 x＝98＋20＋44.42＝162.42、腳 y＝318－4＝314 → translate(92.92, 314－136.23)
+  // （v4：格子 112、離 8、中心 162、腳底線 98.9% → 腳 312.8；狗身中心差 0.42、腳差 1.2，都在 2 以內）
+  ok(ft.every((f) => near(f.tx, FX0) && near(f.ty, 314 - 139 * 0.9801, 0.01)) && !!front && widthOf(front.e) === 139 && /transform-origin:50% 98\.01%/.test(String(styleOf(front.e).cssText)), `G5 正面格子 139、狗身離自己名牌 20、腳底線 98.01% 在手牌上緣往上 4（${ft[0]?.tx}, ${ft[0]?.ty}）`);
   ok(fadeOnly(front, 400) && ft[0]?.sx === 1 && ft[0]?.sy === 1 && ft[0]?.r === 0, `G10 正面吠叫：1 倍、不歪、位置不動（沒有彈出、撲、歪頭、縮小），只有最後 400 淡出（${ft[0]?.sx}, ${ft[0]?.r}°）`);
 }
 // ---------- 叫聲 ----------
 {
   await play(1, 3, false);
-  ok(starts.length === 1 && near(starts[0], 0.7, 0.03) && E.DOG_BARK_AT === 700, `G6 叫聲在 700 那一刻播一次（${starts.map((s) => s.toFixed(3)).join("、") || "沒播"}）`);
+  ok(starts.length === 1 && near(starts[0], 0.7, 0.03) && E.DOG_BARK_AT === 700 && startNames[0] === "dog-bark-side", `G6 看側面：dog-bark-side 在 700 那一刻播一次、不循環（${starts.map((s, i) => `${startNames[i]}@${s.toFixed(3)}`).join("、") || "沒播"}）`);
+  await play(1, 0, false);
+  ok(starts.length === 1 && near(starts[0], 0.7, 0.03) && startNames[0] === "dog-bark-front", `G6 看正面：dog-bark-front 在 700 那一刻播一次、不循環（${starts.map((s, i) => `${startNames[i]}@${s.toFixed(3)}`).join("、") || "沒播"}）`);
   await play(1, 3, true);
   ok(starts.length === 0, "G6 互動音效靜音：不播");
   E.setFxVolume(0);
@@ -175,8 +186,8 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
     E.enqueueFx({ kind: "dog" as FxKind, from: [1, 2, 3, 1][i], to: 0, mySeat: 0, crack: true, muted: true });
   }
   for (let i = 0; i < 300 && E.isFxBusy(); i++) await sleep(20);
-  // 每隻正面狗：哪一格（照 x：106／162／218）、什麼時候在畫面上（進場到 2600 結束）
-  const dogs = moves("dogBarkFront").map((x) => ({ slot: Math.round((tfs(x)[0]!.tx - 106) / 56), from: x.at - 600, to: x.at - 600 + 2600 })).sort((a, b) => a.from - b.from);
+  // 每隻正面狗：哪一格（照 x：FX0、＋56、＋112）、什麼時候在畫面上（進場到 2600 結束）
+  const dogs = moves("dogBarkFront").map((x) => ({ slot: Math.round((tfs(x)[0]!.tx - FX0) / 56), from: x.at - 600, to: x.at - 600 + 2600 })).sort((a, b) => a.from - b.from);
   const clash = dogs.some((a, i) => dogs.some((b, j) => i < j && a.slot === b.slot && a.from < b.to && b.from < a.to));
   ok(dogs.length === 4 && !clash, `G8 0／1000／2000／3500 進場：還在播的狗不共用位置（格 ${dogs.map((d) => d.slot).join("、")}，進場 ${enter.join("、")}）`);
   ok(dogs[3]?.slot === 0, `G8 3500 那隻拿回最早空出的第 1 格（${dogs[3]?.slot}；只數隻數會拿到第 3 格，和 2000 那隻疊在一起）`);
@@ -189,7 +200,7 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
   for (const f of [1, 2, 3, 1]) E.enqueueFx({ kind: "dog" as FxKind, from: f, to: 0, mySeat: 0, crack: true, muted: true });
   for (let i = 0; i < 300 && E.isFxBusy(); i++) await sleep(20);
   const xs = moves("dogBarkFront").map((x) => tfs(x)[0]?.tx).sort((a, b) => (a ?? 0) - (b ?? 0));
-  ok(xs.length === 3 && near(xs[0], 106) && near(xs[1], 162) && near(xs[2], 218) && moves("dogBarkSide").length === 1, `G8 中止後 3 格都還回來（${xs.join("、")}），第 4 隻照樣退回側面（${moves("dogBarkSide").length}）`);
+  ok(xs.length === 3 && near(xs[0], FX0) && near(xs[1], FX0 + 56) && near(xs[2], FX0 + 112) && moves("dogBarkSide").length === 1, `G8 中止後 3 格都還回來（${xs.join("、")}），第 4 隻照樣退回側面（${moves("dogBarkSide").length}）`);
 }
 // ---------- G9：只看下方那一家的手牌 ----------
 {
@@ -198,7 +209,7 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
   const PATH = { mahjong: "/mahjong", big2: "/big2/room/1", thirteen: "/thirteen", pickred: "/pickred" } as const;
   for (const game of ["mahjong", "big2", "thirteen", "pickred"] as const) for (const [w, h] of [[844, 390], [667, 375], [1280, 720]]) {
     G.innerWidth = w; G.innerHeight = h; G.location = { pathname: PATH[game] };
-    const sc = E.fxScale(w, h), wf = 112 * sc;
+    const sc = E.fxScale(w, h), foot = 139 * sc * 0.9801; // 格子左上到腳底線
     Object.assign(PLATE[0], { left: 10, top: h - 90, width: 88, height: 44 });
     const top = h - Math.round(60 * sc); // 自己那排上緣
     const mine = box({ left: 150, top, width: 500, height: 50 });
@@ -215,11 +226,11 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
     };
     qsa = (q) => MAP[q] ?? [];
     await play(1, 0);
-    const y = (tfs(moves("dogBarkFront")[0])[0]?.ty ?? NaN) + wf;
+    const y = (tfs(moves("dogBarkFront")[0])[0]?.ty ?? NaN) + foot;
     ok(near(y, top - 4 * sc, 0.01), `G9 ${game} ${w}×${h}：腳底＝自己那排上緣 ${top} − 4×${sc.toFixed(3)}（實際 ${y.toFixed(2)}；別家的牌上緣 ${Math.round(h * 0.3)} 不影響）`);
     qsa = () => [];
     await play(1, 0);
-    const y2 = (tfs(moves("dogBarkFront")[0])[0]?.ty ?? NaN) + wf;
+    const y2 = (tfs(moves("dogBarkFront")[0])[0]?.ty ?? NaN) + foot;
     ok(near(y2, h - 90 + 44 - 4 * sc, 0.01), `G9 ${game} ${w}×${h}：沒有手牌時用名牌下緣當備援（${y2.toFixed(2)}）`);
   }
   G.location = undefined;

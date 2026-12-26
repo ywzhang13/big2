@@ -1,7 +1,8 @@
-// 狗叫的叫聲補載（審伯 R1 必修 1）：圖都載好、叫聲（dog-bark-frenzy.mp3）第一次失敗時，之後播狗叫要在背景補載、補好後出聲。
+// 狗叫的叫聲補載（審伯 R1 必修 1）：圖都載好、叫聲（v6 起分側面 dog-bark-side.mp3、正面 dog-bark-front.mp3 兩個檔）第一次失敗時，之後播狗叫要在背景補載、補好後出聲。
 //   三種失敗各開一個子程序（引擎的載入狀態是整頁一份）：
 //   fail＝第一次請求 404；decode＝第一次解碼失敗；hang＝請求一直不回（放行前連播好幾次都不能重抓）
-//   每種都驗：S1 失敗時狗叫動畫照播、完整收尾，原本 6 款照常；S2 補載只在播狗叫時觸發、請求還沒結束不重抓；S3 補好之後下一次狗叫出聲
+//   每種都驗：S1 失敗時狗叫動畫照播、完整收尾，原本 6 款照常；S2 補載只在播狗叫時觸發、兩個檔各抓一次、請求還沒結束不重抓；
+//   S3 補好之後下一次狗叫出聲（看側面播側面那個、看正面播正面那個）
 import { execFile } from "node:child_process";
 import type { FxKind, FxRunLog } from "../lib/social/fx/engine";
 import { el, installFakeDom } from "./support/fake-dom";
@@ -16,31 +17,34 @@ if (!CASE) {
   process.exit(fail ? 1 : 0);
 }
 
-const DOG = /\/s\/dog-bark-frenzy\.mp3$/;
+const DOG = /\/s\/dog-bark-(side|front)\.mp3$/;
+const LEN = { side: 7, front: 6 } as const; // 用資料長度分辨兩個叫聲（其他音效 8、404 頁 3）
 let broken = true, dogFetches = 0, decodeFails = 0;
 const held: (() => void)[] = [];
-const body = (dog: boolean) => ({ ok: true, status: 200, blob: async () => new Blob(["x"]), text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }), arrayBuffer: async () => new ArrayBuffer(dog ? 7 : 8) });
+const body = (n: number) => ({ ok: true, status: 200, blob: async () => new Blob(["x"]), text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }), arrayBuffer: async () => new ArrayBuffer(n) });
 installFakeDom({
   fetch: (url: string) => {
-    const dog = DOG.test(String(url));
-    if (!dog) return Promise.resolve(body(false));
+    const m = DOG.exec(String(url));
+    if (!m) return Promise.resolve(body(8));
+    const n = LEN[m[1] as keyof typeof LEN];
     dogFetches++;
-    if (broken && CASE === "fail") return Promise.resolve({ ...body(true), ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(3) }); // 404 頁是 HTML：解不出聲音
-    if (broken && CASE === "hang") return new Promise((go) => held.push(() => go(body(true))));
-    return Promise.resolve(body(true));
+    if (broken && CASE === "fail") return Promise.resolve({ ...body(n), ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(3) }); // 404 頁是 HTML：解不出聲音
+    if (broken && CASE === "hang") return new Promise((go) => held.push(() => go(body(n))));
+    return Promise.resolve(body(n));
   },
 });
-const starts: number[] = [];
+const starts: string[] = []; // 出聲的是哪個叫聲
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = class {
   currentTime = 0; state = "running"; destination = {};
   resume() { return Promise.resolve(); }
   createDynamicsCompressor() { const p = () => ({ value: 0, setTargetAtTime() {} }); return { connect: (x: unknown) => x, threshold: p(), knee: p(), ratio: p(), attack: p(), release: p() }; }
   createGain() { return { connect: (x: unknown) => x, gain: { value: 1, setTargetAtTime() {} } }; }
   async decodeAudioData(ab: ArrayBuffer) {
-    if ((ab.byteLength === 7 && broken && CASE === "decode") || ab.byteLength === 3) { decodeFails++; throw new Error("decode"); }
-    return { duration: ab.byteLength === 7 ? 1.5 : 1, dog: ab.byteLength === 7 };
+    const dog = ab.byteLength === LEN.side ? "side" : ab.byteLength === LEN.front ? "front" : "";
+    if ((dog && broken && CASE === "decode") || ab.byteLength === 3) { decodeFails++; throw new Error("decode"); }
+    return { duration: dog ? 1.4 : 1, dog };
   }
-  createBufferSource() { const s = { buffer: null as unknown, playbackRate: { value: 1 }, connect: (x: unknown) => x, start(t: number) { if ((s.buffer as { dog?: boolean })?.dog) starts.push(t); }, stop() {}, addEventListener() {} }; return s; }
+  createBufferSource() { const s = { buffer: null as unknown, playbackRate: { value: 1 }, connect: (x: unknown) => x, start() { const d = (s.buffer as { dog?: string })?.dog; if (d) starts.push(d); }, stop() {}, addEventListener() {} }; return s; }
 };
 
 const E = await import("../lib/social/fx/engine");
@@ -60,7 +64,7 @@ ok(await E.preloadFx() && E.isFxReady(), "S1 叫聲沒載到也照樣準備好�
 await sleep(50);
 E.setFxLayer(el() as unknown as HTMLElement);
 const f0 = dogFetches;
-ok(f0 === 1, `S2 預載只抓叫聲一次（${f0}）`);
+ok(f0 === 2, `S2 預載兩個叫聲各抓一次（${f0}）`);
 const six: FxRunLog[] = [];
 for (const k of ["love", "cash", "clap", "egg", "slipper", "punch"] as FxKind[]) six.push((await play(k, 0))!);
 ok(six.every(clean) && dogFetches === f0, `S1 原本 6 款照播、完整收尾，播它們不會去抓叫聲（${six.map((x) => `${x?.kind}${clean(x) ? "✓" : "✗"}`).join(" ")}；抓了 ${dogFetches}）`);
@@ -69,18 +73,21 @@ const d1 = await play("dog");
 ok(clean(d1) && d1!.imgs === 2 && starts.length === 0, `S1 叫聲沒有時狗叫動畫照播、完整收尾、沒出聲（imgs ${d1?.imgs}、叫聲 ${starts.length}）`);
 if (CASE === "hang") {
   await play("dog"); await play("dog");
-  ok(dogFetches === 1 && held.length === 1, `S2 請求還沒結束：連播 3 次都不重抓（抓了 ${dogFetches}、掛著 ${held.length}）`);
+  ok(dogFetches === 2 && held.length === 2, `S2 請求還沒結束：連播 3 次都不重抓（抓了 ${dogFetches}、掛著 ${held.length}）`);
   broken = false;
   held.splice(0).forEach((go) => go());
 } else {
-  ok(dogFetches === 2, `S2 播狗叫時背景補載一次（抓了 ${dogFetches}；第一次${CASE === "decode" ? "解碼失敗 " + decodeFails + " 次" : " 404"}）`);
+  ok(dogFetches === 4, `S2 播狗叫時背景補載一次、兩個檔各一次（抓了 ${dogFetches}；第一次${CASE === "decode" ? "解碼失敗 " + decodeFails + " 次" : " 404"}）`);
   broken = false;
   await play("dog"); // 上面那次補載是在 broken 時抓的：這次再觸發一次（真的網路恢復後的情況）
 }
 await sleep(50);
 starts.length = 0;
 const d2 = await play("dog");
-ok(clean(d2) && starts.length === 1, `S3 補好之後下一次狗叫出聲（叫聲 ${starts.length} 次、共抓 ${dogFetches} 次）`);
+ok(clean(d2) && starts.join() === "side", `S3 補好之後下一次狗叫出聲：看側面播 dog-bark-side 一次（${starts.join("、") || "沒聲音"}、共抓 ${dogFetches} 次）`);
+starts.length = 0;
+const d3 = await play("dog", 0);
+ok(clean(d3) && starts.join() === "front", `S3 看正面播 dog-bark-front 一次（${starts.join("、") || "沒聲音"}）`);
 const f1 = dogFetches;
 await play("dog");
 ok(dogFetches === f1, `S2 載好之後不再抓（${dogFetches}）`);

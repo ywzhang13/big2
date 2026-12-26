@@ -42,7 +42,7 @@ const IMG = {
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
   clap: "clap-fluent.png",
   // 狗叫（小宜〈互動-狗叫-蓋章-設計規格〉v3 2-5、v4 第 9 節）：吉娃娃連續圖，橫排一列、每格等寬、臉朝右、腳底在格子下緣
-  dogRun: "dog-run.webp", dogBarkSide: "dog-bark-side.webp", dogBarkFront: "dog-bark-front.webp",
+  dogRun: "dog-run.webp", dogBarkSide: "dog-bark-side.v6.webp", dogBarkFront: "dog-bark-front.v6.webp",
   // 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4）：被蓋的人看印章底面朝自己飛來、留下滿版印痕；其他人看玉獅側面蓋在名牌上、留下小章
   stampBottom: "stamp-bottom.webp", stampPrint: "stamp-print.webp", stampBody: "stamp-body.webp", stampPrintS: "stamp-print-s.webp",
 } as const;
@@ -74,7 +74,7 @@ const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bi
   "clap-hit-1", "clap-hit-2", "clap-hit-3", "clap-hit-4", "clap-hit-5",
   "tile", "turn-remind"] as const;
 /** 選配的音效：同選配的圖，背景載、不等，載不到那一款就沒聲音（狗叫 7 聲亂吠，一個檔，v4 9-1） */
-const OPT_SOUNDS = ["dog-bark-frenzy"] as const;
+const OPT_SOUNDS = ["dog-bark-side", "dog-bark-front"] as const;
 type SoundKey = (typeof SOUNDS)[number] | (typeof OPT_SOUNDS)[number];
 // 剪掉開頭靜音的版本（老闆 2026-12-07：聲音對上畫面；egg-crack1 約 0.08 秒、coin-1 0.07、coin-3 0.11；coin-2 本來就幾乎沒有）。長期快取不能同檔名換內容，所以用新檔名
 const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2", "coin-1": "coin-1.v2", "coin-3": "coin-3.v2" };
@@ -1461,19 +1461,26 @@ async function clap(c: Ctx) {
 // 只播連續圖本身（老闆 2026-12-26：不要畫面震動、不要程式加的撲、歪頭、頂名牌、叫聲線、彈跳縮放）。
 // 被叫的人（和看他的觀戰者）看正面：狗停在自己名牌朝畫面中央那一側、腳踩在手牌上緣上面 4，換成正面連續圖；
 // 丟的人和其他人看側面：狗站在目標名牌朝畫面中央那一側、臉朝名牌。素材臉朝右，朝左就水平翻面
-/** 時間表（毫秒，2-5）：跑 0～600、換成吠叫圖 600（吠叫圖停在第一格到 700 才開始動）、吠 700～2100、2100～2200 繼續播、淡出 2200～2600 */
+/** 時間表（毫秒，2-5、v6 11-4）：跑 0～600、換成吠叫圖 600（吠叫圖停在第一格到 700 才開始動）、吠 700～2200、淡出 2200～2600（繼續換格） */
 export const DOG_T = { run: 600, turn: 100, bark: 1400, rest: 100, out: 400 };
 export const DOG_END = DOG_T.run + DOG_T.turn + DOG_T.bark + DOG_T.rest + DOG_T.out;
-/** 叫聲檔（7 聲疊成一個）在吠叫連續圖開始動那一刻播 */
+/** 叫聲（v6 11-4：影片原音，側面、正面各一個檔，第 0 毫秒＝吠叫圖第 0 格）在吠叫連續圖開始動那一刻播一次 */
 export const DOG_BARK_AT = DOG_T.run + DOG_T.turn;
-/** 連續圖每格多久（v4 9-1：跑步 1.9 倍速、瘋吠 1.25 倍速）和格數。換圖時改這裡（＋IMG 檔名、scripts/immutable-assets.json）；
+/** 連續圖每格多久（跑步 v4 9-1 的 35；吠叫 v6 11-2 每秒 12 格）和格數。換圖時改這裡（＋IMG 檔名、scripts/immutable-assets.json）；
  *  連續圖是一張橫排、每格正方形，格數照圖寬 ÷ 圖高 */
-export const DOG_FRAME = { dogRun: 35, dogBarkSide: 33, dogBarkFront: 33 } as const;
-export const DOG_CELLS = { dogRun: 8, dogBarkSide: 9, dogBarkFront: 10 } as const;
-/** 狗的大小（× 縮放）：側面 64、正面 112 */
-export const DOG_SIDE = 64, DOG_FRONT = 112;
-/** 正面狗同時最多放幾隻：3 個固定位置，往畫面中央每格差 0.5 個狗寬；新來的佔第一個空位、播完（或中止）只還自己那格；都滿了就退回側面 */
-export const DOG_FRONT_MAX = 3;
+export const DOG_FRAME = { dogRun: 35, dogBarkSide: 1000 / 12, dogBarkFront: 1000 / 12 } as const;
+export const DOG_CELLS = { dogRun: 8, dogBarkSide: 14, dogBarkFront: 15 } as const;
+/** 格子顯示邊長（× 縮放）：跑步 64；吠叫側面 104、正面 139（v6 11-3：格子包住口水，放大後狗身和 v4 一樣大） */
+export const DOG_RUN = 64, DOG_SIDE = 104, DOG_FRONT = 139;
+/** 狗身在格子裡的位置（佔格子邊長，v6 11-3）：foot＝腳底線（從上往下）、body＝狗身寬（水平置中）、top＝狗身上緣。
+ *  定位和收進畫面都用狗身，不用整個格子（四周是口水的空白）；跑步圖腳踩格子下緣、狗身佔滿 */
+export const DOG_BOX: Record<DogKey, { foot: number; body: number; top: number }> = {
+  dogRun: { foot: 1, body: 1, top: 0 },
+  dogBarkSide: { foot: 0.9595, body: 0.6054, top: 0.48 },
+  dogBarkFront: { foot: 0.9801, body: 0.6392, top: 0.193 },
+};
+/** 正面狗同時最多放幾隻：3 個固定位置，往畫面中央每格差 DOG_FRONT_STEP（× 縮放，＝v4 的 0.5 個狗寬）；新來的佔第一個空位、播完（或中止）只還自己那格；都滿了就退回側面 */
+export const DOG_FRONT_MAX = 3, DOG_FRONT_STEP = 56;
 const dogSlots: boolean[] = Array(DOG_FRONT_MAX).fill(false);
 type DogKey = keyof typeof DOG_CELLS;
 /** 畫面下方那一家（自己；觀戰時是看的那一家）的手牌，正面狗的腳踩在這排上緣上面。只認那一家的標記，別家的牌不算：
@@ -1492,14 +1499,14 @@ export function myHandTop(g: StampGame = stampGame()): number | null {
   const rs = MY_HAND[g]().map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
   return rs.length ? Math.min(...rs.map((r) => r.top)) : null;
 }
-/** 狗的位置：腳底中點在 (x, y)、橫向 sx（負＝翻面）、縱向 sy、歪 r 度（transform-origin 50% 100%） */
-const DT = (x: number, y: number, sx: number, sy: number, r: number, w: number) => `translate(${x - w / 2}px,${y - w}px) rotate(${r}deg) scale(${sx},${sy})`;
+/** 狗的位置：腳底中點在 (x, y)、橫向 sx（負＝翻面）、縱向 sy、歪 r 度（transform-origin 在腳底線 foot） */
+const DT = (x: number, y: number, sx: number, sy: number, r: number, w: number, foot = 1) => `translate(${x - w / 2}px,${y - w * foot}px) rotate(${r}deg) scale(${sx},${sy})`;
 /** 連續圖：一個 div 用圖當背景，換格＝移背景位置 */
 function sheet(run: Run, k: DogKey, w: number): HTMLDivElement {
   const d = document.createElement("div");
   d.className = "p";
   d.dataset.k = k;
-  d.style.cssText = `width:${w}px;height:${w}px;background:url(${URL_OF[k] ?? BASE + IMG[k]}) 0 0/${DOG_CELLS[k] * 100}% 100% no-repeat;transform-origin:50% 100%;opacity:0`;
+  d.style.cssText = `width:${w}px;height:${w}px;background:url(${URL_OF[k] ?? BASE + IMG[k]}) 0 0/${DOG_CELLS[k] * 100}% 100% no-repeat;transform-origin:50% ${+(DOG_BOX[k].foot * 100).toFixed(2)}%;opacity:0`;
   run.layer.appendChild(d);
   run.stats.imgs++;
   return d;
@@ -1509,16 +1516,17 @@ function cycle(run: Run, d: HTMLElement, k: DogKey, dur: number, delay = 0) {
   const n = DOG_CELLS[k], one = n * DOG_FRAME[k];
   return step(run, d, [{ backgroundPosition: "0% 0" }, { backgroundPosition: `${(n / (n - 1)) * 100}% 0` }], { duration: one, iterations: dur / one, delay, easing: `steps(${n}, end)`, fill: "none" });
 }
-/** 名牌朝畫面中央那一側：狗寬 w、離名牌 gap 時狗的中心 x */
+/** 名牌朝畫面中央那一側：狗身寬 w、離名牌 gap 時狗的中心 x */
 function dogBeside(B: Pt, w: number, gap: number) {
   const r = B.el?.getBoundingClientRect?.() ?? { left: B.x - z(44), right: B.x + z(44), top: B.y - z(22), bottom: B.y + z(22) };
   const toRight = (r.left + r.right) / 2 < innerWidth / 2;
   return { x: toRight ? r.right + gap + w / 2 : r.left - gap - w / 2, r, toRight };
 }
-/** 腳底點收進畫面（整隻離邊 4） */
-const dogFit = (x: number, y: number, w: number): Pt => ({
-  x: Math.min(innerWidth - w / 2 - 4, Math.max(w / 2 + 4, x)), y: Math.min(innerHeight - 4, Math.max(w + 4, y)),
-});
+/** 腳底點收進畫面（狗身離邊 4；格子 w，狗身照 DOG_BOX[k]） */
+function dogFit(x: number, y: number, k: DogKey, w: number): Pt {
+  const b = DOG_BOX[k], half = (w * b.body) / 2, up = w * (b.foot - b.top);
+  return { x: Math.min(innerWidth - half - 4, Math.max(half + 4, x)), y: Math.min(innerHeight - 4, Math.max(up + 4, y)) };
+}
 
 async function dog(c: Ctx) {
   const { run, A, B } = c;
@@ -1526,40 +1534,40 @@ async function dog(c: Ctx) {
   if (!MASTER.dogRun || !MASTER[front ? "dogBarkFront" : "dogBarkSide"]) { kickOptionalImgs(); glow(run, B.el, "mjfx-glow-cash", 1200); return; }
   if (OPT_SOUNDS.some((n) => !BUF[n])) kickOptionalImgs(); // 圖都有了但叫聲上次沒載到：背景補載（正在載的不重抓），這次先沒聲音
   const t0 = performance.now(), at = (ms: number) => Math.max(0, t0 + ms - performance.now()), t = DOG_T;
-  const ws = z(DOG_SIDE), wf = z(DOG_FRONT);
+  const k = front ? "dogBarkFront" : "dogBarkSide", w = z(front ? DOG_FRONT : DOG_SIDE), wr = z(DOG_RUN);
   let end: Pt, face = 1;
   if (front) {
-    const f = dogBeside(B, wf, z(8));
-    end = dogFit(f.x + (f.toRight ? 1 : -1) * slot * wf * 0.5, (myHandTop() ?? f.r.bottom) - z(4), wf);
+    const f = dogBeside(B, w * DOG_BOX[k].body, z(20)); // 狗身離名牌 20＝v4 的離 8＋格子兩側留白 11.6，位置和換圖前一樣
+    end = dogFit(f.x + (f.toRight ? 1 : -1) * slot * z(DOG_FRONT_STEP), (myHandTop() ?? f.r.bottom) - z(4), k, w);
   } else {
-    const s = dogBeside(B, ws, z(4));
+    const s = dogBeside(B, w * DOG_BOX[k].body, z(4));
     face = s.toRight ? -1 : 1; // 站在名牌右邊就臉朝左
-    end = dogFit(s.x, s.r.bottom + z(4), ws);
+    end = dogFit(s.x, s.r.bottom + z(4), k, w);
   }
   if (front) dogSlots[slot] = true; // 佔住這格，finally 一定還（播完、中止都一樣）
   try {
-    snd(run, "dog-bark-frenzy", 1, 0.7, at(DOG_BARK_AT));
+    snd(run, front ? "dog-bark-front" : "dog-bark-side", 1, 0.7, at(DOG_BARK_AT));
     // 跑：側面跑步連續圖，直線等速從丟的人的名牌到終點；往左跑整隻翻面（不會倒退跑）
-    const start = { x: A.x, y: A.y + ws / 2 }, rf = end.x < start.x ? -1 : 1;
-    const r = sheet(run, "dogRun", ws);
+    const start = { x: A.x, y: A.y + wr / 2 }, rf = end.x < start.x ? -1 : 1;
+    const r = sheet(run, "dogRun", wr);
     r.style.opacity = "1";
     cycle(run, r, "dogRun", t.run);
-    await step(run, r, [{ transform: DT(start.x, start.y, rf, 1, 0, ws) }, { transform: DT(end.x, end.y, rf, 1, 0, ws) }], { duration: t.run, easing: "linear" });
+    await step(run, r, [{ transform: DT(start.x, start.y, rf, 1, 0, wr) }, { transform: DT(end.x, end.y, rf, 1, 0, wr) }], { duration: t.run, easing: "linear" });
     if (run.aborted) return;
     r.remove();
-    await dogBark(run, front ? "dogBarkFront" : "dogBarkSide", end, front ? 1 : face, front ? wf : ws);
+    await dogBark(run, k, end, front ? 1 : face, w);
   } finally {
     if (front) dogSlots[slot] = false;
   }
 }
-/** 吠叫：原地換成吠叫連續圖（側面臉朝名牌 face；正面不翻），播到喘完，最後 DOG_T.out 淡出；位置、大小、角度全程不動 */
+/** 吠叫：原地換成吠叫連續圖（側面臉朝名牌 face；正面不翻），從 700 一路換格到結束，最後 DOG_T.out 淡出；位置、大小、角度全程不動 */
 async function dogBark(run: Run, k: "dogBarkSide" | "dogBarkFront", end: Pt, face: number, w: number) {
   const t = DOG_T, len = DOG_END - t.run;
   const d = sheet(run, k, w);
   if (k === "dogBarkFront") d.style.filter = "drop-shadow(0 5px 7px rgba(0,0,0,.55))";
-  d.style.transform = DT(end.x, end.y, face, 1, 0, w);
+  d.style.transform = DT(end.x, end.y, face, 1, 0, w, DOG_BOX[k].foot);
   d.style.opacity = "1";
-  cycle(run, d, k, t.bark + t.rest, t.turn);
+  cycle(run, d, k, len - t.turn, t.turn);
   await anim(run, d, [{ opacity: 1 }, { opacity: 1, offset: (len - t.out) / len }, { opacity: 0 }], { duration: len, easing: "linear" });
 }
 // ---------------- 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4：3-2、3-3、3-4、9-2、9-3） ----------------
