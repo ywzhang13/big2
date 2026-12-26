@@ -78,7 +78,7 @@ const OPT_SOUNDS = ["dog-bark-side", "dog-bark-front"] as const;
 type SoundKey = (typeof SOUNDS)[number] | (typeof OPT_SOUNDS)[number];
 // 剪掉開頭靜音的版本（老闆 2026-12-07：聲音對上畫面；egg-crack1 約 0.08 秒、coin-1 0.07、coin-3 0.11；coin-2 本來就幾乎沒有）。長期快取不能同檔名換內容，所以用新檔名
 // 狗叫、蓋章的圖和叫聲 2026-12-26 換檔名（內容不變）：舊檔名可能曾被快取 404 一年（無直接紀錄證據），見 lib/staticCache.ts
-const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2", "coin-1": "coin-1.v2", "coin-3": "coin-3.v2", "dog-bark-side": "dog-bark-side.v2", "dog-bark-front": "dog-bark-front.v2" };
+const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2", "coin-1": "coin-1.v2", "coin-3": "coin-3.v2", "dog-bark-side": "dog-bark-side.v3", "dog-bark-front": "dog-bark-front.v3" };
 
 // ---------------- 預載 ----------------
 const URL_OF: Partial<Record<ImgKey, string>> = {};
@@ -1458,20 +1458,22 @@ async function clap(c: Ctx) {
 }
 
 // ---------------- 狗叫（小宜〈互動-狗叫-蓋章-設計規格〉v3 2-2～2-5、v4 第 9 節） ----------------
-// 吉娃娃從丟的人的名牌跑到目標旁邊、原地播吠叫連續圖、淡出（全長 2.6 秒）。
+// 吉娃娃從丟的人的名牌跑到目標旁邊、原地播吠叫連續圖、淡出（全長 4.2 秒，v8 第 13 節：叫 3 秒）。
 // 只播連續圖本身（老闆 2026-12-26：不要畫面震動、不要程式加的撲、歪頭、頂名牌、叫聲線、彈跳縮放）。
 // 被叫的人（和看他的觀戰者）看正面：狗停在自己名牌朝畫面中央那一側、腳踩在手牌上緣上面 4，換成正面連續圖；
 // 丟的人和其他人看側面：狗站在目標名牌朝畫面中央那一側、臉朝名牌。素材臉朝右，朝左就水平翻面
-/** 時間表（毫秒，2-5、v6 11-4）：跑 0～600、換成吠叫圖 600（吠叫圖停在第一格到 700 才開始動）、吠 700～2200、淡出 2200～2600（繼續換格） */
-export const DOG_T = { run: 600, turn: 100, bark: 1400, rest: 100, out: 400 };
+/** 時間表（毫秒，v8 13-2）：跑 0～600、換成吠叫圖 600（吠叫圖停在起播格到 700 才開始動）、吠 700～3800、淡出 3800～4200（繼續換格） */
+export const DOG_T = { run: 600, turn: 100, bark: 3000, rest: 100, out: 400 };
 export const DOG_END = DOG_T.run + DOG_T.turn + DOG_T.bark + DOG_T.rest + DOG_T.out;
-/** 叫聲（v6 11-4：影片原音，側面、正面各一個檔，第 0 毫秒＝吠叫圖第 0 格）在吠叫連續圖開始動那一刻播一次 */
+/** 叫聲（v8 13-1：影片原音剪最密的 3 秒，側面、正面各一個檔）在吠叫連續圖開始動那一刻播一次、不循環 */
 export const DOG_BARK_AT = DOG_T.run + DOG_T.turn;
 /** 連續圖每格多久（跑步 v4 9-1 的 35；吠叫 v7 12-2 原片每格都取、每秒 24 格）、格數和每列幾格。換圖時改這裡（＋IMG 檔名、scripts/immutable-assets.json）；
  *  每格正方形，由左到右、由上到下排（跑步 8×1、側面 14×2、正面 10×3，都排滿） */
 export const DOG_FRAME = { dogRun: 35, dogBarkSide: 1000 / 24, dogBarkFront: 1000 / 24 } as const;
 export const DOG_CELLS = { dogRun: 8, dogBarkSide: 28, dogBarkFront: 30 } as const;
 export const DOG_COLS: Record<keyof typeof DOG_CELLS, number> = { dogRun: 8, dogBarkSide: 14, dogBarkFront: 10 };
+/** 吠叫圖從第幾格起播（v8 13-3：叫聲和循環圖不是同一段原片，挑嘴型差最小的起點） */
+export const DOG_START: Record<keyof typeof DOG_CELLS, number> = { dogRun: 0, dogBarkSide: 4, dogBarkFront: 8 };
 const dogRows = (k: keyof typeof DOG_CELLS) => Math.ceil(DOG_CELLS[k] / DOG_COLS[k]);
 /** 第 i 格的 background-position（12-2：x＝欄÷(欄數−1)、y＝列÷(列數−1)） */
 export function dogCellPos(k: keyof typeof DOG_CELLS, i: number) {
@@ -1514,18 +1516,18 @@ function sheet(run: Run, k: DogKey, w: number): HTMLDivElement {
   const d = document.createElement("div");
   d.className = "p";
   d.dataset.k = k;
-  d.style.cssText = `width:${w}px;height:${w}px;background:url(${URL_OF[k] ?? BASE + IMG[k]}) 0 0/${DOG_COLS[k] * 100}% ${dogRows(k) * 100}% no-repeat;transform-origin:50% ${+(DOG_BOX[k].foot * 100).toFixed(2)}%;opacity:0`;
+  d.style.cssText = `width:${w}px;height:${w}px;background:url(${URL_OF[k] ?? BASE + IMG[k]}) ${dogCellPos(k, DOG_START[k])}/${DOG_COLS[k] * 100}% ${dogRows(k) * 100}% no-repeat;transform-origin:50% ${+(DOG_BOX[k].foot * 100).toFixed(2)}%;opacity:0`;
   run.layer.appendChild(d);
   run.stats.imgs++;
   return d;
 }
-/** 連續圖從第一格起循環 dur 毫秒（delay 之前停在第一格）。逐格一個關鍵影格、每段 steps(1, end) 定住不補間，
+/** 連續圖從起播格 DOG_START 起循環 dur 毫秒（delay 之前停在起播格）。逐格一個關鍵影格、每段 steps(1, end) 定住不補間，
  *  多列排法換列時直接跳到下一列的第一格（不會橫掃過中間的格） */
 function cycle(run: Run, d: HTMLElement, k: DogKey, dur: number, delay = 0) {
   const n = DOG_CELLS[k], one = n * DOG_FRAME[k];
   const frames: Keyframe[] = Array.from({ length: n }, (_, i) => ({ backgroundPosition: dogCellPos(k, i), offset: i / n, easing: "steps(1, end)" }));
   frames.push({ backgroundPosition: dogCellPos(k, n - 1), offset: 1 });
-  return step(run, d, frames, { duration: one, iterations: dur / one, delay, easing: "linear", fill: "none" });
+  return step(run, d, frames, { duration: one, iterations: dur / one, iterationStart: DOG_START[k] / n, delay, easing: "linear", fill: "none" });
 }
 /** 名牌朝畫面中央那一側：狗身寬 w、離名牌 gap 時狗的中心 x */
 function dogBeside(B: Pt, w: number, gap: number) {
@@ -1872,8 +1874,8 @@ async function play(job: FxJob, start: (r: Run) => void, end: (r: Run) => void) 
   const c: Ctx = { run, A: plate(job.from), B: plate(job.to), view };
   const work = workOf(job.kind, c, job.crack);
   if (work) run.p.push(work.catch(() => {}));
-  // 保險：任何情況 4 秒內一定收尾
-  const guard = setTimeout(() => run.stop(), 4000);
+  // 保險：任何情況 4 秒內一定收尾（狗叫全長 4.2 秒，給到全長 × 1.25）
+  const guard = setTimeout(() => run.stop(), job.kind === "dog" ? DOG_END * 1.25 : 4000);
   let seen = 0;
   while (seen < run.p.length) { seen = run.p.length; await Promise.allSettled(run.p.slice()); }
   clearTimeout(guard);

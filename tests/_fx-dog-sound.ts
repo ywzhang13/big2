@@ -17,7 +17,7 @@ if (!CASE) {
   process.exit(fail ? 1 : 0);
 }
 
-const DOG = /\/s\/dog-bark-(side|front)\.v2\.mp3$/;
+const DOG = /\/s\/dog-bark-(side|front)\.v3\.mp3$/;
 const LEN = { side: 7, front: 6 } as const; // 用資料長度分辨兩個叫聲（其他音效 8、404 頁 3）
 let broken = true, dogFetches = 0, decodeFails = 0;
 const held: (() => void)[] = [];
