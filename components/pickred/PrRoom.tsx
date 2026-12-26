@@ -9,6 +9,8 @@ import type { Card, HandResult, PrEvent, PrView, Seat } from "@/lib/pickred";
 import { applyFelt, loadFelt } from "@/components/gameTable/feltTheme";
 import ThSocial, { LAST_CHAT_GRACE_MS } from "@/components/gameTable/ThSocial";
 import { preloadFxGently } from "@/lib/social/fx";
+import type { SocialMenuPlace } from "@/lib/social/fx/place";
+import { geo } from "./layout";
 import PrTable from "./PrTable";
 import { dispFromView, emptyDisp, liftCard } from "./disp";
 import { PrFinalResult, PrRoundResult } from "./PrResult";
@@ -357,6 +359,12 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
   const baseScore = view?.settings.baseScore ?? metaRef.current.settings.baseScore;
   const info = `第 ${Math.ceil(handNo / 4)} 輪・第 ${((handNo - 1) % 4) + 1}／4 局　底分 ${baseScore}`;
   const { orient } = stage;
+  // 互動選單下緣不蓋自己手牌（8 款直排 237 高，小手機 667 會蓋到 6～15px；審伯 2026-12-26）：往上挪，箭頭照樣指著名牌
+  const handTop = stage.y + geo(orient).hand.y * stage.s;
+  const fitMenu = useCallback((_key: string, at: SocialMenuPlace, h: number): SocialMenuPlace => {
+    const top = Math.max(4, Math.min(at.top, handTop - 4 - h));
+    return top === at.top ? at : { ...at, top, arrow: Math.max(12, Math.min(at.top + at.arrow - top, h - 12)) };
+  }, [handTop]);
   // 等四家按「下一局」：誰按過照伺服器的 nextReady；自己按了以伺服器收下為準（nextOk），畫面還沒更新時也算按過。
   // view 已經走到下一局、結算還沒收起來＝四家都按了
   const seats = [0, 1, 2, 3].map((s) => ({ id: view?.players.find((p) => p.seat === s)?.playerId ?? String(s), name: names[s] }));
@@ -405,7 +413,7 @@ export default function PrRoom({ join, room, sinkRef, account, guest, fast, onLo
       {players.length === 4 && (
         <ThSocial key="pr-social" phase={res ? "result" : "table"} join={join} account={account} guest={guest} players={players} hand={handNo} revealed
           last={lastClosed} sendUntil={lastClosed && closedSeen !== null ? closedSeen + LAST_CHAT_GRACE_MS : null}
-          chatUrl="/api/pickred/chat" effectUrl="/api/pickred/effect" historyUrlOf={(id) => `/api/pickred/chat/history?roomId=${encodeURIComponent(id)}`} fxKey={String} preloadFx={preloadToss} />
+          chatUrl="/api/pickred/chat" effectUrl="/api/pickred/effect" historyUrlOf={(id) => `/api/pickred/chat/history?roomId=${encodeURIComponent(id)}`} fxKey={String} preloadFx={preloadToss} adjustMenu={fitMenu} />
       )}
   </>);
 }
