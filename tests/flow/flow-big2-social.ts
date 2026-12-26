@@ -101,7 +101,7 @@ const topicsOf = async (t: T, i: number) => (await post(ticket, { game: "big2", 
 const seatTopics = async (t: T) => { const r: string[] = []; for (let i = 0; i < t.ps.length; i++) r.push((await topicsOf(t, i))[1]); return r; };
 const social = () => sent.filter((e) => e.event === "mj_chat" || e.event === "mj_effect");
 const code = (r: Res) => [r.status, r.body.error];
-const KINDS = ["heart", "money", "egg", "water", "punch", "clap"];
+const KINDS = ["heart", "money", "egg", "water", "punch", "clap", "dog", "stamp"];
 process.env.SUPABASE_JWT_SECRET = "flow-test-jwt-secret-0123456789abcdef";
 
 // ═══ S1、S2 ═══
