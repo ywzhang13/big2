@@ -42,9 +42,9 @@ const IMG = {
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
   clap: "clap-fluent.png",
   // 狗叫（小宜〈互動-狗叫-蓋章-設計規格〉v3 2-5、v4 第 9 節）：吉娃娃連續圖，橫排一列、每格等寬、臉朝右、腳底在格子下緣
-  dogRun: "dog-run.webp", dogBarkSide: "dog-bark-side.v7.webp", dogBarkFront: "dog-bark-front.v7.webp",
+  dogRun: "dog-run.v2.webp", dogBarkSide: "dog-bark-side.v8.webp", dogBarkFront: "dog-bark-front.v8.webp",
   // 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4）：被蓋的人看印章底面朝自己飛來、留下滿版印痕；其他人看玉獅側面蓋在名牌上、留下小章
-  stampBottom: "stamp-bottom.webp", stampPrint: "stamp-print.webp", stampBody: "stamp-body.webp", stampPrintS: "stamp-print-s.webp",
+  stampBottom: "stamp-bottom.v2.webp", stampPrint: "stamp-print.v2.webp", stampBody: "stamp-body.v2.webp", stampPrintS: "stamp-print-s.v2.webp",
 } as const;
 type ImgKey = keyof typeof IMG;
 // 選配的圖：不進「互動準備好了沒」的任何一批（載不到、卡住都不連累原本 6 款），只有那一款退回只亮名牌
@@ -77,7 +77,8 @@ const SOUNDS = ["heart-tick", "heart-pluck1", "heart-pluck2", "heart-chime", "bi
 const OPT_SOUNDS = ["dog-bark-side", "dog-bark-front"] as const;
 type SoundKey = (typeof SOUNDS)[number] | (typeof OPT_SOUNDS)[number];
 // 剪掉開頭靜音的版本（老闆 2026-12-07：聲音對上畫面；egg-crack1 約 0.08 秒、coin-1 0.07、coin-3 0.11；coin-2 本來就幾乎沒有）。長期快取不能同檔名換內容，所以用新檔名
-const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2", "coin-1": "coin-1.v2", "coin-3": "coin-3.v2" };
+// 狗叫、蓋章的圖和叫聲 2026-12-26 換檔名（內容不變）：舊檔名可能曾被快取 404 一年（無直接紀錄證據），見 lib/staticCache.ts
+const SOUND_FILE: Partial<Record<SoundKey, string>> = { "egg-crack1": "egg-crack1.v2", "coin-1": "coin-1.v2", "coin-3": "coin-3.v2", "dog-bark-side": "dog-bark-side.v2", "dog-bark-front": "dog-bark-front.v2" };
 
 // ---------------- 預載 ----------------
 const URL_OF: Partial<Record<ImgKey, string>> = {};

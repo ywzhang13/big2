@@ -38,7 +38,7 @@ type Buf = { duration: number; dog?: string };
 { // 音訊資料帶著檔名，解碼後就知道播的是哪個檔
   const g = globalThis as unknown as { fetch: (u: string) => Promise<unknown> };
   const f0 = g.fetch;
-  g.fetch = async (u: string) => { const m = /\/s\/(dog-bark-[a-z]+)\.mp3$/.exec(String(u)); return m ? { ok: true, arrayBuffer: async () => ({ dog: m[1] }) } : f0(u); };
+  g.fetch = async (u: string) => { const m = /\/s\/(dog-bark-[a-z]+)\.v2\.mp3$/.exec(String(u)); return m ? { ok: true, arrayBuffer: async () => ({ dog: m[1] }) } : f0(u); };
 }
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = class {
   currentTime = 0; state = "running"; destination = {};

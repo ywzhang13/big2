@@ -15,7 +15,7 @@ const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "dog", "egg", "slipper", "
 const ICON: Record<FxKind, string> = {
   love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/cash-bill-flat.webp", egg: "/mahjong-fx/egg-whole.webp",
   slipper: "/mahjong-fx/slipper-top.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
-  dog: "/mahjong-fx/icon-dog.webp", stamp: "/mahjong-fx/icon-stamp.webp",
+  dog: "/mahjong-fx/icon-dog.v2.webp", stamp: "/mahjong-fx/icon-stamp.v2.webp",
 };
 const MIN_HIT = 44; // 手機點擊範圍至少 44px
 

@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { immutableHeaders } from "./lib/staticCache";
 
 // 自動換新版（lib/autoUpdate.ts）：建置時的版本號，頁面和 /api/version 都讀這個。
@@ -17,8 +19,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["ffmpeg-static"],
   outputFileTracingIncludes: { "/api/mahjong/voice": ["./node_modules/ffmpeg-static/ffmpeg"] },
   // 牌面、特效圖和音效、字型、首頁圖長期快取（省量，見 lib/staticCache.ts；換素材必改檔名）
+  // 只對 scripts/immutable-assets.json 登記的檔案加（找不到的檔回 404 不帶長期快取，見 lib/staticCache.ts）
   async headers() {
-    return immutableHeaders();
+    return immutableHeaders(Object.keys(JSON.parse(readFileSync(path.join(process.cwd(), "scripts/immutable-assets.json"), "utf8"))));
   },
 };
 

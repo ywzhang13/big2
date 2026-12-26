@@ -65,14 +65,23 @@ function fakeEnv() {
 
 // ---- Q3 快取標頭 ----
 {
-  const rules = immutableHeaders();
+  const listed = Object.keys(JSON.parse(readFileSync(LIST, "utf8")));
+  const rules = immutableHeaders(listed);
   const cfg = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
-  eq(/async headers\(\)\s*\{\s*return immutableHeaders\(\);/.test(cfg), true, "Q3 next.config.ts 的 headers() 用的就是 immutableHeaders()");
-  const cacheOf = (p: string) => rules.find((r) => new RegExp("^" + r.source.replace("/:path*", "/.+") + "$").test(p))?.headers.find((h) => h.key === "Cache-Control")?.value ?? null;
-  eq([cacheOf("/tiles/faces/Chun.webp"), cacheOf("/mahjong-fx/zimo/storm/storm-main.webp"), cacheOf("/mahjong-fx/s/zimo-storm-pc.mp3"), cacheOf("/fonts/noto-sans-tc/bigwin8-black.woff2"), cacheOf("/lobby/lobby-big2.v1.webp")],
+  eq(/async headers\(\)\s*\{\s*return immutableHeaders\(Object\.keys\(JSON\.parse\(readFileSync\(path\.join\(process\.cwd\(\), "scripts\/immutable-assets\.json"\)/.test(cfg), true,
+    "Q3 next.config.ts 的 headers() 用 immutableHeaders(登記清單)");
+  // next.config 的 source 是 path-to-regexp：這裡只接受「完全相同的路徑」，萬用寫法（:path*）一律算比對不到
+  const cacheOf = (p: string) => rules.find((r) => !/[:*()]/.test(r.source) && r.source === p)?.headers.find((h) => h.key === "Cache-Control")?.value ?? null;
+  eq([cacheOf("/tiles/faces/Chun.webp"), cacheOf("/mahjong-fx/zimo/storm/storm-title.webp"), cacheOf("/mahjong-fx/s/zimo-storm-pc.mp3"), cacheOf("/fonts/noto-sans-tc/bigwin8-black.woff2"), cacheOf("/lobby/lobby-big2.v1.webp")],
     Array(5).fill(IMMUTABLE_CACHE), "Q3 牌面、特效圖、特效音效、字型、大廳圖都是一年 immutable");
   eq([cacheOf("/mahjong-app/icon-192.png"), cacheOf("/mahjong.webmanifest"), cacheOf("/api/mahjong/state"), cacheOf("/mahjong"), IMMUTABLE_CACHE],
     [null, null, null, null, "public, max-age=31536000, immutable"], "Q3 PWA 圖示、manifest、API、頁面都不加長快取");
+  eq([rules.length, rules.every((r) => !/[:*()]/.test(r.source)), listed.every((f) => cacheOf(f) === IMMUTABLE_CACHE)], [listed.length, true, true],
+    "Q3b 每個登記的檔各一條完全相同路徑的規則，沒有萬用規則");
+  eq([cacheOf("/mahjong-fx/not-exist-zz.webp"), cacheOf("/tiles/faces/nope.webp"), cacheOf("/fonts/x.woff2"), cacheOf("/lobby/x.webp"), cacheOf("/mahjong-fx/icon-stamp.webp")],
+    [null, null, null, null, null], "Q3c 不存在的檔（含換名前的 icon-stamp.webp）不帶長期快取：回 404 時不會被瀏覽器、CDN 記一年");
+  let threw = false; try { immutableHeaders(["/mahjong-fx/a(b).webp"]); } catch { threw = true; }
+  eq(threw, true, "Q3d 檔名有比對語法符號就建置失敗，不會變成萬用規則");
 }
 
 // ---- Q4 同檔名換內容會被擋 ----

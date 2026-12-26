@@ -22,7 +22,7 @@ if (!one) {
 }
 
 const [path, stuck, tgt] = one.split(":") as ["mj" | "th" | "th-mj", "hang" | "fail" | "decode", "dog" | "stamp" | "both"];
-const DOG_RE = /\/dog-(run|bark-side\.v7|bark-front\.v7)\.webp$|\/s\/dog-bark-(side|front)\.mp3$/, STAMP_RE = /\/stamp-(bottom|print|body|print-s)\.webp$/;
+const DOG_RE = /\/dog-(run\.v2|bark-side\.v8|bark-front\.v8)\.webp$|\/s\/dog-bark-(side|front)\.v2\.mp3$/, STAMP_RE = /\/stamp-(bottom|print|body|print-s)\.v2\.webp$/;
 const TARGET = { test: (u: string) => (tgt !== "stamp" && DOG_RE.test(u)) || (tgt !== "dog" && STAMP_RE.test(u)) };
 const stuckDog = tgt !== "stamp", stuckStamp = tgt !== "dog";
 let broken = true;

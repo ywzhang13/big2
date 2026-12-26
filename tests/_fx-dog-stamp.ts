@@ -11,7 +11,7 @@ import { el, installFakeDom } from "./support/fake-dom";
 const failed: string[] = []; // 假 fetch 回 404 的檔
 installFakeDom({
   fetch: async (url: string) => {
-    const bad = String(url).includes("dog-run.webp");
+    const bad = String(url).includes("dog-run.v2.webp");
     if (bad) failed.push(String(url));
     return { ok: !bad, status: bad ? 404 : 200, blob: async () => new Blob(["x"]), text: async () => JSON.stringify({ w: 700, h: 525, fr: 30, op: 121 }), arrayBuffer: async () => new ArrayBuffer(8) };
   },
@@ -53,7 +53,7 @@ ok(JSON.stringify(mjOrder) === JSON.stringify(ORDER), `K2 麻將自己那份選�
 ok(SI.FX_LABEL === E.FX_LABEL && /FX_LABEL\[k\]/.test(mjSrc), "K2 三款共用選單、聊天紀錄（lib/social/fx）和麻將選單、聊天紀錄（engine）讀同一份名稱，蓋章那顆都顯示「幹」");
 const mjIcons = [...mjSrc.matchAll(/(\w+): "(\/mahjong-fx\/[^"]+)"/g)].map((m) => [m[1], m[2]] as const);
 ok(ORDER.every((k) => existsSync(new URL(`../public${SI.FX_ICON[k as FxKind]}`, import.meta.url))) && ORDER.every((k) => mjIcons.some(([kk, u]) => kk === k && existsSync(new URL(`../public${u}`, import.meta.url)))),
-  "K2 兩份選單 8 款都有圖示、檔案都在（蓋章用小宜轉好的 icon-stamp.webp、狗叫用小宜的 icon-dog.webp）");
+  "K2 兩份選單 8 款都有圖示、檔案都在（蓋章用小宜轉好的 icon-stamp.v2.webp、狗叫用小宜的 icon-dog.v2.webp）");
 
 // ---------- K3 ----------
 {
@@ -75,7 +75,7 @@ ok(ORDER.every((k) => existsSync(new URL(`../public${SI.FX_ICON[k as FxKind]}`, 
 
 // ---------- K4、K5 ----------
 ok(await E.preloadFx() && E.isFxReady(), "K5 狗的跑步圖 404：互動照樣準備好（新素材是選配，不連累原本 6 款）");
-ok(failed.some((u) => u.includes("dog-run.webp")), "K5 （確認假 fetch 真的讓狗的跑步圖載失敗）");
+ok(failed.some((u) => u.includes("dog-run.v2.webp")), "K5 （確認假 fetch 真的讓狗的跑步圖載失敗）");
 const layer = el();
 E.setFxLayer(layer as unknown as HTMLElement);
 {

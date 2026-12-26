@@ -14,7 +14,7 @@ export const MENU_ORDER: FxKind[] = ["love", "cash", "clap", "dog", "egg", "slip
 export const FX_ICON: Record<FxKind, string> = {
   love: "/mahjong-fx/heart-glossy.png", cash: "/mahjong-fx/cash-bill-flat.webp", egg: "/mahjong-fx/egg-whole.webp",
   slipper: "/mahjong-fx/slipper-top.webp", punch: "/mahjong-fx/glove-red.png", clap: "/mahjong-fx/clap-fluent.png",
-  dog: "/mahjong-fx/icon-dog.webp", stamp: "/mahjong-fx/icon-stamp.webp",
+  dog: "/mahjong-fx/icon-dog.v2.webp", stamp: "/mahjong-fx/icon-stamp.v2.webp",
 };
 
 /** 播一次特效。引擎用 `[data-fx-seat="<鍵>"]` 找名牌、用「to 是不是自己」決定三種視角；
