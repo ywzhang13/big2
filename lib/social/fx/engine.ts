@@ -1641,10 +1641,21 @@ export const STAMP_PRINT_IMG = 1.098;
 export const STAMP_BOTTOM_W = 1.134, STAMP_BOTTOM_OY = 0.6038, STAMP_BOTTOM_BOX = { x: 35.8 / 606, y: 196.3 / 768, s: 534.8 / 606 };
 /** 名牌小章邊長、玉獅寬（×縮放，3-3、3-4） */
 export const STAMP_SMALL = 72, STAMP_BODY_W = 56;
-/** 滿版時間表（毫秒，9-3）：飛來、砸中、壓住、彈開；印痕在「飛來＋砸中」那一刻出現、停 HOLD、淡出 FADE */
-export const STAMP_T = { fly: 380, slam: 90, press: 60, pop: 220, hold: 1500, fade: 400 };
-/** 名牌小章時間表（毫秒，3-2）：飛到名牌上方、砸下、玉獅抬起淡出；小章停 HOLD、淡出 FADE */
-export const STAMP_ST = { fly: 340, slam: 90, lift: 200, hold: 1500, fade: 400 };
+/** 滿版時間表（毫秒，9-3）：飛來、砸中、壓住、彈開；印痕在「飛來＋砸中」那一刻出現、停 HOLD、淡出 FADE。
+ *  飛來比照飛拖鞋被丟視角（SLAP_MS 420、越近越快）——老闆 2026-12-26 嫌原本 380 直線太匆忙 */
+export const STAMP_T = { fly: 420, slam: 90, press: 60, pop: 220, hold: 1500, fade: 400 };
+/** 名牌小章時間表（毫秒，3-2）：飛到名牌上方、砸下、玉獅抬起淡出；小章停 HOLD、淡出 FADE。飛比照飛拖鞋其他人視角（SLIPPER_FLY 480） */
+export const STAMP_ST = { fly: 480, slam: 90, lift: 200, hold: 1500, fade: 400 };
+/** 飛行弧高（× 縮放，照飛拖鞋 flyPath 的 bend 70）、飛行中最多往前傾幾度（不轉圈） */
+export const STAMP_BEND = 70, STAMP_LEAN = 8;
+/** 弧線控制點：和 flyPath 同一種算法（垂直方向 bend＋往上 0.4 bend），但一律往上拱（像丟過來的拋物線，不會往下兜） */
+function stampArc(a: Pt, b: Pt): Pt {
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, bd = z(STAMP_BEND);
+  let nx = -dy / len, ny = dx / len;
+  if (ny > 0) { nx = -nx; ny = -ny; }
+  return { x: (a.x + b.x) / 2 + nx * bd, y: (a.y + b.y) / 2 + ny * bd - bd * 0.4 };
+}
+const bez = (a: number, k: number, b: number, u: number) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * k + u * u * b;
 const STAMP_SHADOW = "drop-shadow(0 0 2.5px rgba(255,236,190,.6)) drop-shadow(0 8px 10px rgba(0,0,0,.5))";
 /** 這一次印痕歪幾度（負往左、正往右，不會剛好正的）：滿版 3～6 度、小章 4～10 度 */
 export function nextStampTilt(big: boolean, rnd: () => number = Math.random): number {
@@ -1685,9 +1696,14 @@ async function stampFull(c: Ctx) {
   b.style.filter = STAMP_SHADOW;
   const at = (x: number, y: number, s: number, r: number) => AT(x, y, s, r, bw, bh, STAMP_BOTTOM_OY);
   snd(run, "bill-swish", 0.8, 0.7); // 破風（還沒有專用音效，先用現有的）
-  // 飛來：錨點從丟的人的名牌到印痕中心、越來越快；0.12 → 1.35 倍、角度從歪斜 −18° 轉到歪斜；前 80 淡入
+  // 飛來（比照飛拖鞋）：錨點從丟的人的名牌沿往上拱的弧線到印痕中心；0.12 → 1.35 倍，大小照 1/距離長（遠的時候慢、靠近才快＝蓄力），
+  // 位置跟著大小走；不轉圈，只往飛的方向前傾 STAMP_LEAN°、越近越正，到了剛好是歪斜角度；前 80 淡入
+  const k = stampArc(A, C), s0 = 0.12, s1 = 1.35, lean = (C.x >= A.x ? 1 : -1) * STAMP_LEAN;
   step(run, b, [{ opacity: 0 }, { opacity: 1 }], { duration: 80 });
-  await step(run, b, [{ transform: at(A.x, A.y, 0.12, tilt - 18) }, { transform: at(C.x, C.y, 1.35, tilt) }], { duration: t.fly, easing: "cubic-bezier(.55,0,.9,.55)" });
+  await step(run, b, sampled(t.fly, (ms) => {
+    const e = ms / t.fly, s = 1 / (1 / s0 + (1 / s1 - 1 / s0) * e), p = (s - s0) / (s1 - s0);
+    return { transform: at(bez(A.x, k.x, C.x, p), bez(A.y, k.y, C.y, p), s, tilt + lean * (1 - p)) };
+  }), { duration: t.fly, easing: "linear" });
   if (run.aborted) return;
   snd(run, "punch2", 0.8, 1); // 重擊
   await step(run, b, [{ transform: at(C.x, C.y, 1.35, tilt) }, { transform: at(C.x, C.y, 1, tilt) }], { duration: t.slam, easing: "cubic-bezier(.6,0,1,1)" });
@@ -1740,15 +1756,14 @@ async function stampSmall(c: Ctx) {
   const at = (x: number, y: number, s: number, r: number) => AT(x, y, s, r, bw, bh, 1);
   const land = { x: P.x, y: P.y + side / 2 }, top = { x: land.x, y: land.y - z(34) };
   snd(run, "bill-swish", 0.9, 0.35);
-  // 沿弧線飛到名牌上方（同 flyPath 的弧），一路轉到小章的角度
-  const dx = top.x - A.x, dy = top.y - A.y, len = Math.hypot(dx, dy) || 1, bd = z(50);
-  const k = { x: (A.x + top.x) / 2 + (-dy / len) * bd, y: (A.y + top.y) / 2 + (dx / len) * bd - bd * 0.4 };
+  // 沿往上拱的弧線飛到名牌上方（時間、弧高、緩動比照飛拖鞋其他人視角），不轉圈：一路慢慢傾到小章的角度
+  const k = stampArc(A, top);
   const fr: Keyframe[] = [];
   for (let i = 0; i <= 12; i++) {
-    const u = i / 12, v = 1 - u;
-    fr.push({ transform: at(v * v * A.x + 2 * v * u * k.x + u * u * top.x, v * v * A.y + 2 * v * u * k.y + u * u * top.y, 0.6 + 0.4 * u, tilt * u) });
+    const u = i / 12;
+    fr.push({ transform: at(bez(A.x, k.x, top.x, u), bez(A.y, k.y, top.y, u), 0.6 + 0.4 * u, tilt * u) });
   }
-  await step(run, b, fr, { duration: t.fly, easing: "cubic-bezier(.3,.1,.4,1)" });
+  await step(run, b, fr, { duration: t.fly, easing: "cubic-bezier(.3,0,.75,.9)" });
   if (run.aborted) return;
   snd(run, "punch1", 0.85, 0.6); // 比滿版小聲
   await step(run, b, [{ transform: at(top.x, top.y, 1, tilt) }, { transform: at(land.x, land.y, 1, tilt) }], { duration: t.slam, easing: "cubic-bezier(.6,0,1,1)" });
