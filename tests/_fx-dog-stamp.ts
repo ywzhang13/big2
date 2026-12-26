@@ -42,7 +42,7 @@ const clean = (r: FxRunLog | undefined) => !!r && !r.dropped && !r.aborted && r.
 const ORDER = ["love", "cash", "clap", "dog", "egg", "slipper", "punch", "stamp"];
 
 // ---------- K1 ----------
-ok(E.FX_KINDS.length === 8 && E.FX_LABEL.dog === "狗叫" && E.FX_LABEL.stamp === "蓋章", "K1 共 8 種，新的兩款叫「狗叫」「蓋章」");
+ok(E.FX_KINDS.length === 8 && E.FX_LABEL.dog === "狗叫" && E.FX_LABEL.stamp === "幹", "K1 共 8 種，新的兩款叫「狗叫」「幹」（蓋章顯示「幹」，老闆 2026-12-26；代號仍是 stamp）");
 ok(E.isLightFx("dog") && E.FX_COOLDOWN.dog === 3500 && !E.isLightFx("stamp") && E.FX_COOLDOWN.stamp === 5000, "K1 狗叫歸輕組（冷卻 3.5 秒）、蓋章歸重組（冷卻 5 秒）");
 
 // ---------- K2 ----------
@@ -50,6 +50,7 @@ const mjSrc = readFileSync(new URL("../components/mahjong/MjFx.tsx", import.meta
 const mjOrder = /const MENU_ORDER: FxKind\[\] = \[([^\]]*)\]/.exec(mjSrc)?.[1].match(/"(\w+)"/g)?.map((x) => x.slice(1, -1)) ?? [];
 ok(JSON.stringify(SI.MENU_ORDER) === JSON.stringify(ORDER), `K2 三款共用選單 8 顆、順序：愛心、砸錢、拍手、狗叫｜丟雞蛋、飛拖鞋、拳擊、蓋章（實際 ${SI.MENU_ORDER.join("、")}）`);
 ok(JSON.stringify(mjOrder) === JSON.stringify(ORDER), `K2 麻將自己那份選單一樣 8 顆、同順序（實際 ${mjOrder.join("、")}）`);
+ok(SI.FX_LABEL === E.FX_LABEL && /FX_LABEL\[k\]/.test(mjSrc), "K2 三款共用選單、聊天紀錄（lib/social/fx）和麻將選單、聊天紀錄（engine）讀同一份名稱，蓋章那顆都顯示「幹」");
 const mjIcons = [...mjSrc.matchAll(/(\w+): "(\/mahjong-fx\/[^"]+)"/g)].map((m) => [m[1], m[2]] as const);
 ok(ORDER.every((k) => existsSync(new URL(`../public${SI.FX_ICON[k as FxKind]}`, import.meta.url))) && ORDER.every((k) => mjIcons.some(([kk, u]) => kk === k && existsSync(new URL(`../public${u}`, import.meta.url)))),
   "K2 兩份選單 8 款都有圖示、檔案都在（蓋章用小宜轉好的 icon-stamp.webp、狗叫用小宜的 icon-dog.webp）");

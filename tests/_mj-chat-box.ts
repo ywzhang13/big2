@@ -100,9 +100,12 @@ const msg = (id: string, from = "p2"): Msg => ({ id, kind: "text", from, fromNam
   onSpectatorEvent("mj_effect", { playerId: "*spectators", effect: { id: "fx-s1", effect: "clap", from: "p1", fromName: "阿德", fromSeat: 1, to: "p3", toName: "老王", toSeat: 3, ts: 12 } }, "5555");
   const fx = L.__peekChatLog().entries.find((e) => e.id === "fx-s1");
   check(!!fx && fx.type === "fx" && fx.label === "拍手" && fx.fromName === "阿德" && fx.toName === "老王", "觀戰頻道的互動：聊天室記一筆「阿德 對 老王 使用了 拍手」");
+  onSpectatorEvent("mj_effect", { playerId: "*spectators", effect: { id: "fx-s2", effect: "stamp", from: "p1", fromName: "阿德", fromSeat: 1, to: "p3", toName: "老王", toSeat: 3, ts: 13 } }, "5555");
+  const st = L.__peekChatLog().entries.find((e) => e.id === "fx-s2");
+  check(!!st && st.type === "fx" && st.label === "幹", "蓋章（代號 stamp）在聊天室記成「阿德 對 老王 使用了 幹」（老闆 2026-12-26）");
   onSpectatorEvent("mj_chat", null, "5555");
   onSpectatorEvent("mj_effect", { playerId: "*spectators" }, "5555");
-  check(L.__peekChatLog().entries.length === 2, "格式不對的事件：忽略、不出錯");
+  check(L.__peekChatLog().entries.length === 3, "格式不對的事件：忽略、不出錯");
   off1(); off2();
   C.bindChatSession(null);
 }
