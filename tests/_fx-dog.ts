@@ -1,7 +1,9 @@
 // 狗叫正式動畫（老闆 2026-12-26；小宜〈互動-狗叫-蓋章-設計規格〉v3 2-2～2-5、v4 第 9 節、v6 第 11 節）：
 //   G1 視角：被叫的人（和看他的觀戰者）看正面狗（dogBarkFront）；丟的人、其他人看側面狗（dogBarkSide）；兩種都先跑（dogRun）
 //   G2 時間表：跑 0～600、吠叫圖（側面、正面都一樣）從 600 到 2600 結束、最後 400 淡出；全長約 2.6 秒、播完不留東西
-//   G3 連續圖：跑步 8 格 × 35、側面瘋吠 14 格 × 83.33、正面瘋吠 15 格 × 83.33，steps 換格；瘋吠從 700 開始動、一路換格到 2600（淡出時也繼續換）
+//   G3 連續圖（v7 12-2）：跑步 8 格 × 35（8×1）、側面瘋吠 28 格 × 41.67（14 欄×2 列）、正面瘋吠 30 格 × 41.67（10 欄×3 列）；
+//      逐格一個關鍵影格、每段 steps(1, end) 定住，由左到右、由上到下；背景大小＝欄數×100% 列數×100%；
+//      在每格中間取樣，依序出現 n 個不同的格、換列直接跳下一列第一格；瘋吠從 700 開始動、一路換格到 2600（淡出時也繼續換）
 //   G4 朝向：往左跑整隻翻面（scale 第一個數是負的）、往右跑不翻；側面停下時臉朝名牌（站名牌右邊就翻面）
 //   G5 大小、位置：跑步 64、側面格子 104、正面格子 139（× 縮放）；腳底線在格子 95.95%／98.01%（transform-origin 也在那）；
 //      側面狗身（格子 60.54%）站名牌朝畫面中央那一側、離名牌 4、腳在名牌下緣往下 4；
@@ -98,6 +100,17 @@ const tfs = (r?: Rec) => !r ? [] : r.frames.some((f) => "transform" in f) ? r.fr
 const fadeOnly = (r: Rec | undefined, out: number) => !!r && r.frames.every((f) => !("transform" in f)) && r.frames.length === 3 && r.frames[2].opacity === 0 && near(Number(r.frames[1].offset), (r.dur - out) / r.dur, 1e-9);
 /** 正面狗第 1 格的 tx：自己名牌右緣 98＋離 20＋狗身半寬 − 格子半寬 */
 const FX0 = 98 + 20 + (139 * 0.6392) / 2 - 139 / 2;
+/** 連續圖逐格：關鍵影格 n＋1 個、第 i 個在 i/n、位置照欄列算、每段 steps(1, end)；在每格中間取樣得到的位置序列 */
+const cellAt = (i: number, cols: number, rows: number) => `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%`;
+function cellsOk(r: Rec | undefined, n: number, cols: number, rows: number) {
+  if (!r) return { ok: false, seq: [] as string[] };
+  const f = r.frames;
+  const keys = f.length === n + 1 && f.slice(0, n).every((x, i) => near(Number(x.offset), i / n, 1e-9) && x.easing === "steps(1, end)" && x.backgroundPosition === cellAt(i, cols, rows)) && f[n].offset === 1 && f[n].backgroundPosition === f[n - 1].backgroundPosition && r.opt.easing === "linear";
+  // 取樣：第 j 格中間（進度 (j+0.5)/n）落在哪一段 → 那一段開頭的位置（steps(1, end) 整段定在開頭值）
+  const seq = Array.from({ length: n }, (_, j) => { const p = (j + 0.5) / n; let k = 0; while (k + 1 < f.length && Number(f[k + 1].offset) <= p) k++; return String(f[k].backgroundPosition); });
+  const size = new RegExp(` 0 0/${cols * 100}% ${rows * 100}% no-repeat`).test(String((r.e.style as Record<string, string>).cssText));
+  return { ok: keys && size && new Set(seq).size === n && seq.every((x, i) => x === cellAt(i, cols, rows)), seq };
+}
 const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Record<string, string>).cssText))?.[1]); // 連續圖用 cssText 一次設好
 
 // ---------- 側面（右家叫左家：往左跑；我是旁觀） ----------
@@ -111,8 +124,10 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
   ok(bark?.dur === 2000 && near(bark.at, 600, 40), `G2 側面瘋吠 600 起到 2600（${bark?.at}＋${bark?.dur}）`);
   ok(!of("barkLine").length && !touched.length, `G10 側面：沒有叫聲線、畫面不震、名牌沒被頂（${touched.join("、") || "都沒有"}）`);
   const rs = sheets("dogRun")[0], bs = sheets("dogBarkSide")[0];
-  ok(rs?.dur === 8 * 35 && near(Number(rs.opt.iterations), 600 / 280, 1e-6) && rs.opt.easing === "steps(8, end)", `G3 跑步 8 格 × 35、跑 600（${rs?.dur}×${rs?.opt.iterations}、${rs?.opt.easing}）`);
-  ok(near(bs?.dur, 14 * 1000 / 12, 1e-6) && bs.opt.delay === 100 && near(Number(bs.opt.iterations), 1900 / (14 * 1000 / 12), 1e-6) && bs.opt.easing === "steps(14, end)", `G3 側面瘋吠 14 格 × 83.33、700 才開始動、換到 2600（${bs?.dur}×${bs?.opt.iterations}、delay ${bs?.opt.delay}）`);
+  const rc = cellsOk(rs, 8, 8, 1), bc = cellsOk(bs, 28, 14, 2);
+  ok(rs?.dur === 8 * 35 && near(Number(rs.opt.iterations), 600 / 280, 1e-6) && rc.ok, `G3 跑步 8 格 × 35（8×1 逐格）、跑 600（${rs?.dur}×${rs?.opt.iterations}）`);
+  ok(near(bs?.dur, 28 * 1000 / 24, 1e-6) && bs.opt.delay === 100 && near(Number(bs.opt.iterations), 1900 / (28 * 1000 / 24), 1e-6), `G3 側面瘋吠 28 格 × 41.67、700 才開始動、換到 2600（${bs?.dur}×${bs?.opt.iterations}、delay ${bs?.opt.delay}）`);
+  ok(bc.ok, `G3 側面 14 欄×2 列：每格中間取樣依序 28 個不同的格，第 13→14 格跳到第 2 列第一格（${bc.seq[13]} → ${bc.seq[14]}）`);
   const rt = run ? tfs(run) : [];
   ok(rt.length === 2 && rt.every((f) => f.sx === -1 && f.sy === 1), "G4 往左跑：整隻翻面（不會倒退跑）");
   ok(rt.length === 2 && run?.opt.easing === "linear" && rt.every((f) => f.r === 0), `G10 跑步：只有起點、終點兩格、等速直線、1 倍、不歪不彈跳（${rt.length} 格、${run?.opt.easing}）`);
@@ -142,7 +157,9 @@ const widthOf = (e: El) => Number(/width:([\d.]+)px/.exec(String((e.style as Rec
   ok(front?.dur === 2000 && near(front.at, 600, 40), `G2 正面狗 600 出現到 2600（${front?.at}＋${front?.dur}）`);
   ok(moves("dogRun").length === 1, `G10 沒有壓扁轉身：跑步圖只有跑那一段（${moves("dogRun").map((x) => x.dur).join("、")}）`);
   const fs = sheets("dogBarkFront")[0];
-  ok(near(fs?.dur, 15 * 1000 / 12, 1e-6) && fs.opt.delay === 100 && near(Number(fs.opt.iterations), 1900 / 1250, 1e-6) && fs.opt.easing === "steps(15, end)", `G3 正面瘋吠 15 格 × 83.33、700 才開始動、換到 2600（${fs?.dur}×${fs?.opt.iterations}、delay ${fs?.opt.delay}）`);
+  const fc = cellsOk(fs, 30, 10, 3);
+  ok(near(fs?.dur, 30 * 1000 / 24, 1e-6) && fs.opt.delay === 100 && near(Number(fs.opt.iterations), 1900 / 1250, 1e-6), `G3 正面瘋吠 30 格 × 41.67、700 才開始動、換到 2600（${fs?.dur}×${fs?.opt.iterations}、delay ${fs?.opt.delay}）`);
+  ok(fc.ok, `G3 正面 10 欄×3 列：每格中間取樣依序 30 個不同的格，換列直接跳（${fc.seq[9]} → ${fc.seq[10]}、${fc.seq[19]} → ${fc.seq[20]}）`);
   ok(!of("barkLine").length && !touched.length, `G10 正面：沒有叫聲線、畫面不震（原本第 3、6 聲會震）、名牌沒動（${touched.join("、") || "都沒有"}）`);
   const ft = tfs(front);
   // 自己名牌 10～98，格子 139、狗身 139×63.92%＝88.85：中心 x＝98＋20＋44.42＝162.42、腳 y＝318－4＝314 → translate(92.92, 314－136.23)

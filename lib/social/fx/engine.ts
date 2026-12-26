@@ -42,7 +42,7 @@ const IMG = {
   // 拍手：飛過去用 Microsoft Fluent Emoji 的立體拍手靜態圖（MIT，授權文字在 public/mahjong-fx/LICENSE-MIT-Microsoft.txt）
   clap: "clap-fluent.png",
   // 狗叫（小宜〈互動-狗叫-蓋章-設計規格〉v3 2-5、v4 第 9 節）：吉娃娃連續圖，橫排一列、每格等寬、臉朝右、腳底在格子下緣
-  dogRun: "dog-run.webp", dogBarkSide: "dog-bark-side.v6.webp", dogBarkFront: "dog-bark-front.v6.webp",
+  dogRun: "dog-run.webp", dogBarkSide: "dog-bark-side.v7.webp", dogBarkFront: "dog-bark-front.v7.webp",
   // 蓋章（小宜〈互動-狗叫-蓋章-設計規格〉v4）：被蓋的人看印章底面朝自己飛來、留下滿版印痕；其他人看玉獅側面蓋在名牌上、留下小章
   stampBottom: "stamp-bottom.webp", stampPrint: "stamp-print.webp", stampBody: "stamp-body.webp", stampPrintS: "stamp-print-s.webp",
 } as const;
@@ -1466,10 +1466,17 @@ export const DOG_T = { run: 600, turn: 100, bark: 1400, rest: 100, out: 400 };
 export const DOG_END = DOG_T.run + DOG_T.turn + DOG_T.bark + DOG_T.rest + DOG_T.out;
 /** 叫聲（v6 11-4：影片原音，側面、正面各一個檔，第 0 毫秒＝吠叫圖第 0 格）在吠叫連續圖開始動那一刻播一次 */
 export const DOG_BARK_AT = DOG_T.run + DOG_T.turn;
-/** 連續圖每格多久（跑步 v4 9-1 的 35；吠叫 v6 11-2 每秒 12 格）和格數。換圖時改這裡（＋IMG 檔名、scripts/immutable-assets.json）；
- *  連續圖是一張橫排、每格正方形，格數照圖寬 ÷ 圖高 */
-export const DOG_FRAME = { dogRun: 35, dogBarkSide: 1000 / 12, dogBarkFront: 1000 / 12 } as const;
-export const DOG_CELLS = { dogRun: 8, dogBarkSide: 14, dogBarkFront: 15 } as const;
+/** 連續圖每格多久（跑步 v4 9-1 的 35；吠叫 v7 12-2 原片每格都取、每秒 24 格）、格數和每列幾格。換圖時改這裡（＋IMG 檔名、scripts/immutable-assets.json）；
+ *  每格正方形，由左到右、由上到下排（跑步 8×1、側面 14×2、正面 10×3，都排滿） */
+export const DOG_FRAME = { dogRun: 35, dogBarkSide: 1000 / 24, dogBarkFront: 1000 / 24 } as const;
+export const DOG_CELLS = { dogRun: 8, dogBarkSide: 28, dogBarkFront: 30 } as const;
+export const DOG_COLS: Record<keyof typeof DOG_CELLS, number> = { dogRun: 8, dogBarkSide: 14, dogBarkFront: 10 };
+const dogRows = (k: keyof typeof DOG_CELLS) => Math.ceil(DOG_CELLS[k] / DOG_COLS[k]);
+/** 第 i 格的 background-position（12-2：x＝欄÷(欄數−1)、y＝列÷(列數−1)） */
+export function dogCellPos(k: keyof typeof DOG_CELLS, i: number) {
+  const c = DOG_COLS[k], r = dogRows(k), pct = (a: number, n: number) => (n > 1 ? (a / (n - 1)) * 100 : 0);
+  return `${pct(i % c, c)}% ${pct(Math.floor(i / c), r)}%`;
+}
 /** 格子顯示邊長（× 縮放）：跑步 64；吠叫側面 104、正面 139（v6 11-3：格子包住口水，放大後狗身和 v4 一樣大） */
 export const DOG_RUN = 64, DOG_SIDE = 104, DOG_FRONT = 139;
 /** 狗身在格子裡的位置（佔格子邊長，v6 11-3）：foot＝腳底線（從上往下）、body＝狗身寬（水平置中）、top＝狗身上緣。
@@ -1506,15 +1513,18 @@ function sheet(run: Run, k: DogKey, w: number): HTMLDivElement {
   const d = document.createElement("div");
   d.className = "p";
   d.dataset.k = k;
-  d.style.cssText = `width:${w}px;height:${w}px;background:url(${URL_OF[k] ?? BASE + IMG[k]}) 0 0/${DOG_CELLS[k] * 100}% 100% no-repeat;transform-origin:50% ${+(DOG_BOX[k].foot * 100).toFixed(2)}%;opacity:0`;
+  d.style.cssText = `width:${w}px;height:${w}px;background:url(${URL_OF[k] ?? BASE + IMG[k]}) 0 0/${DOG_COLS[k] * 100}% ${dogRows(k) * 100}% no-repeat;transform-origin:50% ${+(DOG_BOX[k].foot * 100).toFixed(2)}%;opacity:0`;
   run.layer.appendChild(d);
   run.stats.imgs++;
   return d;
 }
-/** 連續圖從第一格起循環 dur 毫秒（delay 之前停在第一格） */
+/** 連續圖從第一格起循環 dur 毫秒（delay 之前停在第一格）。逐格一個關鍵影格、每段 steps(1, end) 定住不補間，
+ *  多列排法換列時直接跳到下一列的第一格（不會橫掃過中間的格） */
 function cycle(run: Run, d: HTMLElement, k: DogKey, dur: number, delay = 0) {
   const n = DOG_CELLS[k], one = n * DOG_FRAME[k];
-  return step(run, d, [{ backgroundPosition: "0% 0" }, { backgroundPosition: `${(n / (n - 1)) * 100}% 0` }], { duration: one, iterations: dur / one, delay, easing: `steps(${n}, end)`, fill: "none" });
+  const frames: Keyframe[] = Array.from({ length: n }, (_, i) => ({ backgroundPosition: dogCellPos(k, i), offset: i / n, easing: "steps(1, end)" }));
+  frames.push({ backgroundPosition: dogCellPos(k, n - 1), offset: 1 });
+  return step(run, d, frames, { duration: one, iterations: dur / one, delay, easing: "linear", fill: "none" });
 }
 /** 名牌朝畫面中央那一側：狗身寬 w、離名牌 gap 時狗的中心 x */
 function dogBeside(B: Pt, w: number, gap: number) {
